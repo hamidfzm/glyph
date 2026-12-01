@@ -55,7 +55,9 @@ describe("usePrint", () => {
     lightDiagramsLoadError = new Error("chunk load failed");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+      const { result } = renderHook(() =>
+        usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+      );
       await result.current();
       expect(errorSpy).toHaveBeenCalledWith("Print helpers failed to load:", expect.any(Error));
       expect(invokeMock).not.toHaveBeenCalled();
@@ -68,7 +70,9 @@ describe("usePrint", () => {
 
   it("no-ops when no document is rendered", async () => {
     document.body.innerHTML = "";
-    const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
     await result.current();
     expect(invokeMock).not.toHaveBeenCalled();
   });
@@ -79,7 +83,9 @@ describe("usePrint", () => {
   ])("no-ops when the only markdown body belongs to %s", async (_owner, html) => {
     document.body.innerHTML = html;
 
-    const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
     await result.current();
     expect(invokeMock).not.toHaveBeenCalled();
     expect(document.documentElement.hasAttribute("data-print-breaks")).toBe(false);
@@ -88,7 +94,7 @@ describe("usePrint", () => {
   it("sets html data attributes from settings before printing", async () => {
     const { result } = renderHook(() =>
       usePrint({
-        entries: ENTRIES,
+        readEntries: () => ENTRIES,
         settings: { ...DEFAULT_PRINT, pageBreakLevel: "h2", includeBackground: true },
       }),
     );
@@ -101,7 +107,7 @@ describe("usePrint", () => {
   it("injects a print-toc when includeToc is true and entries exist", async () => {
     const { result } = renderHook(() =>
       usePrint({
-        entries: ENTRIES,
+        readEntries: () => ENTRIES,
         settings: { ...DEFAULT_PRINT, includeToc: true },
       }),
     );
@@ -114,20 +120,40 @@ describe("usePrint", () => {
     expect(links[1].textContent).toBe("Details");
   });
 
+  it("reads the headings after the document has settled, not when print was asked for", async () => {
+    let entries = ENTRIES;
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => entries, settings: { ...DEFAULT_PRINT, includeToc: true } }),
+    );
+    const printed = result.current();
+    entries = [{ id: "typed-since", text: "Typed since", level: 1 }];
+    await printed;
+    const links = Array.from(document.querySelectorAll(".print-toc a"));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["#typed-since"]);
+  });
+
   it("injects the print-toc into the document, not a markdown body ahead of it", async () => {
     document.body.innerHTML = AI_REPLY_HTML;
     const body = mountDocumentBody();
     const { result } = renderHook(() =>
-      usePrint({ entries: ENTRIES, settings: { ...DEFAULT_PRINT, includeToc: true } }),
+      usePrint({ readEntries: () => ENTRIES, settings: { ...DEFAULT_PRINT, includeToc: true } }),
     );
     await result.current();
     expect(document.querySelector(".print-toc")?.parentElement).toBe(body);
   });
 
+  it("does not inject a print-toc when includeToc is false", async () => {
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
+    await result.current();
+    expect(document.querySelector(".print-toc")).toBeNull();
+  });
+
   it("does not inject a print-toc when includeToc is true but entries are empty", async () => {
     const { result } = renderHook(() =>
       usePrint({
-        entries: [],
+        readEntries: () => [],
         settings: { ...DEFAULT_PRINT, includeToc: true },
       }),
     );
@@ -140,7 +166,9 @@ describe("usePrint", () => {
     const printSpy = vi.fn();
     window.print = printSpy;
 
-    const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
     await result.current();
 
     await vi.waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1));
@@ -148,7 +176,9 @@ describe("usePrint", () => {
 
   it("re-renders diagrams light in dark mode and restores them on afterprint", async () => {
     document.documentElement.classList.add("dark");
-    const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
     await result.current();
 
     expect(swapDiagramsLightMock).toHaveBeenCalledTimes(1);
@@ -159,7 +189,9 @@ describe("usePrint", () => {
   });
 
   it("leaves diagrams alone in light mode", async () => {
-    const { result } = renderHook(() => usePrint({ entries: ENTRIES, settings: DEFAULT_PRINT }));
+    const { result } = renderHook(() =>
+      usePrint({ readEntries: () => ENTRIES, settings: DEFAULT_PRINT }),
+    );
     await result.current();
     expect(swapDiagramsLightMock).not.toHaveBeenCalled();
   });
@@ -167,7 +199,7 @@ describe("usePrint", () => {
   it("cleans up attributes and toc on afterprint", async () => {
     const { result } = renderHook(() =>
       usePrint({
-        entries: ENTRIES,
+        readEntries: () => ENTRIES,
         settings: { ...DEFAULT_PRINT, pageBreakLevel: "h1", includeToc: true },
       }),
     );

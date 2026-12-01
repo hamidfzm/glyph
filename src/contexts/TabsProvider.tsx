@@ -10,6 +10,7 @@ import { useWindowRegistrySync } from "@/hooks/useWindowRegistrySync";
 import { useWorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import { displayContentFor, tocContentFor } from "@/lib/displayContent";
 import { fileTypes } from "@/lib/plugins/fileTypes";
+import { EDITOR_MODE } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
 import type { RelinkRequest } from "@/lib/vault";
 import { TabsContext, type TabsContextValue } from "./TabsContext";
@@ -51,17 +52,29 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     () => displayContentFor(activePath, liveContent, registeredFileTypes),
     [activePath, liveContent, registeredFileTypes],
   );
-  const tocEntries = useTableOfContents(tocContentFor(activePath, displayContent));
+  const { entries: tocEntries, readEntries: readTocEntries } = useTableOfContents({
+    content: tocContentFor(activePath, displayContent),
+    path: activePath,
+    isEditing: tabs.activeFile?.mode !== EDITOR_MODE.view,
+  });
 
   const value = useMemo<TabsContextValue>(
     () => ({
       ...tabs,
       displayContent,
       tocEntries,
+      readTocEntries,
       workspaceNotice: workspaceNotice.notice,
       dismissWorkspaceNotice: workspaceNotice.dismiss,
     }),
-    [tabs, displayContent, tocEntries, workspaceNotice.notice, workspaceNotice.dismiss],
+    [
+      tabs,
+      displayContent,
+      tocEntries,
+      readTocEntries,
+      workspaceNotice.notice,
+      workspaceNotice.dismiss,
+    ],
   );
 
   return (
