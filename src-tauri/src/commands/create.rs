@@ -1448,17 +1448,18 @@ mod tests {
 
     #[test]
     fn a_move_is_planned_at_the_path_the_entry_lands_on() {
-        let mut spellings = vec![
+        let spellings = [
             ("Notes", "Notes/flow"),
             ("Sub/../Notes", "Notes/flow"),
             ("Notes/.", "Notes/flow"),
             ("Shortcut", "Notes/flow"),
             ("Sub/../Shortcut", "Notes/flow"),
             ("Sub/..", "flow"),
+            #[cfg(any(windows, target_os = "macos"))]
+            ("notes", "Notes/flow"),
+            #[cfg(any(windows, target_os = "macos"))]
+            ("SHORTCUT", "Notes/flow"),
         ];
-        if cfg!(any(windows, target_os = "macos")) {
-            spellings.extend([("notes", "Notes/flow"), ("SHORTCUT", "Notes/flow")]);
-        }
         for (spelled, landed) in spellings {
             let root = linked_workspace("move_spelled");
             let (moved, links) = move_flow(&root, &root.join(spelled));
