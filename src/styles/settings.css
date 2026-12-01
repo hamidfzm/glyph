@@ -583,6 +583,8 @@
    it can be raised over (lightbox 200, editor context menus 1000). */
 .prompt-overlay {
   z-index: 1100;
+  /* Focusable only to keep focus inside after a click; it spans the window. */
+  outline: none;
 }
 
 .prompt-modal {
