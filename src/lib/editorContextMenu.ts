@@ -35,6 +35,7 @@ function openMenu(x: number, y: number, entries: (MenuEntry | "separator")[]): v
   function close(): void {
     menu.remove();
     document.removeEventListener("mousedown", onOutside, true);
+    document.removeEventListener("contextmenu", onOutside, true);
     document.removeEventListener("keydown", onKey, true);
     closeOpenMenu = null;
   }
@@ -73,6 +74,8 @@ function openMenu(x: number, y: number, entries: (MenuEntry | "separator")[]): v
   if (box.bottom > window.innerHeight) menu.style.top = `${window.innerHeight - box.height - 4}px`;
 
   document.addEventListener("mousedown", onOutside, true);
+  // The Menu key raises another menu with no mousedown before it.
+  document.addEventListener("contextmenu", onOutside, true);
   document.addEventListener("keydown", onKey, true);
   closeOpenMenu = close;
 }

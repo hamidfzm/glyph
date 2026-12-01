@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { createPortal } from "react-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenu, type ContextMenuModel } from "./ContextMenu";
 
 function menu(items: ContextMenuItem[]) {
   return { x: 10, y: 20, items };
@@ -26,6 +27,16 @@ describe("ContextMenu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Open File…" }));
     expect(onSelect).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("stays off a printed page", () => {
+    render(
+      <ContextMenu
+        menu={menu([{ kind: "action", label: "Copy", onSelect: vi.fn() }])}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("menu")).toHaveAttribute("data-print-hide", "true");
   });
 
   it("renders separators between groups", () => {
@@ -102,6 +113,58 @@ describe("ContextMenu", () => {
 
     fireEvent.mouseDown(document.body);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  // The Menu key raises another menu with no mousedown to close this one.
+  it("closes on a contextmenu outside but not on one inside", () => {
+    const onClose = vi.fn();
+    render(
+      <ContextMenu
+        menu={menu([{ kind: "action", label: "Open File…", onSelect: vi.fn() }])}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByRole("menuitem", { name: "Open File…" }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(document.body);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("stops listening once it is closed", () => {
+    const onClose = vi.fn();
+    const items: ContextMenuItem[] = [{ kind: "action", label: "Copy", onSelect: vi.fn() }];
+    const { rerender } = render(<ContextMenu menu={menu(items)} onClose={onClose} />);
+    rerender(<ContextMenu menu={null} onClose={onClose} />);
+
+    fireEvent.mouseDown(document.body);
+    fireEvent.contextMenu(document.body);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("is named after what it acts on", () => {
+    render(<ContextMenu menu={{ x: 10, y: 20, label: "Setup", items: [] }} onClose={vi.fn()} />);
+    expect(screen.getByRole("menu", { name: "Setup" })).toBeInTheDocument();
+  });
+
+  // A portaled menu's presses would otherwise drag the drawer that rendered it.
+  it("keeps its presses from the component that rendered it", () => {
+    const onPointerDown = vi.fn();
+    render(
+      <div onPointerDown={onPointerDown}>
+        {createPortal(
+          <ContextMenu
+            menu={menu([{ kind: "action", label: "Copy", onSelect: vi.fn() }])}
+            onClose={vi.fn()}
+          />,
+          document.body,
+        )}
+      </div>,
+    );
+    fireEvent.pointerDown(screen.getByRole("menuitem", { name: "Copy" }));
+    expect(onPointerDown).not.toHaveBeenCalled();
   });
 
   it("expands a submenu and runs a nested action", () => {
@@ -184,6 +247,156 @@ describe("ContextMenu", () => {
     expect(surface.style.left).toBe("4px");
     expect(surface.style.top).toBe("4px");
     vi.restoreAllMocks();
+  });
+
+  describe("aligned right", () => {
+    const placeAt = (x: number, width: number, alignRight = true) => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        width,
+        height: 60,
+      } as DOMRect);
+      render(
+        <ContextMenu
+          menu={{
+            x,
+            y: 20,
+            alignRight,
+            items: [{ kind: "action", label: "X", onSelect: vi.fn() }],
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+      return screen.getByRole("menu").style.left;
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("opens to the left of the point, not to its right", () => {
+      expect(placeAt(500, 200)).toBe("300px");
+    });
+
+    it("opens to the right of the point otherwise", () => {
+      expect(placeAt(500, 200, false)).toBe("500px");
+    });
+
+    it("stays inside the left edge of the viewport", () => {
+      expect(placeAt(150, 200)).toBe("4px");
+    });
+
+    it("stays inside the right edge of the viewport", () => {
+      expect(placeAt(window.innerWidth + 50, 200)).toBe(`${window.innerWidth - 204}px`);
+    });
+  });
+
+  describe("keyboard", () => {
+    const items: ContextMenuItem[] = ["First", "Second", "Third"].map((label) => ({
+      kind: "action",
+      label,
+      onSelect: vi.fn(),
+    }));
+    const item = (name: string) => screen.getByRole("menuitem", { name });
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+
+    it("leaves focus where it was when no trigger is named", () => {
+      const { rerender } = render(
+        <>
+          <button type="button">Row</button>
+          <ContextMenu menu={null} onClose={vi.fn()} />
+        </>,
+      );
+      screen.getByRole("button", { name: "Row" }).focus();
+      rerender(
+        <>
+          <button type="button">Row</button>
+          <ContextMenu menu={menu(items)} onClose={vi.fn()} />
+        </>,
+      );
+      expect(screen.getByRole("button", { name: "Row" })).toHaveFocus();
+    });
+
+    // Without a trigger, Tab is how focus walks the items.
+    it("stays open on Tab when no trigger is named", () => {
+      const onClose = vi.fn();
+      render(<ContextMenu menu={menu(items)} onClose={onClose} />);
+      item("First").focus();
+      press("Tab");
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("moves through the items with the arrow keys, around the ends", () => {
+      render(<ContextMenu menu={menu(items)} onClose={vi.fn()} />);
+      screen.getByRole("menu").focus();
+      press("ArrowDown");
+      expect(item("First")).toHaveFocus();
+      press("ArrowDown");
+      expect(item("Second")).toHaveFocus();
+      press("ArrowUp");
+      press("ArrowUp");
+      expect(item("Third")).toHaveFocus();
+      press("ArrowDown");
+      expect(item("First")).toHaveFocus();
+    });
+
+    it("starts from the last item on ArrowUp", () => {
+      render(<ContextMenu menu={menu(items)} onClose={vi.fn()} />);
+      screen.getByRole("menu").focus();
+      press("ArrowUp");
+      expect(item("Third")).toHaveFocus();
+    });
+
+    it("leaves other keys to the focused item", () => {
+      render(<ContextMenu menu={menu(items)} onClose={vi.fn()} />);
+      item("First").focus();
+      expect(press("Enter")).toBe(true);
+      expect(press("ArrowDown")).toBe(false);
+    });
+  });
+
+  describe("with a trigger", () => {
+    const items: ContextMenuItem[] = [{ kind: "action", label: "Copy", onSelect: vi.fn() }];
+
+    function renderWithTrigger() {
+      const ui = (menuModel: ContextMenuModel | null) => (
+        <>
+          <button type="button">Row</button>
+          <button type="button">Elsewhere</button>
+          <ContextMenu menu={menuModel} onClose={vi.fn()} />
+        </>
+      );
+      const { rerender } = render(ui(null));
+      const trigger = screen.getByRole("button", { name: "Row" });
+      rerender(ui({ x: 10, y: 20, items, trigger }));
+      return { trigger, close: () => rerender(ui(null)) };
+    }
+
+    it("takes focus on opening and hands it back on closing", () => {
+      const { trigger, close } = renderWithTrigger();
+      expect(screen.getByRole("menu")).toHaveFocus();
+      screen.getByRole("menuitem", { name: "Copy" }).focus();
+      close();
+      expect(trigger).toHaveFocus();
+    });
+
+    it("closes on Tab, which is left to move focus on", () => {
+      const onClose = vi.fn();
+      const trigger = document.createElement("button");
+      render(<ContextMenu menu={{ x: 10, y: 20, items, trigger }} onClose={onClose} />);
+      expect(fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab" })).toBe(true);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("leaves focus the user has moved elsewhere", () => {
+      const { trigger, close } = renderWithTrigger();
+      const onTriggerFocus = vi.fn();
+      trigger.addEventListener("focus", onTriggerFocus);
+      const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+      elsewhere.focus();
+      close();
+      expect(elsewhere).toHaveFocus();
+      expect(onTriggerFocus).not.toHaveBeenCalled();
+    });
   });
 
   it("suppresses the native menu on a right-click inside the surface", () => {
