@@ -2,6 +2,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use walkdir::{DirEntry, WalkDir};
 
+use crate::grants::win32_rewrites;
+
 pub(crate) const WALK_MAX_DEPTH: usize = 32;
 pub(crate) const WALK_MAX_FILES: usize = 10_000;
 pub(crate) const WALK_SKIP_DIRS: &[&str] = &[".git", "node_modules", "target", ".svn", ".hg"];
@@ -85,9 +87,10 @@ impl Stamp {
     }
 }
 
-/// Shared workspace walker: bounded depth, no symlinks, hidden and noisy
-/// directories skipped. Sorted by file name so traversal order (and therefore
-/// which files a capped scan covers) is deterministic across platforms.
+/// Shared workspace walker: bounded depth, no symlinks, no name Windows reads
+/// as another, hidden and noisy directories skipped. Sorted by file name so
+/// traversal order (and therefore which files a capped scan covers) is
+/// deterministic across platforms.
 pub(crate) fn workspace_walker(root: &Path, max_depth: usize) -> impl Iterator<Item = DirEntry> {
     WalkDir::new(root)
         .max_depth(max_depth)
@@ -101,7 +104,7 @@ pub(crate) fn workspace_walker(root: &Path, max_depth: usize) -> impl Iterator<I
                 return true;
             }
             let name = e.file_name().to_string_lossy();
-            if name.starts_with('.') {
+            if name.starts_with('.') || win32_rewrites(Path::new(e.file_name())) {
                 return false;
             }
             if e.file_type().is_dir() && WALK_SKIP_DIRS.contains(&name.as_ref()) {
@@ -192,6 +195,33 @@ mod tests {
         assert_eq!(status, ScanStatus::complete());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // A folder Win32 reads as another can lead out through a link beside it.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_win32_reads_as_another_is_not_walked() {
+        use crate::vault::test_support::{link_folder, unique_tmp};
+        let outer = unique_tmp("walk_dotted");
+        let (ws, outside) = (outer.join("ws"), outer.join("outside"));
+        std::fs::create_dir(&ws).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        std::fs::write(outside.join("secret.md"), "s").unwrap();
+        std::fs::write(ws.join("note.md"), "x").unwrap();
+        let resolved = ws.canonicalize().unwrap();
+        std::fs::create_dir(resolved.join("out.")).unwrap();
+        link_folder(&outside, &ws.join("out"));
+
+        let (files, _) =
+            collect_files(&ws, crate::is_markdown_file, WALK_MAX_FILES, WALK_MAX_DEPTH).unwrap();
+        let paths: Vec<PathBuf> = files.into_iter().map(|(path, _)| path).collect();
+        assert_eq!(paths, [ws.join("note.md")]);
+        // Nor does an update to the index take what the walk leaves out.
+        let vault = crate::vault::Vault::build(&ws).unwrap();
+        assert!(vault.admits(Path::new("note.md")));
+        assert!(!vault.admits(&Path::new("out.").join("secret.md")));
+
+        std::fs::remove_dir_all(resolved.parent().unwrap()).unwrap();
     }
 
     #[test]

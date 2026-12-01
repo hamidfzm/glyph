@@ -16,7 +16,7 @@ env:
   # code, or in a function that only forwards to it, survives every test on
   # Linux. Mutants whose name matches this pattern run on the Windows leg and
   # are left out of the Linux ones. A function like that joins the pattern.
-  WINDOWS_ONLY: '\b(refuse_remote|remote)\b'
+  WINDOWS_ONLY: '\b(refuse_remote|remote|refuse_legacy_device|win32_rewrites|refuse_rewritten)\b'
 
 jobs:
   mutants:

@@ -3,6 +3,8 @@
 // is the whitelist installs and asset reads are held to, so everything here
 // rejects rather than normalizes.
 
+use crate::grants::TRIMMED_BY_WIN32;
+
 #[derive(Debug)]
 pub(crate) struct ManifestInfo {
     pub(crate) id: String,
@@ -28,8 +30,8 @@ pub(crate) const MAX_TOTAL_BYTES: u64 = 50 * 1024 * 1024;
 pub(crate) const INSTALL_MARKER: &str = ".glyph-install.json";
 
 /// A declared file path must stay inside the plugin folder on every platform:
-/// relative, `/`-separated, no empty/`.`/`..` segments, no drive colons, and
-/// never the install marker.
+/// relative, `/`-separated, no empty/`.`/`..` segments, no drive colons, no
+/// segment Windows reads as another, and never the install marker.
 pub(crate) fn validate_file_path(path: &str) -> Result<(), String> {
     let ok = !path.is_empty()
         && !path.contains('\\')
@@ -37,8 +39,7 @@ pub(crate) fn validate_file_path(path: &str) -> Result<(), String> {
         && !path.starts_with('/')
         && path.split('/').all(|seg| {
             !seg.is_empty()
-                && seg != "."
-                && seg != ".."
+                && !seg.ends_with(TRIMMED_BY_WIN32)
                 && !seg.eq_ignore_ascii_case(INSTALL_MARKER)
         });
     if ok {
@@ -141,6 +142,7 @@ const CORE_PLUGIN_ID_PREFIX: &str = "glyph.core.";
 pub(crate) fn is_well_formed_id(id: &str) -> bool {
     !id.is_empty()
         && !id.starts_with('.')
+        && !id.ends_with('.')
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
@@ -158,7 +160,7 @@ pub(crate) fn validate_id(id: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "invalid plugin id \"{id}\": use only letters, digits, '.', '_' and '-'"
+            "invalid plugin id \"{id}\": use only letters, digits, '.', '_' and '-', and no '.' at either end"
         ))
     }
 }
@@ -258,7 +260,8 @@ mod tests {
         let with_id = |id: &str| {
             format!(r#"{{"id":"{id}","name":"n","version":"1.0.0","apiVersion":"^1.0.0"}}"#)
         };
-        for id in ["../evil", "a/b", "a\\b", ".hidden", "spa ce"] {
+        // The last opens the folder of `ok.id` on Windows.
+        for id in ["../evil", "a/b", "a\\b", ".hidden", "spa ce", "ok.id."] {
             assert!(
                 parse_manifest(&with_id(id)).is_err(),
                 "should reject id {id}"
@@ -339,6 +342,9 @@ mod tests {
             r#"["main.js","./x"]"#,                   // dot segment
             r#"["main.js",".glyph-install.json"]"#,   // the install marker
             r#"["main.js","a/.GLYPH-INSTALL.json"]"#, // in any case or folder
+            r#"["main.js",".glyph-install.json."]"#,  // or as Windows opens it
+            r#"["main.js","a./x"]"#,                  // trimmed by Windows
+            r#"["main.js","a /x"]"#,                  // trimmed by Windows
             r#""main.js""#,                           // not an array
             r#"[1]"#,                                 // not strings
         ] {

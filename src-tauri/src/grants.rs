@@ -5,7 +5,9 @@
 //! path. See docs/security/threat-model.md.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::io;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::extensions::{has_extension, IMAGE_EXTENSIONS, MEDIA_EXTENSIONS};
@@ -37,10 +39,57 @@ struct Grants {
 
 /// Whether `path` names a `.git` directory or anything below one. Judged by
 /// name, case-insensitively, since git itself finds its directory that way
-/// on a volume that ignores case.
+/// on a volume that ignores case, and without the dots and spaces the name
+/// ends in, since it lands as `.git` where Win32 trims them.
 pub fn names_git_dir(path: &Path) -> bool {
-    path.components()
-        .any(|component| component.as_os_str().eq_ignore_ascii_case(".git"))
+    path.components().any(|component| {
+        let name = component.as_os_str().to_string_lossy();
+        name.trim_end_matches(TRIMMED_BY_WIN32)
+            .eq_ignore_ascii_case(".git")
+    })
+}
+
+/// What Win32 drops from the end of a name, unless the path carries the
+/// `\\?\` prefix.
+pub(crate) const TRIMMED_BY_WIN32: [char; 2] = ['.', ' '];
+
+/// Whether `path` holds a name Win32 reads as another: one whose end it drops,
+/// or one with a `/` in it, which only a `\\?\` path can hold and which is a
+/// separator without that prefix.
+pub(crate) fn win32_rewrites(path: &Path) -> bool {
+    let is_rewritten = |name: &OsStr| {
+        let name = name.to_string_lossy();
+        name.ends_with(TRIMMED_BY_WIN32) || name.contains('/')
+    };
+    cfg!(windows)
+        && path
+            .components()
+            .any(|part| matches!(part, Component::Normal(name) if is_rewritten(name)))
+}
+
+/// Refuse a `path` that [`win32_rewrites`], since the entry checked is then not
+/// the one used: `\\?\C:\ws\out.` is another entry once spelled without the
+/// prefix, and `C:\ws\out ` is another once a name follows it.
+fn refuse_rewritten(path: &Path, requested: &Path) -> Result<(), String> {
+    if win32_rewrites(path) {
+        return Err(format!(
+            "{} leads through a name Windows reads as another, such as one ending in a dot or a space",
+            requested.display()
+        ));
+    }
+    Ok(())
+}
+
+/// `path` resolved, for a caller that goes on to use either spelling. The outer
+/// error refuses the path, and the inner one is the lookup's own. A link can
+/// lead from a path that holds no name Win32 rewrites to one that does.
+pub(crate) fn resolve(path: &Path) -> Result<io::Result<PathBuf>, String> {
+    refuse_rewritten(path, path)?;
+    let resolved = path.canonicalize();
+    if let Ok(canonical) = &resolved {
+        refuse_rewritten(canonical, path)?;
+    }
+    Ok(resolved)
 }
 
 /// Denials echo only the requested path, never the grant list.
@@ -54,11 +103,12 @@ fn denied(path: &Path) -> String {
 /// Canonicalize tolerating a not-yet-existing tail; a `..` in the missing tail
 /// makes `file_name()` return `None` and is rejected. So is a link in that
 /// tail: nothing shows where it leads, and the read or write that comes next
-/// would follow it there.
+/// would follow it there. An entry the tail names that is there after all (a
+/// file, when a separator follows it) is known by its name on disk.
 fn canonicalize_lenient(path: &Path) -> Result<PathBuf, String> {
     // Asked at every level: the fallback below looks each ancestor up in turn.
     refuse_legacy_device(path)?;
-    if let Ok(canonical) = path.canonicalize() {
+    if let Ok(canonical) = resolve(path)? {
         return Ok(canonical);
     }
     let parent = path.parent().ok_or_else(|| denied(path))?;
@@ -72,7 +122,8 @@ fn canonicalize_lenient(path: &Path) -> Result<PathBuf, String> {
     if names_a_stream || is_symlink(&rebuilt) {
         return Err(denied(path));
     }
-    Ok(rebuilt)
+    let on_disk = resolve(&rebuilt).map_err(|_| denied(path))?;
+    Ok(on_disk.unwrap_or(rebuilt))
 }
 
 /// True for a link whose target is missing too, which `exists()` reports as
@@ -88,7 +139,7 @@ pub(crate) fn is_symlink(path: &Path) -> bool {
 /// it likes.
 #[cfg(windows)]
 fn refuse_remote(grants: &Grants, path: &Path) -> Result<(), String> {
-    use std::path::{Component, Prefix};
+    use std::path::Prefix;
     refuse_legacy_device(path)?;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
         // Windows resolves these as a share or a device though `Path` finds no
@@ -133,7 +184,7 @@ fn refuse_remote(grants: &Grants, path: &Path) -> Result<(), String> {
 /// changed with Windows 11.
 #[cfg(windows)]
 fn refuse_legacy_device(path: &Path) -> Result<(), String> {
-    use std::path::{Component, Prefix};
+    use std::path::Prefix;
     let rewritten = std::path::absolute(path).unwrap_or_default();
     match rewritten.components().next() {
         Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::DeviceNS(_)) => {
@@ -170,7 +221,7 @@ impl GrantRegistry {
 
     /// Grant recursive read + write on an existing workspace root.
     pub fn grant_workspace(&self, root: &Path) -> Result<PathBuf, String> {
-        let canonical = root.canonicalize().map_err(|_| denied(root))?;
+        let canonical = resolve(root)?.map_err(|_| denied(root))?;
         self.lock()?.workspaces.insert(canonical.clone());
         Ok(canonical)
     }
@@ -198,7 +249,7 @@ impl GrantRegistry {
     /// Grant exact-path read + write + watch on an existing loose file, and
     /// asset loading for the media in its folder (`ensure_document_asset`).
     pub fn grant_file(&self, path: &Path) -> Result<PathBuf, String> {
-        let canonical = path.canonicalize().map_err(|_| denied(path))?;
+        let canonical = resolve(path)?.map_err(|_| denied(path))?;
         // A folder passed as a file (a hand-edited settings entry) records nothing.
         let document_dir = canonical
             .parent()
@@ -235,7 +286,7 @@ impl GrantRegistry {
     pub fn ensure_document_asset(&self, path: &str) -> Result<PathBuf, String> {
         let requested = Path::new(path);
         refuse_remote(&*self.lock()?, requested)?;
-        let canonical = requested.canonicalize().map_err(|_| denied(requested))?;
+        let canonical = resolve(requested)?.map_err(|_| denied(requested))?;
         let is_media = has_extension(&canonical, IMAGE_EXTENSIONS)
             || has_extension(&canonical, MEDIA_EXTENSIONS);
         let beside_document = self
@@ -342,7 +393,7 @@ impl GrantRegistry {
     pub fn ensure_workspace(&self, root: &str) -> Result<PathBuf, String> {
         let requested = Path::new(root);
         refuse_remote(&*self.lock()?, requested)?;
-        let canonical = requested.canonicalize().map_err(|_| denied(requested))?;
+        let canonical = resolve(requested)?.map_err(|_| denied(requested))?;
         if self.lock()?.workspaces.contains(&canonical) {
             Ok(canonical)
         } else {
@@ -516,6 +567,134 @@ mod tests {
 
     fn as_str(path: &Path) -> String {
         path.to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn a_git_directory_is_known_by_the_name_it_lands_on() {
+        for path in [
+            ".git",
+            "ws/.GIT/hooks",
+            ".git.",
+            ".Git ",
+            "ws/.git. ./config",
+        ] {
+            assert!(names_git_dir(Path::new(path)), "{path:?}");
+        }
+        for path in [".gitignore", ".git.md", "git", " .git", "..", "...", " "] {
+            assert!(!names_git_dir(Path::new(path)), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_win32_rewrites_is_refused_on_windows_alone() {
+        let tmp = TempDir::new().unwrap();
+        let grants = GrantRegistry::default();
+        grants.grant_workspace(tmp.path()).unwrap();
+        for name in ["out.", "out ", "out. .", "..."] {
+            for path in [tmp.path().join(name), tmp.path().join(name).join("x.md")] {
+                for result in [
+                    grants.ensure_readable(&as_str(&path)),
+                    grants.ensure_writable(&as_str(&path)),
+                ] {
+                    assert_eq!(result.is_err(), cfg!(windows), "{path:?}: {result:?}");
+                }
+            }
+        }
+        // Only what a name ends in is dropped, and `.` and `..` are no names.
+        fs::create_dir(tmp.path().join("a b.c")).unwrap();
+        for name in ["a b.c", ".hidden", "a b.c/..", "./a b.c/.", "a b.c/new.md"] {
+            let path = tmp.path().join(name);
+            assert!(grants.ensure_readable(&as_str(&path)).is_ok(), "{path:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_name_win32_rewrites_is_refused_wherever_the_path_holds_it() {
+        let tmp = TempDir::new().unwrap();
+        let resolved = tmp.path().canonicalize().unwrap();
+        let grants = GrantRegistry::default();
+
+        // The last name of a spelling, which leads to the folder granted.
+        grants.grant_workspace(tmp.path()).unwrap();
+        for end in [" ", ".", ".. ", r"\.\. "] {
+            let spelled = format!("{}{end}", tmp.path().display());
+            for result in [
+                grants.ensure_workspace(&spelled),
+                grants.ensure_readable(&spelled),
+            ] {
+                let refusal = result.unwrap_err();
+                assert!(refusal.contains("a dot or a space"), "{refusal}");
+            }
+        }
+
+        // Where a link leads, though its own path holds none. Two dots, which
+        // `mklink` leaves on a name inside a path where it drops a single one.
+        let held = resolved.join("out..").join("sub");
+        fs::create_dir_all(&held).unwrap();
+        fs::write(held.join("pic.png"), "x").unwrap();
+        fs::write(held.join("note.md"), "x").unwrap();
+        let link = tmp.path().join("link");
+        link_folder(&tmp.path().join("out..").join("sub"), &link);
+        assert_eq!(link.canonicalize().unwrap(), held);
+        let in_link = |name: &str| as_str(&link.join(name));
+
+        // Nothing there is granted, nor would a grant it got by some other
+        // way be one to use.
+        assert!(grants.grant_workspace(&link).is_err());
+        assert!(grants.grant_file(&link.join("note.md")).is_err());
+        grants.grant_resolved_workspace(held.clone()).unwrap();
+        grants.lock().unwrap().document_dirs.insert(held);
+        for result in [
+            grants.ensure_workspace(&as_str(&link)),
+            grants.ensure_readable(&in_link("note.md")),
+            grants.ensure_writable(&in_link("note.md")),
+            grants.ensure_writable(&in_link("new.md")),
+            grants.ensure_document_asset(&in_link("pic.png")),
+        ] {
+            // Names the path asked about, not where it leads.
+            let refusal = result.unwrap_err();
+            assert!(refusal.starts_with(&as_str(tmp.path())), "{refusal}");
+        }
+        fs::remove_dir_all(resolved.join("out..")).unwrap();
+    }
+
+    // Behind the prefix a `/` is part of a name until the path is put together
+    // again, and then it is a separator that nothing judged the parts of.
+    #[cfg(windows)]
+    #[test]
+    fn a_slash_behind_the_verbatim_prefix_hides_no_name() {
+        let tmp = TempDir::new().unwrap();
+        let (ws, outside) = (tmp.path().join("ws"), tmp.path().join("outside"));
+        fs::create_dir(&ws).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("secret.md"), "s").unwrap();
+        link_folder(&outside, &ws.join("link"));
+        let grants = GrantRegistry::default();
+        let resolved = grants.grant_workspace(&ws).unwrap();
+
+        for name in ["link/secret.md", "link/new.md", ".git/config", "out./x.md"] {
+            let spelled = format!(r"{}\{name}", resolved.display());
+            for result in [
+                grants.ensure_readable(&spelled),
+                grants.ensure_writable(&spelled),
+            ] {
+                assert!(result.is_err(), "{spelled}: {result:?}");
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_followed_by_a_separator_is_known_by_its_name_on_disk() {
+        let tmp = TempDir::new().unwrap();
+        fs::write(tmp.path().join("note.md"), "x").unwrap();
+        let grants = GrantRegistry::default();
+        let resolved = grants.grant_workspace(tmp.path()).unwrap();
+        let spelled = format!(r"{}\NOTE.md\", tmp.path().display());
+        let on_disk = Ok(resolved.join("note.md"));
+        assert_eq!(grants.ensure_readable(&spelled), on_disk);
+        assert_eq!(grants.ensure_writable(&spelled), on_disk);
     }
 
     #[cfg(windows)]

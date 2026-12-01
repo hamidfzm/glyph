@@ -30,7 +30,8 @@ Windows, a junction. A path that does not canonicalize can still lead through
 one, in two ways. The link's target is missing, so a write would create the
 target wherever the link points; or the link leads to a file and the path
 ends in a separator, so a read or a write would reach that file. A cloned or
-synced workspace can ship either. On Windows a name with a `:` in it is
+synced workspace can ship either. A file that is no link and has a separator
+after it is taken by its name on disk, not as spelled. On Windows a name with a `:` in it is
 refused as well, since `name:stream` opens a stream of whatever `name` leads
 to. So is a legacy DOS device name (`NUL`, `COM3`, `x\NUL`), before anything
 is looked up: Win32 opens the device for it though the path carries no device
@@ -38,6 +39,26 @@ prefix. The same goes for a folder of that name above a file that does not
 exist yet, which the fallback would otherwise look up. Which names count
 changed with Windows 11, so the registry keeps no list of them and asks
 Windows how it would rewrite the path, which touches nothing.
+
+Win32 also drops the dots and spaces a name ends in, unless the path carries
+the `\\?\` prefix: all of them from the last name of a path, one dot at most
+from a name inside it. Two spellings of one path can then open two entries.
+The resolved `\\?\C:\ws\out.` is `C:\ws\out` once it is spelled under the
+workspace root again, and `C:\ws\out ` is `C:\ws\out` when it is checked and
+a folder of its own once a name is joined to it. A `/` behind the prefix does
+the same: it is part of one name that does not exist, and a separator once
+the path is put together again from its nearest existing ancestor. The other
+entry can be a link that leads out of the workspace or, for the root itself, a
+folder beside it. So on Windows a path holding such a name is refused, as
+spelled or as resolved, when a grant is minted, by every check in the registry
+and by the file-tree commands that resolve a path themselves, and the refusal
+names the path asked about, not where it leads. The workspace walk opens what
+it lists by its path, so it leaves such names out, and so does the index;
+`duplicate_path` refuses a folder that holds one. `read_directory` still lists
+one, and opening it is refused. A name is judged as `.git` without its
+trailing dots and spaces on every platform, and a move refuses to land on that
+name as a rename does. A plugin's id and the file paths in its manifest, which
+become paths under the plugins folder, may not end a name in either.
 
 | Grant | Scope | Rights |
 | ----- | ----- | ------ |
@@ -151,7 +172,7 @@ looked up (see "Network paths" below).
 | `allow_document_asset` | an existing image, audio, or video file, judged after symlinks resolve, inside the folder of a loose file (opened or saved under a new name); mirrored into the asset scope only |
 | `vault_snapshot`, `vault_refresh`, `vault_backlinks`, `vault_resolve`, `vault_query`, `vault_paths_with_tag` | granted workspace, not merely readable: the index is per workspace, and a readable check would also accept every directory inside one, letting a caller cache an index per subdirectory. The second path argument is answered from the index in memory, never read from disk, so an ungranted one returns nothing rather than content |
 | `vault_forget` | none, because nothing is looked up: the path is compared with the roots the store holds, as their indexes were built with them. It hands nothing back and only drops an index the process already built, so the worst a renderer can do with it is make the next snapshot rebuild from disk. A closing window releases its index the same way, from the paths it reported, and a workspace whose folder is gone is still forgotten |
-| `write_file`, `write_binary_file`, `create_dir_all` | writable. No grant covers a write into a `.git` directory: git reads its hooks and the `origin` URL from there, so a write into it is code the user's next commit runs, or a remote the sync token would be sent to. The name is judged without regard to case, as git finds the directory on a volume that ignores case. An exact-file grant is held to it as well as a recursive one: `open_in_new_window` mints one for any file a workspace grant reads, and the settings seed mints one for every `recentFiles` and `openTabs` entry, both of which a renderer can name |
+| `write_file`, `write_binary_file`, `create_dir_all` | writable. No grant covers a write into a `.git` directory: git reads its hooks and the `origin` URL from there, so a write into it is code the user's next commit runs, or a remote the sync token would be sent to. The name is judged without regard to case, as git finds the directory on a volume that ignores case, and without the dots and spaces it ends in, as Win32 opens it. An exact-file grant is held to it as well as a recursive one: `open_in_new_window` mints one for any file a workspace grant reads, and the settings seed mints one for every `recentFiles` and `openTabs` entry, both of which a renderer can name |
 | `copy_file` | source readable and destination writable |
 | `prune_export_dir` | the output directory must be writable, and each entry read back from its manifest must be plain path segments, none of them `.git` in any case, whose parent still canonicalizes inside that directory (so a hand-edited manifest cannot delete outside the export, and cannot delete the repository files of an export folder that is a checkout of the site). A `written` list naming `.git` fails the command before anything is removed or recorded: nothing below `.git` is ever written, so the claim is not the export's, and the manifest never carries it. The manifest is neither read nor replaced when it, or the `.glyph` folder holding it, is a link: the output directory is checked, but a link below it leads anywhere. A manifest that cannot be read or parsed is left as it is and nothing is pruned. A new one is written to a staging file of its own beside it, opened only if nothing holds that name, and moved over the old one in one step. The list of files the export failed to replace, like the list of files it wrote, can only spare a manifest entry, never name something else to remove. An entry that differs from a listed name only in case, Unicode normalization form or separators is opened beside that name to see whether the two are one file (the volume decides, not the fold); both paths are confined as above, and nothing but that yes or no comes of it. The reason handed back names the first entry that could not be removed, quoted and escaped, because that name comes from the manifest and ends up in the app's notice and on stderr |
 | `pick_export_dir` | `root` must be a granted workspace, checked before the dialog opens. It only decides whether the folder the user then picks is refused for resolving inside that workspace; the grant is for the picked folder alone, so naming another root gains a renderer nothing it could not already write |

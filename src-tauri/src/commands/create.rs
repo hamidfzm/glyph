@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use tauri::State;
 
 use crate::extensions::{checked_extensions, has_extension};
-use crate::grants::GrantRegistry;
+use crate::grants::{self, names_git_dir, win32_rewrites, GrantRegistry, TRIMMED_BY_WIN32};
 use crate::vault::{relocate, respelled, Relink, VaultStore};
 
 const DEFAULT_NOTE_STEM: &str = "Untitled";
@@ -29,9 +29,7 @@ fn ensure_dir_within_root(
     root: &Path,
 ) -> Result<(), String> {
     grants.refuse_remote(target_parent)?;
-    let parent = target_parent
-        .canonicalize()
-        .map_err(|e| format!("Invalid directory: {e}"))?;
+    let parent = grants::resolve(target_parent)?.map_err(|e| format!("Invalid directory: {e}"))?;
     let root = root
         .canonicalize()
         .map_err(|e| format!("Invalid workspace root: {e}"))?;
@@ -46,21 +44,20 @@ fn ensure_dir_within_root(
 /// hook planted there runs at the user's next commit (see
 /// `GrantRegistry::ensure_writable`).
 fn refuse_git_dir(canonical: &Path, root: &Path) -> Result<(), String> {
-    if crate::grants::names_git_dir(canonical.strip_prefix(root).unwrap_or(canonical)) {
+    if names_git_dir(canonical.strip_prefix(root).unwrap_or(canonical)) {
         return Err("Refusing to touch the workspace's .git directory".to_string());
     }
     Ok(())
 }
 
-/// The name an entry is renamed to may not be `.git`, in any case. The entry's
-/// own check (`ensure_entry_inside_root`) covers the folder it stays in, so
-/// only the new name can make it git's: a folder renamed `.git` turns a
-/// `hooks/pre-commit` written beside it as an ordinary file into the one git
-/// runs at the user's next commit, and a file so named is a gitfile that sends
-/// git to whatever directory it names.
+/// The name a rename or a move lands on may not be `.git`, in any case and
+/// whatever dots and spaces it ends in. The folder it lands in has a check of its own, so only the name can make it
+/// git's: a folder renamed `.git` turns a `hooks/pre-commit` written beside it
+/// as an ordinary file into the one git runs at the user's next commit, and a
+/// file so named is a gitfile that sends git to whatever directory it names.
 fn refuse_git_name(target: &Path) -> Result<(), String> {
     let name = target.file_name().unwrap_or_default();
-    if crate::grants::names_git_dir(Path::new(name)) {
+    if names_git_dir(Path::new(name)) {
         return Err("Refusing to name an entry .git".to_string());
     }
     Ok(())
@@ -76,9 +73,7 @@ fn ensure_entry_inside_root(
     root: &Path,
 ) -> Result<PathBuf, String> {
     grants.refuse_remote(target)?;
-    let canonical = target
-        .canonicalize()
-        .map_err(|e| format!("Invalid path: {e}"))?;
+    let canonical = grants::resolve(target)?.map_err(|e| format!("Invalid path: {e}"))?;
     let root = root
         .canonicalize()
         .map_err(|e| format!("Invalid workspace root: {e}"))?;
@@ -177,7 +172,7 @@ fn renamed_parts<'a>(
     plugin_extensions: &[&str],
 ) -> (&'a str, Option<&'a str>) {
     // Windows drops a trailing dot or space, so a name must not end in one.
-    let bare = typed.trim_end_matches(['.', ' ']);
+    let bare = typed.trim_end_matches(TRIMMED_BY_WIN32);
     if bare.is_empty() || !source.is_file() {
         return (bare, None);
     }
@@ -273,6 +268,13 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> std::io::Result<()> {
                 entry.file_name().to_string_lossy()
             )));
         }
+        // Opened by its path, as another entry, and copied onto another name.
+        if win32_rewrites(Path::new(&entry.file_name())) {
+            return Err(std::io::Error::other(format!(
+                "{} ends in a dot or a space",
+                entry.path().display()
+            )));
+        }
         if kind.is_dir() {
             copy_dir_recursive(&entry.path(), &dest)?;
         } else {
@@ -363,6 +365,7 @@ pub async fn move_path(
     } else {
         unique_path(dest_dir, name, None)
     };
+    refuse_git_name(&target)?;
 
     relocate(&root, source, &target, dry_run, &grants, &store)
 }
@@ -670,6 +673,158 @@ mod tests {
         assert!(!ws.join("Docs copy").exists());
         assert!(secret.join("secret.md").exists());
         let _ = fs::remove_dir_all(&outer);
+    }
+
+    // A name that lands as `.git` once Win32 trims it. The folder is planted
+    // with the prefix that keeps its name, as another program can.
+    #[cfg(windows)]
+    #[test]
+    fn a_move_never_lands_an_entry_on_git() {
+        for name in [".git.", ".git ", ".GIT. "] {
+            let ws = unique_tmp("move_git");
+            let (root, resolved) = (ws.to_string_lossy(), ws.canonicalize().unwrap());
+            let dest = ws.join("dest");
+            fs::create_dir(&dest).unwrap();
+            let folder = resolved.join("src").join(name);
+            fs::create_dir_all(folder.join("hooks")).unwrap();
+
+            let moved = move_path(
+                folder.to_string_lossy().to_string(),
+                dest.to_string_lossy().to_string(),
+                root.to_string(),
+            );
+            assert!(moved.is_err(), "{name:?}: {moved:?}");
+            assert!(listed(&dest).is_empty(), "{name:?}");
+            assert!(folder.is_dir(), "{name:?}");
+
+            // The app makes no such folder itself.
+            let made = resolved.join("made").join(name);
+            let app = app_with_root(&root);
+            let refused = crate::commands::file::create_dir_all(
+                made.to_string_lossy().to_string(),
+                app.state::<GrantRegistry>(),
+            );
+            assert!(refused.is_err(), "{name:?}");
+            assert!(!resolved.join("made").exists(), "{name:?}");
+            fs::remove_dir_all(&resolved).unwrap();
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn duplicate_path_refuses_a_folder_holding_a_name_win32_rewrites() {
+        let ws = unique_tmp("dup_rewritten");
+        let resolved = ws.canonicalize().unwrap();
+        let (docs, held) = (ws.join("Docs"), resolved.join("Docs"));
+        for (name, is_dir) in [(".git ", true), ("x.md.", false)] {
+            fs::create_dir(&docs).unwrap();
+            fs::write(docs.join("x.md"), "x").unwrap();
+            if is_dir {
+                fs::create_dir(held.join(name)).unwrap();
+            } else {
+                fs::write(held.join(name), "another").unwrap();
+            }
+            let copied = duplicate_path(
+                docs.to_string_lossy().to_string(),
+                ws.to_string_lossy().to_string(),
+            );
+            let err = copied.unwrap_err();
+            assert!(err.contains("ends in a dot or a space"), "{err}");
+            assert_eq!(listed(&ws), ["Docs"]);
+            fs::remove_dir_all(&held).unwrap();
+        }
+        fs::remove_dir_all(&ws).unwrap();
+    }
+
+    #[test]
+    fn a_move_never_lands_a_link_on_git() {
+        let ws = unique_tmp("move_git_link");
+        let (src, dest, real) = (ws.join("src"), ws.join("dest"), ws.join("real"));
+        for folder in [&src, &dest, &real] {
+            fs::create_dir(folder).unwrap();
+        }
+        // Where the link leads says nothing about the name it has.
+        let link = src.join(".git");
+        crate::vault::test_support::link_folder(&real, &link);
+
+        let refused = move_path(
+            link.to_string_lossy().to_string(),
+            dest.to_string_lossy().to_string(),
+            ws.to_string_lossy().to_string(),
+        );
+        // The move's own check, not only the one `relocate` repeats.
+        assert_eq!(refused.unwrap_err(), "Refusing to name an entry .git");
+        assert!(listed(&dest).is_empty());
+        fs::remove_dir_all(&ws).unwrap();
+    }
+
+    // Without its `\\?\` prefix, Windows drops the dot a name ends in and opens
+    // the folder it then names.
+    #[cfg(windows)]
+    #[test]
+    fn a_move_never_lands_in_a_folder_other_than_the_one_checked() {
+        let outer = unique_tmp("move_dotted");
+        let (ws, outside) = (outer.join("ws"), outer.join("outside"));
+        fs::create_dir_all(ws.join("Notes")).unwrap();
+        fs::create_dir(&outside).unwrap();
+        junction(&ws.join("out"), &outside);
+        let note = ws.join("note.md");
+        fs::write(&note, "x").unwrap();
+
+        let resolved = ws.canonicalize().unwrap();
+        for (dotted, undotted) in [("out.", "out"), ("Notes.", "Notes")] {
+            let dotted = resolved.join(dotted);
+            fs::create_dir(&dotted).unwrap();
+            let refused = move_path(
+                note.to_string_lossy().to_string(),
+                dotted.to_string_lossy().to_string(),
+                ws.to_string_lossy().to_string(),
+            );
+            assert!(refused.is_err(), "{dotted:?}");
+            assert!(note.is_file(), "{dotted:?}");
+            assert!(listed(&ws.join(undotted)).is_empty(), "{undotted}");
+        }
+        fs::remove_dir_all(resolved.parent().unwrap()).unwrap();
+    }
+
+    // No prefix needed: `out ` opens `out` as the last name of a path, and
+    // itself once a name follows it.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_is_not_used_under_a_spelling_that_leads_elsewhere_inside_it() {
+        let outer = unique_tmp("spaced");
+        let (ws, outside) = (outer.join("ws"), outer.join("outside"));
+        fs::create_dir_all(ws.join("out")).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("secret.md"), "s").unwrap();
+        fs::write(ws.join("note.md"), "x").unwrap();
+        let resolved = ws.canonicalize().unwrap();
+        junction(&ws.join("link"), &outside);
+        fs::rename(resolved.join("link"), resolved.join("out ")).unwrap();
+        let sibling = resolved.with_file_name("ws ");
+        fs::create_dir(&sibling).unwrap();
+
+        let root = ws.to_string_lossy().to_string();
+        let note = ws.join("note.md").to_string_lossy().to_string();
+        for spelled in [ws.join("out "), outer.join("ws ")] {
+            let spelled = spelled.to_string_lossy().to_string();
+            let refusals = [
+                create_note(spelled.clone(), root.clone()).unwrap_err(),
+                create_canvas(spelled.clone(), root.clone()).unwrap_err(),
+                create_folder(spelled.clone(), root.clone()).unwrap_err(),
+                move_path(note.clone(), spelled.clone(), root.clone()).unwrap_err(),
+                rename_path(spelled.clone(), "x".to_string(), root.clone()).unwrap_err(),
+                duplicate_path(spelled.clone(), root.clone()).unwrap_err(),
+                delete_path(spelled, root.clone()).unwrap_err(),
+            ];
+            for refusal in refusals {
+                assert!(refusal.contains("a dot or a space"), "{refusal}");
+            }
+        }
+        assert_eq!(listed(&outside), ["secret.md"]);
+        assert!(listed(&sibling).is_empty());
+        assert_eq!(listed(&ws), ["note.md", "out", "out "]);
+        fs::remove_dir_all(resolved.parent().unwrap()).unwrap();
     }
 
     fn unique_tmp(name: &str) -> PathBuf {
