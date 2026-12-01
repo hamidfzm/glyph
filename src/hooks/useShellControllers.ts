@@ -19,7 +19,8 @@ import { aiDocContext } from "@/lib/aiPrompts";
  */
 export function useShellControllers() {
   const { settings } = useSettings();
-  const { activeFile, displayContent, workspace, workspaceFiles, tocEntries } = useTabsContext();
+  const { activeFile, displayContent, workspace, workspaceFiles, readTocEntries } =
+    useTabsContext();
 
   const aiController = useAIController(
     settings.ai,
@@ -31,11 +32,11 @@ export function useShellControllers() {
     }),
   );
   const readAloud = useReadAloudController(settings.ai, () => displayContent);
-  const printDoc = usePrint({ entries: tocEntries, settings: settings.print });
+  const printDoc = usePrint({ readEntries: readTocEntries, settings: settings.print });
   const exportNotice = useExportNotice();
   const { showNotice, captureSeenNotice } = exportNotice;
   const exporters = useExport({
-    entries: tocEntries,
+    readEntries: readTocEntries,
     settings: settings.print,
     filePath: activeFile?.path,
     content: displayContent,

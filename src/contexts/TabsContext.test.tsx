@@ -150,6 +150,33 @@ describe("TabsProvider", () => {
     expect(result.current.tocEntries.map((entry) => entry.text)).toEqual(["unsaved"]);
   });
 
+  it("outlines the document a switch activates at once, and typing after a pause", async () => {
+    vi.mocked(invoke).mockImplementation(((cmd: string, args?: { path: string }) => {
+      if (cmd === "take_pending_opens") return Promise.resolve([]);
+      return Promise.resolve(cmd === "read_file" ? `# In ${args?.path}` : undefined);
+    }) as unknown as typeof invoke);
+    const { result } = renderHook(() => useTabsContext(), { wrapper: wrap() });
+    const outlined = () => result.current.tocEntries.map((entry) => entry.text);
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+    await act(async () => {
+      await result.current.openFile("a.md");
+      await result.current.openFile("b.md");
+    });
+    expect(outlined()).toEqual(["In b.md"]);
+
+    const id = result.current.tabs[0].id;
+    act(() => {
+      result.current.setTabMode(id, "edit");
+      result.current.setActiveTab(id);
+    });
+    expect(outlined()).toEqual(["In a.md"]);
+
+    act(() => result.current.updateEditContent(id, "# Typed"));
+    expect(outlined()).toEqual(["In a.md"]);
+    expect(result.current.readTocEntries().map((entry) => entry.text)).toEqual(["Typed"]);
+    await waitFor(() => expect(outlined()).toEqual(["Typed"]));
+  });
+
   it("opens the file a launch queued for the window (CLI path) on mount", async () => {
     vi.mocked(invoke).mockImplementation(((cmd: string) => {
       switch (cmd) {
