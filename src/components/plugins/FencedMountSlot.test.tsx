@@ -1,5 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { blockDraws } from "@/lib/plugins/blockDraws";
+import type { Disposer } from "@/lib/plugins/disposer";
 import { expectConsole } from "@/test/consoleGuard";
 import { FencedMountSlot } from "./FencedMountSlot";
 
@@ -46,6 +48,37 @@ describe("FencedMountSlot", () => {
     };
     rerender(<FencedMountSlot renderer={other} code="b" />);
     expect(container.textContent).toBe("other");
+  });
+
+  it("lets an export draw the block again, with its current props, into another element", () => {
+    const props = { openLightbox: vi.fn(), updateCode: vi.fn() };
+    const renderer = {
+      mount: vi.fn((el: HTMLElement, { code }: { code: string }, registerCleanup) => {
+        el.textContent = code;
+        registerCleanup(() => el.replaceChildren());
+      }),
+    };
+    const { container, rerender } = render(
+      <FencedMountSlot renderer={renderer} code="a" {...props} />,
+    );
+    rerender(<FencedMountSlot renderer={renderer} code="b" {...props} />);
+    expect(renderer.mount.mock.lastCall?.[1]).toEqual({ code: "b", ...props });
+
+    const cleanups: Disposer[] = [];
+    const elsewhere = document.createElement("div");
+    const draw = blockDraws.get(container.firstElementChild as Element);
+    draw?.(elsewhere, (cleanup) => cleanups.push(cleanup));
+    expect(elsewhere.textContent).toBe("b");
+    // An export cannot save the block, so it is handed no way to.
+    expect(renderer.mount.mock.lastCall?.[1]).toEqual({
+      code: "b",
+      openLightbox: props.openLightbox,
+    });
+
+    // Its cleanup is the export's to run, and is not the block's own.
+    cleanups[0]();
+    expect(elsewhere.textContent).toBe("");
+    expect(container.textContent).toBe("b");
   });
 
   it("contains a mount that throws", () => {

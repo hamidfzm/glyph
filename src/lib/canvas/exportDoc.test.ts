@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { blockDraws } from "@/lib/plugins/blockDraws";
 import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "./exportDoc";
 
 // happy-dom reports zero offsets, so each node gets explicit offset geometry.
@@ -175,6 +176,52 @@ describe("checkbox state sync", () => {
 
     const html = (await buildCanvasDocumentHtml()) ?? "";
     expect(html).toContain("checked");
+  });
+});
+
+describe("Mermaid diagrams in a card", () => {
+  function addDiagramCard(world: HTMLElement): HTMLElement {
+    const card = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
+    card.innerHTML =
+      '<div class="glyph-canvas-node-text markdown-body">' +
+      '<div data-fenced-language="mermaid"><div><i data-drawn-theme="dark">screen</i></div></div></div>';
+    blockDraws.set(card.querySelector("i")?.parentElement as Element, (el) => {
+      const theme = String(el.parentElement?.dataset.renderTheme);
+      const diagram = document.createElement("i");
+      diagram.dataset.drawnTheme = theme;
+      diagram.append(theme);
+      el.replaceChildren(diagram);
+    });
+    return card;
+  }
+
+  function drawnIn(html: string | null): (string | null)[] {
+    const doc = new DOMParser().parseFromString(html ?? "", "text/html");
+    return Array.from(doc.querySelectorAll("i"), (diagram) => diagram.textContent);
+  }
+
+  it("go into the board export in both themes", async () => {
+    const world = mountWorld();
+    addDiagramCard(world);
+    addDiagramCard(world);
+    expect(drawnIn(await buildCanvasBoardHtml())).toEqual(["light", "dark", "light", "dark"]);
+  });
+
+  it("go into the document export in the themes it asks for", async () => {
+    const world = mountWorld();
+    addDiagramCard(world);
+    addDiagramCard(world);
+    expect(drawnIn(await buildCanvasDocumentHtml(["light"]))).toEqual(["light", "light"]);
+    expect(drawnIn(await buildCanvasDocumentHtml())).toEqual(["screen", "screen"]);
+  });
+
+  it("are the ones the export started with, whatever the board shows since", async () => {
+    const world = mountWorld();
+    addDiagramCard(world);
+    const last = addDiagramCard(world);
+    const pending = buildCanvasDocumentHtml(["light"]);
+    last.remove();
+    expect(drawnIn(await pending)).toEqual(["light", "light"]);
   });
 });
 
