@@ -186,8 +186,11 @@ describe("Mermaid diagrams in a card", () => {
       '<div class="glyph-canvas-node-text markdown-body">' +
       '<div data-fenced-language="mermaid"><div><i data-drawn-theme="dark">screen</i></div></div></div>';
     blockDraws.set(card.querySelector("i")?.parentElement as Element, (el) => {
-      const theme = el.parentElement?.getAttribute("data-render-theme");
-      el.innerHTML = `<i data-drawn-theme="${theme}">${theme}</i>`;
+      const theme = String(el.parentElement?.dataset.renderTheme);
+      const diagram = document.createElement("i");
+      diagram.dataset.drawnTheme = theme;
+      diagram.append(theme);
+      el.replaceChildren(diagram);
     });
     return card;
   }

@@ -3,12 +3,15 @@ import { type BlockDraw, blockDraws } from "@/lib/plugins/blockDraws";
 import { PLUGIN_RENDER_TIMEOUT_MS } from "@/lib/plugins/staticRenderers";
 import { DIAGRAM_THEME_CSS, drawDiagrams, pairDiagrams } from "./themedDiagrams";
 
-function askedTheme(el: Element): string | null {
-  return (el.parentElement as Element).getAttribute("data-render-theme");
+function askedTheme(el: Element): string | undefined {
+  return el.parentElement?.dataset.renderTheme;
 }
 
 const drawAsked: BlockDraw = (el) => {
-  el.innerHTML = `<div data-drawn-theme="${askedTheme(el)}">${askedTheme(el)}</div>`;
+  const diagram = document.createElement("div");
+  diagram.dataset.drawnTheme = askedTheme(el);
+  diagram.append(String(askedTheme(el)));
+  el.replaceChildren(diagram);
 };
 
 const ON_SCREEN = '<div data-drawn-theme="dark">on screen</div>';
