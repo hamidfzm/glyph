@@ -201,7 +201,8 @@ pub fn has_flag(argv: &[String], flag: &str) -> bool {
 }
 
 /// Resolve an output path against `cwd`. Unlike input paths it does not need
-/// to exist yet, so there is no canonicalize.
+/// to exist yet, so there is no canonicalize. A site's page paths are joined
+/// onto it with `/`, which is no separator behind the `\\?\` prefix.
 #[cfg(desktop)]
 pub fn resolve_out_path(path_str: &str, cwd: &Path) -> Option<String> {
     if path_str.trim().is_empty() {
@@ -213,7 +214,7 @@ pub fn resolve_out_path(path_str: &str, cwd: &Path) -> Option<String> {
     } else {
         cwd.join(path)
     };
-    Some(absolute.to_string_lossy().to_string())
+    Some(plain_path(&absolute.to_string_lossy()))
 }
 
 /// What `glyph export --format` can produce. Every variant but `Site`
@@ -1156,6 +1157,13 @@ mod tests {
         let resolved = resolve_out_path(abs.to_string_lossy().as_ref(), Path::new("/elsewhere"))
             .expect("resolves");
         assert_eq!(resolved, abs.to_string_lossy());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn resolve_out_path_drops_the_windows_extended_length_prefix() {
+        let resolved = resolve_out_path(r"\\?\C:\site", Path::new(r"C:\work"));
+        assert_eq!(resolved.as_deref(), Some(r"C:\site"));
     }
 
     fn argv_of(args: &[&str]) -> Vec<String> {
