@@ -3,7 +3,13 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectConsole } from "@/test/consoleGuard";
-import { defaultOptions, type Invoker, makeInvoker, resetTabsMocks } from "@/test/tabsHarness";
+import {
+  defaultOptions,
+  type Invoker,
+  makeInvoker,
+  renamesTo,
+  resetTabsMocks,
+} from "@/test/tabsHarness";
 import { useTabs } from "./useTabs";
 
 vi.mock("@/lib/pickers", () => ({
@@ -222,7 +228,7 @@ describe("useTabs creating entries", () => {
   it("renamePath invokes rename_path and returns the final path", async () => {
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        rename_path: async () => ({ newPath: "/p/ws/My Note.md", files: [], failed: null }),
+        rename_path: renamesTo("/p/ws/My Note.md"),
         read_directory: async () => [],
       }) as typeof invoke,
     );
@@ -250,7 +256,7 @@ describe("useTabs creating entries", () => {
   it("renamePath sends the same plugin file types to the preview and the rename", async () => {
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        rename_path: async () => ({ newPath: "/p/ws/drawing.excalidraw", files: [], failed: null }),
+        rename_path: renamesTo("/p/ws/drawing.excalidraw"),
         read_directory: async () => [],
       }) as typeof invoke,
     );

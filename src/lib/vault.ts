@@ -42,7 +42,7 @@ export interface Backlink {
 
 export interface RelinkedFile {
   path: string;
-  /** How many links in the file change. */
+  /** How many links in the file change, or break. */
   links: number;
 }
 
@@ -51,15 +51,18 @@ export interface Relink {
   newPath: string;
   /** Where each file lives when the call returns: before the move for a dry run. */
   files: RelinkedFile[];
+  /** Files with links the move breaks and no rewrite can keep, spelled the same way. */
+  stranded: RelinkedFile[];
   /** The write that stopped the rewrite; the files listed stay written. */
   failed: { path: string; error: string } | null;
 }
 
-/** What the link prompt shows before a rename or move rewrites anything. */
+/** What the link prompt shows before a rename or move changes anything. */
 export interface RelinkRequest {
   root: string;
   files: RelinkedFile[];
-  /** Affected files open with unsaved changes, which are saved first. */
+  stranded: RelinkedFile[];
+  /** Files to rewrite that are open with unsaved changes, which are saved first. */
   unsaved: string[];
 }
 

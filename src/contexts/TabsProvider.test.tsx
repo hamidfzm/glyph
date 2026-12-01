@@ -59,6 +59,7 @@ describe("TabsProvider", () => {
       confirmed = confirmRelink({
         root: "/p",
         files: [{ path: "/p/notes/a.md", links: 2 }],
+        stranded: [],
         unsaved: [],
       });
     });
