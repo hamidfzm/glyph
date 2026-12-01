@@ -198,6 +198,18 @@ describe("editorContextMenu clipboard and dismissal", () => {
     parent.remove();
   });
 
+  // The Menu key raises another menu with no mousedown to close this one.
+  it("closes when another menu is raised outside, but not on a right-click inside", () => {
+    const { view, parent } = mount({ anchor: 0, head: 3 });
+    rightClick(view);
+    menu()?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    expect(menu()).not.toBeNull();
+    document.body.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    expect(menu()).toBeNull();
+    view.destroy();
+    parent.remove();
+  });
+
   it("replaces a previous menu instead of stacking", () => {
     const { view, parent } = mount({ anchor: 0, head: 3 });
     rightClick(view);

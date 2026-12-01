@@ -7,6 +7,7 @@ import { usePanelResize } from "@/hooks/usePanelResize";
 import { useSettings } from "@/hooks/useSettings";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import type { AIAction } from "@/lib/aiPrompts";
+import { isRtl } from "@/lib/locales";
 import {
   AI_PANEL_WIDTH_DEFAULT,
   AI_PANEL_WIDTH_MAX_FRACTION,
@@ -60,7 +61,7 @@ export function AIChatPanel({
     max: () => Math.round(window.innerWidth * AI_PANEL_WIDTH_MAX_FRACTION),
     axis: "x",
     // Docked at the inline-end edge: dragging toward inline-start grows it.
-    direction: () => (document.documentElement.dir === "rtl" ? 1 : -1),
+    direction: () => (isRtl() ? 1 : -1),
     onCommit: (width) => updateSettings("layout.aiPanelWidth", width),
     onReset: () => updateSettings("layout.aiPanelWidth", AI_PANEL_WIDTH_DEFAULT),
   });

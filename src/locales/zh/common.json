@@ -283,6 +283,9 @@
   "headingAnchor": {
     "label": "复制标题链接"
   },
+  "outlineMenu": {
+    "copyHeadingText": "复制标题文本"
+  },
   "defaultAppBanner": {
     "message": "将 Glyph 设为你的默认 Markdown 应用？",
     "setDefault": "设为默认",

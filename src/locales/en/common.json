@@ -184,6 +184,9 @@
   "headingAnchor": {
     "label": "Copy link to heading"
   },
+  "outlineMenu": {
+    "copyHeadingText": "Copy heading text"
+  },
   "lightbox": {
     "image": "Image: {{alt}}",
     "viewer": "Image viewer",
