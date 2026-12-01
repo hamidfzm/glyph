@@ -1,7 +1,8 @@
 //! Moving a note or folder without breaking what points at it. Every link is
 //! resolved twice, against the workspace before the move and after it, and
 //! only a link whose answer would change is rewritten, so a same-named note
-//! elsewhere or a mention in code is never touched.
+//! elsewhere or a mention in code is never touched. One that no rewrite can
+//! keep is left as written and reported.
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
@@ -26,6 +27,9 @@ pub struct Relink {
     /// Files whose links change, each spelled where it lives when the call
     /// returns: before the move for a dry run, after it otherwise.
     pub files: Vec<RelinkedFile>,
+    /// Files with links the move breaks and no rewrite can keep, spelled the
+    /// same way. A file with links of both kinds is in both lists.
+    pub stranded: Vec<RelinkedFile>,
     /// The write that stopped the rewrite; the files listed stay written.
     pub failed: Option<RelinkFailure>,
 }
@@ -35,6 +39,7 @@ impl Relink {
         Relink {
             new_path: path,
             files: Vec::new(),
+            stranded: Vec::new(),
             failed: None,
         }
     }
@@ -54,6 +59,19 @@ pub struct RelinkFailure {
     pub error: String,
 }
 
+/// What a move does to the files that link.
+#[derive(Default)]
+struct Plan {
+    rewrites: Vec<Rewrite>,
+    stranded: Vec<StrandedFile>,
+}
+
+struct StrandedFile {
+    path: String,
+    moved_to: String,
+    links: usize,
+}
+
 struct Rewrite {
     path: String,
     moved_to: String,
@@ -63,8 +81,9 @@ struct Rewrite {
     original: String,
 }
 
-/// Move `from` to `to` and rewrite every link the move would break; a rename
-/// is a move within one folder. A dry run reads and reports, and writes nothing.
+/// Move `from` to `to`, rewriting the links the move would break and reporting
+/// those no rewrite can keep; a rename is a move within one folder. A dry run
+/// reads and reports, and writes nothing.
 pub fn relocate(
     root: &str,
     from: &Path,
@@ -73,8 +92,15 @@ pub fn relocate(
     grants: &GrantRegistry,
     store: &VaultStore,
 ) -> Result<Relink, String> {
-    let (files, failed) = with_synced_vault(root, grants, store, |vault| {
-        let rewrites = plan(vault, from, to)?;
+    let (files, stranded, failed) = with_synced_vault(root, grants, store, |vault| {
+        let Plan { rewrites, stranded } = plan(vault, from, to)?;
+        let stranded = stranded
+            .into_iter()
+            .map(|file| RelinkedFile {
+                path: if dry_run { file.path } else { file.moved_to },
+                links: file.links,
+            })
+            .collect();
         if dry_run {
             let files = rewrites
                 .into_iter()
@@ -83,13 +109,14 @@ pub fn relocate(
                     links: rewrite.links,
                 })
                 .collect();
-            return Ok((files, None));
+            return Ok((files, stranded, None));
         }
 
         // Renamed first: the destination is only final once it exists, and a
         // rename that fails leaves every file untouched.
         fs::rename(from, to).map_err(|e| format!("Failed to move: {e}"))?;
-        Ok(write_rewrites(grants, rewrites))
+        let (files, failed) = write_rewrites(grants, rewrites);
+        Ok((files, stranded, failed))
     })?;
 
     if !dry_run {
@@ -100,6 +127,7 @@ pub fn relocate(
     Ok(Relink {
         new_path: to.to_string_lossy().to_string(),
         files,
+        stranded,
         failed,
     })
 }
@@ -129,7 +157,7 @@ pub(crate) fn respelled(from: &Path, to: &Path) -> bool {
     in_those_letters == [old] && same_file::is_same_file(from, to).unwrap_or(false)
 }
 
-fn plan(vault: &Vault, from: &Path, to: &Path) -> Result<Vec<Rewrite>, String> {
+fn plan(vault: &Vault, from: &Path, to: &Path) -> Result<Plan, String> {
     let (Some((from, from_rel)), Some((to, to_rel))) =
         (vault.inside_root(from), vault.inside_root(to))
     else {
@@ -142,7 +170,7 @@ fn plan(vault: &Vault, from: &Path, to: &Path) -> Result<Vec<Rewrite>, String> {
         return Err("Refusing to move into or out of the workspace's .git directory".to_string());
     }
     let relinker = Relinker::new(vault, Move { from, to });
-    let mut rewrites = Vec::new();
+    let mut plan = Plan::default();
     for note in &vault.notes {
         if !relinker.affects(note) {
             continue;
@@ -150,19 +178,27 @@ fn plan(vault: &Vault, from: &Path, to: &Path) -> Result<Vec<Rewrite>, String> {
         let raw = fs::read_to_string(&note.path)
             .map_err(|e| format!("Failed to read {}: {e}", note.path))?;
         let body = strip_bom(&raw);
-        let edits = relinker.edits(&note.path, body);
+        let FileLinks { edits, stranded } = relinker.links_of(&note.path, body);
+        let moved_to = relinker.moved.apply(&note.path);
+        if stranded > 0 {
+            plan.stranded.push(StrandedFile {
+                path: note.path.clone(),
+                moved_to: moved_to.clone(),
+                links: stranded,
+            });
+        }
         if edits.is_empty() {
             continue;
         }
-        rewrites.push(Rewrite {
+        plan.rewrites.push(Rewrite {
             path: note.path.clone(),
-            moved_to: relinker.moved.apply(&note.path),
+            moved_to,
             links: edits.len(),
             content: format!("{}{}", &raw[..raw.len() - body.len()], splice(body, edits)),
             original: raw,
         });
     }
-    Ok(rewrites)
+    Ok(plan)
 }
 
 /// Writes the rewrites in order and stops at the first that fails, so the files
@@ -249,6 +285,51 @@ fn same_name(a: &OsStr, b: &OsStr) -> bool {
     a == b
 }
 
+/// What a move does to one link.
+enum Outcome {
+    /// It reaches what it reached before, or reached nothing.
+    Kept,
+    /// Written this way, it follows what it reached.
+    Rewritten(String),
+    /// Nothing it could say reaches what it reached.
+    Stranded,
+}
+
+impl Outcome {
+    /// For a link the move affects, given the text that would keep it.
+    fn rewritten_to(text: Option<String>) -> Self {
+        text.map_or(Outcome::Stranded, Outcome::Rewritten)
+    }
+
+    fn map(self, change: impl FnOnce(String) -> String) -> Self {
+        match self {
+            Outcome::Rewritten(text) => Outcome::Rewritten(change(text)),
+            other => other,
+        }
+    }
+
+    fn is_kept(&self) -> bool {
+        matches!(self, Outcome::Kept)
+    }
+}
+
+/// What a move does to the links of one file.
+#[derive(Default)]
+struct FileLinks {
+    edits: Vec<(Range<usize>, String)>,
+    stranded: usize,
+}
+
+impl FileLinks {
+    fn add(&mut self, span: Range<usize>, outcome: Outcome) {
+        match outcome {
+            Outcome::Kept => {}
+            Outcome::Rewritten(text) => self.edits.push((span, text)),
+            Outcome::Stranded => self.stranded += 1,
+        }
+    }
+}
+
 struct Relinker<'a> {
     vault: &'a Vault,
     moved: Move,
@@ -294,49 +375,48 @@ impl<'a> Relinker<'a> {
         }
         // A canvas card's `file` is relative to its board, as the renderer reads it.
         let links = note.links.iter().any(|link| {
-            if self.is_canvas(&note.path) {
-                self.destination(&note.path, &link.target).is_some()
+            let outcome = if self.is_canvas(&note.path) {
+                self.destination(&note.path, &link.target)
             } else {
-                self.wikilink(&note.path, &link.target).is_some()
-            }
+                self.wikilink(&note.path, &link.target)
+            };
+            !outcome.is_kept()
         });
         links
             || note
                 .file_links
                 .iter()
-                .any(|dest| self.destination(&note.path, dest).is_some())
+                .any(|dest| !self.destination(&note.path, dest).is_kept())
     }
 
-    fn edits(&self, source: &str, content: &str) -> Vec<(Range<usize>, String)> {
+    fn links_of(&self, source: &str, content: &str) -> FileLinks {
+        let mut links = FileLinks::default();
         if self.is_canvas(source) {
-            return file_values(content)
-                .into_iter()
-                .filter_map(|(file, span)| {
-                    let quoted = serde_json::to_string(&self.destination(source, &file)?).ok()?;
-                    Some((span, quoted[1..quoted.len() - 1].to_string()))
-                })
-                .collect();
+            for (file, span) in file_values(content) {
+                let outcome = self.destination(source, &file);
+                links.add(span, outcome.map(|file| json_text(&file)));
+            }
+            return links;
         }
 
         let (_, body_start) = split_frontmatter(content);
         let found = scan(content, body_start, usize::MAX);
-        let mut edits: Vec<(Range<usize>, String)> = found
-            .links
-            .into_iter()
-            .filter_map(|(link, span)| Some((span, self.wikilink(source, &link.target)?)))
-            .collect();
+        for (link, span) in found.links {
+            links.add(span, self.wikilink(source, &link.target));
+        }
         for (dest, span) in found.file_links {
-            let Some(mut new_dest) = self.destination(source, &dest) else {
-                continue;
-            };
             // A bare destination ends at whitespace, so a path that gained a
             // space needs the brackets to stay one link.
-            if !content[..span.start].ends_with('<') && new_dest.contains(char::is_whitespace) {
-                new_dest = format!("<{new_dest}>");
-            }
-            edits.push((span, new_dest));
+            let bare = !content[..span.start].ends_with('<');
+            let outcome = self.destination(source, &dest).map(|dest| {
+                if bare && dest.contains(char::is_whitespace) {
+                    return format!("<{dest}>");
+                }
+                dest
+            });
+            links.add(span, outcome);
         }
-        edits
+        links
     }
 
     fn resolves_after(&self, target: &str, from: &str) -> Option<&str> {
@@ -345,55 +425,63 @@ impl<'a> Relinker<'a> {
             .map(|id| self.after.path(id))
     }
 
-    /// The new target of a wikilink in `source`, when the move changes what it
-    /// resolves to. A link that resolved nowhere stays as written.
-    fn wikilink(&self, source: &str, target: &str) -> Option<String> {
+    /// What becomes of a wikilink in `source`. The rewrite is its new target.
+    fn wikilink(&self, source: &str, target: &str) -> Outcome {
         let before = &self.vault.resolver;
-        let expected = self
-            .moved
-            .apply(before.path(before.resolve(target, Some(source))?));
+        let Some(reached) = before.resolve(target, Some(source)) else {
+            return Outcome::Kept;
+        };
+        let expected = self.moved.apply(before.path(reached));
         let source_after = self.moved.apply(source);
         if self.resolves_after(target, &source_after) == Some(expected.as_str()) {
-            return None;
+            return Outcome::Kept;
         }
-        shortest_target(
+        Outcome::rewritten_to(shortest_target(
             target,
             &expected,
             &source_after,
             &self.vault.root,
             &self.after,
-        )
+        ))
     }
 
-    /// The new destination of a link relative to `source` (a markdown link, or a
-    /// canvas card's `file`), when the link or what it points at moves. A link
-    /// that was already broken stays.
-    fn destination(&self, source: &str, dest: &str) -> Option<String> {
+    /// What becomes of a link relative to `source` (a markdown link, or a
+    /// canvas card's `file`). The rewrite is its new destination.
+    fn destination(&self, source: &str, dest: &str) -> Outcome {
         let root = &self.vault.root;
         let (path, fragment) = dest.split_at(dest.find('#').unwrap_or(dest.len()));
-        let target = resolve_relative(root, source, path)?;
+        let Some(target) = resolve_relative(root, source, path) else {
+            return Outcome::Kept;
+        };
         let expected = self.moved.apply(&target.to_string_lossy());
         let source_after = self.moved.apply(source);
         let now = resolve_relative(root, &source_after, path);
         if now.is_some_and(|now| now.to_string_lossy() == expected) {
-            return None;
+            return Outcome::Kept;
         }
         // Probed only for a link the move affects, and only inside the workspace.
         if !target.exists() {
-            return None;
+            return Outcome::Kept;
         }
-        let relative = relative_path(root, &source_after, &expected)?;
-        // The renderer ends a destination at `#`, so such a name cannot be linked.
-        if relative.contains('#') {
-            return None;
-        }
-        let dot = if dest.starts_with("./") && !relative.starts_with("../") {
-            "./"
-        } else {
-            ""
-        };
-        Some(format!("{dot}{relative}{fragment}"))
+        let rewritten = relative_path(root, &source_after, &expected)
+            // The renderer ends a destination at `#`, so such a name cannot be linked.
+            .filter(|relative| !relative.contains('#'))
+            .map(|relative| {
+                let dot = if dest.starts_with("./") && !relative.starts_with("../") {
+                    "./"
+                } else {
+                    ""
+                };
+                format!("{dot}{relative}{fragment}")
+            });
+        Outcome::rewritten_to(rewritten)
     }
+}
+
+/// `text` as it stands between the quotes of a JSON string.
+fn json_text(text: &str) -> String {
+    let quoted = serde_json::Value::from(text).to_string();
+    quoted[1..quoted.len() - 1].to_string()
 }
 
 fn segments(root: &Path, path: &Path) -> Option<Vec<String>> {
@@ -437,8 +525,8 @@ fn relative_path(root: &Path, from: &str, to: &str) -> Option<String> {
 }
 
 /// The shortest target that resolves to `to` from `from`: the name, then more
-/// of the path, never fewer segments than the link was written with. A `.md`
-/// the user typed stays.
+/// of the path, and fewer segments than the link was written with only when
+/// nothing longer can be written. A `.md` the user typed stays.
 fn shortest_target(
     written: &str,
     to: &str,
@@ -454,9 +542,11 @@ fn shortest_target(
     }
     let written_depth = written.split(['/', '\\']).filter(|s| !s.is_empty()).count();
     // A note at the root shadowed by a same-named one beside the link has no
-    // target that reaches it; that link is left as written rather than pointed
-    // at the wrong note.
-    (written_depth.clamp(1, parts.len())..=parts.len())
+    // target that reaches it; that link is left as written, and reported,
+    // rather than pointed at the wrong note.
+    let least = written_depth.clamp(1, parts.len());
+    (least..=parts.len())
+        .chain((1..least).rev())
         .map(|depth| parts[parts.len() - depth..].join("/"))
         // Inside `[[...]]` these end the target, so such a name cannot be linked.
         .filter(|candidate| !candidate.contains(['#', '|', '[', ']']))
@@ -500,6 +590,11 @@ mod tests {
             fs::write(path, content).unwrap();
         }
         root
+    }
+
+    /// The rewrites alone, for the tests of what a move writes.
+    fn plan(vault: &Vault, from: &Path, to: &Path) -> Result<Vec<Rewrite>, String> {
+        super::plan(vault, from, to).map(|plan| plan.rewrites)
     }
 
     /// What moving `from` to `to` would write, by relative path.
@@ -1070,5 +1165,307 @@ mod tests {
         assert!(plan(&vault, &root.join(".git/config"), &root.join("config")).is_err());
         assert!(plan(&vault, &root.join("hooks"), &root.join("scripts")).is_ok());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The links moving `from` to `to` breaks for good, counted by the file
+    /// holding them.
+    fn stranded(root: &Path, from: &str, to: &str) -> BTreeMap<String, usize> {
+        let vault = Vault::build(root).unwrap();
+        let counted = stranded_by(&vault, root, from, to);
+        fs::remove_dir_all(root).unwrap();
+        counted
+    }
+
+    fn stranded_by(vault: &Vault, root: &Path, from: &str, to: &str) -> BTreeMap<String, usize> {
+        let plan = super::plan(vault, &root.join(from), &root.join(to)).unwrap();
+        plan.stranded
+            .into_iter()
+            .map(|file| (relative(root, &file.path), file.links))
+            .collect()
+    }
+
+    fn counts(files: &[(&str, usize)]) -> BTreeMap<String, usize> {
+        files
+            .iter()
+            .map(|(path, links)| (path.to_string(), *links))
+            .collect()
+    }
+
+    #[test]
+    fn a_link_to_a_note_shadowed_at_the_root_is_stranded() {
+        let root = workspace(
+            "stranded_shadowed",
+            &[
+                ("Notes/Travel.md", ""),
+                ("Archive/Travel.md", ""),
+                (
+                    "Notes/Day.md",
+                    "[[Archive/Travel]] ![[Archive/Travel#Day|shown]] [[Travel]] [t](../Archive/Travel.md) [[Nowhere]]",
+                ),
+                ("Archive/Log.md", "[[Travel]]"),
+            ],
+        );
+        assert_eq!(
+            stranded(&root, "Archive/Travel.md", "Travel.md"),
+            counts(&[("Notes/Day.md", 2)])
+        );
+    }
+
+    #[test]
+    fn a_link_to_a_name_no_link_can_spell_is_stranded() {
+        let files = [
+            ("Travel.md", ""),
+            (
+                "Index.md",
+                "[[Travel]] ![[travel.md|shown]] [t](Travel.md#Day) ![t](<./Travel.md>)\n`[[Travel]]` [gone](Missing.md) [[Nowhere]] [out](../../Travel.md)\n",
+            ),
+            (
+                "Board.canvas",
+                &board(&["Travel.md", "./Travel.md", "x.md"]),
+            ),
+            ("Log.md", "text"),
+        ];
+        let root = workspace("stranded_hash", &files);
+        assert_eq!(
+            stranded(&root, "Travel.md", "C# notes.md"),
+            counts(&[("Board.canvas", 2), ("Index.md", 4)])
+        );
+
+        // These end a wikilink's target, and a path may hold them.
+        for renamed in ["a[b.md", "a]b.md", "a|b.md"] {
+            let root = workspace("stranded_brackets", &files);
+            assert_eq!(
+                stranded(&root, "Travel.md", renamed),
+                counts(&[("Index.md", 2)]),
+                "{renamed}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wikilink_to_a_note_leaving_the_index_is_stranded() {
+        for renamed in ["flow.d2", "flow.ipynb", "flow.excalidraw", ".Untitled.md"] {
+            for other in ["Other/Unrelated.md", "Other/Untitled.md"] {
+                let root = workspace(
+                    "stranded_leaves",
+                    &[
+                        ("Untitled.md", "[[flow]] [[Index]]"),
+                        ("Z.md", "---\naliases: [flow]\n---\n"),
+                        (other, ""),
+                        (
+                            "Index.md",
+                            "[[Untitled]] [[Untitled.md]] [u](Untitled.md) [[flow]]",
+                        ),
+                        ("Board.canvas", &board(&["Untitled.md"])),
+                    ],
+                );
+                assert_eq!(
+                    stranded(&root, "Untitled.md", renamed),
+                    counts(&[("Index.md", 2)]),
+                    "{renamed} beside {other}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_strands_the_links_into_it_and_inside_it() {
+        let files = [
+            ("Notes/Travel.md", "[c](Cooking.md) [home](../Index.md)"),
+            ("Notes/Cooking.md", "[[Travel]] [[Index]]"),
+            ("Notes/pic.png", "png"),
+            (
+                "Index.md",
+                "[t](Notes/Travel.md) [[Notes/Travel]] [[Cooking]] ![p](Notes/pic.png)",
+            ),
+            (
+                "Board.canvas",
+                &board(&["Notes/Travel.md", "Notes/pic.png"]),
+            ),
+        ];
+        // Out of the index, a wikilink to a note inside is lost, one from a
+        // note beside it included; a path still reaches it.
+        for renamed in [".notes", "node_modules"] {
+            let root = workspace("stranded_folder", &files);
+            assert_eq!(
+                stranded(&root, "Notes", renamed),
+                counts(&[("Index.md", 2), ("Notes/Cooking.md", 1)]),
+                "{renamed}"
+            );
+        }
+        // Under a name no link can spell, a path to a note inside is lost; its
+        // wikilinks need not spell the folder.
+        let root = workspace("stranded_folder", &files);
+        assert_eq!(
+            stranded(&root, "Notes", "C# notes"),
+            counts(&[("Board.canvas", 2), ("Index.md", 2)])
+        );
+    }
+
+    #[test]
+    fn a_wikilink_drops_a_folder_it_cannot_spell_when_the_name_alone_reaches_the_note() {
+        let files = [
+            ("A/Notes/Travel.md", ""),
+            ("Index.md", "[[A/Notes/Travel]] [[Notes/Travel#Day|shown]]"),
+            // A note of that name beside the link is what the name reaches.
+            ("Archive/Travel.md", ""),
+            ("Archive/Log.md", "[[Notes/Travel]]"),
+        ];
+        let moves = ("A/Notes", "A/C# notes");
+        let root = workspace("drops_folder", &files[..2]);
+        assert_eq!(
+            planned(&root, moves.0, moves.1),
+            one("Index.md", "[[Travel]] [[Travel#Day|shown]]")
+        );
+        let root = workspace("drops_folder", &files[..2]);
+        assert_eq!(stranded(&root, moves.0, moves.1), counts(&[]));
+
+        // Only as much of the path is dropped as has to be.
+        let root = workspace(
+            "drops_folder",
+            &[
+                ("A/Notes/Sub/Travel.md", ""),
+                ("Index.md", "[[Notes/Sub/Travel]]"),
+            ],
+        );
+        assert_eq!(
+            planned(&root, moves.0, moves.1),
+            one("Index.md", "[[Sub/Travel]]")
+        );
+
+        let root = workspace("drops_folder", &files);
+        assert_eq!(stranded(&root, moves.0, moves.1)["Archive/Log.md"], 1);
+    }
+
+    #[test]
+    fn a_moved_note_strands_links_of_its_own() {
+        let root = workspace(
+            "stranded_own",
+            &[
+                (
+                    "C# notes/Day.md",
+                    "[c](Cooking.md) [[Cooking]] [home](../Index.md) [gone](Missing.md)",
+                ),
+                ("C# notes/Cooking.md", ""),
+                ("Index.md", ""),
+            ],
+        );
+        assert_eq!(
+            stranded(&root, "C# notes/Day.md", "Day.md"),
+            counts(&[("C# notes/Day.md", 1)])
+        );
+
+        // Beside its new place a same-named note shadows the one at the root.
+        let root = workspace(
+            "stranded_own_wikilink",
+            &[
+                ("Day.md", "[[Travel]]"),
+                ("Travel.md", ""),
+                ("Archive/Travel.md", ""),
+            ],
+        );
+        assert_eq!(
+            stranded(&root, "Day.md", "Archive/Day.md"),
+            counts(&[("Day.md", 1)])
+        );
+    }
+
+    #[test]
+    fn a_link_a_move_takes_from_another_note_is_stranded() {
+        let root = workspace(
+            "stranded_taken",
+            &[
+                ("Travel.md", ""),
+                ("Notes/Trip.md", ""),
+                ("Notes/Day.md", "[[Travel]]"),
+                ("Index.md", "[[Travel]]"),
+            ],
+        );
+        assert_eq!(
+            stranded(&root, "Notes/Trip.md", "Notes/Travel.md"),
+            counts(&[("Notes/Day.md", 1)])
+        );
+    }
+
+    #[test]
+    fn a_stranded_link_past_the_index_cap_is_counted() {
+        let filler: String = (0..crate::vault::note::MAX_LINKS_PER_NOTE)
+            .map(|i| format!("[[Other{i}]]\n"))
+            .collect();
+        let root = workspace(
+            "stranded_cap",
+            &[
+                ("Travel.md", ""),
+                ("Index.md", &format!("{filler}[[Travel]]\n")),
+                ("Log.md", &format!("{filler}[[Nowhere]]\n")),
+            ],
+        );
+        assert_eq!(
+            stranded(&root, "Travel.md", "C# notes.md"),
+            counts(&[("Index.md", 1)])
+        );
+    }
+
+    #[test]
+    fn stranded_links_are_counted_in_the_file_on_disk() {
+        for (edited, expected) in [
+            ("no links now", counts(&[])),
+            ("[[Travel]]\r\n[[Travel]]", counts(&[("Index.md", 2)])),
+        ] {
+            let root = workspace(
+                "stranded_edited",
+                &[("Travel.md", ""), ("Index.md", "[[Travel]]")],
+            );
+            let vault = Vault::build(&root).unwrap();
+            fs::write(root.join("Index.md"), edited).unwrap();
+            let counted = stranded_by(&vault, &root, "Travel.md", "C#.md");
+            fs::remove_dir_all(&root).unwrap();
+            assert_eq!(counted, expected, "{edited}");
+        }
+    }
+
+    #[test]
+    fn a_move_whose_links_all_follow_strands_nothing() {
+        let files = [
+            (
+                "Notes/Travel.md",
+                "[c](Cooking.md) [[Cooking]] [x](Missing.md)",
+            ),
+            ("Notes/Cooking.md", ""),
+            ("Archive/Travel.md", "[[Travel]]"),
+            (
+                "Index.md",
+                "[t](Notes/Travel.md) [[Notes/Travel]] [[Nowhere]] [out](../Travel.md) `[[Travel]]`",
+            ),
+            (
+                "Board.canvas",
+                &board(&["Notes/Travel.md", "../x.md", "C#.md"]),
+            ),
+        ];
+        for (from, to) in [
+            ("Notes/Travel.md", "Notes/Trip.md"),
+            ("Notes/Travel.md", "Deep/er/Travel.md"),
+            ("Notes", "Recipes"),
+            ("Index.md", "Archive/Index.md"),
+            ("Board.canvas", "Notes/Board.canvas"),
+        ] {
+            let root = workspace("stranded_none", &files);
+            assert_eq!(stranded(&root, from, to), counts(&[]), "{from} to {to}");
+        }
+    }
+
+    #[test]
+    fn a_file_is_read_only_for_the_links_a_move_affects() {
+        for (links, refused) in [("[[Index]] [i](Index.md)", false), ("[[Travel]]", true)] {
+            let root = workspace(
+                "read_only_affected",
+                &[("Travel.md", ""), ("Index.md", ""), ("Log.md", links)],
+            );
+            let vault = Vault::build(&root).unwrap();
+            fs::remove_file(root.join("Log.md")).unwrap();
+            let planned = super::plan(&vault, &root.join("Travel.md"), &root.join("C#.md"));
+            fs::remove_dir_all(&root).unwrap();
+            assert_eq!(planned.is_err(), refused, "{links}");
+        }
     }
 }

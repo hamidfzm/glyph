@@ -12,7 +12,8 @@
     "indexIncompleteDepth": "工作区索引不完整：嵌套超过 {{limit}} 层的文件夹未被索引，因此文件列表、图谱、反向链接和维基链接可能缺少结果。",
     "indexIncompleteLinks": "工作区索引不完整：某个笔记包含超过 {{limit}} 个链接，因此仅索引了其前 {{limit}} 个，图谱、反向链接和维基链接可能缺少结果。",
     "indexIncompleteUnresolved": "工作区索引不完整：超过 {{limit}} 个链接指向不存在的笔记，因此仅列出前 {{limit}} 个。",
-    "relinkFailed": "更新链接在 \"{{name}}\" 处停止，部分链接仍指向旧名称或旧位置。"
+    "relinkFailed": "更新链接在 \"{{name}}\" 处停止，部分链接仍指向旧名称或旧位置。",
+    "relinkStranded": "部分链接无法更新，已不再指向原来的目标：{{files}}"
   },
   "confirmDelete": {
     "message": "删除 \"{{name}}\"？此操作无法撤销。",
@@ -33,6 +34,11 @@
     "links_one": "{{count}} 个链接",
     "links_other": "{{count}} 个链接",
     "unsaved": "未保存的更改将先保存",
+    "strandedTitle": "部分链接将失效",
+    "strandedMessage": "这些文件中的部分链接无法更新。如果继续，它们将不再指向原来的目标：",
+    "strandedLinks_one": "{{count}} 个链接将失效",
+    "strandedLinks_other": "{{count}} 个链接将失效",
+    "continueAnyway": "仍要继续",
     "update": "更新链接",
     "cancel": "取消"
   }
