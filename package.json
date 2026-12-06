@@ -58,7 +58,7 @@
     "codemirror": "^6.0.2",
     "d3-force": "^3.0.1",
     "docx": "^9.15.3",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "github-slugger": "^2.0.0",
     "html2canvas": "^1.4.1",
     "i18next": "^26.7.2",
