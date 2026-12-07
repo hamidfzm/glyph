@@ -570,6 +570,64 @@ fn a_folder_renamed_in_case_only_rewrites_the_paths_that_name_it_and_reindexes()
 }
 
 #[test]
+fn a_move_that_brings_notes_into_the_index_leaves_every_link_on_its_note() {
+    for (from, to, entered) in [
+        ("Notes/flow.d2", "Notes/flow.md", "Notes/flow.md"),
+        (".drafts", "drafts", "drafts/flow.md"),
+    ] {
+        let root = unique_tmp("relocate_entering");
+        for (name, body) in [
+            ("Notes/flow.d2", "a -> b"),
+            (".drafts/flow.md", "---\naliases: [Trip]\n---\n"),
+            ("Archive/2025/flow.md", "---\naliases: [Trip]\n---\n"),
+            ("Notes/Day.md", "[[flow]]"),
+            ("Notes/Log.md", "[[Trip]]"),
+            ("Index.md", "[[flow]]"),
+            ("Plan.md", "[[Trip]]"),
+        ] {
+            let file = root.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, body).unwrap();
+        }
+        let app = app_with_workspace(&root);
+        let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+        let path = root.to_string_lossy().to_string();
+        let linking = || {
+            with_vault(&path, &grants, &store, |vault| {
+                let backlinks = vault.backlinks(&in_vault(&root, "Archive/2025/flow.md"));
+                Ok(backlinks
+                    .iter()
+                    .map(|link| relative(&root, &link.source))
+                    .collect::<Vec<_>>())
+            })
+            .unwrap()
+        };
+        let before = linking();
+        assert_eq!(
+            before,
+            ["Index.md", "Notes/Day.md", "Notes/Log.md", "Plan.md"]
+        );
+
+        let (from, to) = (root.join(from), root.join(to));
+        let preview = relocate(&path, &from, &to, true, &grants, &store).unwrap();
+        let moved = relocate(&path, &from, &to, false, &grants, &store).unwrap();
+
+        assert_eq!(
+            relinked_files(&root, &preview.files),
+            relinked_files(&root, &moved.files)
+        );
+        with_vault(&path, &grants, &store, |vault| {
+            assert!(vault.note(&in_vault(&root, entered)).is_some());
+            assert_matches_rebuild(vault, &root);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(linking(), before, "{entered}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[test]
 fn a_write_failing_midway_keeps_earlier_files_and_names_the_one_that_failed() {
     let root = unique_tmp("relocate_partial");
     for (name, body) in [

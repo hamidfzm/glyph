@@ -107,6 +107,8 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
     const el = elRef.current;
     const spring = springRef.current;
     if (!optionsRef.current.enabled || !el || !spring) return;
+    // Cleared by a right press too: the next click may be on the menu it opens.
+    draggedRef.current = false;
     if (event.button !== 0) return;
     // The resize handle owns its own drag.
     if ((event.target as Element).closest("[data-resize-handle]")) return;
@@ -116,7 +118,6 @@ export function useDrawerGesture(options: UseDrawerGestureOptions) {
     // dismissal re-arms it through close().
     spring.stop();
     doneRef.current = null;
-    draggedRef.current = false;
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,

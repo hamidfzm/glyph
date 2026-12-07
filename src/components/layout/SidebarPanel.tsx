@@ -3,6 +3,7 @@ import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useDrawerGesture } from "@/hooks/useDrawerGesture";
 import { usePanelResize } from "@/hooks/usePanelResize";
 import { drawerPhysicalEdge } from "@/lib/gesture";
+import { isRtl } from "@/lib/locales";
 import { SIDEBAR_WIDTH_DEFAULT, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_MIN } from "@/lib/settings";
 import { ResizeHandle } from "./ResizeHandle";
 
@@ -30,12 +31,12 @@ export function SidebarPanel({
     axis: "x",
     // `side` is the panel's slot in LTR flex order; under RTL the rendered
     // position mirrors, flipping which pointer direction grows the panel.
-    direction: () => ((side === "left") === (document.documentElement.dir !== "rtl") ? 1 : -1),
+    direction: () => ((side === "left") === !isRtl() ? 1 : -1),
     onCommit: onWidthCommit,
     onReset: () => onWidthCommit(SIDEBAR_WIDTH_DEFAULT),
   });
   // Same LTR/RTL resolution as `direction`, for the drawer's travel axis.
-  const physicalEdge = drawerPhysicalEdge(side, document.documentElement.dir === "rtl");
+  const physicalEdge = drawerPhysicalEdge(side, isRtl());
   const drawer = useDrawerGesture({
     enabled: compact,
     edge: physicalEdge,

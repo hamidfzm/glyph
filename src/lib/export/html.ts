@@ -1,5 +1,6 @@
 import { escapeStyleText, escapeXml } from "./escape";
 import { LAYOUT_OVERRIDES, SITE_LAYOUT, THEME_SCRIPT, THEME_TOGGLE_BUTTON } from "./siteChrome";
+import { DIAGRAM_THEME_CSS } from "./themedDiagrams";
 
 export interface HtmlDocOptions {
   bodyHtml: string;
@@ -58,7 +59,7 @@ export function buildHtmlDocument({
     ? ""
     : `\n<style>
 ${escapeStyleText(css)}
-${LAYOUT_OVERRIDES}${navHtml ? SITE_LAYOUT : ""}
+${LAYOUT_OVERRIDES}${DIAGRAM_THEME_CSS}${navHtml ? SITE_LAYOUT : ""}
 </style>`;
   // dir="auto" mirrors the viewer: a fully-RTL document resolves an RTL base
   // direction; per-block bidi comes from the bundled markdown.css rules.

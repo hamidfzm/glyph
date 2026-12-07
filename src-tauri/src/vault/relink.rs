@@ -352,6 +352,8 @@ impl<'a> Relinker<'a> {
             // and no wikilink reaches it there.
             .filter(|(path, _)| stays_indexed(path))
             .collect();
+        let arriving = vault.arriving(&moved.from, entries.len(), |path| moved.apply(path));
+        entries.extend(arriving);
         // Path order decides a same-directory tie, so it has to match the index's.
         entries.sort_by(|a, b| compare_paths(&a.0, &b.0));
         let (paths, aliases): (Vec<String>, Vec<Vec<String>>) = entries.into_iter().unzip();
@@ -579,7 +581,8 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::vault::test_support::{link_folder, relative, unique_tmp};
+    use crate::commands::walk::SCAN_MAX_FILE_BYTES;
+    use crate::vault::test_support::{in_vault, link_folder, relative, unique_tmp};
 
     /// A workspace holding `files`, named by forward-slashed relative paths.
     fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -599,8 +602,11 @@ mod tests {
 
     /// What moving `from` to `to` would write, by relative path.
     fn planned(root: &Path, from: &str, to: &str) -> BTreeMap<String, String> {
-        let vault = Vault::build(root).unwrap();
-        let rewrites = plan(&vault, &root.join(from), &root.join(to)).unwrap();
+        planned_by(&Vault::build(root).unwrap(), root, from, to)
+    }
+
+    fn planned_by(vault: &Vault, root: &Path, from: &str, to: &str) -> BTreeMap<String, String> {
+        let rewrites = plan(vault, &root.join(from), &root.join(to)).unwrap();
         fs::remove_dir_all(root).unwrap();
         rewrites
             .into_iter()
@@ -1060,6 +1066,273 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(listed, ["Plan.md"]);
         assert!(untouched);
+    }
+
+    #[test]
+    fn a_file_entering_the_index_pins_the_links_it_would_steal() {
+        for renamed in ["flow.md", "flow.canvas"] {
+            // `Notes/Day.md` would lose its link to the same-folder tie-break.
+            let root = workspace(
+                "enters_folder",
+                &[
+                    ("Notes/flow.d2", "a -> b"),
+                    ("Notes/Day.md", "[[flow]] [[flow#Day|shown]]"),
+                    ("Other/flow.md", ""),
+                    ("Other/Log.md", "[[flow]]"),
+                ],
+            );
+            assert_eq!(
+                planned(&root, "Notes/flow.d2", &format!("Notes/{renamed}")),
+                one("Notes/Day.md", "[[Other/flow]] [[Other/flow#Day|shown]]"),
+                "{renamed}"
+            );
+        }
+
+        // And here to the shorter path.
+        let root = workspace(
+            "enters_shorter",
+            &[
+                ("flow.d2", "a -> b"),
+                ("Other/flow.md", ""),
+                ("Notes/Day.md", "[[flow]] [[nowhere]]"),
+            ],
+        );
+        assert_eq!(
+            planned(&root, "flow.d2", "flow.md"),
+            one("Notes/Day.md", "[[Other/flow]] [[nowhere]]")
+        );
+    }
+
+    #[test]
+    fn a_file_entering_the_index_brings_the_aliases_it_declares() {
+        let aliased = "---\naliases: [Trip]\n---\n";
+        let with_bom_and_crlf = format!("\u{feff}{}", aliased.replace('\n', "\r\n"));
+        for content in [aliased, &with_bom_and_crlf] {
+            // Between two notes of one folder the first in path order wins.
+            for (entering, day) in [("About", Some("[[Middle]]")), ("Zed", None)] {
+                let before = format!("{entering}.d2");
+                let root = workspace(
+                    "enters_alias",
+                    &[
+                        (&before, content),
+                        ("Middle.md", aliased),
+                        ("Day.md", "[[Trip]]"),
+                    ],
+                );
+                assert_eq!(
+                    planned(&root, &before, &format!("{entering}.md")),
+                    day.map_or_else(BTreeMap::new, |day| one("Day.md", day)),
+                    "{entering} {content:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_entering_the_index_pins_the_links_its_notes_would_capture() {
+        for skipped in [".drafts", "node_modules"] {
+            let root = workspace(
+                "enters_by_place",
+                &[
+                    (&format!("{skipped}/flow.md"), "[[plan]]"),
+                    (&format!("{skipped}/deep/plan.md"), ""),
+                    ("Archive/2025/flow.md", ""),
+                    ("Archive/2025/11/plan.md", ""),
+                    ("Index.md", "[[flow]] [[plan]] [[Archive/2025/flow]]"),
+                ],
+            );
+            assert_eq!(
+                planned(&root, skipped, "drafts"),
+                one(
+                    "Index.md",
+                    "[[2025/flow]] [[11/plan]] [[Archive/2025/flow]]"
+                ),
+                "{skipped}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_the_index_still_skips_captures_nothing() {
+        let workspace_with = |file: &str| {
+            workspace(
+                "stays_out",
+                &[
+                    (file, ""),
+                    ("Other/flow.md", ""),
+                    ("Notes/Day.md", "[[flow]]"),
+                ],
+            )
+        };
+        for (file, from, to) in [
+            ("Notes/flow.d2", "Notes/flow.d2", "Notes/flow.ipynb"),
+            ("Notes/flow.d2", "Notes/flow.d2", "Notes/.flow.md"),
+            (".drafts/flow.md", ".drafts", "Notes/.drafts"),
+            (".drafts/flow.md", ".drafts", "node_modules"),
+            (".drafts/.old/flow.md", ".drafts", "drafts"),
+            (".drafts/node_modules/flow.md", ".drafts", "drafts"),
+        ] {
+            let root = workspace_with(file);
+            assert!(planned(&root, from, to).is_empty(), "{file} to {to}");
+        }
+
+        // Past the size cap, and not text.
+        let root = workspace_with("Notes/flow.d2");
+        fs::File::create(root.join("Notes/flow.d2"))
+            .unwrap()
+            .set_len(SCAN_MAX_FILE_BYTES + 1)
+            .unwrap();
+        assert!(planned(&root, "Notes/flow.d2", "Notes/flow.md").is_empty());
+        let root = workspace_with("Notes/flow.d2");
+        fs::write(root.join("Notes/flow.d2"), b"\xff\xfe").unwrap();
+        assert!(planned(&root, "Notes/flow.d2", "Notes/flow.md").is_empty());
+    }
+
+    #[test]
+    fn what_enters_the_index_stays_within_its_caps() {
+        // Three notes are indexed, and the walk reaches `a` before `flow.md`.
+        for (max_files, max_depth, index) in [
+            (5, 3, Some("[[2025/flow]] [[2025/plan]]")),
+            (4, 3, Some("[[flow]] [[2025/plan]]")),
+            (3, 3, None),
+            (5, 2, Some("[[Archive/flow]] [[plan]]")),
+        ] {
+            let nested = if max_depth == 3 {
+                "Other/2025"
+            } else {
+                "Archive"
+            };
+            let root = workspace(
+                "enters_capped",
+                &[
+                    (".drafts/a/plan.md", ""),
+                    (".drafts/flow.md", ""),
+                    (&format!("{nested}/flow.md"), ""),
+                    (&format!("{nested}/plan.md"), ""),
+                    ("Index.md", "[[flow]] [[plan]]"),
+                ],
+            );
+            let vault = Vault::build_capped(&root, max_files, max_depth).unwrap();
+            assert_eq!(
+                planned_by(&vault, &root, ".drafts", "drafts"),
+                index.map_or_else(BTreeMap::new, |index| one("Index.md", index)),
+                "{max_files} files, {max_depth} levels"
+            );
+        }
+    }
+
+    #[test]
+    fn a_folder_the_index_holds_part_of_brings_in_the_rest() {
+        // `plan.md` is a level too deep until the folder moves up, and the cap
+        // has room for it alone beside the three notes already indexed.
+        let root = workspace(
+            "enters_rest",
+            &[
+                ("A/B/a.md", ""),
+                ("A/B/z/plan.md", ""),
+                ("Archive/plan.md", ""),
+                ("Index.md", "[[plan]]"),
+            ],
+        );
+        let vault = Vault::build_capped(&root, 4, 3).unwrap();
+        assert_eq!(
+            planned_by(&vault, &root, "A/B", "B"),
+            one("Index.md", "[[Archive/plan]]")
+        );
+    }
+
+    #[test]
+    fn a_link_brings_nothing_into_the_index() {
+        let outside = unique_tmp("enters_outside");
+        for name in ["flow.md", ".notes/flow.md"] {
+            fs::create_dir_all(outside.join(name).parent().unwrap()).unwrap();
+            fs::write(outside.join(name), "").unwrap();
+        }
+        let linked = |target: Option<&Path>, link: &str| {
+            let root = workspace(
+                "enters_link",
+                &[
+                    (".real/flow.md", ""),
+                    (".real/.notes/flow.md", ""),
+                    (".drafts/plan.md", ""),
+                    ("Other/2025/flow.md", ""),
+                    ("Index.md", "[[flow]]"),
+                ],
+            );
+            let link = in_vault(&root, link);
+            link_folder(target.unwrap_or(&root.join(".real")), Path::new(&link));
+            root
+        };
+        // The link itself, a folder holding one, and a folder reached by one.
+        for target in [None, Some(outside.as_path())] {
+            for (link, from, to) in [
+                (".link", ".link", "link"),
+                (".drafts/out", ".drafts", "drafts"),
+                ("Other/out", "Other/out/.notes", "Other/out/notes"),
+            ] {
+                let root = linked(target, link);
+                assert!(planned(&root, from, to).is_empty(), "{from} {target:?}");
+            }
+        }
+        fs::remove_dir_all(&outside).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_file_and_a_pipe_bring_nothing_into_the_index() {
+        for pipe in [false, true] {
+            let root = workspace(
+                "enters_special",
+                &[
+                    ("diagram.d2", ""),
+                    ("Other/flow.md", ""),
+                    ("Notes/Day.md", "[[flow]]"),
+                ],
+            );
+            let entry = root.join("Notes/flow.d2");
+            if pipe {
+                let made = std::process::Command::new("mkfifo").arg(&entry).status();
+                assert!(made.unwrap().success());
+            } else {
+                std::os::unix::fs::symlink(root.join("diagram.d2"), &entry).unwrap();
+            }
+            assert!(planned(&root, "Notes/flow.d2", "Notes/flow.md").is_empty());
+        }
+    }
+
+    #[test]
+    fn a_note_named_by_another_path_is_not_one_entering_the_index() {
+        // The index holds it at `Real/flow.md`, which it leaves: a link pinned
+        // to that path would break.
+        for from in ["Shortcut/flow.md", "Sub/../Real/flow.md"] {
+            let root = workspace(
+                "enters_respelled",
+                &[
+                    ("Real/flow.md", ""),
+                    ("Sub/Other.md", ""),
+                    ("Notes/Day.md", "[[flow]]"),
+                ],
+            );
+            link_folder(&root.join("Real"), &root.join("Shortcut"));
+            assert!(planned(&root, from, "Notes/flow.md").is_empty(), "{from}");
+        }
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn a_rename_in_other_letters_brings_nothing_into_the_index() {
+        for (from, to) in [("Notes", "notes"), ("notes", "Archive")] {
+            let root = workspace(
+                "enters_case",
+                &[
+                    ("Notes/flow.md", ""),
+                    ("Notes/Day.md", "[[flow]]"),
+                    ("Other/flow.md", ""),
+                    ("Other/Log.md", "[[flow]]"),
+                ],
+            );
+            assert!(planned(&root, from, to).is_empty(), "{from} to {to}");
+        }
     }
 
     #[cfg(any(windows, target_os = "macos"))]

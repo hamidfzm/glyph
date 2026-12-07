@@ -283,6 +283,9 @@
   "headingAnchor": {
     "label": "Copiar enlace al encabezado"
   },
+  "outlineMenu": {
+    "copyHeadingText": "Copiar texto del encabezado"
+  },
   "defaultAppBanner": {
     "message": "¿Hacer de Glyph tu app de Markdown predeterminada?",
     "setDefault": "Establecer como predeterminada",
