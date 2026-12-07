@@ -374,8 +374,9 @@ describe("ContextMenu", () => {
       );
       const { rerender } = render(ui(null));
       const trigger = screen.getByRole("button", { name: "Row" });
-      rerender(ui({ x: 10, y: 20, items, trigger }));
-      return { trigger, close: () => rerender(ui(null)) };
+      const open = () => rerender(ui({ x: 10, y: 20, items, trigger }));
+      open();
+      return { trigger, rebuild: open, close: () => rerender(ui(null)) };
     }
 
     it("takes focus on opening and hands it back on closing", () => {
@@ -384,6 +385,14 @@ describe("ContextMenu", () => {
       screen.getByRole("menuitem", { name: "Copy" }).focus();
       close();
       expect(trigger).toHaveFocus();
+    });
+
+    it("leaves focus on an item when the open menu is rebuilt", () => {
+      const { rebuild } = renderWithTrigger();
+      const item = screen.getByRole("menuitem", { name: "Copy" });
+      item.focus();
+      rebuild();
+      expect(item).toHaveFocus();
     });
 
     it("closes on Tab, which is left to move focus on", () => {

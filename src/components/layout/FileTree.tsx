@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuModel } from "@/components/menu/ContextMenu";
 import { useFileTreeDragMove } from "@/hooks/useFileTreeDragMove";
 import { contextMenuPoint } from "@/lib/contextMenuPoint";
+import { isEditableTarget } from "@/lib/editableTarget";
 import { lastSegment, parentDir } from "@/lib/paths";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
@@ -164,10 +165,11 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   );
 
   // Empty area below the entries: create at the workspace root. Entry rows
-  // preventDefault first, so this only fires for genuinely empty space.
+  // preventDefault first, so this only fires for genuinely empty space. The
+  // inline name field keeps its native menu, and its focus, whose loss commits it.
   const handleRootContextMenu = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || isEditableTarget(e.target)) return;
       e.preventDefault();
       setContextMenu({
         ...contextMenuPoint(e),

@@ -21,6 +21,18 @@ function openFromKeyboard(name: string) {
   fireEvent.contextMenu(row(name), { clientX: 0, clientY: 0 });
 }
 
+// Where focus is once the action goes async, which is when its dialog opens. A
+// native dialog keeps that element focused, and a prompt hands focus back to it.
+function focusAtDialog() {
+  const seen: { element: Element | null } = { element: null };
+  const action = vi.fn(async () => {
+    await Promise.resolve();
+    seen.element = document.activeElement;
+    return true;
+  });
+  return { seen, action };
+}
+
 describe("FileTree context menu placement", () => {
   it("opens at the pointer", () => {
     renderFileTree();
@@ -65,21 +77,25 @@ describe("FileTree context menu focus", () => {
     expect(screen.getByRole("menu", { name: "root" })).toHaveFocus();
   });
 
-  // Delete's prompt reads the focused element once it opens, to hand focus back on closing.
-  it("has focus back on the row by the time Delete's prompt opens", async () => {
-    let focusedAtPrompt: Element | null = null;
-    const onDelete = vi.fn(async () => {
-      await Promise.resolve();
-      focusedAtPrompt = document.activeElement;
-      return true;
-    });
-    renderFileTree({ onDelete });
+  it("has focus back on the row by the time Delete's dialog opens", async () => {
+    const { seen, action } = focusAtDialog();
+    renderFileTree({ onDelete: action });
     openFromKeyboard("post.md");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowUp" });
     const item = screen.getByRole("menuitem", { name: "Delete" });
     expect(item).toHaveFocus();
     fireEvent.click(item);
-    await waitFor(() => expect(focusedAtPrompt).toBe(row("post.md")));
+    await waitFor(() => expect(seen.element).toBe(row("post.md")));
+  });
+
+  it("has focus back on the row by the time Move's folder picker opens", async () => {
+    const { seen, action } = focusAtDialog();
+    renderFileTree({ onMove: action });
+    openFromKeyboard("post.md");
+    const item = screen.getByRole("menuitem", { name: "Move to…" });
+    item.focus();
+    fireEvent.click(item);
+    await waitFor(() => expect(seen.element).toBe(row("post.md")));
   });
 
   it("leaves focus in Rename's field once the menu closes", async () => {
@@ -87,5 +103,17 @@ describe("FileTree context menu focus", () => {
     openFromKeyboard("post.md");
     fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     expect(await screen.findByRole("textbox")).toHaveFocus();
+  });
+
+  it("leaves a right-click in Rename's field to the field's own menu", async () => {
+    const onRename = vi.fn(async () => null);
+    renderFileTree({ onRename });
+    openFromKeyboard("post.md");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = await screen.findByRole("textbox");
+    expect(fireEvent.contextMenu(field)).toBe(true);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(onRename).not.toHaveBeenCalled();
   });
 });

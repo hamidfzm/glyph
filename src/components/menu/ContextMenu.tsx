@@ -56,15 +56,17 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     setPos({ x, y });
   }, [menu]);
 
+  // Keyed on the trigger, not the model: callers rebuild an open menu when unrelated
+  // state changes (a save replaces the tabs), which must not pull focus off an item.
+  const trigger = menu?.trigger;
   useLayoutEffect(() => {
-    const trigger = menu?.trigger;
     if (!trigger) return;
     rootRef.current?.focus({ preventScroll: true });
     return () => {
       // The body holds focus only when it went with the menu; elsewhere, the user moved it.
       if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
     };
-  }, [menu]);
+  }, [trigger]);
 
   // Dismiss on outside press, Escape, scroll, resize, or window blur.
   useEffect(() => {
