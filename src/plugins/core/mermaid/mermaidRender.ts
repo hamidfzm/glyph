@@ -83,8 +83,9 @@ async function sanitizeLive(svg: string): Promise<string> {
 // same diagram share one render; failures are evicted so they can be retried.
 const cache = new RenderCache<Promise<string>>();
 
-/** Render a Mermaid source to SVG for the screen, served from cache when the
- *  same source has already been rendered for the same theme. */
+/** Render a Mermaid source to SVG for the screen, and for exports that show what
+ *  it does, served from cache when the same source has already been rendered for
+ *  the same theme. */
 export function renderMermaid(source: string, dark: boolean): Promise<string> {
   const key = `${dark ? "dark" : "light"}:${source}`;
   const cached = cache.get(key);

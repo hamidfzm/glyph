@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { collectStyles } from "@/lib/export/collectStyles";
 import { buildHtmlDocument } from "@/lib/export/html";
 import type { ExportMeta } from "@/lib/export/meta";
+import { DIAGRAM_THEMES } from "@/lib/export/themedDiagrams";
 import { type ExportFormat, epubMetadata, writeBinary } from "@/lib/export/writeExport";
 
 /**
@@ -46,7 +47,7 @@ export async function exportCanvas(
     return;
   }
 
-  const body = await buildCanvasDocumentHtml();
+  const body = await buildCanvasDocumentHtml(DIAGRAM_THEMES[format]);
   if (body == null) return;
   if (format === "epub") {
     const { buildEpub } = await import("@/lib/export/epub");

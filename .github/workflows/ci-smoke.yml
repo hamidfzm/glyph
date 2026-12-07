@@ -15,7 +15,8 @@ jobs:
     # enforces the page CSP inside blob workers (Chromium does not), so only
     # a WebKit run catches a CSP that breaks rendering on Linux/macOS. It also
     # opens hostile shared documents in the built web viewer, whose meta CSP
-    # is the only network control a browser gives it.
+    # is the only network control a browser gives it, and checks that real
+    # Mermaid renders in the two themes an exported page holds share no id.
     name: WebKit
     runs-on: ubuntu-24.04
     steps:
