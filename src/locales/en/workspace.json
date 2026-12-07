@@ -12,7 +12,8 @@
     "indexIncompleteDepth": "The workspace index is incomplete: folders nested deeper than {{limit}} levels were not indexed, so the file list, graph, backlinks, and wikilinks may be missing results.",
     "indexIncompleteLinks": "The workspace index is incomplete: a note holds more than {{limit}} links, so only its first {{limit}} were indexed and the graph, backlinks, and wikilinks may be missing results.",
     "indexIncompleteUnresolved": "The workspace index is incomplete: more than {{limit}} links point to missing notes, so only the first {{limit}} are listed.",
-    "relinkFailed": "Updating links stopped at \"{{name}}\", so some links still point to the old name or location."
+    "relinkFailed": "Updating links stopped at \"{{name}}\", so some links still point to the old name or location.",
+    "relinkStranded": "Some links couldn't be updated and no longer lead to their target: {{files}}"
   },
   "confirmDelete": {
     "message": "Delete \"{{name}}\"? This can't be undone.",
@@ -33,6 +34,11 @@
     "links_one": "{{count}} link",
     "links_other": "{{count}} links",
     "unsaved": "Unsaved changes will be saved first",
+    "strandedTitle": "Some links will break",
+    "strandedMessage": "Some links in these files can't be updated. If you continue, they will no longer lead to their target:",
+    "strandedLinks_one": "{{count}} link will break",
+    "strandedLinks_other": "{{count}} links will break",
+    "continueAnyway": "Continue Anyway",
     "update": "Update Links",
     "cancel": "Cancel"
   }

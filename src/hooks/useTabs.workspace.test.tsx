@@ -8,6 +8,7 @@ import {
   fileScan,
   type Invoker,
   makeInvoker,
+  renamesTo,
   resetTabsMocks,
   vaultSnapshot,
   watchDirectoryCalls,
@@ -253,9 +254,9 @@ describe("useTabs workspace teardown races", () => {
           ]);
         return Promise.resolve([]);
       },
-      rename_path: async () => ({ newPath: "/p/ws/renamed.md", files: [], failed: null }),
+      rename_path: renamesTo("/p/ws/renamed.md"),
       duplicate_path: async () => "/p/ws/copy.md",
-      move_path: async () => ({ newPath: "/p/ws/dest/a.md", files: [], failed: null }),
+      move_path: renamesTo("/p/ws/dest/a.md"),
       create_note: async () => "/p/ws/sub/Untitled.md",
       delete_path: async () => undefined,
     };

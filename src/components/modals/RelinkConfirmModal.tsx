@@ -1,7 +1,8 @@
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { relativeToRoot } from "@/lib/paths";
 import type { RelinkRequest } from "@/lib/vault";
 import { PromptModal } from "./PromptModal";
+import { RelinkSection } from "./RelinkSection";
 
 interface RelinkConfirmModalProps {
   request: RelinkRequest;
@@ -9,45 +10,56 @@ interface RelinkConfirmModalProps {
 }
 
 /**
- * Lists the files a rename or move rewrites links in before any of them is
- * written, so backing out leaves every file untouched.
+ * Lists the files a rename or move rewrites links in, and those holding links
+ * it breaks, before any of them is written, so backing out leaves every file
+ * untouched.
  */
 export function RelinkConfirmModal({ request, onChoose }: RelinkConfirmModalProps) {
   const { t } = useTranslation("workspace");
-  const unsaved = new Set(request.unsaved);
+  const { root, files, stranded, unsaved } = request;
+  const strandedId = useId();
+  const rewrittenId = useId();
+  const hasRewrites = files.length > 0;
+  const hasStranded = stranded.length > 0;
 
+  // The Enter that committed a rename can reach the prompt, so breaking links
+  // is never what it confirms.
   const actions = (
     <>
-      <button type="button" className="settings-secondary-btn" onClick={() => onChoose(false)}>
+      <button
+        type="button"
+        className="settings-secondary-btn"
+        data-autofocus={hasStranded || undefined}
+        onClick={() => onChoose(false)}
+      >
         {t("relink.cancel")}
       </button>
       <button
         type="button"
         className="settings-primary-btn"
-        data-autofocus
+        data-autofocus={!hasStranded || undefined}
         onClick={() => onChoose(true)}
       >
-        {t("relink.update")}
+        {hasRewrites ? t("relink.update") : t("relink.continueAnyway")}
       </button>
     </>
   );
 
+  // Links that break come first, so a long list of rewritten files never
+  // scrolls them out of sight.
   return (
     <PromptModal
-      title={t("relink.title")}
-      message={t("relink.message")}
+      title={hasStranded ? t("relink.strandedTitle") : t("relink.title")}
+      describedBy={[hasStranded && strandedId, hasRewrites && rewrittenId]
+        .filter(Boolean)
+        .join(" ")}
       onCancel={() => onChoose(false)}
       actions={actions}
     >
-      <ul>
-        {request.files.map((file) => (
-          <li key={file.path}>
-            <span>{relativeToRoot(file.path, request.root)}</span>
-            <span className="prompt-detail">{t("relink.links", { count: file.links })}</span>
-            {unsaved.has(file.path) && <span className="prompt-detail">{t("relink.unsaved")}</span>}
-          </li>
-        ))}
-      </ul>
+      {hasStranded && <RelinkSection id={strandedId} root={root} files={stranded} stranded />}
+      {hasRewrites && (
+        <RelinkSection id={rewrittenId} root={root} files={files} unsaved={unsaved} />
+      )}
     </PromptModal>
   );
 }
