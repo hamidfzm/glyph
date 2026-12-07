@@ -4,6 +4,7 @@ import { collectStyles } from "@/lib/export/collectStyles";
 import { buildHtmlDocument } from "@/lib/export/html";
 import type { ExportMeta } from "@/lib/export/meta";
 import { prepareContent } from "@/lib/export/prepareContent";
+import { DIAGRAM_THEMES } from "@/lib/export/themedDiagrams";
 import { type ExportFormat, epubMetadata, writeBinary } from "@/lib/export/writeExport";
 
 interface ExportDocumentOptions {
@@ -30,6 +31,7 @@ export async function exportDocument(
     // PDF needs inlined code colors, rasterized math, and diagrams re-rendered
     // light as inline SVG for vector embedding.
     pdf: format === "pdf",
+    diagramThemes: DIAGRAM_THEMES[format],
     mediaLimit: format === "epub" ? epubMediaLimit : 0,
   });
   // The body can vanish if the file is closed during the (async) save dialog,
