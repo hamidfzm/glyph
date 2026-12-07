@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STATIC_RENDER_TIMEOUT_MS, staticRendererFor, staticRenderers } from "./staticRenderers";
+import { PLUGIN_RENDER_TIMEOUT_MS, staticRendererFor, staticRenderers } from "./staticRenderers";
 
 afterEach(() => vi.useRealTimers());
 
@@ -25,7 +25,7 @@ describe("staticRendererFor", () => {
     try {
       const pending = staticRendererFor("d2")?.("a");
       const assertion = expect(pending).rejects.toThrow("static render for d2 timed out");
-      await vi.advanceTimersByTimeAsync(STATIC_RENDER_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(PLUGIN_RENDER_TIMEOUT_MS);
       await assertion;
     } finally {
       dispose();
