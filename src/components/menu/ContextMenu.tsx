@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
 import { ActionButton } from "./ActionButton";
@@ -147,7 +148,9 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     );
   }
 
-  return (
+  // In the body, since a filter or transform on an ancestor (the sidebar's blur on
+  // macOS, the compact drawer) would make it the containing block of a fixed menu.
+  return createPortal(
     <div
       ref={rootRef}
       role="menu"
@@ -164,6 +167,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {rendered}
-    </div>
+    </div>,
+    document.body,
   );
 }

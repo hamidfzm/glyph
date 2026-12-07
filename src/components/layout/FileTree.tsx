@@ -2,7 +2,8 @@ import { forwardRef, useCallback, useImperativeHandle, useMemo, useState } from 
 import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuModel } from "@/components/menu/ContextMenu";
 import { useFileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { parentDir } from "@/lib/paths";
+import { contextMenuPoint } from "@/lib/contextMenuPoint";
+import { lastSegment, parentDir } from "@/lib/paths";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
 import {
@@ -139,20 +140,19 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   );
 
   const handleEntryContextMenu = useCallback(
-    (e: React.MouseEvent, entry: DirEntry) => {
+    (e: React.MouseEvent<HTMLElement>, entry: DirEntry) => {
       e.preventDefault();
+      const placement = { ...contextMenuPoint(e), trigger: e.currentTarget, label: entry.name };
       if (entry.isDirectory) {
         setContextMenu({
-          x: e.clientX,
-          y: e.clientY,
+          ...placement,
           dir: entry.path,
           entryPath: entry.path,
           entryIsDir: true,
         });
       } else {
         setContextMenu({
-          x: e.clientX,
-          y: e.clientY,
+          ...placement,
           dir: parentDir(entry.path, root),
           filePath: entry.path,
           entryPath: entry.path,
@@ -166,10 +166,15 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   // Empty area below the entries: create at the workspace root. Entry rows
   // preventDefault first, so this only fires for genuinely empty space.
   const handleRootContextMenu = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent<HTMLElement>) => {
       if (e.defaultPrevented) return;
       e.preventDefault();
-      setContextMenu({ x: e.clientX, y: e.clientY, dir: root });
+      setContextMenu({
+        ...contextMenuPoint(e),
+        trigger: e.currentTarget,
+        label: lastSegment(root),
+        dir: root,
+      });
     },
     [root],
   );

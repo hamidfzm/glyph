@@ -1,4 +1,3 @@
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { EditModeIcon } from "@/components/icons/EditModeIcon";
 import { GraphIcon } from "@/components/icons/GraphIcon";
@@ -18,17 +17,11 @@ import { useTabDragReorder } from "@/hooks/useTabDragReorder";
 import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isImageFile } from "@/lib/imageExtensions";
 import { isLooseFilePath } from "@/lib/looseFile";
-import { displayName, lastSegment } from "@/lib/paths";
 import { isMobile } from "@/lib/platform";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
-import { activeFileOf, type Tab, tabPathOf } from "@/lib/tabs";
+import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
 import { ActionBarButton } from "./ActionBarButton";
 import { TabBarActions } from "./TabBarActions";
-
-function tabLabel(tab: Tab, t: TFunction<"common">): string {
-  if (tab.kind === "graph") return t("tabBar.graphLabel", { name: lastSegment(tab.root) });
-  return displayName(tab.file.path) || t("tabBar.untitled");
-}
 
 interface TabBarProps {
   // `null` when no AI provider is configured, hiding the chat toggle (same
