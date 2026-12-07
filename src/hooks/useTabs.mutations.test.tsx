@@ -4,7 +4,6 @@ import { act, renderHook, screen, waitFor, within } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPathInside, movedPath } from "@/lib/paths";
 import { EDITOR_MODE } from "@/lib/settings";
-import type { Relink } from "@/lib/vault";
 import { expectConsole } from "@/test/consoleGuard";
 import { deferred } from "@/test/deferred";
 import { renderTabStrip } from "@/test/renderTabStrip";
@@ -17,6 +16,7 @@ import {
   fileOf,
   holdWrites,
   makeInvoker,
+  relinked,
   renamesTo,
   resetTabsMocks,
   type TabsHook,
@@ -36,14 +36,6 @@ beforeEach(resetTabsMocks);
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-/** What `rename_path` and `move_path` report; by default nothing links to the entry. */
-const relinked = (newPath: string, over: Partial<Relink> = {}): Relink => ({
-  newPath,
-  files: [],
-  failed: null,
-  ...over,
 });
 
 async function openWorkspace(result: TabsHook) {
@@ -502,9 +494,167 @@ describe("useTabs link rewriting on rename and move", () => {
     });
 
     expect([renamed, moved]).toEqual([null, null]);
-    expect(confirmRelink).toHaveBeenCalledWith({ root: "/p/ws", files: index, unsaved: [] });
+    expect(confirmRelink).toHaveBeenCalledWith({
+      root: "/p/ws",
+      files: index,
+      stranded: [],
+      unsaved: [],
+    });
     expect(applied("rename_path")).toBe(false);
     expect(applied("move_path")).toBe(false);
+  });
+
+  it.each<[string, (tabs: TabsHook["current"]) => Promise<string | null>, string, object]>([
+    [
+      "a rename to a name no link can spell",
+      (tabs) => tabs.renamePath("/p/ws/travel.md", "C# notes"),
+      "rename_path",
+      { path: "/p/ws/travel.md", newName: "C# notes", extensions: [] },
+    ],
+    [
+      "a move to where another note shadows it",
+      (tabs) => tabs.movePath("/p/ws/Notes/travel.md", "/p/ws"),
+      "move_path",
+      { from: "/p/ws/Notes/travel.md", toDir: "/p/ws" },
+    ],
+    [
+      "a rename to a type the index does not hold",
+      (tabs) => tabs.renamePath("/p/ws/travel.md", "flow.excalidraw", ["excalidraw"]),
+      "rename_path",
+      { path: "/p/ws/travel.md", newName: "flow.excalidraw", extensions: ["excalidraw"] },
+    ],
+  ])("asks before %s breaks links and rewrites none", async (_case, relocate, command, args) => {
+    const confirmRelink = vi.fn(async () => false);
+    const writeFile = vi.fn(async () => {});
+    const breaking = async () => relinked("/p/ws/landed.md", { stranded: index });
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        rename_path: breaking,
+        move_path: breaking,
+        write_file: writeFile,
+      }) as typeof invoke,
+    );
+    const { result } = renderHook(() => useTabs(defaultOptions({ confirmRelink })));
+    await openWorkspace(result);
+
+    let landed: string | null = "unset";
+    await act(async () => {
+      landed = await relocate(result.current);
+    });
+
+    expect(landed).toBeNull();
+    expect(invoke).toHaveBeenCalledWith(command, { ...args, root: "/p/ws", dryRun: true });
+    expect(confirmRelink).toHaveBeenCalledWith({
+      root: "/p/ws",
+      files: [],
+      stranded: index,
+      unsaved: [],
+    });
+    expect(applied("rename_path")).toBe(false);
+    expect(applied("move_path")).toBe(false);
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("saves only the files it rewrites once the links it breaks are accepted", async () => {
+    const saved: unknown[] = [];
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        write_file: async (_cmd, args) => {
+          saved.push(args?.path);
+        },
+        rename_path: async () =>
+          relinked("/p/ws/flow.d2", {
+            files: [{ path: "/p/ws/plan.md", links: 1 }],
+            stranded: index,
+          }),
+      }) as typeof invoke,
+    );
+    const confirmRelink = vi.fn(async () => true);
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() =>
+      useTabs(defaultOptions({ confirmRelink, onWorkspaceNotice })),
+    );
+    await openWorkspace(result);
+    await openDirty(result, "/p/ws/index.md", "see [[travel]] and more");
+    const reads = vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "read_file").length;
+
+    let renamed: string | null = null;
+    await act(async () => {
+      renamed = await result.current.renamePath("/p/ws/travel.md", "flow.d2");
+    });
+
+    expect(renamed).toBe("/p/ws/flow.d2");
+    expect(confirmRelink).toHaveBeenCalledWith({
+      root: "/p/ws",
+      files: [{ path: "/p/ws/plan.md", links: 1 }],
+      stranded: index,
+      unsaved: [],
+    });
+    expect(saved).toEqual([]);
+    // The note with the broken links keeps what was typed, unsaved and not reloaded.
+    expect(fileOf(result).editContent).toBe("see [[travel]] and more");
+    expect(fileOf(result).dirty).toBe(true);
+    const readsAfter = vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "read_file").length;
+    expect(readsAfter).toBe(reads);
+    // The prompt already said so.
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+  });
+
+  it("names the notes the move left with broken links the prompt did not list", async () => {
+    const onWorkspaceNotice = vi.fn();
+    // The save the rewrite asks for puts a link on disk that the preview did not read.
+    let saved = false;
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        write_file: async () => {
+          saved = true;
+        },
+        move_path: async (_cmd, args) => {
+          const folder = args?.dryRun ? "/p/ws/Notes" : "/p/ws/.dest/Notes";
+          const stranded = [{ path: `${folder}/day.md`, links: 1 }];
+          if (saved) stranded.push({ path: "/p/ws/index.md", links: 1 });
+          return relinked("/p/ws/.dest/Notes", { files: index, stranded });
+        },
+      }) as typeof invoke,
+    );
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
+    await openWorkspace(result);
+    await openDirty(result, "/p/ws/index.md", "[t](Notes/t.md) [[t]]");
+
+    await act(async () => {
+      await result.current.movePath("/p/ws/Notes", "/p/ws/.dest");
+    });
+
+    expect(saved).toBe(true);
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith(
+      { key: "notice.relinkStranded", values: { files: "index.md" } },
+      { persistent: true },
+    );
+  });
+
+  it("names each note with unlisted broken links by its path in the workspace", async () => {
+    const onWorkspaceNotice = vi.fn();
+    const stranded = [
+      { path: "/p/ws/2025/index.md", links: 1 },
+      { path: "/p/ws/2026/index.md", links: 1 },
+    ];
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        rename_path: async (_cmd, args) =>
+          relinked("/p/ws/flow.d2", { stranded: args?.dryRun ? [] : stranded }),
+      }) as typeof invoke,
+    );
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
+    await openWorkspace(result);
+
+    await act(async () => {
+      await result.current.renamePath("/p/ws/travel.md", "flow.d2");
+    });
+
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith(
+      { key: "notice.relinkStranded", values: { files: "2025/index.md, 2026/index.md" } },
+      { persistent: true },
+    );
   });
 
   it("drops a rename confirmed after the workspace changed behind the prompt", async () => {
@@ -582,6 +732,7 @@ describe("useTabs link rewriting on rename and move", () => {
     expect(confirmRelink).toHaveBeenCalledWith({
       root: "/p/ws",
       files: [{ path: "/p/ws/index.md", links: 1 }],
+      stranded: [],
       unsaved: ["/p/ws/index.md"],
     });
     expect(steps).toEqual(["preview", "save", "apply", "index"]);
@@ -877,13 +1028,14 @@ describe("useTabs link rewriting on rename and move", () => {
     expect(result.current.tabs).toBe(tabs);
   });
 
-  it("names the file a rewrite stopped at and reads back only open files", async () => {
+  it("names the file a rewrite stopped at, over any other notice, and reads back only open files", async () => {
     const onWorkspaceNotice = vi.fn();
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        move_path: async () =>
+        move_path: async (_cmd, args) =>
           relinked("/p/ws/dest/travel.md", {
             files: [{ path: "/p/ws/a.md", links: 1 }],
+            stranded: args?.dryRun ? [] : [{ path: "/p/ws/a.md", links: 1 }],
             failed: { path: "/p/ws/notes/b.md", error: "Access is denied." },
           }),
       }) as typeof invoke,
@@ -898,7 +1050,7 @@ describe("useTabs link rewriting on rename and move", () => {
     });
 
     expect(moved).toBe("/p/ws/dest/travel.md");
-    expect(onWorkspaceNotice).toHaveBeenCalledWith(
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith(
       { key: "notice.relinkFailed", values: { name: "b.md" } },
       { persistent: true },
     );

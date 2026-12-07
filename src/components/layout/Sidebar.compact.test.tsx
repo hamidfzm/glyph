@@ -1,10 +1,14 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeWorkspace, renderSidebar } from "@/test/fixtures/sidebar";
 
 vi.mock("@/lib/pickers", () => ({
   pickMoveDir: vi.fn(),
 }));
+
+afterEach(() => {
+  document.documentElement.dir = "";
+});
 
 describe("Sidebar as a compact drawer", () => {
   it("overlays the document instead of taking a column", () => {
@@ -29,6 +33,18 @@ describe("Sidebar as a compact drawer", () => {
 
     const right = renderSidebar({ compact: true, swapSidebarSides: true, side: "right" });
     expect(right.container.querySelector("[data-sidebar]")?.className).toContain("end-0");
+  });
+
+  it("clings to the opposite screen edge in a right-to-left locale", () => {
+    const edge = () => {
+      const { container, unmount } = renderSidebar({ compact: true });
+      const value = container.querySelector("[data-sidebar]")?.getAttribute("data-drawer-edge");
+      unmount();
+      return value;
+    };
+    expect(edge()).toBe("left");
+    document.documentElement.dir = "rtl";
+    expect(edge()).toBe("right");
   });
 
   // Opening a file has to dismiss the drawer, or the freshly opened document

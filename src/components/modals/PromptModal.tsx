@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 
 interface PromptModalProps {
   title: string;
-  message: string;
+  message?: string;
+  /** Ids of the children that describe the prompt, when `message` does not. */
+  describedBy?: string;
   onCancel: () => void;
   /** Footer buttons; the one marked `data-autofocus` takes focus on open. */
   actions: ReactNode;
@@ -13,7 +15,14 @@ interface PromptModalProps {
  * The frame of a blocking prompt: it takes focus, keeps Tab inside, hands focus
  * back when it closes, and cancels on Escape.
  */
-export function PromptModal({ title, message, onCancel, actions, children }: PromptModalProps) {
+export function PromptModal({
+  title,
+  message,
+  describedBy,
+  onCancel,
+  actions,
+  children,
+}: PromptModalProps) {
   const titleId = useId();
   const messageId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -52,7 +61,7 @@ export function PromptModal({ title, message, onCancel, actions, children }: Pro
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      aria-describedby={messageId}
+      aria-describedby={describedBy ?? messageId}
       onKeyDown={trapTab}
     >
       <div className="settings-modal prompt-modal">
@@ -60,7 +69,7 @@ export function PromptModal({ title, message, onCancel, actions, children }: Pro
           <h2 id={titleId}>{title}</h2>
         </div>
         <div className="prompt-body">
-          <p id={messageId}>{message}</p>
+          {message && <p id={messageId}>{message}</p>}
           {children}
         </div>
         <div className="settings-footer prompt-footer">{actions}</div>

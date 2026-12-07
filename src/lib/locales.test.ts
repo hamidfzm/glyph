@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { FALLBACK_LOCALE, localeDir, resolveLocale } from "./locales";
+import { afterEach, describe, expect, it } from "vitest";
+import { FALLBACK_LOCALE, isRtl, localeDir, resolveLocale } from "./locales";
 
 describe("resolveLocale", () => {
   it("matches a supported code exactly, case-insensitively", () => {
@@ -26,6 +26,20 @@ describe("resolveLocale", () => {
     expect(resolveLocale(null)).toBe(FALLBACK_LOCALE);
     expect(resolveLocale(undefined)).toBe(FALLBACK_LOCALE);
     expect(resolveLocale("")).toBe(FALLBACK_LOCALE);
+  });
+});
+
+describe("isRtl", () => {
+  afterEach(() => {
+    document.documentElement.dir = "";
+  });
+
+  it("follows the direction set on the document", () => {
+    expect(isRtl()).toBe(false);
+    document.documentElement.dir = "rtl";
+    expect(isRtl()).toBe(true);
+    document.documentElement.dir = "ltr";
+    expect(isRtl()).toBe(false);
   });
 });
 
