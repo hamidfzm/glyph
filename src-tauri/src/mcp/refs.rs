@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use super::registry::{Caller, Session};
 use crate::cli::plain_path;
 use crate::commands::walk::SCAN_MAX_FILE_BYTES;
+use crate::grants;
 use crate::vault::{split_heading, strip_bom, with_synced_vault, with_vault, Vault};
 
 /// Most rows one listing returns. A listing that had more says so.
@@ -153,8 +154,7 @@ fn add_vault(session: &Session, requested: &str) -> Result<String, String> {
             "{requested} is not an open vault (vault_context lists them); to ask the user for another folder, give its absolute path"
         ));
     }
-    let resolved = Path::new(requested)
-        .canonicalize()
+    let resolved = grants::resolve(Path::new(requested))?
         .ok()
         .filter(|path| path.is_dir())
         .ok_or_else(|| format!("{requested} is not a folder"))?;
