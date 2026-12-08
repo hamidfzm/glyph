@@ -5,9 +5,8 @@
 //! path. See docs/security/threat-model.md.
 
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::extensions::{has_extension, IMAGE_EXTENSIONS, MEDIA_EXTENSIONS};
@@ -53,31 +52,39 @@ pub fn names_git_dir(path: &Path) -> bool {
 /// `\\?\` prefix.
 pub(crate) const TRIMMED_BY_WIN32: [char; 2] = ['.', ' '];
 
-/// Whether `path` holds a name Win32 reads as another: one whose end it drops,
-/// or one with a `/` in it, which only a `\\?\` path can hold and which is a
-/// separator without that prefix.
-pub(crate) fn win32_rewrites(path: &Path) -> bool {
-    let is_rewritten = |name: &OsStr| {
+/// Refuse a `path` holding a name Win32 reads as another, since the entry
+/// checked is then not the one used: one whose end it drops, or one with a `/`
+/// in it, which only a `\\?\` path can hold and which is a separator without
+/// that prefix. `\\?\C:\ws\out.` is another entry once spelled without the
+/// prefix, and `C:\ws\out ` is another once a name follows it.
+#[cfg(windows)]
+pub(crate) fn refuse_rewritten(path: &Path, requested: &Path) -> Result<(), String> {
+    use std::path::Component;
+    let is_rewritten = |name: &std::ffi::OsStr| {
         let name = name.to_string_lossy();
         name.ends_with(TRIMMED_BY_WIN32) || name.contains('/')
     };
-    cfg!(windows)
-        && path
-            .components()
-            .any(|part| matches!(part, Component::Normal(name) if is_rewritten(name)))
-}
-
-/// Refuse a `path` that [`win32_rewrites`], since the entry checked is then not
-/// the one used: `\\?\C:\ws\out.` is another entry once spelled without the
-/// prefix, and `C:\ws\out ` is another once a name follows it.
-fn refuse_rewritten(path: &Path, requested: &Path) -> Result<(), String> {
-    if win32_rewrites(path) {
+    let rewritten = path
+        .components()
+        .any(|part| matches!(part, Component::Normal(name) if is_rewritten(name)));
+    if rewritten {
         return Err(format!(
             "{} leads through a name Windows reads as another, such as one ending in a dot or a space",
             requested.display()
         ));
     }
     Ok(())
+}
+
+/// Only Win32 rewrites a name.
+#[cfg(not(windows))]
+pub(crate) fn refuse_rewritten(_: &Path, _: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// Whether `path` holds a name [`refuse_rewritten`] refuses.
+pub(crate) fn win32_rewrites(path: &Path) -> bool {
+    refuse_rewritten(path, path).is_err()
 }
 
 /// `path` resolved, for a caller that goes on to use either spelling. The outer
@@ -139,7 +146,7 @@ pub(crate) fn is_symlink(path: &Path) -> bool {
 /// it likes.
 #[cfg(windows)]
 fn refuse_remote(grants: &Grants, path: &Path) -> Result<(), String> {
-    use std::path::Prefix;
+    use std::path::{Component, Prefix};
     refuse_legacy_device(path)?;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
         // Windows resolves these as a share or a device though `Path` finds no
@@ -184,7 +191,7 @@ fn refuse_remote(grants: &Grants, path: &Path) -> Result<(), String> {
 /// changed with Windows 11.
 #[cfg(windows)]
 fn refuse_legacy_device(path: &Path) -> Result<(), String> {
-    use std::path::Prefix;
+    use std::path::{Component, Prefix};
     let rewritten = std::path::absolute(path).unwrap_or_default();
     match rewritten.components().next() {
         Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::DeviceNS(_)) => {

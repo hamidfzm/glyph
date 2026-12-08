@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use tauri::State;
 
 use crate::extensions::{checked_extensions, has_extension};
-use crate::grants::{self, names_git_dir, win32_rewrites, GrantRegistry, TRIMMED_BY_WIN32};
+use crate::grants::{self, names_git_dir, GrantRegistry, TRIMMED_BY_WIN32};
 use crate::vault::{relocate, respelled, Relink, VaultStore};
 
 const DEFAULT_NOTE_STEM: &str = "Untitled";
@@ -285,12 +285,8 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> std::io::Result<()> {
             )));
         }
         // Opened by its path, as another entry, and copied onto another name.
-        if win32_rewrites(Path::new(&entry.file_name())) {
-            return Err(std::io::Error::other(format!(
-                "{} ends in a dot or a space",
-                entry.path().display()
-            )));
-        }
+        grants::refuse_rewritten(Path::new(&entry.file_name()), &entry.path())
+            .map_err(std::io::Error::other)?;
         if kind.is_dir() {
             copy_dir_recursive(&entry.path(), &dest)?;
         } else {
@@ -745,7 +741,7 @@ mod tests {
                 ws.to_string_lossy().to_string(),
             );
             let err = copied.unwrap_err();
-            assert!(err.contains("ends in a dot or a space"), "{err}");
+            assert!(err.contains("a dot or a space"), "{err}");
             assert_eq!(listed(&ws), ["Docs"]);
             fs::remove_dir_all(&held).unwrap();
         }
