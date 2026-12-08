@@ -378,13 +378,30 @@ Run the **Create Release** workflow from GitHub Actions (`create-release.yml`) w
 
 The release workflow builds all platforms and publishes to Homebrew, Chocolatey, Scoop, AUR, PPA, the Debian apt repo, and the Fedora/RHEL dnf repo.
 
-Do **not** create releases manually with `gh release create` or push tags by hand. Use the workflow.
+Do **not** create releases manually with `gh release create` or push tags by hand. Use the workflow. The one exception is a prerelease tag that rehearses a change to `release.yml` (below).
 
 **A release with a Breaking Changes section needs an upgrade note written by hand.** The generated bullet is only the PR title, which tells nobody what to change. Prepend a short before/after block to the published notes with `gh release edit vX.Y.Z --notes-file <file>`; [v0.23.0](https://github.com/hamidfzm/glyph/releases/tag/v0.23.0) is the worked example.
 
 **Wait for CI to pass on `main` before triggering Create Release.** The release workflow assumes the latest commit is green; running it on a red `main` produces broken artifacts that get published to every package manager simultaneously. Check the CI badge or `gh run list --branch main --limit 1` first.
 
 **A failed offline MSI build holds back every channel.** The Windows leg of `release.yml` also builds `Glyph_*_x64_en-US_offline.msi`, which downloads Microsoft's WebView2 installer and refuses it unless Microsoft signed it. If that step fails, re-run the job to retry the download. If it keeps failing (the download moved, or the signature check rejected the file), it takes a fix and a new release, because a tag cannot be changed. Pushes to `main` run the same build, so a red `main` usually shows this first.
+
+### Rehearsing a release workflow change
+
+`release.yml` runs only on a tag, so a change to it is untested until a release unless it is rehearsed first. A tag with a prerelease part (a `-` after the version, as in `v0.30.0-rc.1`) builds every platform into a GitHub prerelease and publishes nowhere else: the `channels` job skips, and every package channel, the container image and the satellite dispatch skip with it. The build gets no Sentry token, the release opens no Announcements discussion and never takes the "latest" pointer (so the smoke test and Ecosystem Health ignore it), and a later release's changelog skips prerelease tags. The prerelease is still public, and anyone watching the repository's releases is notified.
+
+Tag the pull request's head commit, so the run uses the branch's own `release.yml`, and number each rehearsal (`-rc.1`, `-rc.2`). The skip lives in that file too, so first check the branch's `release.yml` has the `channels` job (merge `main` if not): a branch without it publishes the rc everywhere.
+
+```bash
+git tag v0.30.0-rc.1 <head-sha>
+git push origin v0.30.0-rc.1
+```
+
+The bundles carry the version in the branch's `package.json`, not the tag's. Once the run is checked, delete the prerelease and its tag:
+
+```bash
+gh release delete v0.30.0-rc.1 --cleanup-tag --yes
+```
 
 ### Satellite releases
 
