@@ -5,11 +5,11 @@ import type { PrintSettings } from "@/lib/settings";
 import type { TocEntry } from "./useTableOfContents";
 
 interface UsePrintOptions {
-  entries: TocEntry[];
+  readEntries: () => TocEntry[];
   settings: PrintSettings;
 }
 
-export function usePrint({ entries, settings }: UsePrintOptions) {
+export function usePrint({ readEntries, settings }: UsePrintOptions) {
   return useCallback(async () => {
     // A canvas or an editor-only tab renders no document to print.
     const body = documentBody();
@@ -45,7 +45,8 @@ export function usePrint({ entries, settings }: UsePrintOptions) {
     root.setAttribute("data-print-bg", String(settings.includeBackground));
 
     let injected: HTMLElement | null = null;
-    if (settings.includeToc && entries.length > 0) {
+    const entries = settings.includeToc ? readEntries() : [];
+    if (entries.length > 0) {
       injected = buildTocElement(entries);
       body.insertBefore(injected, body.firstChild);
     }
@@ -72,5 +73,5 @@ export function usePrint({ entries, settings }: UsePrintOptions) {
     invoke("print_document").catch(() => {
       window.print();
     });
-  }, [entries, settings.pageBreakLevel, settings.includeBackground, settings.includeToc]);
+  }, [readEntries, settings.pageBreakLevel, settings.includeBackground, settings.includeToc]);
 }

@@ -376,5 +376,13 @@ describe("TabBar", () => {
       fireEvent.keyDown(window, { key: "Escape" });
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
+
+    it("takes focus and returns it to the tab", () => {
+      renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+      rightClick("file1.md");
+      expect(screen.getByRole("menu", { name: "file1.md" })).toHaveFocus();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.getByRole("button", { name: "file1.md" })).toHaveFocus();
+    });
   });
 });

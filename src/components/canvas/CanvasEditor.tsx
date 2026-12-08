@@ -48,6 +48,7 @@ export function CanvasEditor({ content, filePath, onChange, viewportKey }: Canva
     useCanvasViewport(viewportKey);
   const { data, setData, commit } = useCanvasDocument(content, onChange);
   const [menu, setMenu] = useState<ContextMenuModel | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const {
     dataRef,
@@ -68,7 +69,7 @@ export function CanvasEditor({ content, filePath, onChange, viewportKey }: Canva
     setNodeColor,
     commitText,
     commitEdgeLabel,
-  } = useCanvasEditing({ data, commit, viewport, stageRef });
+  } = useCanvasEditing({ data, commit, viewport, stageRef, editorRef });
 
   const worldAt = (e: { clientX: number; clientY: number }): Point =>
     screenToWorld(viewport, toStagePoint(e.clientX, e.clientY));
@@ -164,7 +165,7 @@ export function CanvasEditor({ content, filePath, onChange, viewportKey }: Canva
   });
 
   return (
-    <div className="glyph-canvas" data-editing>
+    <div ref={editorRef} className="glyph-canvas" data-editing>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the stage is a custom spatial surface (pan by drag, double-click to create); keyboard users create nodes via the toolbar buttons below */}
       <div
         ref={stageRef}
