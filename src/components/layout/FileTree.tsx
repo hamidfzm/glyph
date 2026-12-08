@@ -2,7 +2,10 @@ import { forwardRef, useCallback, useImperativeHandle, useMemo, useState } from 
 import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuModel } from "@/components/menu/ContextMenu";
 import { useFileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { parentDir } from "@/lib/paths";
+import { useFileTreeInlineEdit } from "@/hooks/useFileTreeInlineEdit";
+import { contextMenuPoint } from "@/lib/contextMenuPoint";
+import { isEditableTarget } from "@/lib/editableTarget";
+import { lastSegment, parentDir } from "@/lib/paths";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
 import {
@@ -71,14 +74,18 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   const { t } = useTranslation("common");
   const entries = nodes.get(root) ?? [];
   const [contextMenu, setContextMenu] = useState<FileTreeMenuTarget | null>(null);
-  const [editing, setEditing] = useState<EntryEditingState | null>(null);
+  const { treeRef, editing, beginEdit, endEdit, followRename, handleFocus, handleBlur } =
+    useFileTreeInlineEdit();
   const closeMenu = useCallback(() => setContextMenu(null), []);
   const dnd = useFileTreeDragMove(root, onMoveEntry);
 
   // Enter inline-naming for a freshly-created entry (null = creation failed).
-  const beginNaming = useCallback((path: string | null, kind: EntryEditKind) => {
-    if (path) setEditing({ path, kind, openOnCommit: true });
-  }, []);
+  const beginNaming = useCallback(
+    (path: string | null, kind: EntryEditKind) => {
+      if (path) beginEdit({ path, kind, openOnCommit: true });
+    },
+    [beginEdit],
+  );
 
   const startCreate = useCallback(
     async (kind: EntryEditKind, dir: string) => {
@@ -98,9 +105,12 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     [startCreate, root],
   );
 
-  const startRename = useCallback((path: string, isDir: boolean) => {
-    setEditing({ path, kind: isDir ? "folder" : "note", openOnCommit: false });
-  }, []);
+  const startRename = useCallback(
+    (path: string, isDir: boolean) => {
+      beginEdit({ path, kind: isDir ? "folder" : "note", openOnCommit: false });
+    },
+    [beginEdit],
+  );
 
   // Copy the entry's path: relative to the workspace root, or absolute.
   const copyPath = useCallback(
@@ -118,41 +128,41 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   // content (renames don't re-open; the open tab is re-pointed instead).
   const handleEditCommit = useCallback(
     async ({ path, kind, openOnCommit }: EntryEditingState, value: string) => {
-      setEditing(null);
+      endEdit(path);
       const name = value.trim();
       if (name) {
         const finalPath = await onRename(path, name, registeredExtensions());
+        if (finalPath) followRename(path, finalPath);
         if (kind !== "folder" && openOnCommit) onOpenFile(finalPath ?? path);
       } else if (kind !== "folder" && openOnCommit) {
         onOpenFile(path);
       }
     },
-    [onRename, onOpenFile],
+    [endEdit, followRename, onRename, onOpenFile],
   );
 
   const handleEditCancel = useCallback(
     ({ path, kind, openOnCommit }: EntryEditingState) => {
-      setEditing(null);
+      endEdit(path);
       if (kind !== "folder" && openOnCommit) onOpenFile(path);
     },
-    [onOpenFile],
+    [endEdit, onOpenFile],
   );
 
   const handleEntryContextMenu = useCallback(
-    (e: React.MouseEvent, entry: DirEntry) => {
+    (e: React.MouseEvent<HTMLElement>, entry: DirEntry) => {
       e.preventDefault();
+      const placement = { ...contextMenuPoint(e), trigger: e.currentTarget, label: entry.name };
       if (entry.isDirectory) {
         setContextMenu({
-          x: e.clientX,
-          y: e.clientY,
+          ...placement,
           dir: entry.path,
           entryPath: entry.path,
           entryIsDir: true,
         });
       } else {
         setContextMenu({
-          x: e.clientX,
-          y: e.clientY,
+          ...placement,
           dir: parentDir(entry.path, root),
           filePath: entry.path,
           entryPath: entry.path,
@@ -164,15 +174,26 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   );
 
   // Empty area below the entries: create at the workspace root. Entry rows
-  // preventDefault first, so this only fires for genuinely empty space.
+  // preventDefault first, so this only fires for genuinely empty space. The
+  // inline name field keeps its native menu, and its focus, whose loss commits it.
   const handleRootContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.defaultPrevented) return;
+    (e: React.MouseEvent<HTMLElement>) => {
+      if (e.defaultPrevented || isEditableTarget(e.target)) return;
       e.preventDefault();
-      setContextMenu({ x: e.clientX, y: e.clientY, dir: root });
+      setContextMenu({
+        ...contextMenuPoint(e),
+        trigger: e.currentTarget,
+        label: lastSegment(root),
+        dir: root,
+      });
     },
     [root],
   );
+
+  // The Enter that ended an inline edit must not press the row it moved focus to.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat) e.preventDefault();
+  };
 
   const menu = useMemo<ContextMenuModel | null>(() => {
     if (!contextMenu) return null;
@@ -223,8 +244,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   // container itself, so the gaps between rows don't flash the whole tree.
   const isRootDropTarget = dnd.dropTarget === root;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: container only suppresses the native menu for empty-area right-clicks; drops land here via pointer hit-testing, and keyboard users reach both actions via the menu on focusable rows
+    // biome-ignore lint/a11y/noStaticElementInteractions: container only suppresses the native menu for empty-area right-clicks and a held Enter, and tracks focus; drops land here via pointer hit-testing, and keyboard users reach both actions via the menu on focusable rows
     <div
+      ref={treeRef}
       data-filetree-root
       data-tree-drop-dir={root}
       data-drop-target={isRootDropTarget || undefined}
@@ -232,6 +254,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         isRootDropTarget ? "bg-[var(--color-surface-tertiary)]" : ""
       }`}
       onContextMenu={handleRootContextMenu}
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
     >
       <ul className="space-y-0.5">
         {entries.map((entry) => (

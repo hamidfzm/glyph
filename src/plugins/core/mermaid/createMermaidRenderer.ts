@@ -4,9 +4,13 @@ import { svgToDataUrl } from "./svgDataUrl";
 
 export const MERMAID_NAMESPACE = "glyph.core.mermaid";
 
-// The app's theme is the `.dark` class on <html>, which settings can set
-// against the OS preference, so the media query is not the source of truth.
-function isDark(): boolean {
+// An export names the theme it wants on an element around the block, and reads
+// back the one drawn. Otherwise it is the app's: the `.dark` class on <html>,
+// which settings can set against the OS preference, so the media query is not
+// the source of truth.
+function isDark(el: Element): boolean {
+  const asked = el.closest<HTMLElement>("[data-render-theme]")?.dataset.renderTheme;
+  if (asked !== undefined) return asked === "dark";
   return document.documentElement.classList.contains("dark");
 }
 
@@ -30,7 +34,7 @@ export function createMermaidRenderer(i18n: I18nApi): FencedRendererMount {
       failure.append(failureTitle, pre);
 
       let svg = "";
-      let dark = isDark();
+      let dark = isDark(el);
       // A theme flip starts a newer render while an older one may still be
       // compiling; only the newest may touch the DOM.
       let renderSeq = 0;
@@ -54,6 +58,7 @@ export function createMermaidRenderer(i18n: I18nApi): FencedRendererMount {
           if (seq !== renderSeq) return;
           svg = rendered;
           diagram.innerHTML = rendered;
+          diagram.dataset.drawnTheme = dark ? "dark" : "light";
           show(diagram);
         } catch {
           if (seq !== renderSeq) return;
@@ -84,8 +89,8 @@ export function createMermaidRenderer(i18n: I18nApi): FencedRendererMount {
       }
 
       const themeObserver = new MutationObserver(() => {
-        if (isDark() === dark) return;
-        dark = isDark();
+        if (isDark(el) === dark) return;
+        dark = isDark(el);
         void render();
       });
       themeObserver.observe(document.documentElement, {

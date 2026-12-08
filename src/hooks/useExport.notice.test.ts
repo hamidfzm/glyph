@@ -21,15 +21,15 @@ const PRINT: PrintSettings = {
   epubMediaLimit: "10" as const,
 };
 
-// One array for every render: the handlers are rebuilt when the entries change.
-const ENTRIES: TocEntry[] = [];
+// One function for every render: the handlers are rebuilt when it changes.
+const readEntries = (): TocEntry[] => [];
 
 function renderExport(filePath = "/docs/note.md") {
   return renderHook(
     (props: { filePath: string }) =>
       useWithExportNotice((actions) =>
         useExport({
-          entries: ENTRIES,
+          readEntries,
           settings: PRINT,
           filePath: props.filePath,
           content: "# Intro",

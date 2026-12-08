@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Options } from "react-markdown";
-import { hasEmojiShortcode, loadGemoji } from "@/components/markdown/lazyGemoji";
+import { hasEmojiShortcode, loadedGemoji, loadGemoji } from "@/components/markdown/lazyGemoji";
 
 type RemarkPlugin = NonNullable<Options["remarkPlugins"]>[number];
 
@@ -10,7 +10,9 @@ type RemarkPlugin = NonNullable<Options["remarkPlugins"]>[number];
  */
 export function useGemojiPlugin(content: string): RemarkPlugin | null {
   const contentHasShortcode = hasEmojiShortcode(content);
-  const [plugin, setPlugin] = useState<RemarkPlugin | null>(null);
+  // Loaded for another document already: a first render without it would give
+  // the document's headings other ids than the outline has.
+  const [plugin, setPlugin] = useState<RemarkPlugin | null>(() => loadedGemoji());
 
   useEffect(() => {
     if (!contentHasShortcode) return;

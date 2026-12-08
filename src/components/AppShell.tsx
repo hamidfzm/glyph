@@ -176,7 +176,7 @@ export function AppShell() {
   });
 
   // Themed right-click menu for the markdown viewer: text-content actions only.
-  // The file tree owns its own menu; menu/zoom commands have shortcuts/buttons.
+  // Other surfaces own their menus; menu/zoom commands have shortcuts/buttons.
   const contextMenuActions = useMemo(
     () => ({
       ttsSpeak: tts.speak,

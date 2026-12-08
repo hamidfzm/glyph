@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { useCanvasKeyScope } from "@/hooks/useCanvasKeyScope";
 import type { Point } from "@/lib/canvas/geometry";
 import { newCanvasId } from "@/lib/canvas/ids";
 import {
@@ -28,6 +29,7 @@ interface UseCanvasEditingOptions {
   commit: (next: CanvasData) => void;
   viewport: Viewport;
   stageRef: RefObject<HTMLDivElement | null>;
+  editorRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -35,7 +37,13 @@ interface UseCanvasEditingOptions {
  * that act on it: create, delete, recolour, and commit inline text. Pointer
  * gestures live in `useCanvasGestures`.
  */
-export function useCanvasEditing({ data, commit, viewport, stageRef }: UseCanvasEditingOptions) {
+export function useCanvasEditing({
+  data,
+  commit,
+  viewport,
+  stageRef,
+  editorRef,
+}: UseCanvasEditingOptions) {
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -143,19 +151,15 @@ export function useCanvasEditing({ data, commit, viewport, stageRef }: UseCanvas
     setEditingEdgeId(null);
   };
 
+  const isCanvasKey = useCanvasKeyScope(editorRef);
+
   // Delete/Backspace removes the selection. Bound on the document (like the
-  // app's undo/redo shortcut) so the stage needs no tabIndex; ignored while a
-  // text field is focused.
+  // app's undo/redo shortcut) so the stage needs no tabIndex.
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (editingId) return;
-      const target = e.target as Element | null;
-      /* v8 ignore start -- defensive: a focused canvas textarea implies editingId, handled above */
-      if (target?.closest("input, textarea, [contenteditable]")) return;
-      /* v8 ignore stop */
-      // A dialog over the board (a card's table lightbox) keeps its keys.
-      if (target?.closest('[aria-modal="true"]')) return;
+      if (!isCanvasKey(e)) return;
       if (selectedEdge) {
         e.preventDefault();
         commit(removeEdge(dataRef.current, selectedEdge));
@@ -168,7 +172,7 @@ export function useCanvasEditing({ data, commit, viewport, stageRef }: UseCanvas
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [selection, selectedEdge, editingId, commit]);
+  }, [selection, selectedEdge, editingId, commit, isCanvasKey]);
 
   return {
     dataRef,

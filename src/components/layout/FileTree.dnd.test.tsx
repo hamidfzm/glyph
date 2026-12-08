@@ -1,9 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { DirEntry } from "@/lib/tabs";
 import { dragFromTo as dragElementTo, releaseAt, setHit } from "@/test/pointerDrag";
-import { FileTree } from "./FileTree";
+import { renderFileTree } from "@/test/renderFileTree";
 
 // /root
 //   subdir/         (expanded)
@@ -22,30 +21,14 @@ const subdirEntries: DirEntry[] = [
   { name: "nested", path: "/root/subdir/nested", isDirectory: true, modified: 0 },
 ];
 
-function renderTree(overrides: Partial<ComponentProps<typeof FileTree>> = {}) {
-  const props: ComponentProps<typeof FileTree> = {
-    root: "/root",
+const renderTree = () =>
+  renderFileTree({
     nodes: new Map([
       ["/root", entries],
       ["/root/subdir", subdirEntries],
     ]),
     expanded: new Set(["/root/subdir"]),
-    onToggle: vi.fn(),
-    onOpenFile: vi.fn(),
-    onOpenInNewWindow: vi.fn(),
-    onCreateNote: vi.fn(async () => null),
-    onCreateCanvas: vi.fn(async () => null),
-    onCreateFolder: vi.fn(async () => null),
-    onRename: vi.fn(async () => null),
-    onDuplicate: vi.fn(async () => null),
-    onMove: vi.fn(),
-    onMoveEntry: vi.fn(),
-    onReveal: vi.fn(),
-    onDelete: vi.fn(async () => true),
-    ...overrides,
-  };
-  return { ...render(<FileTree {...props} />), props };
-}
+  });
 
 const row = (path: string) => screen.getByTitle(path);
 const rootArea = () => document.querySelector("[data-filetree-root]") as HTMLElement;

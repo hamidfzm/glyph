@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { type RefObject, useCallback } from "react";
 import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import type { EnqueueRelocation } from "@/hooks/useWriteQueue";
-import { basename } from "@/lib/paths";
+import { basename, relativeToRoot } from "@/lib/paths";
 import { type FileTab, fileTabs, type TabsState, type Workspace } from "@/lib/tabs";
-import type { Relink, RelinkRequest } from "@/lib/vault";
+import { unlistedStranded } from "@/lib/unlistedStranded";
+import type { Relink, RelinkedFile, RelinkRequest } from "@/lib/vault";
 
 interface UseRelocationOptions {
   stateRef: RefObject<TabsState>;
@@ -20,11 +21,19 @@ interface UseRelocationOptions {
   onWorkspaceNotice: (notice: WorkspaceNotice, options?: { persistent?: boolean }) => void;
 }
 
+interface Relocated {
+  done: Relink;
+  /** The revision of each tab as the move began. */
+  revisions: Map<string, number>;
+  /** Files with broken links the prompt did not list. */
+  unlisted: RelinkedFile[];
+}
+
 /**
  * Rename and move with their link rewrite. The backend previews the files it
- * would change; the user confirms, the affected tabs are saved so the rewrite
- * reads their edits, and once it lands the rewritten tabs reload and the index
- * catches up.
+ * would change and those whose links it would break; the user confirms, the
+ * tabs it would change are saved so the rewrite reads their edits, and once it
+ * lands the rewritten tabs reload and the index catches up.
  */
 export function useRelocation({
   stateRef,
@@ -41,12 +50,13 @@ export function useRelocation({
 }: UseRelocationOptions) {
   const confirm = useCallback(
     async (preview: Relink, root: string): Promise<boolean> => {
-      if (preview.files.length === 0) return true;
-      const affected = new Set(preview.files.map((file) => file.path));
+      const { files, stranded } = preview;
+      if (files.length === 0 && stranded.length === 0) return true;
+      const affected = new Set(files.map((file) => file.path));
       const dirtyTabs = () =>
         fileTabs(stateRef.current).filter((tab) => tab.file.dirty && affected.has(tab.file.path));
       const unsaved = dirtyTabs().map((tab) => tab.file.path);
-      if (!(await confirmRelink({ root, files: preview.files, unsaved }))) return false;
+      if (!(await confirmRelink({ root, files, stranded, unsaved }))) return false;
       // The prompt is open for an unbounded time, so save what is dirty now.
       const failed = await saveUntilClean(dirtyTabs);
       return failed.length === 0;
@@ -74,20 +84,28 @@ export function useRelocation({
         );
         const done = await invoke<Relink>(command, { ...args, root, dryRun: false });
         await follow(done);
-        return { done, revisions };
+        return { done, revisions, unlisted: unlistedStranded(preview, done, from) };
       });
     },
     [confirm, enqueueRelocation, stateRef, workspaceRef],
   );
 
   const settle = useCallback(
-    async (done: Relink, root: string, revisions: Map<string, number>) => {
+    async ({ done, revisions, unlisted }: Relocated, root: string) => {
       // Marked before the reloads below start, or each would read twice, overtaken by its own mark.
       for (const file of done.files) markSelfSave(file.path);
       if (done.failed) {
         console.error("Failed to update links:", done.failed.error);
         onWorkspaceNotice(
           { key: "notice.relinkFailed", values: { name: basename(done.failed.path) } },
+          { persistent: true },
+        );
+      } else if (unlisted.length > 0) {
+        onWorkspaceNotice(
+          {
+            key: "notice.relinkStranded",
+            values: { files: unlisted.map((file) => relativeToRoot(file.path, root)).join(", ") },
+          },
           { persistent: true },
         );
       }
@@ -116,9 +134,8 @@ export function useRelocation({
           (done) => refreshAfterRename(path, done.newPath, root),
         );
         if (!relocated) return null;
-        const { done, revisions } = relocated;
-        await settle(done, root, revisions);
-        return done.newPath;
+        await settle(relocated, root);
+        return relocated.done.newPath;
       } catch (err) {
         console.error("Failed to rename:", err);
         return null;
@@ -136,10 +153,10 @@ export function useRelocation({
           if (done.newPath !== from) await refreshAfterMove(from, toDir, done.newPath, root);
         });
         if (!relocated) return null;
-        const { done, revisions } = relocated;
-        if (done.newPath === from) return from;
-        await settle(done, root, revisions);
-        return done.newPath;
+        const { newPath } = relocated.done;
+        if (newPath === from) return from;
+        await settle(relocated, root);
+        return newPath;
       } catch (err) {
         console.error("Failed to move:", err);
         return null;

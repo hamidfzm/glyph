@@ -1,7 +1,4 @@
 import rehypeStringify from "rehype-stringify";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import { type PluggableList, unified } from "unified";
 import { hasEmojiShortcode, loadGemoji } from "@/components/markdown/lazyGemoji";
 import {
   HIGHLIGHT_OPTIONS,
@@ -9,7 +6,7 @@ import {
   loadHighlight,
 } from "@/components/markdown/lazyHighlight";
 import { resolveForDocument } from "@/lib/markdown/lazyPlugins";
-import { buildRehypePlugins, buildRemarkPlugins } from "@/lib/markdown/pipeline";
+import { buildProcessor, buildRehypePlugins, buildRemarkPlugins } from "@/lib/markdown/pipeline";
 import type { MarkdownPlugin, RehypeContribution } from "@/lib/plugins/types";
 
 export interface RenderPageOptions {
@@ -42,19 +39,10 @@ export async function renderPageHtml({
   const gemojiPlugin = hasEmojiShortcode(content) ? await loadGemoji() : null;
   const rehype = await resolveForDocument(extraRehype, content);
 
-  const file = await unified()
-    .use(remarkParse)
-    .use(
-      buildRemarkPlugins({
-        resolutions,
-        gemojiPlugin,
-        extra: extraRemark,
-      }) as PluggableList,
-    )
-    // Raw HTML must survive into the hast tree so rehype-raw can parse it and
-    // rehype-sanitize can clean it, exactly as react-markdown does internally.
-    .use(remarkRehype, { allowDangerousHtml: true })
-    .use(buildRehypePlugins({ highlightPlugin, extra: rehype }) as PluggableList)
+  const file = await buildProcessor(
+    buildRemarkPlugins({ resolutions, gemojiPlugin, extra: extraRemark }),
+    buildRehypePlugins({ highlightPlugin, extra: rehype }),
+  )
     .use(rehypeStringify)
     .process(content);
   return String(file);

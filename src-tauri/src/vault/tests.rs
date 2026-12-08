@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
+use tauri::async_runtime::block_on;
 use tauri::Manager;
 
 use super::commands::*;
@@ -16,6 +17,7 @@ use super::resolve::{MatchedBy, TieBreak};
 use super::store::with_vault;
 use super::test_support::*;
 use super::{apply_changes, forget, relocate, Direction, Vault, VaultStore};
+use crate::commands::create::{move_path, rename_path};
 use crate::grants::GrantRegistry;
 
 fn build(root: &Path) -> Vault {
@@ -568,6 +570,64 @@ fn a_folder_renamed_in_case_only_rewrites_the_paths_that_name_it_and_reindexes()
 }
 
 #[test]
+fn a_move_that_brings_notes_into_the_index_leaves_every_link_on_its_note() {
+    for (from, to, entered) in [
+        ("Notes/flow.d2", "Notes/flow.md", "Notes/flow.md"),
+        (".drafts", "drafts", "drafts/flow.md"),
+    ] {
+        let root = unique_tmp("relocate_entering");
+        for (name, body) in [
+            ("Notes/flow.d2", "a -> b"),
+            (".drafts/flow.md", "---\naliases: [Trip]\n---\n"),
+            ("Archive/2025/flow.md", "---\naliases: [Trip]\n---\n"),
+            ("Notes/Day.md", "[[flow]]"),
+            ("Notes/Log.md", "[[Trip]]"),
+            ("Index.md", "[[flow]]"),
+            ("Plan.md", "[[Trip]]"),
+        ] {
+            let file = root.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, body).unwrap();
+        }
+        let app = app_with_workspace(&root);
+        let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+        let path = root.to_string_lossy().to_string();
+        let linking = || {
+            with_vault(&path, &grants, &store, |vault| {
+                let backlinks = vault.backlinks(&in_vault(&root, "Archive/2025/flow.md"));
+                Ok(backlinks
+                    .iter()
+                    .map(|link| relative(&root, &link.source))
+                    .collect::<Vec<_>>())
+            })
+            .unwrap()
+        };
+        let before = linking();
+        assert_eq!(
+            before,
+            ["Index.md", "Notes/Day.md", "Notes/Log.md", "Plan.md"]
+        );
+
+        let (from, to) = (root.join(from), root.join(to));
+        let preview = relocate(&path, &from, &to, true, &grants, &store).unwrap();
+        let moved = relocate(&path, &from, &to, false, &grants, &store).unwrap();
+
+        assert_eq!(
+            relinked_files(&root, &preview.files),
+            relinked_files(&root, &moved.files)
+        );
+        with_vault(&path, &grants, &store, |vault| {
+            assert!(vault.note(&in_vault(&root, entered)).is_some());
+            assert_matches_rebuild(vault, &root);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(linking(), before, "{entered}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[test]
 fn a_write_failing_midway_keeps_earlier_files_and_names_the_one_that_failed() {
     let root = unique_tmp("relocate_partial");
     for (name, body) in [
@@ -603,6 +663,204 @@ fn a_write_failing_midway_keeps_earlier_files_and_names_the_one_that_failed() {
     assert_eq!(relative(&root, &failed.path), "B.md");
     assert_eq!(fs::read_to_string(&locked).unwrap(), "[[Travel]]");
     fs::set_permissions(&locked, writable).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+fn stranded_files(root: &Path, files: &[super::relink::RelinkedFile]) -> Vec<(String, usize)> {
+    files
+        .iter()
+        .map(|file| (relative(root, &file.path), file.links))
+        .collect()
+}
+
+#[test]
+fn a_move_reports_the_stranded_links_its_preview_did_and_writes_no_file_for_them() {
+    let root = unique_tmp("relocate_stranded");
+    fs::create_dir(root.join("Notes")).unwrap();
+    for (name, body) in [
+        ("Index.md", "[[Notes/Travel]] [t](Notes/Travel.md)"),
+        ("Log.md", "[[Index]]"),
+        ("Notes/Day.md", "[[Travel]] [home](../Index.md)"),
+        ("Notes/Travel.md", ""),
+        ("Plan.md", "[[Travel]] [[Travel]]"),
+    ] {
+        fs::write(root.join(name), body).unwrap();
+    }
+    let app = app_with_workspace(&root);
+    let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+    let path = root.to_string_lossy().to_string();
+    let (from, to) = (root.join("Notes"), root.join(".notes"));
+    let before = snapshot_files(&root);
+
+    let preview = relocate(&path, &from, &to, true, &grants, &store).unwrap();
+    assert_eq!(relinked_files(&root, &preview.files), ["Index.md"]);
+    assert_eq!(
+        stranded_files(&root, &preview.stranded),
+        [
+            ("Index.md".to_string(), 1),
+            ("Notes/Day.md".to_string(), 1),
+            ("Plan.md".to_string(), 2),
+        ]
+    );
+    assert_eq!(snapshot_files(&root), before);
+
+    // The same links, in the files where they live now.
+    let moved = relocate(&path, &from, &to, false, &grants, &store).unwrap();
+    assert!(moved.failed.is_none());
+    assert_eq!(relinked_files(&root, &moved.files), ["Index.md"]);
+    assert_eq!(
+        stranded_files(&root, &moved.stranded),
+        [
+            ("Index.md".to_string(), 1),
+            (".notes/Day.md".to_string(), 1),
+            ("Plan.md".to_string(), 2),
+        ]
+    );
+    let after = snapshot_files(&root);
+    assert_eq!(after["Plan.md"], before["Plan.md"]);
+    assert_eq!(after[".notes/Day.md"], before["Notes/Day.md"]);
+    assert_eq!(
+        fs::read_to_string(root.join("Index.md")).unwrap(),
+        "[[Notes/Travel]] [t](.notes/Travel.md)"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_move_that_strands_links_and_rewrites_none_still_moves() {
+    let root = unique_tmp("relocate_stranded_only");
+    fs::write(root.join("Travel.md"), "").unwrap();
+    fs::write(root.join("Index.md"), "[[Travel]]").unwrap();
+    let app = app_with_workspace(&root);
+    let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+    let path = root.to_string_lossy().to_string();
+    let (from, to) = (root.join("Travel.md"), root.join("C# notes.md"));
+
+    let moved = relocate(&path, &from, &to, false, &grants, &store).unwrap();
+
+    assert!(to.is_file());
+    assert!(moved.files.is_empty());
+    assert_eq!(
+        stranded_files(&root, &moved.stranded),
+        [("Index.md".to_string(), 1)]
+    );
+    // As the window reads it.
+    let reported = serde_json::to_value(&moved).unwrap();
+    assert_eq!(reported["stranded"][0]["links"], 1);
+    with_vault(&path, &grants, &store, |vault| {
+        assert_matches_rebuild(vault, &root);
+        Ok(())
+    })
+    .unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+enum Change {
+    Rename(&'static str),
+    MoveTo(&'static str),
+}
+
+#[test]
+fn the_window_commands_report_the_stranded_links_dry_and_real() {
+    for (entry, change, expected) in [
+        (
+            "Archive/Travel.md",
+            Change::Rename("Travel C#"),
+            vec![("Day.md", 2), ("Notes/Log.md", 1)],
+        ),
+        (
+            "Archive/Travel.md",
+            Change::Rename("flow.excalidraw"),
+            vec![("Day.md", 1), ("Notes/Log.md", 1)],
+        ),
+        (
+            "Archive",
+            Change::Rename(".old"),
+            vec![("Day.md", 1), ("Notes/Log.md", 1)],
+        ),
+        (
+            "Archive/Travel.md",
+            Change::MoveTo(""),
+            vec![("Notes/Log.md", 1)],
+        ),
+    ] {
+        let root = unique_tmp("relocate_commands");
+        for (path, body) in [
+            ("Archive/Travel.md", ""),
+            ("Day.md", "[[Archive/Travel]] [t](Archive/Travel.md)"),
+            ("Notes/Log.md", "[[Archive/Travel]]"),
+            ("Notes/Travel.md", ""),
+        ] {
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, body).unwrap();
+        }
+        let app = app_with_workspace(&root);
+        let relocated = |dry_run: bool| {
+            let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+            let (source, path) = (in_vault(&root, entry), root.to_string_lossy().to_string());
+            let reported = match change {
+                Change::Rename(name) => {
+                    let types = vec!["excalidraw".to_string()];
+                    let name = name.to_string();
+                    block_on(rename_path(
+                        source, name, path, dry_run, types, grants, store,
+                    ))
+                }
+                Change::MoveTo(folder) => {
+                    let to_dir = in_vault(&root, folder);
+                    block_on(move_path(source, to_dir, path, dry_run, grants, store))
+                }
+            };
+            reported.unwrap()
+        };
+        let expected: Vec<(String, usize)> = expected
+            .iter()
+            .map(|(path, links)| (path.to_string(), *links))
+            .collect();
+        let before = snapshot_files(&root);
+
+        let preview = relocated(true);
+        assert_eq!(snapshot_files(&root), before);
+        assert_eq!(stranded_files(&root, &preview.stranded), expected);
+
+        let moved = relocated(false);
+        assert_eq!(moved.new_path, preview.new_path);
+        assert_eq!(stranded_files(&root, &moved.stranded), expected);
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[test]
+fn a_rewrite_that_stops_midway_still_reports_every_stranded_link() {
+    let root = unique_tmp("relocate_stranded_partial");
+    for (name, body) in [
+        ("A.md", "[t](Travel.md) [[Travel]]"),
+        ("B.md", "[[Travel]]"),
+        ("Travel.md", ""),
+    ] {
+        fs::write(root.join(name), body).unwrap();
+    }
+    let locked = root.join("A.md");
+    let writable = fs::metadata(&locked).unwrap().permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&locked, read_only).unwrap();
+    let app = app_with_workspace(&root);
+    let (grants, store) = (app.state::<GrantRegistry>(), app.state::<VaultStore>());
+    let path = root.to_string_lossy().to_string();
+    let (from, to) = (root.join("Travel.md"), root.join("Travel.d2"));
+
+    let moved = relocate(&path, &from, &to, false, &grants, &store).unwrap();
+    fs::set_permissions(&locked, writable).unwrap();
+
+    let failed = moved.failed.expect("the read-only file fails");
+    assert_eq!(relative(&root, &failed.path), "A.md");
+    assert!(moved.files.is_empty());
+    assert_eq!(
+        stranded_files(&root, &moved.stranded),
+        [("A.md".to_string(), 1), ("B.md".to_string(), 1)]
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
