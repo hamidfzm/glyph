@@ -13,6 +13,7 @@ use crate::commands::walk::{
     collect_files, ScanStatus, Stamp, SCAN_MAX_FILE_BYTES, WALK_MAX_DEPTH, WALK_MAX_FILES,
     WALK_SKIP_DIRS,
 };
+use crate::grants::win32_rewrites;
 
 /// Markdown and canvas files both belong to the index; everything else is an
 /// attachment the index only ever points at.
@@ -215,8 +216,10 @@ impl Vault {
                 continue;
             };
             // Opening is not enough: a folder still opens under a spelling it
-            // no longer has.
-            let there = listings.list(&self.root, &relative) && spelled.exists();
+            // no longer has, and Windows opens another under one it rewrites.
+            let there = !win32_rewrites(&relative)
+                && listings.list(&self.root, &relative)
+                && spelled.exists();
             if there && spelled.is_dir() {
                 // A folder already holding indexed notes reports its changes file
                 // by file; only a newly arrived one needs walking.
@@ -307,7 +310,8 @@ impl Vault {
     /// The walk's gates on a file's name and place alone. Nothing is looked
     /// up, so it answers for a path that does not exist yet.
     pub(crate) fn admits(&self, relative: &Path) -> bool {
-        if !is_indexable(relative) || relative.components().count() > self.max_depth {
+        let too_deep = relative.components().count() > self.max_depth;
+        if !is_indexable(relative) || too_deep || win32_rewrites(relative) {
             return false;
         }
         for component in relative.components() {

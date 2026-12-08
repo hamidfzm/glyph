@@ -464,6 +464,27 @@ mod tests {
         fs::remove_dir_all(&outside).unwrap();
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn move_note_never_lands_in_a_folder_other_than_the_one_checked() {
+        let h = Harness::writing("move_dotted");
+        let outside = crate::vault::test_support::unique_tmp("move_dotted_outside");
+        // Win32 drops the dot once the prefix is gone, and opens the link.
+        let dotted = h.root.canonicalize().unwrap().join("out.");
+        fs::create_dir(&dotted).unwrap();
+        crate::vault::test_support::link_folder(&outside, &h.root.join("out"));
+
+        let to = json!({ "ref": "Cooking", "to": dotted.to_string_lossy() });
+        let refusal = h.refused("move_note", to);
+        assert!(refusal.contains("a dot or a space"), "{refusal}");
+        assert!(h.root.join("Notes").join("Cooking.md").is_file());
+        for folder in [&outside, &dotted] {
+            assert_eq!(fs::read_dir(folder).unwrap().count(), 0, "{folder:?}");
+        }
+        fs::remove_dir(&dotted).unwrap();
+        fs::remove_dir_all(&outside).unwrap();
+    }
+
     #[test]
     fn a_note_open_in_a_window_is_not_moved_from_under_it() {
         let mut h = Harness::writing("move_open");
