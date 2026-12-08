@@ -5,15 +5,15 @@ import { LightboxContext } from "@/contexts/LightboxContext";
 import { LightboxProvider } from "@/contexts/LightboxProvider";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
-import { useGemojiPlugin } from "@/hooks/useGemojiPlugin";
 import { useHighlightPlugin } from "@/hooks/useHighlightPlugin";
 import { useLazyMarkdownPlugins } from "@/hooks/useLazyMarkdownPlugins";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
+import { useRemarkPlugins } from "@/hooks/useRemarkPlugins";
 import { useSettings } from "@/hooks/useSettings";
 import { useWikilinkResolutions } from "@/hooks/useWikilinkResolutions";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { parseFrontmatter } from "@/lib/frontmatter";
-import { buildRehypePlugins, buildRemarkPlugins } from "@/lib/markdown/pipeline";
+import { buildRehypePlugins } from "@/lib/markdown/pipeline";
 import { resolveWorkspacePath } from "@/lib/relativePath";
 import { CodeBlockComponent } from "./CodeBlockComponent";
 import { DivComponent } from "./DivComponent";
@@ -70,13 +70,9 @@ export function MarkdownContent({
     return { workspaceFiles, onOpenWikilink, chain };
   }, [parentEmbed.chain, filePath, workspaceFiles, onOpenWikilink]);
   const { settings } = useSettings();
-  const features = settings.markdown;
-  // With emoji off, the gemoji table never loads.
-  const gemojiPlugin = useGemojiPlugin(features.emoji ? content : "");
   const highlightPlugin = useHighlightPlugin(content);
-  // Plugin-contributed remark/rehype plugins, appended to the built-in pipeline.
+  // Plugin-contributed rehype plugins, appended to the built-in pipeline.
   const plugins = usePluginsOptional();
-  const pluginRemark = useRegistryEntries(plugins?.remarkPlugins ?? null);
   const pluginRehypeEntries = useRegistryEntries(plugins?.rehypePlugins ?? null);
   const pluginRehype = useLazyMarkdownPlugins(pluginRehypeEntries, content);
   const frontmatter = useMemo(
@@ -109,7 +105,7 @@ export function MarkdownContent({
   const { resolutions, pending: resolutionsPending } = useWikilinkResolutions(
     content,
     filePath,
-    features.wikilinks !== false,
+    settings.markdown.wikilinks !== false,
   );
 
   const rehypePlugins = useMemo(
@@ -117,17 +113,7 @@ export function MarkdownContent({
     [highlightPlugin, pluginRehype, sourceLines],
   );
 
-  const remarkPlugins = useMemo(
-    () =>
-      buildRemarkPlugins({
-        resolutions,
-        resolutionsPending,
-        features,
-        gemojiPlugin,
-        extra: pluginRemark,
-      }),
-    [resolutions, resolutionsPending, features, gemojiPlugin, pluginRemark],
-  );
+  const remarkPlugins = useRemarkPlugins(content, { resolutions, resolutionsPending });
 
   const LinkWithWikilink = useCallback(
     (props: LinkComponentProps) => (

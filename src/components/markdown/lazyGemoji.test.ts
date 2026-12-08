@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasEmojiShortcode, loadGemoji } from "./lazyGemoji";
+import { hasEmojiShortcode, loadedGemoji, loadGemoji } from "./lazyGemoji";
 
 describe("hasEmojiShortcode", () => {
   it("matches word shortcodes", () => {
@@ -21,6 +21,12 @@ describe("hasEmojiShortcode", () => {
 });
 
 describe("loadGemoji", () => {
+  it("hands the plugin out without a wait once the load has landed", async () => {
+    expect(loadedGemoji()).toBeNull();
+    const plugin = await loadGemoji();
+    expect(loadedGemoji()).toBe(plugin);
+  });
+
   it("caches the returned plugin between calls", async () => {
     const a = await loadGemoji();
     const b = await loadGemoji();

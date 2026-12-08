@@ -16,6 +16,8 @@ export interface TabsContextValue extends TabsApi {
   // (previews and a dirty view-mode tab show unsaved edits), else what is saved.
   displayContent: string | null;
   tocEntries: TocEntry[];
+  // The headings of the text as it is now; `tocEntries` waits for a pause in typing.
+  readTocEntries: () => TocEntry[];
   // Notice shown for a workspace event (#262): a refusal, or a persistent
   // warning when a folder is opened inside a parent git repo. A translation
   // key + values so the banner re-localizes live (see WorkspaceNoticeBanner).

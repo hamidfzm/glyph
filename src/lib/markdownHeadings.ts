@@ -1,7 +1,8 @@
 // Parse ATX headings from markdown, skipping fenced code blocks so that `#`
 // comment lines inside ``` / ~~~ snippets are not mistaken for headings. Shared
-// by the Outline sidebar (`useTableOfContents`), note-embed section slicing
-// (`extractHeadingSection`), and export titles (`deriveExportMeta`).
+// by note-embed section slicing (`extractHeadingSection`) and export titles
+// (`deriveExportMeta`). It reads source lines, not what they render as: the
+// Outline, whose ids must match the document, uses `markdownOutline`.
 // Opening sequence only: a `(.*)$` tail backtracks quadratically when `.` stops at `\r` or U+2028.
 const ATX = /^(#{1,6})\s+/;
 const FENCE = /^\s{0,3}(```+|~~~+)/;

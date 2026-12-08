@@ -13,7 +13,11 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::*;
 
-const WAIT: Duration = Duration::from_secs(10);
+const WAIT: Duration = Duration::from_secs(30);
+
+/// A loopback URL nothing listens on. The OS hands out no port this low, so
+/// another test's server cannot turn up on it, as it could on a freed port.
+const NO_SERVER: &str = "http://127.0.0.1:1";
 
 /// A request the test server received.
 struct Seen {
@@ -54,6 +58,14 @@ struct Server {
     base: String,
     requests: mpsc::Receiver<Seen>,
     closed: mpsc::Receiver<()>,
+}
+
+impl Server {
+    fn next_request(&self) -> Seen {
+        self.requests
+            .recv_timeout(WAIT)
+            .expect("the request arrives")
+    }
 }
 
 fn read_request(reader: &mut impl BufRead) -> Seen {
@@ -140,10 +152,11 @@ fn serve(routes: Vec<(&'static str, Vec<Part>)>) -> Server {
     }
 }
 
-/// A loopback URL nothing listens on.
-fn closed_port() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    format!("http://{}", listener.local_addr().unwrap())
+/// Fails a request that gets no answer, which would hold up the whole run.
+async fn answered<T>(work: impl Future<Output = T>) -> T {
+    tokio::time::timeout(WAIT, work)
+        .await
+        .expect("an answer comes")
 }
 
 /// Send a request and read its whole body, as the renderer does.
@@ -153,9 +166,9 @@ async fn exchange(
     body: Option<Value>,
 ) -> Result<(u16, String), String> {
     let request = OllamaRequest::new(build_request(base, endpoint, body)?);
-    let status = request.send().await?;
+    let status = answered(request.send()).await?;
     let mut text = Vec::new();
-    while let Some(chunk) = request.next_chunk().await? {
+    while let Some(chunk) = answered(request.next_chunk()).await? {
         assert!(!chunk.is_empty(), "an empty chunk would read as the end");
         text.extend(chunk);
     }
@@ -242,7 +255,7 @@ async fn a_chat_posts_json_without_an_origin_and_streams_the_reply() {
     let reply = exchange(&server.base, OllamaEndpoint::Chat, Some(body.clone())).await;
     assert_eq!(reply, Ok((200, chunks.concat())));
 
-    let request = server.requests.recv().unwrap();
+    let request = server.next_request();
     assert_eq!(request.method, "POST");
     assert_eq!(request.path, "/api/chat");
     assert_eq!(request.header("content-type"), Some("application/json"));
@@ -263,7 +276,7 @@ async fn the_model_list_is_a_get_below_the_path_prefix() {
     .await;
     assert_eq!(reply, Ok((200, "{\"models\":[]}".to_string())));
 
-    let request = server.requests.recv().unwrap();
+    let request = server.next_request();
     assert_eq!(
         (request.method.as_str(), request.body.as_str()),
         ("GET", "")
@@ -291,7 +304,7 @@ async fn a_redirect_is_handed_back_not_followed() {
 
     let reply = exchange(&server.base, OllamaEndpoint::Tags, None).await;
     assert_eq!(reply, Ok((302, String::new())));
-    assert_eq!(server.requests.recv().unwrap().path, "/api/tags");
+    assert_eq!(server.next_request().path, "/api/tags");
     assert!(
         server.requests.try_recv().is_err(),
         "the redirect was followed"
@@ -305,20 +318,20 @@ async fn a_request_is_read_only_after_its_status_and_sent_only_once() {
         OllamaRequest::new(build_request(&server.base, OllamaEndpoint::Tags, None).unwrap());
 
     let no_reply = Err("the request has no reply to read".to_string());
-    assert_eq!(request.next_chunk().await, no_reply);
-    assert_eq!(request.send().await, Ok(200));
+    assert_eq!(answered(request.next_chunk()).await, no_reply);
+    assert_eq!(answered(request.send()).await, Ok(200));
     assert_eq!(
-        request.send().await,
+        answered(request.send()).await,
         Err("the request was already sent".to_string())
     );
-    assert_eq!(request.next_chunk().await, no_reply);
-    assert_eq!(server.requests.recv().unwrap().path, "/api/tags");
+    assert_eq!(answered(request.next_chunk()).await, no_reply);
+    assert_eq!(server.next_request().path, "/api/tags");
     assert!(server.requests.try_recv().is_err(), "it was sent twice");
 }
 
 #[tokio::test]
 async fn a_server_that_is_not_running_names_the_cause() {
-    let err = exchange(&closed_port(), OllamaEndpoint::Tags, None)
+    let err = exchange(NO_SERVER, OllamaEndpoint::Tags, None)
         .await
         .unwrap_err();
     // The innermost cause (the OS's "connection refused"), not reqwest's
@@ -336,18 +349,20 @@ fn invoke(
     let url = "http://tauri.localhost";
     #[cfg(not(any(windows, target_os = "android")))]
     let url = "tauri://localhost";
-    get_ipc_response(
-        webview,
-        InvokeRequest {
-            cmd: cmd.into(),
-            callback: tauri::ipc::CallbackFn(0),
-            error: tauri::ipc::CallbackFn(1),
-            url: url.parse().unwrap(),
-            body: tauri::ipc::InvokeBody::Json(args),
-            headers: Default::default(),
-            invoke_key: INVOKE_KEY.to_string(),
-        },
-    )
+    let request = InvokeRequest {
+        cmd: cmd.into(),
+        callback: tauri::ipc::CallbackFn(0),
+        error: tauri::ipc::CallbackFn(1),
+        url: url.parse().unwrap(),
+        body: tauri::ipc::InvokeBody::Json(args),
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.to_string(),
+    };
+    // On its own thread, because `get_ipc_response` waits without a limit.
+    let (done, response) = mpsc::channel();
+    let webview = webview.clone();
+    std::thread::spawn(move || done.send(get_ipc_response(&webview, request)));
+    response.recv_timeout(WAIT).expect("the command answers")
 }
 
 fn json_of(response: InvokeResponseBody) -> Value {
@@ -444,7 +459,7 @@ fn a_request_is_used_only_through_the_webview_that_opened_it() {
     invoke(&main, "ollama_cancel", json!({ "rid": rid })).expect("cancelling twice is fine");
 
     // A send that reaches nothing closes the request.
-    let rid = open(&main, &closed_port(), "tags", Value::Null);
+    let rid = open(&main, NO_SERVER, "tags", Value::Null);
     assert!(send(&main, &rid).is_err());
     assert!(read(&main, &rid).is_err());
 }
@@ -481,13 +496,10 @@ fn cancelling_while_the_status_is_pending_closes_the_connection() {
         let (main, rid) = (main.clone(), rid.clone());
         move || send(&main, &rid)
     });
-    server
-        .requests
-        .recv_timeout(WAIT)
-        .expect("the request arrives");
+    server.next_request();
     invoke(&main, "ollama_cancel", json!({ "rid": rid })).unwrap();
 
-    // Checked before joining: a send the cancel missed would never return.
+    // Checked before joining, which would fail without naming the cause.
     server
         .closed
         .recv_timeout(WAIT)

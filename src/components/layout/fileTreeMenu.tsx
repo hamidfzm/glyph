@@ -12,12 +12,13 @@ import { RenameIcon } from "@/components/icons/RenameIcon";
 import { RevealIcon } from "@/components/icons/RevealIcon";
 import type { ContextMenuModel } from "@/components/menu/ContextMenu";
 import { type ContextMenuItem, joinGroups } from "@/lib/contextMenuItems";
+import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
 import { isMobilePlatform } from "@/lib/platform";
 import type { EntryEditKind } from "./FileTreeEntry";
 
-export interface FileTreeMenuTarget {
-  x: number;
-  y: number;
+export interface FileTreeMenuTarget extends ContextMenuPoint {
+  trigger: HTMLElement;
+  label: string;
   dir: string;
   filePath?: string;
   entryPath?: string;
@@ -43,7 +44,7 @@ export function buildFileTreeMenu(
   actions: FileTreeMenuActions,
   t: TFunction<"common">,
 ): ContextMenuModel {
-  const { x, y, dir, filePath, entryPath, entryIsDir } = target;
+  const { dir, filePath, entryPath, entryIsDir, ...placement } = target;
   const groups: ContextMenuItem[][] = [];
 
   if (filePath) {
@@ -140,5 +141,5 @@ export function buildFileTreeMenu(
     ]);
   }
 
-  return { x, y, items: joinGroups(groups) };
+  return { ...placement, items: joinGroups(groups) };
 }

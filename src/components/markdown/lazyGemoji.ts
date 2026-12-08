@@ -9,6 +9,7 @@ type RemarkPlugin = NonNullable<Options["remarkPlugins"]>[number];
 const EMOJI_SHORTCODE_PATTERN = /:[-+\w]+:/;
 
 let gemojiPromise: Promise<RemarkPlugin> | null = null;
+let gemojiPlugin: RemarkPlugin | null = null;
 
 export function hasEmojiShortcode(content: string): boolean {
   return EMOJI_SHORTCODE_PATTERN.test(content);
@@ -19,8 +20,16 @@ export function hasEmojiShortcode(content: string): boolean {
 export function loadGemoji(): Promise<RemarkPlugin> {
   if (!gemojiPromise) {
     gemojiPromise = trackPluginLoad(
-      import("remark-gemoji").then((mod) => mod.default as RemarkPlugin),
+      import("remark-gemoji").then((mod) => {
+        gemojiPlugin = mod.default as RemarkPlugin;
+        return gemojiPlugin;
+      }),
     );
   }
   return gemojiPromise;
+}
+
+/** The plugin, if a load has landed. */
+export function loadedGemoji(): RemarkPlugin | null {
+  return gemojiPlugin;
 }
