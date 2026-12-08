@@ -63,7 +63,7 @@ export function PluginFencedBlock({
     rendered = <Render code={code} openLightbox={openLightbox} updateCode={updateCode} />;
   }
   // Print and PDF export find the block by these to re-render it through the
-  // plugin's renderStatic.
+  // plugin's renderStatic; HTML and EPUB export, to draw it in another theme.
   return (
     <div data-fenced-language={renderer.language} data-fenced-source={code}>
       {rendered}

@@ -5,6 +5,7 @@ import {
   type ContextMenuActions,
   type ContextMenuItem,
 } from "@/lib/contextMenuItems";
+import { isEditableTarget } from "@/lib/editableTarget";
 
 export type { ContextMenuActions } from "@/lib/contextMenuItems";
 
@@ -14,17 +15,10 @@ export interface ContextMenuState {
   items: ContextMenuItem[];
 }
 
-// Editable surfaces keep the WebView's native menu so Cut / Copy / Paste and
-// spell-check suggestions stay available; our themed menu doesn't edit text.
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return target.closest("input, textarea, [contenteditable=''], [contenteditable='true']") !== null;
-}
-
 // The themed text menu (Copy / Search / Read Aloud / AI) only makes sense over
-// the document's rendered prose. Other surfaces own their own menus: the file
-// tree shows file actions, and the rest of the chrome falls through to the
-// native menu. Assistant replies in the AI chat panel also render with
+// the document's rendered prose. Other surfaces own their own menus (the file
+// tree, tabs, canvas, and outline), and the rest of the chrome shows none.
+// Assistant replies in the AI chat panel also render with
 // `.markdown-body`, but the document-targeted menu is wrong there (Read Aloud
 // and the AI actions operate on the document, not the message; per-message
 // Copy / Read Aloud buttons cover the chat), so the panel is excluded.
@@ -40,7 +34,7 @@ function isInsideMarkdownContent(target: EventTarget | null): boolean {
  * The native menu (with its Back / Reload / Save as / Inspect entries) is
  * never useful in the app, so it's suppressed everywhere except editable fields
  * (which keep Cut / Copy / Paste) and surfaces that already claimed the event
- * via preventDefault (the file tree). The themed menu itself only opens over
+ * via preventDefault (those with their own menu). This menu only opens over
  * rendered prose (`.markdown-body`); other chrome simply shows nothing.
  */
 export function useContextMenu(actions: ContextMenuActions) {
@@ -50,7 +44,7 @@ export function useContextMenu(actions: ContextMenuActions) {
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      // A more specific handler (the file tree) already took this event and
+      // A more specific handler (the file tree's, say) already took this event and
       // suppressed the native menu; leave it be.
       if (e.defaultPrevented) return;
       // Editable fields keep the native Cut / Copy / Paste menu.

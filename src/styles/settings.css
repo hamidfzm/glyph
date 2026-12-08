@@ -603,17 +603,27 @@
 }
 
 .prompt-detail {
-  margin-inline-start: 8px;
-  color: var(--color-text-tertiary);
+  margin-inline-start: 4px;
+  color: var(--color-text-secondary);
 }
 
 .prompt-body ul {
   margin: 0;
   padding-inline-start: 18px;
   list-style: disc;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   /* The enclosing modal is unselectable; these file names are worth copying. */
   user-select: text;
+}
+
+.prompt-section + .prompt-section {
+  margin-block-start: 16px;
+}
+
+.prompt-section[data-tone="warning"] {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--color-alert-warning);
 }
 
 .prompt-footer {

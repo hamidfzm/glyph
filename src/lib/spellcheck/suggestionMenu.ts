@@ -55,6 +55,7 @@ export function openSuggestionMenu(options: SuggestionMenuOptions): void {
   function close(): void {
     menu.remove();
     document.removeEventListener("mousedown", onOutside, true);
+    document.removeEventListener("contextmenu", onOutside, true);
     document.removeEventListener("keydown", onKey, true);
     // A newer menu always closes this one before taking over closeOpenMenu, so
     // this close only ever runs while this menu owns the reference.
@@ -101,6 +102,8 @@ export function openSuggestionMenu(options: SuggestionMenuOptions): void {
 
   document.body.appendChild(menu);
   document.addEventListener("mousedown", onOutside, true);
+  // The Menu key raises another menu with no mousedown before it.
+  document.addEventListener("contextmenu", onOutside, true);
   document.addEventListener("keydown", onKey, true);
   closeOpenMenu = close;
 }

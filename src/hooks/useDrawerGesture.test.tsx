@@ -114,6 +114,16 @@ describe("useDrawerGesture", () => {
     expect(rowClick).toHaveBeenCalledOnce();
   });
 
+  it("does not swallow a click on the menu a right press opened after a drag", () => {
+    const { raf, drawer } = setup();
+    act(() => raf.settle());
+    drag(drawer, 200, 190);
+    fireEvent.pointerUp(drawer, { pointerId: 1, clientX: 190, clientY: 100 });
+    fireEvent.pointerDown(drawer, { button: 2, pointerId: 2, clientX: 100, clientY: 100 });
+    fireEvent.click(screen.getByTestId("row"));
+    expect(rowClick).toHaveBeenCalledOnce();
+  });
+
   it("springs back open when released past the midpoint", () => {
     const { raf, drawer, close } = setup();
     act(() => raf.settle());

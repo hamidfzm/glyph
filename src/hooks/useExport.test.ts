@@ -44,7 +44,7 @@ type DocumentOptions = Omit<Parameters<typeof useExport>[0], keyof ExportNoticeA
 
 function renderExport(over: Partial<DocumentOptions> = {}) {
   const options = {
-    entries: ENTRIES,
+    readEntries: () => ENTRIES,
     settings: PRINT,
     filePath: "/docs/note.md",
     content: "# Intro",
@@ -112,6 +112,26 @@ describe("useExport", () => {
     const content = (call![1] as { content: string }).content;
     expect(content).toContain("<h1>Intro</h1>");
     expect(content).not.toContain("AI reply");
+  });
+
+  it("reads the headings when it writes, not when the dialog opened", async () => {
+    setBody();
+    let entries = ENTRIES;
+    vi.mocked(pickSave).mockImplementation(async () => {
+      entries = [{ id: "typed-since", text: "Typed since", level: 1 }];
+      return "/out.html";
+    });
+    const { result } = renderExport({
+      readEntries: () => entries,
+      settings: { ...PRINT, includeToc: true },
+    });
+    await act(async () => {
+      await result.current.exportHtml();
+    });
+    const call = vi.mocked(invoke).mock.calls.find((c) => c[0] === "write_file");
+    const content = (call![1] as { content: string }).content;
+    expect(content).toContain('href="#typed-since"');
+    expect(content).not.toContain('href="#intro"');
   });
 
   it("writes HTML via write_file with the source-derived filename", async () => {
@@ -300,6 +320,8 @@ describe("useExport", () => {
     expect(vi.mocked(invoke).mock.calls.filter((c) => c[0] === "write_binary_file")).toHaveLength(
       1,
     );
+    // Diagrams are light in a book; DOCX has none to draw.
+    expect(buildDocumentMock.mock.calls).toEqual([[["light"]], [[]]]);
   });
 
   it("does not write when the canvas save dialog is cancelled", async () => {

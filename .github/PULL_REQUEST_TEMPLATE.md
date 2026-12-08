@@ -38,4 +38,8 @@
 
 ## Screenshots
 
-<!-- If applicable, add screenshots -->
+<!-- Any change people can see: before and after of the same view (see CONTRIBUTING.md). Otherwise, replace the table with one line on why there is nothing to show. -->
+
+| Before | After |
+| --- | --- |
+|  |  |

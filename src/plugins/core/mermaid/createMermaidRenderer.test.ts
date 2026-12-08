@@ -30,6 +30,10 @@ function mount(props: FencedRendererProps): HTMLElement {
   return mountInto(el, props);
 }
 
+function drawnTheme(el: HTMLElement): string | null | undefined {
+  return el.firstElementChild?.getAttribute("data-drawn-theme");
+}
+
 function unmount(): void {
   for (const cleanup of cleanups.splice(0)) cleanup();
 }
@@ -74,6 +78,40 @@ describe("createMermaidRenderer", () => {
     renderMermaid.mockResolvedValue("<svg></svg>");
     mount({ code: "graph TD; A-->B" });
     expect(renderMermaid).toHaveBeenCalledWith("graph TD; A-->B", true);
+  });
+
+  it.each([
+    { asked: "light", appDark: true },
+    { asked: "dark", appDark: false },
+  ])("renders $asked for an export that asks, whatever the app's theme", async (example) => {
+    document.documentElement.classList.toggle("dark", example.appDark);
+    renderMermaid.mockResolvedValue("<svg></svg>");
+    const wrapper = document.createElement("div");
+    wrapper.dataset.renderTheme = example.asked;
+    const el = document.createElement("div");
+    wrapper.append(el);
+    mountInto(el, { code: "graph TD; A-->B" });
+    expect(renderMermaid).toHaveBeenCalledWith("graph TD; A-->B", example.asked === "dark");
+    await waitFor(() => expect(drawnTheme(el)).toBe(example.asked));
+
+    document.documentElement.classList.toggle("dark");
+    await act(() => Promise.resolve());
+    expect(renderMermaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("says which theme it drew in, as the app's theme changes", async () => {
+    renderMermaid.mockResolvedValue("<svg></svg>");
+    const el = mount({ code: "graph TD; A-->B" });
+    await waitFor(() => expect(drawnTheme(el)).toBe("light"));
+    document.documentElement.classList.add("dark");
+    await waitFor(() => expect(drawnTheme(el)).toBe("dark"));
+  });
+
+  it("says no theme for a diagram that failed to render", async () => {
+    renderMermaid.mockRejectedValue(new Error("bad mermaid"));
+    const el = mount({ code: "garbage" });
+    await waitFor(() => expect(el.querySelector(".mermaid-error")).not.toBeNull());
+    expect(drawnTheme(el)).toBeNull();
   });
 
   it("keeps the previous diagram on screen while a remount's render is pending", async () => {

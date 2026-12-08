@@ -69,8 +69,8 @@ tokio = { version = "1", features = ["sync"] }
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
 # `#[tokio::test]` macro for async unit tests. Tauri already pulls tokio
-# in transitively; we only need the macro / runtime entry points here.
-tokio = { version = "1", features = ["macros", "rt"] }
+# in transitively; we only need the macro / runtime / timer entry points here.
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 # Reads a mock window's handle, to check a picker's dialog is parented to it
 # (commands/pick.rs). Already in the tree through Tauri.
 raw-window-handle = "0.6"

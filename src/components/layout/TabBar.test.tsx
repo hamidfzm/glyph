@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SidebarLayoutContext,
   type SidebarLayoutContextValue,
@@ -295,6 +295,11 @@ describe("TabBar", () => {
   });
 
   describe("context menu", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      document.documentElement.dir = "";
+    });
+
     const rightClick = (name: string, at = { clientX: 120, clientY: 30 }) => {
       const tabEl = screen.getByText(name).closest(".tab-item") as HTMLElement;
       const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at });
@@ -323,6 +328,17 @@ describe("TabBar", () => {
 
       rightClick("file0.md", { clientX: 0, clientY: 0 });
       expect(screen.getByRole("menu")).toHaveStyle({ left: "8px", top: "34px" });
+    });
+
+    it("opens toward the left in a right-to-left locale", () => {
+      document.documentElement.dir = "rtl";
+      renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        width: 200,
+        height: 60,
+      } as DOMRect);
+      rightClick("file0.md", { clientX: 500, clientY: 30 });
+      expect(screen.getByRole("menu")).toHaveStyle({ left: "300px" });
     });
 
     // The menu acts on the tab under the cursor, not on the active one.
@@ -359,6 +375,14 @@ describe("TabBar", () => {
       rightClick("file0.md");
       fireEvent.keyDown(window, { key: "Escape" });
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+
+    it("takes focus and returns it to the tab", () => {
+      renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+      rightClick("file1.md");
+      expect(screen.getByRole("menu", { name: "file1.md" })).toHaveFocus();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.getByRole("button", { name: "file1.md" })).toHaveFocus();
     });
   });
 });

@@ -27,6 +27,17 @@ describe("PromptModal", () => {
     expect(screen.getByText("Index.md")).toBeInTheDocument();
   });
 
+  it("is described by the children it names when it has no message", () => {
+    render(
+      <PromptModal {...defaultProps} message={undefined} describedBy="first second">
+        <p id="first">These break:</p>
+        <p id="second">These change:</p>
+      </PromptModal>,
+    );
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("These break: These change:");
+    expect(screen.queryByText("These files change:")).not.toBeInTheDocument();
+  });
+
   it("focuses the action marked for autofocus", () => {
     render(<PromptModal {...defaultProps} />);
     expect(screen.getByRole("button", { name: "Confirm" })).toHaveFocus();

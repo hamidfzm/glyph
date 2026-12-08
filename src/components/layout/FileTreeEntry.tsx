@@ -34,7 +34,7 @@ export interface FileTreeEntryProps {
   activeFilePath?: string;
   onToggle: (path: string) => void;
   onOpenFile: (path: string) => void;
-  onContextMenu: (e: React.MouseEvent, entry: DirEntry) => void;
+  onContextMenu: (e: React.MouseEvent<HTMLElement>, entry: DirEntry) => void;
   editing: EntryEditingState | null;
   onEditCommit: (editing: EntryEditingState, value: string) => void;
   onEditCancel: (editing: EntryEditingState) => void;

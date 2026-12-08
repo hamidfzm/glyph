@@ -67,6 +67,27 @@ describe("openSuggestionMenu", () => {
     expect(menuCount()).toBe(0);
   });
 
+  // The Menu key raises another menu with no mousedown to close this one.
+  it("closes when another menu is raised outside, but not on a right-click inside", () => {
+    openSuggestionMenu({ ...base(), suggestions: ["a"] });
+    const menu = document.querySelector(".spellcheck-menu");
+    menu?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    expect(menuCount()).toBe(1);
+    document.body.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    expect(menuCount()).toBe(0);
+  });
+
+  it("stops listening once it is closed", () => {
+    openSuggestionMenu({ ...base(), suggestions: ["first"] });
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    openSuggestionMenu({ ...base(), suggestions: ["second"] });
+    const second = document.querySelector(".spellcheck-menu");
+    second?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    // A listener left by the first would have let go of the second by now.
+    openSuggestionMenu({ ...base(), suggestions: ["third"] });
+    expect(menuCount()).toBe(1);
+  });
+
   it("closes the previous menu when a new one opens", () => {
     openSuggestionMenu({ ...base(), suggestions: ["first"] });
     openSuggestionMenu({ ...base(), suggestions: ["second"] });

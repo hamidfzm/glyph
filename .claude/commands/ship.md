@@ -22,6 +22,7 @@ You are the **ship** stage of Glyph's spec-driven workflow. Get the work for iss
    - `git push -u origin <branch>`.
    - Title: conventional-commit style matching the work (`feat: ...` / `fix: ...`).
    - Body: fill in `.github/PULL_REQUEST_TEMPLATE.md` (Summary, Changes, Risk classification, Testing checklist, Screenshots). Include **`Closes #$ARGUMENTS`** in the body so the issue auto-closes on merge.
+     - Screenshots: before and after of every view the change touches, captured and attached as `.claude/rules/screenshots.md` says.
      - Use only GitHub's recognized keywords (`Closes`, `Fixes`, `Resolves`). Never `closing`/`fixing`/`resolving`, which silently leave the issue open (see CLAUDE.md).
    - Create it: `gh pr create --title "..." --body-file ...`.
 

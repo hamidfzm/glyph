@@ -5,7 +5,7 @@ import { expect, vi } from "vitest";
 import type { DirectoryChanged } from "@/hooks/useTabEvents";
 import type { useTabs } from "@/hooks/useTabs";
 import { pickFiles, pickFolder, pickNewWorkspace, pickSaveDocument } from "@/lib/pickers";
-import { EMPTY_SNAPSHOT, type VaultSnapshot } from "@/lib/vault";
+import { EMPTY_SNAPSHOT, type Relink, type VaultSnapshot } from "@/lib/vault";
 import { COMPLETE_SCAN } from "@/lib/workspaceScan";
 import { resetWorkspaceSessions } from "@/lib/workspaceSession";
 import { deferred } from "@/test/deferred";
@@ -121,9 +121,18 @@ export function holdWrites(count: number, overrides: Partial<Record<string, Invo
   return { writeFile, started, release };
 }
 
+/** What `rename_path` and `move_path` report; by default nothing links to the entry. */
+export const relinked = (newPath: string, over: Partial<Relink> = {}): Relink => ({
+  newPath,
+  files: [],
+  stranded: [],
+  failed: null,
+  ...over,
+});
+
 /** A `rename_path` or `move_path` that rewrites no links, so the rename waits on no save. */
 export function renamesTo(newPath: string): Invoker {
-  return async () => ({ newPath, files: [], failed: null });
+  return async () => relinked(newPath);
 }
 
 /** Whether `command` ran for real rather than as a dry run. */

@@ -4,10 +4,14 @@ import { useGemojiPlugin } from "./useGemojiPlugin";
 
 // Only the loader is stubbed; the shortcode detector stays real. Holding the
 // chunk in flight is what lets a test land a load after the content moved on.
-const { loadGemojiMock } = vi.hoisted(() => ({ loadGemojiMock: vi.fn() }));
+const { loadGemojiMock, loadedGemojiMock } = vi.hoisted(() => ({
+  loadGemojiMock: vi.fn(),
+  loadedGemojiMock: vi.fn(),
+}));
 vi.mock("@/components/markdown/lazyGemoji", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/markdown/lazyGemoji")>()),
   loadGemoji: () => loadGemojiMock(),
+  loadedGemoji: () => loadedGemojiMock(),
 }));
 
 const gemojiPlugin = () => {};
@@ -26,6 +30,8 @@ function deferLoad(): () => void {
 beforeEach(() => {
   loadGemojiMock.mockReset();
   loadGemojiMock.mockResolvedValue(gemojiPlugin);
+  loadedGemojiMock.mockReset();
+  loadedGemojiMock.mockReturnValue(null);
 });
 
 describe("useGemojiPlugin", () => {
@@ -42,6 +48,14 @@ describe("useGemojiPlugin", () => {
     await waitFor(() => {
       expect(result.current).toBe(gemojiPlugin);
     });
+  });
+
+  it("has the plugin on the first render once another document loaded it", async () => {
+    loadedGemojiMock.mockReturnValue(gemojiPlugin);
+    const renders: unknown[] = [];
+    renderHook(() => renders.push(useGemojiPlugin("hello :smile:")));
+    expect(renders[0]).toBe(gemojiPlugin);
+    await act(async () => {});
   });
 
   it("goes back to null when the shortcode disappears", async () => {
