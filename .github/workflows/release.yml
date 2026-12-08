@@ -14,20 +14,31 @@ permissions:
 jobs:
   # Create the release once before the build matrix; parallel tauri-action
   # jobs racing to create it fail with "already_exists".
+  #
+  # A tag with a prerelease part (v0.30.0-rc.1) rehearses this workflow: it
+  # builds every platform into a GitHub prerelease and publishes nowhere
+  # else (CONTRIBUTING.md, Releases). The `prerelease` output is the one
+  # place that decides; every other job reads it.
   create-release:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Create GitHub release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --prerelease="$PRERELEASE" \
             --title "Glyph $GITHUB_REF_NAME" \
             --notes-file .github/release-install.md
 
@@ -74,8 +85,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Enables source-map upload from the Vite build (vite.config.ts). When
           # unset (e.g. forks), the Sentry plugin is skipped and the build still
-          # succeeds.
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          # succeeds. A prerelease leaves it unset: its build carries the
+          # tagged tree's package.json version, so it would upload maps and
+          # attach commits under a release name that may already have shipped.
+          SENTRY_AUTH_TOKEN: ${{ needs.create-release.outputs.prerelease == 'false' && secrets.SENTRY_AUTH_TOKEN || '' }}
         with:
           tagName: ${{ github.ref_name }}
           args: ${{ matrix.args }}
@@ -93,16 +106,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload $env:GITHUB_REF_NAME (Get-Item src-tauri/target/release/bundle/msi-offline/*.msi).FullName --repo $env:GITHUB_REPOSITORY --clobber
       # Gate channel publishing on the built-app smoke: a failure fails this
-      # build leg, and every publish-* job needs: build, so nothing is pushed
-      # to a package channel (the GitHub release and its assets are already
-      # uploaded by this point). One x64 Linux leg is enough (WebKitWebDriver).
+      # build leg, and every publish-* job waits on build through `channels`,
+      # so nothing is pushed to a package channel (the GitHub release and its
+      # assets are already uploaded by this point). One x64 Linux leg is
+      # enough (WebKitWebDriver).
       - name: Built-app smoke test
         if: matrix.platform == 'ubuntu-22.04'
         timeout-minutes: 10
         uses: ./.github/actions/app-smoke
 
   update-release-notes:
-    needs: build
+    needs: [create-release, build]
     runs-on: ubuntu-24.04
     outputs:
       changelog: ${{ steps.notes.outputs.changelog }}
@@ -125,6 +139,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SERVER_URL: ${{ github.server_url }}
+          PRERELEASE: ${{ needs.create-release.outputs.prerelease }}
         run: |
           PREVIOUS_TAG=$(bash scripts/release-changelog.sh previous-tag "${{ github.ref_name }}")
 
@@ -154,16 +169,21 @@ jobs:
           gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --notes-file /tmp/release-body.md
 
           # Create the linked Announcements discussion after the notes are
-          # final, so the discussion body carries the full changelog.
-          RELEASE_ID=$(gh api "repos/${{ github.repository }}/releases/tags/${{ github.ref_name }}" --jq .id)
-          gh api -X PATCH "repos/${{ github.repository }}/releases/$RELEASE_ID" \
-            -f discussion_category_name=Announcements
+          # final, so the discussion body carries the full changelog. A
+          # prerelease is a rehearsal and announces nothing.
+          if [ "$PRERELEASE" = false ]; then
+            RELEASE_ID=$(gh api "repos/${{ github.repository }}/releases/tags/${{ github.ref_name }}" --jq .id)
+            gh api -X PATCH "repos/${{ github.repository }}/releases/$RELEASE_ID" \
+              -f discussion_category_name=Announcements
+          fi
 
       # A release is created as "latest" by default. A hotfix cut from an
       # older line is not the newest version, so hand the pointer back: the
-      # ecosystem health check and the smoke test both resolve "latest".
+      # ecosystem health check and the smoke test both resolve "latest". A
+      # prerelease never holds the pointer, so it skips this.
       - name: Keep the latest pointer on the highest version
         id: latest
+        if: needs.create-release.outputs.prerelease == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -179,8 +199,19 @@ jobs:
             echo "latest=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # Every job that publishes outside this repo's release needs this one, so a
+  # prerelease skips them all: the package channels, the container image and
+  # the satellite dispatch.
+  channels:
+    needs: [create-release, build]
+    if: needs.create-release.outputs.prerelease == 'false'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - run: echo "Publishing $GITHUB_REF_NAME to the package channels."
+
   publish-homebrew:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -270,7 +301,7 @@ jobs:
           fi
 
   publish-chocolatey:
-    needs: [build, update-release-notes]
+    needs: [channels, update-release-notes]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -340,7 +371,7 @@ jobs:
           choco push glyph.$version.nupkg --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
 
   publish-scoop:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -393,7 +424,7 @@ jobs:
   # hotfix cut from an older line cannot roll a satellite back, and each one
   # skips cleanly until its satellite has the workflow.
   dispatch-satellites:
-    needs: update-release-notes
+    needs: [channels, update-release-notes]
     if: needs.update-release-notes.outputs.latest == 'true'
     runs-on: ubuntu-24.04
     permissions: {}
@@ -438,7 +469,7 @@ jobs:
           gh workflow run "$WORKFLOW" --repo "$REPO" --ref main -f "$INPUT=$TAG"
 
   publish-winget:
-    needs: build
+    needs: channels
     runs-on: windows-latest
     steps:
       # Submits a manifest-update PR to microsoft/winget-pkgs for
@@ -482,7 +513,7 @@ jobs:
           token: ${{ secrets.TAP_GITHUB_TOKEN }}
 
   publish-aur:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     # AUR's SSH endpoint drops into maintenance for days at a time and refuses
     # every push, which used to fail the whole release. The rendered PKGBUILD
@@ -566,7 +597,7 @@ jobs:
           }
 
   publish-ppa:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -662,7 +693,7 @@ jobs:
           dput ppa:hamidfzm/glyph glyph_${VERSION}-1~${SERIES}1_source.changes
 
   publish-debian:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -755,7 +786,7 @@ jobs:
           }
 
   publish-snap:
-    needs: build
+    needs: channels
     strategy:
       fail-fast: false
       matrix:
@@ -834,7 +865,7 @@ jobs:
         run: snapcraft upload "$SNAP_FILE" --release stable
 
   publish-dnf:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -942,7 +973,7 @@ jobs:
           }
 
   publish-flathub:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1031,7 +1062,7 @@ jobs:
           }
 
   publish-docker:
-    needs: build
+    needs: channels
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1054,8 +1085,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # `latest` tracks the semver tags on its own and stays put for a
-      # prerelease tag, so no manual gate is needed for it.
+      # `latest` tracks the semver tags on its own.
       - name: Derive image tags
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0

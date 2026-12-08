@@ -89,7 +89,7 @@ Run the **Create Release** workflow from GitHub Actions (`create-release.yml`) w
 
 The release workflow builds all platforms and publishes to Homebrew, winget, Chocolatey, Scoop, AUR, PPA, the Debian apt repo, and the Fedora/RHEL dnf repo.
 
-Do **not** create releases manually with `gh release create` or push tags by hand. Use the workflow.
+Do **not** create releases manually with `gh release create` or push tags by hand. Use the workflow. The one exception is a prerelease tag (`v0.30.0-rc.1`) on a pull request's head, which rehearses a change to `release.yml` and publishes only a GitHub prerelease; see "Rehearsing a release workflow change" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Releases are not always cut from main's tip: hotfixes may build on a previous tag's lineage (v0.15.2 did), so "latest release" does not imply "contains everything merged". Before wiring CI or satellite repos to the latest release, verify the feature is in the tag: `git merge-base --is-ancestor <feature-sha> <tag>`.
 
