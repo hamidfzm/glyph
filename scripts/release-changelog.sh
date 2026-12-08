@@ -38,9 +38,10 @@ CATEGORIES=(
 
 # Walking the tag's ancestry, not the release list, is what makes a hotfix
 # work: a release cut from a branch off an older tag has to diff against that
-# tag and not against whatever shipped most recently from main.
+# tag and not against whatever shipped most recently from main. A prerelease
+# tag (v1.1.0-rc.1) only rehearses the release workflow, so it never counts.
 previous_tag() {
-  git describe --tags --abbrev=0 --match 'v*' "$1^" 2>/dev/null || true
+  git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' "$1^" 2>/dev/null || true
 }
 
 subjects() {

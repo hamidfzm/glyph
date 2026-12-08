@@ -27,7 +27,7 @@ cd "$tmp/repo"
 git config user.email test@example.com
 git config user.name Test
 
-#            v1.1.0 (main)
+#            v1.1.0-rc.1 -- v1.1.0 (main)
 #           /
 #   v1.0.0 -- cherry-picks -- bump -- v1.0.1 (hotfix branch)
 commit "feat: first"
@@ -40,6 +40,8 @@ commit "ci(release): tighten the release branch by hand"
 commit "chore: bump version to 1.0.1"
 git tag v1.0.1
 git switch --quiet main 2>/dev/null || git switch --quiet master
+commit "feat: rehearse the release"
+git tag v1.1.0-rc.1
 commit "feat: something big on main"
 git tag v1.1.0
 
@@ -56,6 +58,8 @@ JSON
 got="$(bash "$changelog" previous-tag v1.0.1)"
 [ "$got" = "v1.0.0" ] || fail "previous-tag for the hotfix is '$got', expected v1.0.0"
 
+# The rehearsal tag on the way is not a release, so the main release still
+# diffs against v1.0.0 and its notes keep the rehearsed changes
 got="$(bash "$changelog" previous-tag v1.1.0)"
 [ "$got" = "v1.0.0" ] || fail "previous-tag for the main release is '$got', expected v1.0.0"
 
