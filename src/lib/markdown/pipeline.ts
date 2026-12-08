@@ -5,6 +5,9 @@ import rehypeSlug from "rehype-slug";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 import { remarkAlert } from "remark-github-blockquote-alert";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { type PluggableList, unified } from "unified";
 import { markdownSanitizeSchema } from "@/components/markdown/sanitizeSchema";
 import { rehypeSourceLines } from "@/lib/markdown/rehypeSourceLines";
 import type { MarkdownPlugin } from "@/lib/plugins/types";
@@ -17,7 +20,7 @@ import { remarkWikilink } from "@/lib/wikilink";
 // the lazily-loaded highlight plugin and plugin-contributed extras are
 // passed in already resolved, not fetched here.
 
-type RemarkPlugins = NonNullable<Options["remarkPlugins"]>;
+export type RemarkPlugins = NonNullable<Options["remarkPlugins"]>;
 type RehypePlugins = NonNullable<Options["rehypePlugins"]>;
 
 export interface RemarkPipelineOptions {
@@ -82,4 +85,17 @@ export function buildRehypePlugins({
   if (sourceLines) plugins.push(rehypeSourceLines);
   plugins.push(...extra);
   return plugins;
+}
+
+/** The chain react-markdown assembles from the same lists, for callers that render no React. */
+export function buildProcessor(remarkPlugins: RemarkPlugins, rehypePlugins: RehypePlugins) {
+  return (
+    unified()
+      .use(remarkParse)
+      .use(remarkPlugins as PluggableList)
+      // Raw HTML must survive into the hast tree so rehype-raw can parse it and
+      // rehype-sanitize can clean it, exactly as react-markdown does internally.
+      .use(remarkRehype, { allowDangerousHtml: true })
+      .use(rehypePlugins as PluggableList)
+  );
 }
