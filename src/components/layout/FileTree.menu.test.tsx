@@ -1,39 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { type ComponentProps, createRef } from "react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { isMobilePlatform } from "@/lib/platform";
 import type { DirEntry } from "@/lib/tabs";
-import { FileTree, type FileTreeHandle } from "./FileTree";
+import { renderFileTree } from "@/test/renderFileTree";
 
 vi.mock("@/lib/platform", () => ({ isMobilePlatform: vi.fn(() => false) }));
-
-const sampleEntries: DirEntry[] = [
-  { name: "subdir", path: "/root/subdir", isDirectory: true, modified: 0 },
-  { name: "post.md", path: "/root/post.md", isDirectory: false, modified: 0 },
-];
-
-function renderFileTree(overrides: Partial<ComponentProps<typeof FileTree>> = {}) {
-  const props: ComponentProps<typeof FileTree> = {
-    root: "/root",
-    nodes: new Map([["/root", sampleEntries]]),
-    expanded: new Set(),
-    onToggle: vi.fn(),
-    onOpenFile: vi.fn(),
-    onOpenInNewWindow: vi.fn(),
-    onCreateNote: vi.fn(async () => null),
-    onCreateCanvas: vi.fn(async () => null),
-    onCreateFolder: vi.fn(async () => null),
-    onRename: vi.fn(async () => null),
-    onDuplicate: vi.fn(async () => null),
-    onMove: vi.fn(),
-    onMoveEntry: vi.fn(),
-    onReveal: vi.fn(),
-    onDelete: vi.fn(async () => true),
-    ...overrides,
-  };
-  const ref = createRef<FileTreeHandle>();
-  return { ...render(<FileTree ref={ref} {...props} />), props, ref };
-}
 
 describe("FileTree context menu", () => {
   it("opens a file menu with Open and create actions", () => {
@@ -43,6 +14,13 @@ describe("FileTree context menu", () => {
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("New Note")).toBeInTheDocument();
     expect(screen.getByText("New Folder")).toBeInTheDocument();
+  });
+
+  // The sidebar's blur or the drawer's transform would make it the menu's containing block.
+  it("renders the menu outside the tree", () => {
+    const { container } = renderFileTree();
+    fireEvent.contextMenu(screen.getByText("post.md"));
+    expect(container).not.toContainElement(screen.getByRole("menu"));
   });
 
   it("offers Open in new window on file rows only", () => {

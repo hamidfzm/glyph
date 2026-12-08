@@ -1,37 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { type ComponentProps, createRef } from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { registerFileType } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
-import { FileTree, type FileTreeHandle } from "./FileTree";
-
-const sampleEntries: DirEntry[] = [
-  { name: "subdir", path: "/root/subdir", isDirectory: true, modified: 0 },
-  { name: "post.md", path: "/root/post.md", isDirectory: false, modified: 0 },
-];
-
-function renderFileTree(overrides: Partial<ComponentProps<typeof FileTree>> = {}) {
-  const props: ComponentProps<typeof FileTree> = {
-    root: "/root",
-    nodes: new Map([["/root", sampleEntries]]),
-    expanded: new Set(),
-    onToggle: vi.fn(),
-    onOpenFile: vi.fn(),
-    onOpenInNewWindow: vi.fn(),
-    onCreateNote: vi.fn(async () => null),
-    onCreateCanvas: vi.fn(async () => null),
-    onCreateFolder: vi.fn(async () => null),
-    onRename: vi.fn(async () => null),
-    onDuplicate: vi.fn(async () => null),
-    onMove: vi.fn(),
-    onMoveEntry: vi.fn(),
-    onReveal: vi.fn(),
-    onDelete: vi.fn(async () => true),
-    ...overrides,
-  };
-  const ref = createRef<FileTreeHandle>();
-  return { ...render(<FileTree ref={ref} {...props} />), props, ref };
-}
+import { sampleEntries } from "@/test/fixtures/fileTree";
+import { renderFileTree } from "@/test/renderFileTree";
 
 /** The FileTree root container (used to simulate empty-area right-clicks). */
 function container_root(): Element {
