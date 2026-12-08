@@ -27,7 +27,7 @@ const tableCard = JSON.stringify({
 // React bubbles the lightbox's events to the card that rendered it, so each
 // gesture a table invites (select text, double-click a word, right-click,
 // Delete) must stay in the lightbox instead of editing the board behind it.
-describe("CanvasEditor with a card's table in the lightbox", () => {
+describe("CanvasEditor with a card's content in the lightbox", () => {
   it("keeps the lightbox's presses and keys off the board", () => {
     const onChange = vi.fn();
     const { container } = render(<CanvasEditor content={tableCard} onChange={onChange} />);
@@ -51,5 +51,35 @@ describe("CanvasEditor with a card's table in the lightbox", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Table viewer" })).toBeInTheDocument();
+  });
+
+  // Clicking an image focuses nothing, so the key reaches the board from <body>.
+  it("keeps Delete off the board while an image's lightbox is open", () => {
+    const onChange = vi.fn();
+    const imageCard = JSON.stringify({
+      nodes: [
+        {
+          id: "i",
+          type: "text",
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 200,
+          text: "![Chart](https://example.com/chart.png)",
+        },
+      ],
+      edges: [],
+    });
+    const { container } = render(<CanvasEditor content={imageCard} onChange={onChange} />);
+    const image = within(nodesOf(container)[0] as HTMLElement).getByRole("img", { name: "Chart" });
+    fireEvent.pointerDown(image, { button: 0 });
+    fireEvent.pointerUp(image, { button: 0 });
+    fireEvent.click(image);
+    expect(screen.getByRole("dialog", { name: "Image: Chart" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "Delete" });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(nodesOf(container)).toHaveLength(1);
   });
 });
