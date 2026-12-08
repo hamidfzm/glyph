@@ -2,6 +2,8 @@
 // Kept out of `useTabs` so both the hook and its consumers can import the
 // types without pulling in the hook, and so the transforms stay testable.
 
+import type { TFunction } from "i18next";
+import { displayName, lastSegment } from "@/lib/paths";
 import type { EditorMode } from "@/lib/settings";
 
 export interface DirEntry {
@@ -105,6 +107,11 @@ export function liveContentOf(file: FileState): string | null {
 
 export function tabPathOf(tab: Tab): string {
   return tab.kind === "file" ? tab.file.path : tab.root;
+}
+
+export function tabLabel(tab: Tab, t: TFunction<"common">): string {
+  if (tab.kind === "graph") return t("tabBar.graphLabel", { name: lastSegment(tab.root) });
+  return displayName(tab.file.path) || t("tabBar.untitled");
 }
 
 export function fileTabs(state: TabsState): FileTab[] {

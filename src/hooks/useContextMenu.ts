@@ -5,6 +5,7 @@ import {
   type ContextMenuActions,
   type ContextMenuItem,
 } from "@/lib/contextMenuItems";
+import { isEditableTarget } from "@/lib/editableTarget";
 
 export type { ContextMenuActions } from "@/lib/contextMenuItems";
 
@@ -12,13 +13,6 @@ export interface ContextMenuState {
   x: number;
   y: number;
   items: ContextMenuItem[];
-}
-
-// Editable surfaces keep the WebView's native menu so Cut / Copy / Paste and
-// spell-check suggestions stay available; our themed menu doesn't edit text.
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return target.closest("input, textarea, [contenteditable=''], [contenteditable='true']") !== null;
 }
 
 // The themed text menu (Copy / Search / Read Aloud / AI) only makes sense over

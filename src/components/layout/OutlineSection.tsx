@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/menu/ContextMenu";
 import { useOutlineContextMenu } from "@/hooks/useOutlineContextMenu";
 import type { TocEntry } from "@/hooks/useTableOfContents";
@@ -37,8 +36,7 @@ export function OutlineSection({ entries, activeId }: { entries: TocEntry[]; act
           </li>
         ))}
       </ul>
-      {/* The sidebar's blur (macOS) and drawer transform would offset a fixed menu inside it. */}
-      {createPortal(<ContextMenu menu={menu} onClose={closeMenu} />, document.body)}
+      <ContextMenu menu={menu} onClose={closeMenu} />
     </>
   );
 }

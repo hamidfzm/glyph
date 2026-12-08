@@ -12,7 +12,7 @@ import type { TocEntry } from "./useTableOfContents";
 export type { ExportFormat };
 
 interface UseExportOptions extends ExportNoticeActions {
-  entries: TocEntry[];
+  readEntries: () => TocEntry[];
   settings: PrintSettings;
   filePath: string | undefined;
   content: string | null;
@@ -37,7 +37,7 @@ export interface ExportHandlers {
  * the export notice; a cancelled dialog says nothing.
  */
 export function useExport({
-  entries,
+  readEntries,
   settings,
   filePath,
   content,
@@ -95,7 +95,10 @@ export function useExport({
         // Same gate the CLI export uses; normally settles in one quiet window.
         await waitForRenderIdle();
         if (canvas) await exportCanvas(format, path, meta);
-        else await exportDocument(format, path, meta, { entries, includeToc, epubMediaLimit });
+        else {
+          const entries = readEntries();
+          await exportDocument(format, path, meta, { entries, includeToc, epubMediaLimit });
+        }
       } catch (err) {
         console.error(`Failed to export ${format}:`, err);
         showNotice({ kind: "failed", reason: errorMessage(err) });
@@ -103,7 +106,7 @@ export function useExport({
         setExporting(null);
       }
     },
-    [entries, includeToc, epubMediaLimit, filePath, content, t, showNotice, captureSeenNotice],
+    [readEntries, includeToc, epubMediaLimit, filePath, content, t, showNotice, captureSeenNotice],
   );
 
   // Handler identities depend only on `run`, so they stay stable while

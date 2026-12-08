@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import { ContextMenu, type ContextMenuModel } from "./ContextMenu";
@@ -149,18 +148,26 @@ describe("ContextMenu", () => {
     expect(screen.getByRole("menu", { name: "Setup" })).toBeInTheDocument();
   });
 
-  // A portaled menu's presses would otherwise drag the drawer that rendered it.
+  // A filter or transform on an ancestor would make it the fixed menu's containing block.
+  it("renders outside the component that rendered it", () => {
+    const { container } = render(
+      <ContextMenu
+        menu={menu([{ kind: "action", label: "Copy", onSelect: vi.fn() }])}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(container).not.toContainElement(screen.getByRole("menu"));
+  });
+
+  // React bubbles the portal's events up the tree that rendered it, drawer included.
   it("keeps its presses from the component that rendered it", () => {
     const onPointerDown = vi.fn();
     render(
       <div onPointerDown={onPointerDown}>
-        {createPortal(
-          <ContextMenu
-            menu={menu([{ kind: "action", label: "Copy", onSelect: vi.fn() }])}
-            onClose={vi.fn()}
-          />,
-          document.body,
-        )}
+        <ContextMenu
+          menu={menu([{ kind: "action", label: "Copy", onSelect: vi.fn() }])}
+          onClose={vi.fn()}
+        />
       </div>,
     );
     fireEvent.pointerDown(screen.getByRole("menuitem", { name: "Copy" }));
@@ -367,8 +374,9 @@ describe("ContextMenu", () => {
       );
       const { rerender } = render(ui(null));
       const trigger = screen.getByRole("button", { name: "Row" });
-      rerender(ui({ x: 10, y: 20, items, trigger }));
-      return { trigger, close: () => rerender(ui(null)) };
+      const open = () => rerender(ui({ x: 10, y: 20, items, trigger }));
+      open();
+      return { trigger, rebuild: open, close: () => rerender(ui(null)) };
     }
 
     it("takes focus on opening and hands it back on closing", () => {
@@ -377,6 +385,14 @@ describe("ContextMenu", () => {
       screen.getByRole("menuitem", { name: "Copy" }).focus();
       close();
       expect(trigger).toHaveFocus();
+    });
+
+    it("leaves focus on an item when the open menu is rebuilt", () => {
+      const { rebuild } = renderWithTrigger();
+      const item = screen.getByRole("menuitem", { name: "Copy" });
+      item.focus();
+      rebuild();
+      expect(item).toHaveFocus();
     });
 
     it("closes on Tab, which is left to move focus on", () => {

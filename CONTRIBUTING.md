@@ -326,6 +326,7 @@ Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` 
 - **Link to the issue**: include `Closes #N` in the PR body so the issue auto-closes on merge
 - Keep PRs focused: one feature or fix per PR
 - Include tests for new functionality
+- **Show what people will see**: a change to the UI, rendered Markdown or an export carries before and after screenshots of the same view (same document, size, theme and language) in the Screenshots section
 - Ensure CI passes on all 3 platforms (macOS, Windows, Linux)
 - Use conventional commit style for the PR title (e.g. `feat: add search`)
 

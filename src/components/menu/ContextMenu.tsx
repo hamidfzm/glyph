@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
 import { ActionButton } from "./ActionButton";
@@ -55,15 +56,17 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     setPos({ x, y });
   }, [menu]);
 
+  // Keyed on the trigger, not the model: callers rebuild an open menu when unrelated
+  // state changes (a save replaces the tabs), which must not pull focus off an item.
+  const trigger = menu?.trigger;
   useLayoutEffect(() => {
-    const trigger = menu?.trigger;
     if (!trigger) return;
     rootRef.current?.focus({ preventScroll: true });
     return () => {
       // The body holds focus only when it went with the menu; elsewhere, the user moved it.
       if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
     };
-  }, [menu]);
+  }, [trigger]);
 
   // Dismiss on outside press, Escape, scroll, resize, or window blur.
   useEffect(() => {
@@ -147,7 +150,9 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     );
   }
 
-  return (
+  // In the body, since a filter or transform on an ancestor (the sidebar's blur on
+  // macOS, the compact drawer) would make it the containing block of a fixed menu.
+  return createPortal(
     <div
       ref={rootRef}
       role="menu"
@@ -164,6 +169,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {rendered}
-    </div>
+    </div>,
+    document.body,
   );
 }
