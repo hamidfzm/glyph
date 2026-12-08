@@ -355,6 +355,49 @@ impl Vault {
         std::fs::canonicalize(path).is_ok_and(|resolved| resolved.starts_with(&self.canonical_root))
     }
 
+    /// The notes moving `from` brings into the index, each as the path it
+    /// `lands` on and the aliases it declares: files the index does not hold yet
+    /// that pass the walk's gates there, as many as the file cap has room for
+    /// beside the `staying` notes.
+    pub(super) fn arriving(
+        &self,
+        from: &Path,
+        staying: usize,
+        lands: impl Fn(&str) -> String,
+    ) -> Vec<(String, Vec<String>)> {
+        // A link is never indexed, and what is named through one, or through
+        // `..`, may be indexed already under the path it really has.
+        let is_its_own_path = std::fs::canonicalize(from)
+            .ok()
+            .and_then(|resolved| self.inside_root(&resolved))
+            .is_some_and(|(spelled, _)| spelled == from);
+        if !is_its_own_path {
+            return Vec::new();
+        }
+        let files = if from.is_dir() {
+            collect_files(from, is_indexable, self.max_files, self.max_depth)
+                .map(|(files, _)| files.into_iter().map(|(file, _)| file).collect())
+                .unwrap_or_default()
+        } else {
+            vec![from.to_path_buf()]
+        };
+        files
+            .into_iter()
+            .filter(|file| self.id_of(&file.to_string_lossy()).is_none())
+            .filter_map(|file| {
+                let landed = lands(&file.to_string_lossy());
+                let (_, relative) = self.inside_root(Path::new(&landed))?;
+                if !self.walkable(&file, &relative) {
+                    return None;
+                }
+                let content = std::fs::read_to_string(&file).ok()?;
+                let (note, _) = index_file(&landed, &content);
+                Some((landed, note.aliases))
+            })
+            .take(self.max_files.saturating_sub(staying))
+            .collect()
+    }
+
     /// Rebuild the resolver and the derived views from the notes already in
     /// memory. Linear in links, and the only work an incremental update repeats.
     fn rebuild_derived(&mut self) {

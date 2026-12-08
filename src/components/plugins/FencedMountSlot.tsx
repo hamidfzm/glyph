@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { blockDraws } from "@/lib/plugins/blockDraws";
 import { DisposerBag } from "@/lib/plugins/disposer";
 import type { FencedRendererMount, FencedRendererProps } from "@/lib/plugins/types";
 
@@ -30,6 +31,10 @@ export function FencedMountSlot({
     // Another renderer must not draw over this one's output.
     if (mountedRenderer.current !== renderer) el.replaceChildren();
     mountedRenderer.current = renderer;
+    // Without `updateCode`: an export cannot save the block.
+    blockDraws.set(el, (target, registerCleanup) =>
+      renderer.mount(target, { code, openLightbox }, registerCleanup),
+    );
     const bag = new DisposerBag();
     try {
       renderer.mount(el, { code, openLightbox, updateCode }, (cleanup) => bag.add(cleanup));

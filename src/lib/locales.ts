@@ -1,6 +1,6 @@
-// The set of UI locales Glyph ships translations for, plus the pure helpers
-// that map a requested locale (a settings override, or the OS/webview tag) to
-// one of them. Adding a language means: drop its JSON under src/locales/<code>/,
+// The set of UI locales Glyph ships translations for, plus the helpers that map
+// a requested locale (a settings override, or the OS/webview tag) to one of them
+// and read the direction the UI is laid out in. Adding a language means: drop its JSON under src/locales/<code>/,
 // register the bundle in src/lib/i18n.ts, and add an entry here.
 
 export const FALLBACK_LOCALE = "en";
@@ -71,4 +71,9 @@ export function resolveLocale(requested: string | null | undefined): string {
 /** Writing direction for a supported code; defaults to LTR for unknown codes. */
 export function localeDir(code: string): "ltr" | "rtl" {
   return LOCALES.find((l) => l.code === code)?.dir ?? "ltr";
+}
+
+/** Whether the UI is laid out right to left, as `useLocale` set it on <html>. */
+export function isRtl(): boolean {
+  return document.documentElement.dir === "rtl";
 }

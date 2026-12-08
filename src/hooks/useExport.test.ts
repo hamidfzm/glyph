@@ -300,6 +300,8 @@ describe("useExport", () => {
     expect(vi.mocked(invoke).mock.calls.filter((c) => c[0] === "write_binary_file")).toHaveLength(
       1,
     );
+    // Diagrams are light in a book; DOCX has none to draw.
+    expect(buildDocumentMock.mock.calls).toEqual([[["light"]], [[]]]);
   });
 
   it("does not write when the canvas save dialog is cancelled", async () => {

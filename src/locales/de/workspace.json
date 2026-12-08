@@ -12,7 +12,8 @@
     "indexIncompleteDepth": "Der Arbeitsbereich-Index ist unvollständig: Ordner mit mehr als {{limit}} Verschachtelungsebenen wurden nicht indiziert, daher können Dateiliste, Graph, Rückverweise und Wikilinks unvollständig sein.",
     "indexIncompleteLinks": "Der Arbeitsbereich-Index ist unvollständig: Eine Notiz enthält mehr als {{limit}} Links, daher wurden nur die ersten {{limit}} indiziert und Graph, Rückverweise und Wikilinks können unvollständig sein.",
     "indexIncompleteUnresolved": "Der Arbeitsbereich-Index ist unvollständig: Mehr als {{limit}} Links verweisen auf fehlende Notizen, daher werden nur die ersten {{limit}} aufgeführt.",
-    "relinkFailed": "Das Aktualisieren der Links stoppte bei \"{{name}}\". Einige Links zeigen noch auf den alten Namen oder Ort."
+    "relinkFailed": "Das Aktualisieren der Links stoppte bei \"{{name}}\". Einige Links zeigen noch auf den alten Namen oder Ort.",
+    "relinkStranded": "Einige Links ließen sich nicht aktualisieren und führen nicht mehr zu ihrem Ziel: {{files}}"
   },
   "confirmDelete": {
     "message": "\"{{name}}\" löschen? Das kann nicht rückgängig gemacht werden.",
@@ -33,6 +34,11 @@
     "links_one": "{{count}} Link",
     "links_other": "{{count}} Links",
     "unsaved": "Ungespeicherte Änderungen werden zuerst gespeichert",
+    "strandedTitle": "Einige Links werden ungültig",
+    "strandedMessage": "Einige Links in diesen Dateien lassen sich nicht aktualisieren. Wenn du fortfährst, führen sie nicht mehr zu ihrem Ziel:",
+    "strandedLinks_one": "{{count}} Link wird ungültig",
+    "strandedLinks_other": "{{count}} Links werden ungültig",
+    "continueAnyway": "Trotzdem fortfahren",
     "update": "Links aktualisieren",
     "cancel": "Abbrechen"
   }

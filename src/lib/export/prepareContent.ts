@@ -7,6 +7,7 @@ import {
   rasterizeBlocks,
   undrawableBlocks,
 } from "./preparePdfContent";
+import { drawDiagrams, pairDiagrams, type RenderTheme } from "./themedDiagrams";
 import { buildTocElement } from "./toc";
 
 export interface PrepareOptions {
@@ -17,6 +18,9 @@ export interface PrepareOptions {
   // text block holding math or RTL text, to embedded images, and re-render
   // diagrams light as inline SVG so pdfmake embeds them as vectors.
   pdf?: boolean;
+  // Themes to draw the Mermaid diagrams in. Empty, the default, keeps each one
+  // as it is on screen.
+  diagramThemes?: RenderTheme[];
   // Bytes of media a container-backed target (EPUB) may package. 0, the
   // default, degrades every media element to its poster plus name.
   mediaLimit?: number;
@@ -71,13 +75,15 @@ async function embedAsset(el: Element, attr: "src" | "href"): Promise<void> {
  * its wrapper class, or `null` when no document is rendered.
  *
  * Reusing the live DOM (rather than re-parsing markdown) means rendered math,
- * highlighted code, GFM tables, alerts, Mermaid SVGs, and notebook cells come
- * through exactly as the user sees them.
+ * highlighted code, GFM tables, alerts, diagrams, and notebook cells come
+ * through exactly as the user sees them, but for a diagram `diagramThemes` draws
+ * in another theme.
  */
 export async function prepareContent({
   entries,
   includeToc,
   pdf = false,
+  diagramThemes = [],
   mediaLimit = 0,
 }: PrepareOptions): Promise<PreparedContent | null> {
   const body = documentBody();
@@ -85,6 +91,7 @@ export async function prepareContent({
   const bodyClass = body.classList.contains("notebook-body") ? "notebook-body" : "markdown-body";
 
   const clone = body.cloneNode(true) as HTMLElement;
+  const diagrams = pairDiagrams(body, clone);
   if (pdf) {
     inlineCodeColors(body, clone);
     // Paired now, while live and clone still match; captured after the
@@ -93,15 +100,19 @@ export async function prepareContent({
     await preparePdfRichContent(body, clone);
     await rasterizeBlocks(blocks);
   }
+  await drawDiagrams(diagrams, diagramThemes);
   for (const el of Array.from(clone.querySelectorAll(STRIP_SELECTOR))) {
     el.remove();
   }
 
-  // Plugin blocks carry their source (for the static re-render above) and
-  // click-to-zoom hooks; an exported file needs neither.
+  // Plugin blocks carry what the re-renders above need (the source, the theme
+  // drawn) and click-to-zoom hooks; an exported file needs none of it.
   for (const block of Array.from(clone.querySelectorAll("[data-fenced-language]"))) {
     block.removeAttribute("data-fenced-language");
     block.removeAttribute("data-fenced-source");
+    for (const el of Array.from(block.querySelectorAll("[data-drawn-theme]"))) {
+      el.removeAttribute("data-drawn-theme");
+    }
     for (const el of Array.from(block.querySelectorAll('[role="button"]'))) {
       // A labelled render stays a named image; a bare one loses the role.
       if (el.hasAttribute("aria-label")) el.setAttribute("role", "img");

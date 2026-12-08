@@ -1,5 +1,5 @@
 //! Tools that rename or move a note, rewriting the links the move would
-//! break, as renaming it in the app does.
+//! break and reporting those it cannot, as renaming it in the app does.
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ use crate::vault::{relocate, respelled};
 /// What both tools promise, closing each one's description.
 macro_rules! relinking {
     () => {
-        " Every link the move would break is rewritten to follow it: wikilinks in each form, markdown links, embeds and canvas cards, and the note's own relative links. A link that still resolves to the same note is left as written, and so is anything in code. The result lists the notes whose links changed; if the rewrite could not finish, `failed` names the note it stopped at, and the notes before it stay rewritten. Refused when the destination exists, when the note is open in a Glyph window, and when a note whose links would change holds unsaved changes there."
+        " Links the move would break are rewritten to follow it: wikilinks in each form, markdown links, embeds and canvas cards, and the note's own relative links. A link that still resolves to the same note is left as written, and so is anything in code. Where no link can be written that reaches its target, as when the new name holds `#` or a same-named note beside the link shadows the target, the link is left as written and breaks. The result lists the notes whose links changed in `relinked`, and the notes holding links left broken in `stranded`, each with its count; if the rewrite could not finish, `failed` names the note it stopped at, and the notes before it stay rewritten. Refused when the destination exists, when the note is open in a Glyph window, and when a note whose links would change holds unsaved changes there."
     };
 }
 
@@ -204,6 +204,13 @@ fn relocate_note(
         moved.new_path,
         moved.files.len()
     );
+    if !moved.stranded.is_empty() {
+        let links: usize = moved.stranded.iter().map(|file| file.links).sum();
+        summary.push_str(&format!(
+            ". {links} links in {} notes could not be rewritten and no longer reach their targets; `stranded` lists the notes",
+            moved.stranded.len()
+        ));
+    }
     if let Some(failed) = &moved.failed {
         summary.push_str(&format!(
             ". The rewrite stopped at {}: {}. Links in that note, and in any after it, still point at the old path",
@@ -216,6 +223,7 @@ fn relocate_note(
         "changed": true,
         "summary": summary,
         "relinked": capped(moved.files.iter()),
+        "stranded": capped(moved.stranded.iter()),
         "failed": moved.failed,
     }))
 }
@@ -526,5 +534,127 @@ mod tests {
         assert_eq!(h.read("Index.md"), index);
         let summary = result["summary"].as_str().unwrap();
         assert!(summary.contains("The rewrite stopped at"), "{summary}");
+    }
+
+    /// The stranded links of a result, by note.
+    fn stranded(h: &Harness, result: &Value) -> Vec<(String, u64)> {
+        let files = result["stranded"]["items"].as_array().unwrap();
+        files
+            .iter()
+            .map(|file| (h.relative(&file["path"]), file["links"].as_u64().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn a_rename_no_link_can_spell_reports_the_links_it_breaks() {
+        let h = Harness::writing("move_stranded_rename");
+        h.write("Log.md", "[t](Notes/Travel.md) [[Notes/Travel]]");
+        let (index, log) = (h.read("Index.md"), h.read("Log.md"));
+
+        // What the app's own preview of the same move lists.
+        let grants = GrantRegistry::default();
+        grants.grant_workspace(&h.root).unwrap();
+        let preview = relocate(
+            &h.root.to_string_lossy(),
+            &h.root.join("Notes").join("Travel.md"),
+            &h.root.join("Notes").join("C# trips.md"),
+            true,
+            &grants,
+            &VaultStore::default(),
+        )
+        .unwrap();
+
+        let result = rename(&h, "Notes/Travel", "C# trips");
+        assert_eq!(h.relative(&result["path"]), "Notes/C# trips.md");
+        assert_eq!(result["changed"], true);
+        assert!(relinked(&h, &result).is_empty());
+        let expected = [("Index.md".to_string(), 1), ("Log.md".to_string(), 2)];
+        assert_eq!(stranded(&h, &result), expected);
+        assert_eq!(
+            result["stranded"]["items"],
+            serde_json::to_value(&preview.stranded).unwrap()
+        );
+        let summary = result["summary"].as_str().unwrap();
+        assert!(
+            summary.contains("rewriting 0 links in 0 notes. 3 links in 2 notes could not be"),
+            "{summary}"
+        );
+        assert_eq!((h.read("Index.md"), h.read("Log.md")), (index, log));
+    }
+
+    #[test]
+    fn a_move_that_shadows_the_note_reports_the_links_it_breaks() {
+        let h = Harness::writing("move_stranded_move");
+        h.write(
+            "Notes/Day.md",
+            "[[Archive/Travel]] [t](../Archive/Travel.md)",
+        );
+        let moved = h.ok("move_note", json!({ "ref": "Archive/Travel", "to": "." }));
+        assert_eq!(h.relative(&moved["path"]), "Travel.md");
+        assert_eq!(relinked(&h, &moved), ["Notes/Day.md"]);
+        assert_eq!(
+            stranded(&h, &moved),
+            [("Notes/Day.md".to_string(), 1)],
+            "{moved}"
+        );
+        assert_eq!(
+            h.read("Notes/Day.md"),
+            "[[Archive/Travel]] [t](../Travel.md)"
+        );
+    }
+
+    #[test]
+    fn a_move_that_breaks_no_link_reports_none() {
+        let h = Harness::writing("move_stranded_none");
+        let result = rename(&h, "Notes/Travel", "Trip");
+        assert!(stranded(&h, &result).is_empty());
+        assert_eq!(result["stranded"]["total"], 0);
+        let summary = result["summary"].as_str().unwrap();
+        assert!(!summary.contains("could not be rewritten"), "{summary}");
+    }
+
+    #[test]
+    fn unsaved_edits_in_a_note_that_is_not_written_stop_no_move() {
+        let mut h = Harness::writing("move_stranded_unsaved");
+        h.editing(&["Index.md"], &["Index.md"]);
+        let index = h.read("Index.md");
+        let result = rename(&h, "Notes/Travel", "C# trips");
+        assert_eq!(stranded(&h, &result), [("Index.md".to_string(), 1)]);
+        assert_eq!(h.read("Index.md"), index);
+    }
+
+    #[test]
+    fn a_rename_that_stops_midway_names_the_links_it_breaks_too() {
+        let h = Harness::writing("move_stranded_partial");
+        // The wikilink is hidden by the note beside it, the path is not.
+        h.write(
+            "Notes/Day.md",
+            "[[Archive/Travel]] [t](../Archive/Travel.md)",
+        );
+        let locked = h.path("Notes/Day.md");
+        let writable = fs::metadata(&locked).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&locked, read_only).unwrap();
+
+        let moved = h.ok("move_note", json!({ "ref": "Archive/Travel", "to": "." }));
+        fs::set_permissions(&locked, writable).unwrap();
+
+        assert_eq!(h.relative(&moved["failed"]["path"]), "Notes/Day.md");
+        assert_eq!(stranded(&h, &moved), [("Notes/Day.md".to_string(), 1)]);
+        let summary = moved["summary"].as_str().unwrap();
+        assert!(
+            summary.contains("1 links in 1 notes could not be"),
+            "{summary}"
+        );
+        assert!(summary.contains("The rewrite stopped at"), "{summary}");
+    }
+
+    #[test]
+    fn the_descriptions_promise_no_link_they_cannot_rewrite() {
+        for tool in [RENAME_NOTE, MOVE_NOTE] {
+            assert!(!tool.description.contains("Every link"), "{}", tool.name);
+            assert!(tool.description.contains("`stranded`"), "{}", tool.name);
+        }
     }
 }

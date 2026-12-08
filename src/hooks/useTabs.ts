@@ -42,7 +42,7 @@ interface UseTabsOptions {
   onSettingsChange: (key: string, value: unknown) => void;
   // Only consulted with autosave off (#563).
   confirmUnsaved: (paths: string[]) => Promise<UnsavedChoice>;
-  // Shown before a rename or move rewrites links in other files (#711).
+  // Shown before a rename or move rewrites links, or breaks some (#711, #1018).
   confirmRelink: (request: RelinkRequest) => Promise<boolean>;
   // Session restore waits for plugins to register their file types.
   pluginsReady?: boolean;

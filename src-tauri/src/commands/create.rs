@@ -20,14 +20,14 @@ const DEFAULT_FOLDER_NAME: &str = "Untitled Folder";
 /// rather than tripping the parser.
 const EMPTY_CANVAS: &str = "{\n\t\"nodes\": [],\n\t\"edges\": []\n}\n";
 
-/// Ensure `target_parent` resolves to a directory inside `root`. Both are
+/// Resolve `target_parent`, which must be a directory inside `root`. Both are
 /// canonicalized so `..` segments and symlinks can't escape the workspace.
 /// The registry sees the path first: only `root` has been through it.
 fn ensure_dir_within_root(
     grants: &GrantRegistry,
     target_parent: &Path,
     root: &Path,
-) -> Result<(), String> {
+) -> Result<PathBuf, String> {
     grants.refuse_remote(target_parent)?;
     let parent = grants::resolve(target_parent)?.map_err(|e| format!("Invalid directory: {e}"))?;
     let root = root
@@ -37,7 +37,23 @@ fn ensure_dir_within_root(
         return Err("Refusing to write outside the workspace".to_string());
     }
     refuse_git_dir(&parent, &root)?;
-    Ok(())
+    Ok(parent)
+}
+
+/// `folder`, resolved and let through, spelled under `root`. That spelling is
+/// another path, so it is let through only when it leads to the same folder.
+fn spelled_under_root(
+    grants: &GrantRegistry,
+    folder: &Path,
+    root: &str,
+    root_dir: &Path,
+) -> Result<PathBuf, String> {
+    let relative = folder.strip_prefix(root_dir).unwrap_or(folder);
+    let spelled = Path::new(root).join(relative);
+    if ensure_dir_within_root(grants, &spelled, root_dir)? != folder {
+        return Err("Refusing to write to a folder other than the one named".to_string());
+    }
+    Ok(spelled)
 }
 
 /// The file tree never reaches into the workspace's `.git` directory: a
@@ -323,8 +339,10 @@ pub fn duplicate_path(
 /// Move a note or folder into `to_dir` (same name, collision-safe), rewriting
 /// the links the move would break. Both the source's parent and the destination
 /// must be inside `root`, and a folder can't be moved into itself or a
-/// descendant. A move into the current directory is a no-op that reports the
-/// original path; a dry run reports without moving or writing.
+/// descendant. The entry is planned and moved to the folder `to_dir` resolves
+/// to, spelled under `root` as the index spells it. A move into the current
+/// directory is a no-op that reports the original path; a dry run reports
+/// without moving or writing.
 #[tauri::command]
 pub async fn move_path(
     from: String,
@@ -336,23 +354,20 @@ pub async fn move_path(
 ) -> Result<Relink, String> {
     let root_dir = grants.ensure_workspace(&root)?;
     let source = Path::new(&from);
-    let dest_dir = Path::new(&to_dir);
     let source_abs = ensure_entry_inside_root(&grants, source, &root_dir)?;
-    ensure_dir_within_root(&grants, dest_dir, &root_dir)?;
+    let dest_abs = ensure_dir_within_root(&grants, Path::new(&to_dir), &root_dir)?;
     let parent = source
         .parent()
         .ok_or_else(|| "Path has no parent directory".to_string())?;
 
-    let dest_abs = dest_dir
-        .canonicalize()
-        .map_err(|e| format!("Invalid destination: {e}"))?;
     if dest_abs == source_abs || dest_abs.starts_with(&source_abs) {
         return Err("Can't move an item into itself".to_string());
     }
     // Moving into the current parent is a no-op.
-    if parent.canonicalize().ok() == Some(dest_abs) {
+    if parent.canonicalize().is_ok_and(|parent| parent == dest_abs) {
         return Ok(Relink::unmoved(from));
     }
+    let dest_dir = spelled_under_root(&grants, &dest_abs, &root, &root_dir)?;
 
     let name = source
         .file_name()
@@ -361,9 +376,9 @@ pub async fn move_path(
     let typed = Path::new(name);
     let target = if let Some(ext) = typed.extension().and_then(|e| e.to_str()) {
         let stem = typed.file_stem().and_then(|s| s.to_str()).unwrap_or(name);
-        unique_path(dest_dir, stem, Some(ext))
+        unique_path(&dest_dir, stem, Some(ext))
     } else {
-        unique_path(dest_dir, name, None)
+        unique_path(&dest_dir, name, None)
     };
     refuse_git_name(&target)?;
 
@@ -391,6 +406,7 @@ pub fn delete_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::{in_vault, link_folder};
     use std::time::{SystemTime, UNIX_EPOCH};
     use tauri::async_runtime::block_on;
     use tauri::test::{mock_app, MockRuntime};
@@ -827,6 +843,29 @@ mod tests {
         fs::remove_dir_all(resolved.parent().unwrap()).unwrap();
     }
 
+    #[test]
+    fn a_folder_is_respelled_only_where_the_spelling_leads_to_it() {
+        let ws = unique_tmp("respelled_folder");
+        let root = ws.to_string_lossy().to_string();
+        fs::create_dir_all(ws.join("A").join("Notes")).unwrap();
+        fs::create_dir(ws.join("Notes")).unwrap();
+        let app = app_with_root(&root);
+        let grants = app.state::<GrantRegistry>();
+        let root_dir = ws.canonicalize().unwrap();
+        let notes = root_dir.join("Notes");
+
+        let respelled = |root: &str| spelled_under_root(&grants, &notes, root, &root_dir);
+        assert_eq!(respelled(&root), Ok(ws.join("Notes")));
+        // Another folder in the workspace, one outside it, and none.
+        assert!(respelled(&ws.join("A").to_string_lossy()).is_err());
+        let outside = unique_tmp("respelled_outside");
+        fs::create_dir(outside.join("Notes")).unwrap();
+        assert!(respelled(&outside.to_string_lossy()).is_err());
+        assert!(respelled(&ws.join("Missing").to_string_lossy()).is_err());
+        fs::remove_dir_all(&outside).unwrap();
+        fs::remove_dir_all(&ws).unwrap();
+    }
+
     fn unique_tmp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "glyph_create_{}_{}_{}",
@@ -891,7 +930,7 @@ mod tests {
             "taken.md",
         ] {
             let target = outer.join(format!("planted {name}"));
-            crate::vault::test_support::link_folder(&target, &ws.join(name));
+            link_folder(&target, &ws.join(name));
         }
         let root = ws.to_string_lossy().to_string();
         let note = note.to_string_lossy().to_string();
@@ -1525,6 +1564,110 @@ mod tests {
         assert!(!root.join("note.md").exists());
         assert_eq!(fs::read_to_string(&moved).unwrap(), "body");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A workspace where `Index.md` links `A/flow.md` by its path, and
+    /// `Shortcut` leads to the `Notes` folder.
+    fn linked_workspace(name: &str) -> PathBuf {
+        let root = unique_tmp(name);
+        for folder in ["A", "Notes", "Sub", ".hidden"] {
+            fs::create_dir(root.join(folder)).unwrap();
+        }
+        fs::write(root.join("A").join("flow.md"), "[home](../Index.md)").unwrap();
+        fs::write(root.join("Index.md"), "[[A/flow]] [f](A/flow.md)").unwrap();
+        link_folder(&root.join("Notes"), &root.join("Shortcut"));
+        root
+    }
+
+    /// Move `A/flow.md` into `to_dir`; the path reported, and the links after.
+    fn move_flow(root: &Path, to_dir: &Path) -> (PathBuf, String) {
+        let app = app_with_root(&root.to_string_lossy());
+        let run = |dry_run| {
+            block_on(super::move_path(
+                root.join("A").join("flow.md").to_string_lossy().to_string(),
+                to_dir.to_string_lossy().to_string(),
+                root.to_string_lossy().to_string(),
+                dry_run,
+                app.state::<GrantRegistry>(),
+                app.state::<VaultStore>(),
+            ))
+            .unwrap()
+            .new_path
+        };
+        let preview = run(true);
+        let moved = run(false);
+        assert_eq!(preview, moved);
+        let links = fs::read_to_string(root.join("Index.md")).unwrap();
+        (PathBuf::from(moved), links)
+    }
+
+    #[test]
+    fn a_move_is_planned_at_the_path_the_entry_lands_on() {
+        let spellings = [
+            ("Notes", "Notes/flow"),
+            ("Sub/../Notes", "Notes/flow"),
+            ("Notes/.", "Notes/flow"),
+            ("Shortcut", "Notes/flow"),
+            ("Sub/../Shortcut", "Notes/flow"),
+            ("Sub/..", "flow"),
+            #[cfg(any(windows, target_os = "macos"))]
+            ("notes", "Notes/flow"),
+            #[cfg(any(windows, target_os = "macos"))]
+            ("SHORTCUT", "Notes/flow"),
+        ];
+        for (spelled, landed) in spellings {
+            let root = linked_workspace("move_spelled");
+            let (moved, links) = move_flow(&root, &root.join(spelled));
+            assert_eq!(
+                moved.to_string_lossy(),
+                in_vault(&root, &format!("{landed}.md")),
+                "{spelled}"
+            );
+            assert_eq!(links, format!("[[{landed}]] [f]({landed}.md)"), "{spelled}");
+            assert!(moved.is_file(), "{spelled}");
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_move_through_a_link_to_a_hidden_folder_is_planned_out_of_the_index() {
+        let root = linked_workspace("move_hidden");
+        link_folder(&root.join(".hidden"), &root.join("Shown"));
+        let (moved, links) = move_flow(&root, &root.join("Shown"));
+        assert_eq!(moved, root.join(".hidden").join("flow.md"));
+        // A markdown link reaches a note the index skips; no wikilink does.
+        assert_eq!(links, "[[A/flow]] [f](.hidden/flow.md)");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_move_never_takes_a_name_held_where_it_lands() {
+        for spelled in ["Sub/../Notes", "Shortcut"] {
+            let root = linked_workspace("move_taken");
+            let held = root.join("Notes").join("flow.md");
+            fs::write(&held, "held").unwrap();
+            let (moved, _) = move_flow(&root, &root.join(spelled));
+            assert_eq!(moved, root.join("Notes").join("flow 1.md"), "{spelled}");
+            assert_eq!(fs::read_to_string(&held).unwrap(), "held", "{spelled}");
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_move_keeps_the_spelling_of_a_workspace_opened_through_a_link() {
+        for resolved in [false, true] {
+            let outer = unique_tmp("move_linked_root");
+            let real = linked_workspace("move_real_root");
+            let root = outer.join("workspace");
+            link_folder(&real, &root);
+            // The folder as the tree spells it, or as a picker might.
+            let to_dir = if resolved { &real } else { &root }.join("Notes");
+            let (moved, links) = move_flow(&root, &to_dir);
+            assert_eq!(moved, root.join("Notes").join("flow.md"));
+            assert_eq!(links, "[[Notes/flow]] [f](Notes/flow.md)");
+            fs::remove_dir_all(&outer).unwrap();
+            fs::remove_dir_all(&real).unwrap();
+        }
     }
 
     #[test]
