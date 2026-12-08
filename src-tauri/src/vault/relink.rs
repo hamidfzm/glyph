@@ -14,6 +14,7 @@ use serde::Serialize;
 use super::canvas::file_values;
 use super::frontmatter::split_frontmatter;
 use super::index::{names_in, strip_bom};
+use super::md_links::written_destination;
 use super::note::{scan, Note};
 use super::resolve::{compare_paths, stem_of, Resolver};
 use super::store::{apply_changes, with_synced_vault, VaultStore};
@@ -407,16 +408,20 @@ impl<'a> Relinker<'a> {
             links.add(span, self.wikilink(source, &link.target));
         }
         for (dest, span) in found.file_links {
-            // A bare destination ends at whitespace, so a path that gained a
-            // space needs the brackets to stay one link.
-            let bare = !content[..span.start].ends_with('<');
-            let outcome = self.destination(source, &dest).map(|dest| {
-                if bare && dest.contains(char::is_whitespace) {
-                    return format!("<{dest}>");
+            let bracketed = content[..span.start].ends_with('<');
+            let whole = if bracketed {
+                span.start - 1..span.end + 1
+            } else {
+                span
+            };
+            // A destination neither bare nor bracketed form can hold is stranded.
+            let outcome = match self.destination(source, &dest) {
+                Outcome::Rewritten(dest) => {
+                    Outcome::rewritten_to(written_destination(&dest, bracketed))
                 }
-                dest
-            });
-            links.add(span, outcome);
+                unwritten => unwritten,
+            };
+            links.add(whole, outcome);
         }
         links
     }
@@ -744,6 +749,129 @@ mod tests {
         );
     }
 
+    /// `content`, a note linking to `Travel.md`, once that is renamed to `name`.
+    fn relinked(test: &str, content: &str, name: &str) -> String {
+        let root = workspace(test, &[("Travel.md", ""), ("Index.md", content)]);
+        planned(&root, "Travel.md", name)
+            .remove("Index.md")
+            .unwrap_or_else(|| content.to_string())
+    }
+
+    #[test]
+    fn a_name_a_bare_destination_cannot_hold_is_bracketed() {
+        for name in [
+            "Trip(.md",
+            "a)b.md",
+            "a(b)c.md",
+            ")(.md",
+            "My Trip.md",
+            "Trip (2).md",
+            "a\tb.md",
+        ] {
+            assert_eq!(
+                relinked(
+                    "bracketed",
+                    "[t](Travel.md) [u](<Travel.md>) ![v]( ./Travel.md#Day 'x' )",
+                    name
+                ),
+                format!("[t](<{name}>) [u](<{name}>) ![v]( <./{name}#Day> 'x' )"),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_brackets_cannot_hold_is_written_bare() {
+        for name in ["a<b.md", "a>b.md", "a<b>c.md", ">a.md"] {
+            assert_eq!(
+                relinked(
+                    "written_bare",
+                    "[t](Travel.md) [u](<Travel.md>) ![v]( <./Travel.md#Day> 'x' )",
+                    name
+                ),
+                format!("[t]({name}) [u]({name}) ![v]( ./{name}#Day 'x' )"),
+                "{name}"
+            );
+        }
+        assert_eq!(
+            relinked(
+                "written_bare",
+                "[t](Travel.md) [u](<Travel.md>) [v](./Travel.md#Day)",
+                "<a.md"
+            ),
+            "[t](./<a.md) [u](./<a.md) [v](./<a.md#Day)"
+        );
+        // So is a heading holding one, beside parentheses that close.
+        assert_eq!(
+            relinked(
+                "written_bare",
+                "[t](Travel.md#Vec<T>::new()) [u](Travel.md#a>b)",
+                "Trip(2).md"
+            ),
+            "[t](Trip(2).md#Vec<T>::new()) [u](Trip(2).md#a>b)"
+        );
+    }
+
+    #[test]
+    fn a_name_no_destination_can_hold_leaves_those_links_alone() {
+        for name in ["a <b", "a(>b", "<a)"] {
+            assert_eq!(
+                relinked(
+                    "not_written",
+                    "[t](Travel.md) [u](<Travel.md#Day>) [[Travel]]",
+                    &format!("{name}.md")
+                ),
+                format!("[t](Travel.md) [u](<Travel.md#Day>) [[{name}]]")
+            );
+        }
+        // A heading holding `>` rules out the brackets the space needs.
+        assert_eq!(
+            relinked(
+                "not_written",
+                "[t](Travel.md#a>b) [u](Travel.md)",
+                "My Trip.md"
+            ),
+            "[t](Travel.md#a>b) [u](<My Trip.md>)"
+        );
+        assert_eq!(
+            relinked(
+                "not_written",
+                "[t](Travel.md#a>b) [u](Travel.md)",
+                "Trip.md"
+            ),
+            "[t](Trip.md#a>b) [u](Trip.md)"
+        );
+    }
+
+    #[test]
+    fn a_folder_a_bare_destination_cannot_hold_is_bracketed() {
+        let root = workspace(
+            "destination_folder",
+            &[
+                ("Notes/Travel.md", "[home](../Index.md)"),
+                ("Index.md", "[t](Notes/Travel.md) [[Notes/Travel]]"),
+                ("Other(/Day.md", "[t](../Notes/Travel.md)"),
+            ],
+        );
+        assert_eq!(
+            planned(&root, "Notes", "Other(/Notes"),
+            BTreeMap::from([
+                (
+                    "Index.md".to_string(),
+                    "[t](<Other(/Notes/Travel.md>) [[Notes/Travel]]".to_string()
+                ),
+                (
+                    "Notes/Travel.md".to_string(),
+                    "[home](../../Index.md)".to_string()
+                ),
+                (
+                    "Other(/Day.md".to_string(),
+                    "[t](Notes/Travel.md)".to_string()
+                ),
+            ])
+        );
+    }
+
     #[test]
     fn a_moved_note_keeps_its_own_relative_links() {
         let root = workspace(
@@ -931,6 +1059,31 @@ mod tests {
             planned(&root, "Board.canvas", "Boards/Board.canvas"),
             one("Board.canvas", &board(&["../Notes/Travel.md"]))
         );
+    }
+
+    #[test]
+    fn a_card_holds_a_name_a_markdown_link_would_bracket_or_refuse() {
+        for name in [
+            "Trip(.md",
+            "a)b.md",
+            "My Trip.md",
+            "a<b.md",
+            "<a.md",
+            "a (>b.md",
+        ] {
+            let root = workspace(
+                "card_names",
+                &[
+                    ("Travel.md", ""),
+                    ("Board.canvas", &board(&["Travel.md", "./Travel.md"])),
+                ],
+            );
+            assert_eq!(
+                planned(&root, "Travel.md", name),
+                one("Board.canvas", &board(&[name, &format!("./{name}")])),
+                "{name}"
+            );
+        }
     }
 
     #[test]
@@ -1513,6 +1666,39 @@ mod tests {
                 "{renamed}"
             );
         }
+    }
+
+    #[test]
+    fn a_destination_neither_form_can_hold_is_stranded() {
+        let files = [
+            ("Travel.md", ""),
+            (
+                "Index.md",
+                "[t](Travel.md) [u](<Travel.md>) [v](Travel.md#a>b) [[Travel]]",
+            ),
+            ("Board.canvas", &board(&["Travel.md"])),
+        ];
+        // Each name needs brackets for its space or parenthesis, and a bare
+        // form for its angle bracket.
+        for (renamed, links) in [("a <b.md", 3), ("a(>b.md", 3), ("<a).md", 3)] {
+            let root = workspace("stranded_forms", &files);
+            assert_eq!(
+                stranded(&root, "Travel.md", renamed),
+                counts(&[("Index.md", links)]),
+                "{renamed}"
+            );
+        }
+        // Only the heading holding `>` keeps out the brackets these need.
+        for renamed in ["My Trip.md", "Trip(.md"] {
+            let root = workspace("stranded_forms", &files);
+            assert_eq!(
+                stranded(&root, "Travel.md", renamed),
+                counts(&[("Index.md", 1)]),
+                "{renamed}"
+            );
+        }
+        let root = workspace("stranded_forms", &files);
+        assert_eq!(stranded(&root, "Travel.md", "a<b.md"), counts(&[]));
     }
 
     #[test]

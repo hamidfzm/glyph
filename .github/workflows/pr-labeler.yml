@@ -6,12 +6,15 @@ name: PR Labeler
 # them every human PR falls into "Other Changes". Dependabot already labels
 # its own PRs `dependencies`, so this fills the gap for everything else.
 #
-# pull_request_target runs with a write token from the base repo. It is safe
-# here because the job only reads the PR title and never checks out or runs
-# any code from the pull request.
+# Runs on pull_request, not pull_request_target: since 2026-12-02 GitHub
+# blocks pull_request_target in public repositories that have no Actions
+# event policy allowing it, and the run never starts. A pull_request run
+# from a branch of this repository gets the write token the job asks for.
+# A fork's run only ever gets a read-only token, so the job skips forks and
+# their PRs are labelled by hand.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
@@ -22,9 +25,10 @@ concurrency:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     # Nothing is checked out, so no contents scope: labelling a PR is all
-    # this pull_request_target job can do with its base-repo token.
+    # this job can do with its token.
     permissions:
       pull-requests: write
     steps:

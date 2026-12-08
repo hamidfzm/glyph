@@ -135,6 +135,24 @@ pub(super) fn relative_destinations(
     found
 }
 
+/// `dest` as an inline link writes it, so that [`relative_destinations`] reads
+/// it back. One `bracketed` already keeps its `<...>`, and whitespace or a
+/// parenthesis earns them. `None` when neither form holds it.
+pub(super) fn written_destination(dest: &str, bracketed: bool) -> Option<String> {
+    let earns_brackets =
+        |c: char| c.is_whitespace() || c.is_ascii_control() || matches!(c, '(' | ')');
+    let fits_brackets = !dest.contains(['<', '>', '\n', '\r']);
+    if fits_brackets && (bracketed || dest.contains(earns_brackets)) {
+        return Some(format!("<{dest}>"));
+    }
+    let closed = format!("{dest})");
+    let fits_bare = !dest.contains(|c: char| c.is_ascii_control())
+        && bare_ends(closed.as_bytes())[0] == dest.len();
+    // A `<` at the start would open brackets.
+    let dot = if dest.starts_with('<') { "./" } else { "" };
+    fits_bare.then(|| format!("{dot}{dest}"))
+}
+
 /// The destination scans of one line. A `](` whose destination never closes is
 /// plain text, and the scan goes on from the next byte, so what one failed
 /// scan read is read again by the candidates inside it. Two memos keep that
@@ -268,6 +286,67 @@ mod tests {
             destinations(r#"[a](<My Note.md> "title") [b](b.md 'x') [c](c(1).md)"#),
             ["My Note.md", "b.md", "c(1).md"]
         );
+    }
+
+    #[test]
+    fn a_written_destination_reads_back_as_itself() {
+        // What a bare link to it becomes, and what a bracketed one does.
+        for (dest, bare, bracketed) in [
+            ("a.md#Day", "a.md#Day", "<a.md#Day>"),
+            ("Trip(.md", "<Trip(.md>", "<Trip(.md>"),
+            ("a)b.md", "<a)b.md>", "<a)b.md>"),
+            ("a(b)c.md", "<a(b)c.md>", "<a(b)c.md>"),
+            ("a b.md", "<a b.md>", "<a b.md>"),
+            ("a\tb.md", "<a\tb.md>", "<a\tb.md>"),
+            ("a\u{a0}b.md", "<a\u{a0}b.md>", "<a\u{a0}b.md>"),
+            ("a\u{1}b.md", "<a\u{1}b.md>", "<a\u{1}b.md>"),
+            ("a<b.md", "a<b.md", "a<b.md"),
+            ("a>b.md", "a>b.md", "a>b.md"),
+            (">a.md", ">a.md", ">a.md"),
+            ("./<a>.md", "./<a>.md", "./<a>.md"),
+            (
+                "a.md#Vec<T>::new()",
+                "a.md#Vec<T>::new()",
+                "a.md#Vec<T>::new()",
+            ),
+            ("Trip(2).md#a>b", "Trip(2).md#a>b", "Trip(2).md#a>b"),
+            ("a.md#f\\)->x", "a.md#f\\)->x", "a.md#f\\)->x"),
+            ("a\u{a0}>b.md", "a\u{a0}>b.md", "a\u{a0}>b.md"),
+        ] {
+            for (was_bracketed, expected) in [(false, bare), (true, bracketed)] {
+                let written = written_destination(dest, was_bracketed).unwrap();
+                assert_eq!(written, expected);
+                assert_eq!(destinations(&format!("[t]({written})")), [dest]);
+                assert_eq!(destinations(&format!("![t]( {written} 'x' )")), [dest]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_destination_starting_with_an_angle_bracket_gains_a_dot() {
+        for bracketed in [false, true] {
+            assert_eq!(
+                written_destination("<a.md", bracketed).as_deref(),
+                Some("./<a.md")
+            );
+        }
+        assert_eq!(destinations("[t](./<a.md)"), ["./<a.md"]);
+    }
+
+    #[test]
+    fn a_destination_neither_form_holds_is_not_written() {
+        for dest in [
+            "a <b.md",
+            "a> b.md",
+            "a(<b.md",
+            "<a).md",
+            "a\u{1}>.md",
+            "a\nb.md",
+            "a\rb.md",
+        ] {
+            assert_eq!(written_destination(dest, false), None, "{dest}");
+            assert_eq!(written_destination(dest, true), None, "{dest}");
+        }
     }
 
     #[test]
