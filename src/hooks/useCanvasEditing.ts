@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { useCanvasKeyScope } from "@/hooks/useCanvasKeyScope";
 import type { Point } from "@/lib/canvas/geometry";
 import { newCanvasId } from "@/lib/canvas/ids";
 import {
@@ -150,21 +151,15 @@ export function useCanvasEditing({
     setEditingEdgeId(null);
   };
 
+  const isCanvasKey = useCanvasKeyScope(editorRef);
+
   // Delete/Backspace removes the selection. Bound on the document (like the
-  // app's undo/redo shortcut) so the stage needs no tabIndex. Clicking a card
-  // focuses nothing, so a key from <body> is the board's too; one from any
-  // other control (a file tree row, a tab) is not.
+  // app's undo/redo shortcut) so the stage needs no tabIndex.
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (editingId) return;
-      const target = e.target as Element;
-      const isBoardKey = target === document.body || editorRef.current?.contains(target);
-      if (!isBoardKey) return;
-      if (target.closest("input, textarea, [contenteditable]")) return;
-      // A dialog over the board (a card's lightbox) keeps its keys, even when
-      // clicking its image left focus on <body>.
-      if (document.querySelector('[aria-modal="true"]')) return;
+      if (!isCanvasKey(e)) return;
       if (selectedEdge) {
         e.preventDefault();
         commit(removeEdge(dataRef.current, selectedEdge));
@@ -177,7 +172,7 @@ export function useCanvasEditing({
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [selection, selectedEdge, editingId, commit, editorRef]);
+  }, [selection, selectedEdge, editingId, commit, isCanvasKey]);
 
   return {
     dataRef,
