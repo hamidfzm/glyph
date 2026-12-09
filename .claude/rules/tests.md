@@ -38,5 +38,5 @@ paths:
 ## Both
 
 - Tests assert behavior, not implementation: no snapshot tests, no asserting on internal state shape.
-- Stateful or security-sensitive changes cover the applicable rows of the adversarial scenario matrix in [docs/engineering-invariants.md](../../docs/engineering-invariants.md) (lifecycle transitions, stale completions, overlapping operations, denial paths).
+- Stateful or security-sensitive changes cover the applicable rows of the adversarial scenario matrix in [docs/engineering-invariants.md](../../docs/engineering-invariants.md).
 - Every gate in CLAUDE.md ("Run the gates before every PR") must stay green.

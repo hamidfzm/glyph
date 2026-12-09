@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  APP_ENV,
+  appEnv,
   deleteSession,
   execute,
   newSession,
@@ -56,7 +56,7 @@ const openTabs = () =>
  * resolves to its exit code.
  */
 function launchAgain(command: string, args: string[]): Promise<number | null> {
-  const second = spawn(command, args, { stdio: "ignore", env: APP_ENV });
+  const second = spawn(command, args, { stdio: "ignore", env: appEnv() });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       second.kill();

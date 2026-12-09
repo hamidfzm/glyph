@@ -19,6 +19,7 @@ Never launch the app on the user's desktop without asking: its window steals the
 - Bundle the code under test with esbuild, aliasing `@` to `src/`. For the before, alias it to a copy of the base: `git archive <base> src src-tauri/*.json package.json | tar -x -C <dir>`.
 - Give the page the real styles: build `src/styles/app.css` with Vite and `@tailwindcss/vite`, plus the CSS of any plugin involved.
 - For an export, write the file and screenshot it the way a reader opens it.
+- For the whole app window, drive the built app with the run-glyph skill (`.claude/skills/run-glyph/SKILL.md`): on Linux it runs on a hidden display, so it takes no one's focus.
 - Only for what a page cannot show (native menus, OS dialogs, window chrome), ask before launching the app. If the user declines, name the missing state in the Screenshots section.
 
 ## Attaching

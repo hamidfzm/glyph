@@ -2,6 +2,9 @@
 paths:
   - "src/**/*.{ts,tsx}"
   - "src-tauri/**/*.rs"
+  - "README.md"
+  - "samples/**"
+  - ".github/release-install.md"
 ---
 
 # Documentation Rules

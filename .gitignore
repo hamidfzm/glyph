@@ -17,6 +17,8 @@ playwright-report/
 
 # Claude Code local settings (keep .claude/ committed, ignore local overrides)
 .claude/settings.local.json
+# One worktree per branch (.claude/rules/worktrees.md)
+.claude/worktrees/
 
 # Platform-specific Tauri ACL schemas and manifests (regenerated locally
 # per-target by `tauri dev` / `tauri build` / `tauri android dev/build`;

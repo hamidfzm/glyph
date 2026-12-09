@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { checkPrBody } from "./check-pr-body.mjs";
+
+const T0 = { tier: 0, reasons: [{ file: "README.md", tier: 0, why: "docs" }] };
+const T2 = {
+  tier: 2,
+  reasons: [
+    { file: "README.md", tier: 0, why: "docs" },
+    { file: "src/hooks/useDocumentSave.ts", tier: 2, why: "INV-1 owner" },
+  ],
+};
+
+const body = (tier, rows) => `## Summary
+
+Saves survive a rename.
+
+## Verification
+
+<!-- Tier: T0 in a comment is not a declaration -->
+
+Tier: ${tier}
+
+| Claim | Proof |
+| --- | --- |
+${rows}
+
+## Testing
+`;
+
+describe("PR description proof check", () => {
+  it("passes a declared tier at or above the diff's with every claim proven", () => {
+    const proven = '| Save lands at the new path | `useTabs.saving.test.tsx` "renamed tab saves at its new path" |';
+    expect(checkPrBody(body("T2", proven), T2)).toEqual([]);
+  });
+
+  it("passes a test seen failing on the base, and a step named as not reached below the table", () => {
+    const proven = '| Save lands at the new path | `useTabs.saving.test.tsx` "renamed tab saves": failed on the base, passes at HEAD |';
+    const withNotReached = `${body("T2", proven)}\nNot reached: the native Save As dialog (unverified).\n`;
+    expect(checkPrBody(withNotReached, T2)).toEqual([]);
+  });
+
+  it("passes a T0 change with no proof table", () => {
+    expect(checkPrBody("## Verification\n\nTier: T0\n", T0)).toEqual([]);
+  });
+
+  it("asks for a tier when none is declared, ignoring comments", () => {
+    expect(checkPrBody(body("T", ""), T0)).toEqual([
+      'Declare the tier in the Verification section: "Tier: T0".',
+    ]);
+  });
+
+  it("refuses a declared tier below the diff's and names the files that raised it", () => {
+    const problems = checkPrBody(body("T1", "| a | b |"), T2);
+    expect(problems).toEqual([
+      "Declared T1, but the diff is T2:",
+      "  T2 src/hooks/useDocumentSave.ts (INV-1 owner)",
+    ]);
+  });
+
+  it("from T1 up, refuses an empty table, a half row, and an unproven claim", () => {
+    expect(checkPrBody(body("T1", "|  |  |"), T0)).toEqual([
+      "From T1 up, the Verification table lists each claim with its proof.",
+    ]);
+    expect(checkPrBody(body("T1", "| Saves |  |"), T0)).toEqual([
+      'A row needs both a claim and a proof: "Saves".',
+    ]);
+    for (const proof of ["unproven", "unverified: needs the native menu", "refuted by step 2", "TBD"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("refuses a closing phrase GitHub does not act on", () => {
+    expect(checkPrBody("closing #110, closed out #111\n\n## Verification\n\nTier: T0\n", T0)).toEqual([
+      '"closing #110" does not close the issue on merge; write "Closes #N".',
+      '"closed out #111" does not close the issue on merge; write "Closes #N".',
+    ]);
+  });
+});

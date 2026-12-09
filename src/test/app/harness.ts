@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 const DRIVER_URL = "http://127.0.0.1:4444";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
+let env: NodeJS.ProcessEnv | undefined;
+
 /**
  * Environment for every process the suite launches (tauri-driver, and through
  * it the app, plus the second instance): a throwaway profile so local runs
@@ -18,15 +20,28 @@ const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * overrides isolate Linux; Windows resolves its dirs through known-folder
  * APIs and ignores them. The seeded settings pin the UI language, since the
  * "Edit mode" selector reads the aria-label and locale "system" would follow
- * the host OS language.
+ * the host OS language, and answer the first-run prompts, whose banners
+ * would otherwise sit over the top of every screenshot. Made on first use,
+ * so importing the harness makes no profile.
  */
-export const APP_ENV: NodeJS.ProcessEnv = (() => {
+export function appEnv(): NodeJS.ProcessEnv {
+  env ??= profileEnv();
+  return env;
+}
+
+function profileEnv(): NodeJS.ProcessEnv {
   const profile = mkdtempSync(path.join(os.tmpdir(), "glyph-smoke-"));
   const dataDir = path.join(profile, "data", "com.hamidfzm.glyph");
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(
     path.join(dataDir, "settings.json"),
-    JSON.stringify({ settings: { locale: "en" } }),
+    JSON.stringify({
+      settings: {
+        appearance: { locale: "en" },
+        behavior: { defaultAppPrompt: "never" },
+        privacy: { errorReportingPrompt: "declined" },
+      },
+    }),
   );
   return {
     ...process.env,
@@ -34,7 +49,7 @@ export const APP_ENV: NodeJS.ProcessEnv = (() => {
     XDG_DATA_HOME: path.join(profile, "data"),
     XDG_CACHE_HOME: path.join(profile, "cache"),
   };
-})();
+}
 
 /** `GLYPH_BIN`, else the release build. Release-only: the single-instance plugin is release-gated (lib.rs). */
 export function resolveBinary(): string {
@@ -79,7 +94,7 @@ export async function waitFor<T>(
 export async function startDriver(): Promise<ChildProcess> {
   const driver = spawn("tauri-driver", [], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: APP_ENV,
+    env: appEnv(),
   });
   // tauri-driver exits immediately when its native driver is missing or the
   // ports are busy; surface that instead of a 15s "fetch failed" timeout.
@@ -111,7 +126,7 @@ export async function startDriver(): Promise<ChildProcess> {
   return driver;
 }
 
-async function request<T>(method: string, route: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, route: string, body?: unknown): Promise<T> {
   const response = await fetch(`${DRIVER_URL}${route}`, {
     method,
     headers: { "content-type": "application/json" },
