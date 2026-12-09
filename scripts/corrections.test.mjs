@@ -31,7 +31,9 @@ const listed = (...paths) =>
     .split("\0")
     .filter((file) => file && exists(file));
 
-const agentFiles = listed("CLAUDE.md", ".claude").filter((file) => file.endsWith(".md"));
+const agentFiles = listed("CLAUDE.md", "CONTRIBUTING.md", ".github/PULL_REQUEST_TEMPLATE.md", ".claude").filter(
+  (file) => file.endsWith(".md"),
+);
 
 /** A front matter description, folded (`>`, `|`) or not, as one line. */
 function description(text) {
@@ -48,21 +50,34 @@ function description(text) {
   return [/^[>|][-+]?$/.test(first) ? "" : first, ...rest].filter(Boolean).join(" ");
 }
 
-const SNAPSHOT = /\.(toMatch(Inline|File)?Snapshot|toThrowErrorMatching(Inline)?Snapshot)\(/;
+// Vitest's, Playwright's and node:test's.
+const SNAPSHOT =
+  /\.(toMatch(Inline|File|Aria)?Snapshot|toThrowErrorMatching(Inline)?Snapshot|toHaveScreenshot)\s*\(|\bassert\.snapshot\s*\(/;
+
+/** The repo paths a line of `file` names, in backticks or as a relative link, that do not exist. */
+function missingPaths(file, line) {
+  if (line.includes("glyph-md/")) return [];
+  const named = [...line.matchAll(/`((?:src|src-tauri|scripts|docs|samples|\.github|\.claude|\.husky)\/[\w./-]+)`/g)];
+  const linked = [...line.matchAll(/\]\(((?!https?:|mailto:|#)[^)#\s<]+)/g)];
+  return [
+    ...named.map(([, target]) => target),
+    ...linked.map(([, target]) => path.relative(ROOT, path.join(ROOT, path.dirname(file), target))),
+  ].filter((target) => !exists(target) && !ignored(target));
+}
 
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
 function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
   const leaky = [];
   lines.forEach((line, at) => {
-    if (!/^\s*(-\s+)?uses:\s*["']?actions\/checkout@/.test(line)) return;
+    if (!/(^|[\s{,])uses:\s*["']?actions\/checkout@/.test(line)) return;
     let start = at;
     while (start > 0 && !/^\s*- /.test(lines[start])) start--;
     const indent = lines[start].indexOf("-");
     let end = at + 1;
     while (end < lines.length && !(lines[end].trim() && lines[end].search(/\S/) <= indent)) end++;
     const step = lines.slice(start, end).filter((code) => !code.trim().startsWith("#"));
-    if (!step.some((code) => /^\s*persist-credentials:\s*["']?false\b/.test(code))) leaky.push(at + 1);
+    if (!step.some((code) => /(^|[\s{,])persist-credentials:\s*["']?false\b/.test(code))) leaky.push(at + 1);
   });
   return leaky;
 }
@@ -83,33 +98,27 @@ describe("agent instructions", () => {
 
   // A line naming another repository (glyph-md/...) names that repository's paths.
   it("name only paths that exist", () => {
-    const missing = [];
-    for (const file of agentFiles) {
-      for (const line of read(file).split("\n")) {
-        if (line.includes("glyph-md/")) continue;
-        const named = [...line.matchAll(/`((?:src|src-tauri|scripts|docs|samples|\.github|\.claude|\.husky)\/[\w./-]+)`/g)];
-        const linked = [...line.matchAll(/\]\(((?!https?:|mailto:|#)[^)#\s<]+)/g)];
-        const targets = [
-          ...named.map(([, target]) => target),
-          ...linked.map(([, target]) => path.relative(ROOT, path.join(ROOT, path.dirname(file), target))),
-        ];
-        for (const target of targets) {
-          if (!exists(target) && !ignored(target)) missing.push(`${file}: ${target}`);
-        }
-      }
-    }
+    const missing = agentFiles.flatMap((file) =>
+      read(file)
+        .split("\n")
+        .flatMap((line) => missingPaths(file, line).map((target) => `${file}: ${target}`)),
+    );
     expect(missing).toEqual([]);
   });
 });
 
 describe("tests", () => {
   it("sit beside their source, never in __tests__", () => {
-    expect(walk("src", (file) => file.split("/").includes("__tests__"))).toEqual([]);
+    expect(listed(".").filter((file) => file.split("/").includes("__tests__"))).toEqual([]);
   });
 
   it("assert behavior, never a snapshot", () => {
+    // This file names the matchers to test the detector.
     const snapshots = listed("src", "scripts").filter(
-      (file) => /\.test\.[cm]?[jt]sx?$/.test(file) && SNAPSHOT.test(read(file)),
+      (file) =>
+        /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) &&
+        file !== "scripts/corrections.test.mjs" &&
+        SNAPSHOT.test(read(file)),
     );
     expect(snapshots).toEqual([]);
   });
@@ -153,10 +162,19 @@ describe("the detectors", () => {
   });
 
   it("catch every snapshot matcher", () => {
-    for (const call of ["toMatchSnapshot(", "toMatchInlineSnapshot(", "toMatchFileSnapshot(", "toThrowErrorMatchingInlineSnapshot("]) {
-      expect(SNAPSHOT.test(`expect(x).${call})`)).toBe(true);
+    for (const call of [
+      "expect(x).toMatchSnapshot()",
+      "expect(x).toMatchInlineSnapshot()",
+      "expect(x).toMatchFileSnapshot()",
+      "expect(x).toThrowErrorMatchingInlineSnapshot()",
+      "await expect(page).toHaveScreenshot()",
+      "await expect(locator).toMatchAriaSnapshot()",
+      "expect(x).toMatchSnapshot ()",
+      "t.assert.snapshot(value)",
+    ]) {
+      expect(SNAPSHOT.test(call)).toBe(true);
     }
-    expect(SNAPSHOT.test("expect(x).toEqual(y)")).toBe(false);
+    expect(SNAPSHOT.test("expect(x).toEqual(vaultSnapshot(y))")).toBe(false);
   });
 
   it("catch a checkout whose persist-credentials is commented out, quoted or absent", () => {
@@ -165,6 +183,16 @@ describe("the detectors", () => {
     expect(leakyCheckouts(step("actions/checkout@abc", "      # persist-credentials: false\n"))).toEqual([3]);
     expect(leakyCheckouts(step('"actions/checkout@abc"', "      fetch-depth: 0\n"))).toEqual([3]);
     expect(leakyCheckouts(step("actions/checkout@abc", "      persist-credentials: false\n").replaceAll("\n", "\r\n"))).toEqual([]);
+    expect(leakyCheckouts("steps:\n  - { uses: actions/checkout@abc }\n")).toEqual([2]);
+    expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: { persist-credentials: false }\n")).toEqual([]);
+  });
+
+  it("flag a backticked path or relative link that does not exist", () => {
+    expect(missingPaths("CLAUDE.md", "See `scripts/no-such-check.mjs` and [x](docs/gone.md).")).toEqual([
+      "scripts/no-such-check.mjs",
+      "docs/gone.md",
+    ]);
+    expect(missingPaths(".claude/rules/x.md", "[rule](../../CLAUDE.md) and `scripts/risk-tier.mjs`")).toEqual([]);
   });
 });
 

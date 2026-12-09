@@ -8,7 +8,7 @@ You are the **ship** stage of Glyph's spec-driven workflow. Get the proven work 
 
 ## Steps
 
-1. **Confirm the proof is current.** The proof is the newest `Proof at <sha>` comment in `gh issue view $ARGUMENTS --comments`, or, for a change with no issue, the one `/verify` printed. It proves every claim, and every Acceptance Criterion the issue has is ticked or struck as moved to a follow-up. If commits landed after that sha, `node scripts/risk-tier.mjs --base <sha>` must print T0. Anything higher, or a missing or partial proof, routes back to `/verify $ARGUMENTS`.
+1. **Confirm the proof is current.** The proof is the newest `Proof at <sha>` comment in `gh issue view $ARGUMENTS --comments`, or, for a change with no issue, the one `/verify` printed. It proves every claim, and every Acceptance Criterion the issue has is ticked or struck as moved to a follow-up. If commits landed after that sha, `node scripts/risk-tier.mjs --base <sha>` must print T0, and none of them may touch a file the proof cites. Anything higher, or a missing or partial proof, routes back to `/verify $ARGUMENTS`.
 
 2. **Push and open the PR.**
    - `git push -u origin <branch>`.

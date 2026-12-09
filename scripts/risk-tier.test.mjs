@@ -12,6 +12,7 @@ import {
   parseNameStatus,
   ROOT,
   RUBRICS,
+  tierFrom,
 } from "./risk-tier.mjs";
 
 const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
@@ -33,6 +34,8 @@ describe("risk tier", () => {
     expect(tierOf(".claude/agents/verifier.md")).toBe(1);
     expect(tierOf(".claude/commands/verify.md")).toBe(1);
     expect(tierOf(".claude/commands/ship.md")).toBe(1);
+    expect(tierOf(".claude/rules/verification.md")).toBe(1);
+    expect(tierOf("CLAUDE.md")).toBe(1);
     expect(tierOf("docs/corrections.md")).toBe(1);
     expect(tierOf("scripts/corrections.test.mjs")).toBe(1);
   });
@@ -43,13 +46,39 @@ describe("risk tier", () => {
     expect(tierOf(".github/workflows/release.yml")).toBe(2);
     expect(tierOf("src-tauri/capabilities/default.json")).toBe(2);
     expect(tierOf("scripts/risk-tier.mjs")).toBe(2);
+    expect(tierOf("scripts/check-pr-body.mjs")).toBe(2);
     expect(tierOf("src/components/markdown/sanitizeSchema.ts")).toBe(2);
   });
 
   // The test pattern matched any ".test." name, so these were T0 (code review of #1130).
-  it("keeps a door named like a test a door", () => {
+  it("keeps a door named like a test a door, unless it is a source test", () => {
     expect(tierOf(".github/workflows/nightly.test.yml")).toBe(2);
     expect(tierOf("src-tauri/capabilities/default.test.json")).toBe(2);
+    expect(tierOf(".github/actions/app-smoke/index.test.mjs")).toBe(2);
+    expect(tierOf("src-tauri/src/sync/git/tests.rs", "src/lib/plugins/sandbox/sandbox.test.ts")).toBe(0);
+  });
+
+  // Gutting an assertion in one of these at T0 kept an old proof current (review of #1130).
+  it("makes a test the invariants doc or the ledger cites T1, read at the fork and now", () => {
+    const texts = {
+      "docs/engineering-invariants.md": read("docs/engineering-invariants.md"),
+      "docs/corrections.md": read("docs/corrections.md"),
+    };
+    const now = (file) => texts[file] ?? "";
+    const edit = (file) => [{ status: "M", file }];
+    expect(tierFrom(edit("src/hooks/useWriteQueue.test.ts"), () => "", now).tier).toBe(1);
+    expect(tierFrom(edit("src/hooks/useTabs.closing.test.tsx"), () => "", now).tier).toBe(1);
+    expect(tierFrom(edit("scripts/risk-tier.test.mjs"), now, () => "").tier).toBe(1);
+    expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
+  });
+
+  it("keeps an owner the base named, after the change drops it", () => {
+    const doc = (owner) => `### INV-1: Edits survive\n- Owners: \`${owner}\`\n`;
+    const atFork = (file) => (file === "docs/engineering-invariants.md" ? doc("src/hooks/useSaver.ts") : "");
+    const now = (file) => (file === "docs/engineering-invariants.md" ? doc("src/hooks/useOther.ts") : "");
+    const { tier, reasons } = tierFrom([{ status: "M", file: "src/hooks/useSaver.ts" }], atFork, now);
+    expect(tier).toBe(2);
+    expect(reasons[0].why).toBe("INV-1 owner");
   });
 
   it("covers every Tauri config, since the platform ones merge over the main one", () => {
@@ -82,9 +111,10 @@ describe("risk tier", () => {
   });
 
   it("reads git's NUL-separated status, whatever the path holds", () => {
-    expect(parseNameStatus("M\0src/caf\u00e9 notes.md\0D\0src/lib/a.test.ts\0")).toEqual([
+    expect(parseNameStatus("M\0src/caf\u00e9 notes.md\0D\0src/lib/a.test.ts\0M\0src/a\nb\tc.ts\0")).toEqual([
       { status: "M", file: "src/caf\u00e9 notes.md" },
       { status: "D", file: "src/lib/a.test.ts" },
+      { status: "M", file: "src/a\nb\tc.ts" },
     ]);
     expect(parseNameStatus("")).toEqual([]);
   });
@@ -114,6 +144,17 @@ describe("risk tier", () => {
     expect(owners).toContainEqual(["src/hooks/useDocumentSave.ts", "INV-1 owner"]);
     expect(owners).toContainEqual(["src-tauri/src/grants.rs", "INV-5 owner"]);
     expect(owners.filter(([file]) => /\.test\./.test(file))).toEqual([]);
+  });
+
+  // "Markdown/link/image rendering components" and `settings_repo/tests.rs` were invisible to the script (review of #1130).
+  it("names every owner and evidence file by a full path the script can read", () => {
+    const loose = read("docs/engineering-invariants.md")
+      .split("\n")
+      .filter((line) => /^- (Owners|Evidence):/.test(line))
+      .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map(([, token]) => token))
+      .filter((token) => /\.(rs|tsx?|mjs|json|toml)$|\/$/.test(token))
+      .filter((token) => !/^(src|src-tauri)\//.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token))));
+    expect(loose).toEqual([]);
   });
 
   // A renamed file would silently drop out of its tier.

@@ -13,46 +13,79 @@ import { baseOption, riskTier } from "./risk-tier.mjs";
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const NOT_PROVEN = /\b(unproven|unverified|refuted|todo|tbd|not yet)\b|\bn\/a\b/i;
+const WORD = /[\p{L}\p{N}]/u;
+const TABLE_LINE = /^ {0,3}\|/;
 
-/** One line's text outside HTML comments, and whether a comment is still open at its end. */
+/** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
+function codeSpanEnd(line, at) {
+  const run = line.slice(at).match(/^`+/)[0];
+  const rest = line.slice(at + run.length);
+  for (const close of rest.matchAll(/`+/g)) {
+    if (close[0].length === run.length) return at + run.length + close.index + run.length;
+  }
+  return -1;
+}
+
+/** `line` without its code spans, each replaced by a space. */
+function withoutCodeSpans(line) {
+  let kept = "";
+  let at = 0;
+  let from = 0;
+  for (let tick = line.indexOf("`"); tick !== -1; tick = line.indexOf("`", from)) {
+    const end = codeSpanEnd(line, tick);
+    if (end === -1) {
+      from = tick + line.slice(tick).match(/^`+/)[0].length;
+      continue;
+    }
+    kept += `${line.slice(at, tick)} `;
+    at = end;
+    from = end;
+  }
+  return kept + line.slice(at);
+}
+
+/**
+ * One line's text outside HTML comments, and whether a comment is still open at
+ * its end. A comment opening a line is an HTML block, which an unclosed one
+ * extends to the end of the description; mid-line, GitHub hides a comment only
+ * when it closes on the line, and shows a `<!--` in a code span as text.
+ */
 function uncommented(line, inComment) {
   let text = "";
   let at = 0;
+  const opensBlock = !inComment && /^ {0,3}<!--/.test(line);
+  if (inComment || opensBlock) {
+    const close = line.indexOf("-->", opensBlock ? line.indexOf("<!--") + 4 : 0);
+    if (close === -1) return { text, inComment: true };
+    at = close + 3;
+  }
   while (at < line.length) {
-    if (inComment) {
-      const close = line.indexOf("-->", at);
-      if (close === -1) return { text, inComment };
-      inComment = false;
-      at = close + 3;
+    const tick = line.indexOf("`", at);
+    const open = line.indexOf("<!--", at);
+    const spanEnd = tick === -1 ? -1 : codeSpanEnd(line, tick);
+    if (spanEnd !== -1 && (open === -1 || tick < open)) {
+      text += line.slice(at, spanEnd);
+      at = spanEnd;
       continue;
     }
-    const open = line.indexOf("<!--", at);
-    const tick = line.indexOf("`", at);
-    const spanEnd = tick === -1 ? -1 : line.indexOf("`", tick + 1);
-    // A `<!--` inside a code span is text GitHub shows, not a comment.
-    if (spanEnd !== -1 && (open === -1 || tick < open)) {
-      text += line.slice(at, spanEnd + 1);
-      at = spanEnd + 1;
-    } else if (open !== -1) {
-      text += line.slice(at, open);
-      inComment = true;
-      at = open + 4;
-    } else {
-      text += line.slice(at);
-      at = line.length;
-    }
+    const close = open === -1 ? -1 : line.indexOf("-->", open + 4);
+    if (close === -1) return { text: text + line.slice(at), inComment: false };
+    text += line.slice(at, open);
+    at = close + 3;
   }
-  return { text, inComment };
+  return { text, inComment: false };
 }
 
-/** The prose GitHub renders from `body`: no HTML comments (an unclosed one hides the rest) and no fenced code. */
+/** The prose GitHub renders from `body`: no HTML comments and no fenced code. */
 function visibleText(body) {
   const kept = [];
   let fence = "";
   let inComment = false;
-  for (const line of body.split("\n")) {
+  for (const line of body.split(/\r?\n/)) {
     if (fence) {
-      if (line.trim().startsWith(fence)) fence = "";
+      // Only a bare run of the same character, at least as long, closes a fence.
+      const close = line.match(/^ {0,3}(`{3,}|~{3,})\s*$/)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = "";
       continue;
     }
     const opening = inComment ? undefined : line.match(FENCE)?.[1];
@@ -67,18 +100,22 @@ function visibleText(body) {
   return kept.join("\n");
 }
 
-/** `text` without its code spans and quoted strings, which name things rather than say them. */
+/** `text` without its code spans and the quoted strings on each line, which name things rather than say them. */
 function unquoted(text) {
-  const outside = (parts) => parts.filter((_, at) => at % 2 === 0).join(" ");
-  return outside(outside(text.split("`")).split('"'));
+  return text
+    .split("\n")
+    .map((line) => withoutCodeSpans(line).replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, " "))
+    .join("\n");
 }
 
-/** The rows of the section's table, as arrays of trimmed cells; an escaped `\|` stays in its cell. */
+/** The rows of the section's first table, as arrays of trimmed cells; an escaped `\|` stays in its cell. */
 function proofRows(section) {
-  return section
-    .split("\n")
-    .filter((line) => line.trim().startsWith("|"))
-    .slice(1)
+  const lines = section.split("\n");
+  const start = lines.findIndex((line) => TABLE_LINE.test(line));
+  if (start === -1) return [];
+  const end = lines.findIndex((line, at) => at > start && !TABLE_LINE.test(line));
+  return lines
+    .slice(start + 1, end === -1 ? undefined : end)
     .filter((line) => !/^\|[\s|:-]*$/.test(line.trim()))
     .map((line) =>
       line
@@ -117,9 +154,11 @@ export function checkPrBody(body, computed) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
   for (const [claim = "", proof = ""] of rows) {
-    if (!/\w/.test(claim) || !/\w/.test(proof)) {
+    // A cell that is one quote or code span and nothing else is read as what it says.
+    const said = /^("[^"]*"|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof);
+    if (!WORD.test(claim) || !WORD.test(proof)) {
       problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
-    } else if (NOT_PROVEN.test(unquoted(proof))) {
+    } else if (NOT_PROVEN.test(said)) {
       problems.push(`Not proven yet: "${claim}". Prove it, or descope it as the rules say.`);
     }
   }

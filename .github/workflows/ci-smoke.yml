@@ -96,4 +96,15 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr.md"
-          node scripts/check-pr-body.mjs "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"
+          # The base branch's copy judges the PR, so a PR cannot weaken the
+          # check, or the tiers it reads, to pass itself. Only before the base
+          # has one does the PR's own copy run.
+          mkdir "$RUNNER_TEMP/proof"
+          for script in check-pr-body.mjs risk-tier.mjs; do
+            if [ -n "$(git ls-tree --name-only "origin/$BASE_REF" -- scripts/check-pr-body.mjs)" ]; then
+              git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"
+            else
+              cp "scripts/$script" "$RUNNER_TEMP/proof/$script"
+            fi
+          done
+          node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"

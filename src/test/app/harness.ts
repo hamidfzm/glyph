@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Settings } from "@/lib/settings";
+import { PROFILE_PREFIX } from "./appProfile.ts";
 
 // tauri-driver proxies the W3C WebDriver protocol to the platform's native
 // driver (WebKitWebDriver on Linux, msedgedriver on Windows), which launches
@@ -44,7 +45,7 @@ export function appProfile(): string {
 }
 
 function makeProfile(): { dir: string; env: NodeJS.ProcessEnv } {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "glyph-smoke-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), PROFILE_PREFIX));
   const dataDir = path.join(dir, "data", "com.hamidfzm.glyph");
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify({ settings: SEED }));

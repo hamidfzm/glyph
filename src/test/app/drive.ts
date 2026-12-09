@@ -1,8 +1,18 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { connect } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isAppProfile } from "./appProfile.ts";
 import {
   appEnv,
   appProfile,
@@ -120,9 +130,26 @@ function killGroup(pid: number): void {
   }
 }
 
+/** Whether anything accepts connections on `port`, HTTP or not. */
+function portTaken(port: number): Promise<boolean> {
+  const socket = connect({ host: "127.0.0.1", port });
+  socket.setTimeout(2_000);
+  return new Promise<boolean>((resolve) => {
+    socket.once("connect", () => resolve(true));
+    socket.once("timeout", () => resolve(true));
+    socket.once("error", () => resolve(false));
+  }).finally(() => socket.destroy());
+}
+
 function state(): State {
   if (!existsSync(STATE)) throw new Error("Glyph is not running; `start` it first.");
-  return JSON.parse(readFileSync(STATE, "utf8"));
+  // Without XDG_RUNTIME_DIR the file sits in the shared temp folder, where anyone can write one.
+  if (statSync(STATE).uid !== process.getuid?.()) {
+    throw new Error(`${STATE} belongs to another user; remove it.`);
+  }
+  const text = readFileSync(STATE, "utf8");
+  if (!text) throw new Error("Glyph is still starting.");
+  return JSON.parse(text);
 }
 
 async function element(session: string, selector: string): Promise<string> {
@@ -143,45 +170,62 @@ async function start(files: string[]): Promise<void> {
     throw new Error(
       "The driver runs on Linux only: elsewhere the window would open on the desktop.",
     );
-  if (existsSync(STATE)) throw new Error("Glyph is already running; `stop` it first.");
-  // Another driver on the port would take this one's commands and run its own app.
-  const busy = await fetch(`${DRIVER_URL}/status`, { signal: AbortSignal.timeout(2_000) }).then(
-    () => true,
-    () => false,
-  );
-  if (busy) throw new Error("Something already listens on port 4444; stop that driver first.");
-  const application = binary();
-  const env = appEnv();
-  const profile = appProfile();
-  const log = openSync(LOG, "w");
-  // The app gets its own hidden display, so it never takes the user's focus,
-  // and the driver's session bus, which the single-instance plugin uses: a
-  // second dbus-run-session would split them.
-  const driver = spawn("xvfb-run", ["--auto-servernum", "dbus-run-session", "--", "tauri-driver"], {
-    detached: true,
-    stdio: ["ignore", log, log],
-    env: hiddenDisplayEnv(env),
-  });
-  const spawnFailed = new Promise<never>((_, reject) =>
-    driver.once("error", (error) =>
-      reject(new Error(`Could not run xvfb-run (${error.message}); see the run-glyph skill.`)),
-    ),
-  );
-  driver.unref();
-  const pid = driver.pid;
+  // Taken first and exclusively, so a second start refuses instead of racing this one.
+  let lock: number;
   try {
-    if (pid === undefined) return await spawnFailed;
+    lock = openSync(STATE, "wx", 0o600);
+  } catch {
+    throw new Error("Glyph is already running; `stop` it first.");
+  }
+  let pid: number | undefined;
+  let profile: string | undefined;
+  try {
+    // Another driver on the port would take this one's commands and run its own app.
+    const port = Number(new URL(DRIVER_URL).port);
+    if (await portTaken(port))
+      throw new Error(`Something already listens on port ${port}; stop it first.`);
+    const application = binary();
+    const log = openSync(LOG, "w");
+    const env = appEnv();
+    profile = appProfile();
+    // The app gets its own hidden display, so it never takes the user's focus,
+    // and the driver's session bus, which the single-instance plugin uses: a
+    // second dbus-run-session would split them.
+    const driver = spawn(
+      "xvfb-run",
+      ["--auto-servernum", "dbus-run-session", "--", "tauri-driver"],
+      {
+        detached: true,
+        stdio: ["ignore", log, log],
+        env: hiddenDisplayEnv(env),
+      },
+    );
+    driver.unref();
+    const stopped = new Promise<never>((_, reject) => {
+      driver.once("error", (error) =>
+        reject(new Error(`Could not run xvfb-run (${error.message}); see the run-glyph skill.`)),
+      );
+      driver.once("exit", (code, signal) =>
+        reject(
+          new Error(`The driver stopped (${code ?? signal}) before Glyph started; see ${LOG}.`),
+        ),
+      );
+    });
+    pid = driver.pid ?? (await stopped);
     await Promise.race([
-      spawnFailed,
+      stopped,
       waitFor(`tauri-driver to listen (log: ${LOG})`, () =>
         request<{ ready: boolean }>("GET", "/status").then((status) => status.ready),
       ),
     ]);
-    const session = await newSession(
-      application,
-      files.map((file) => path.resolve(file)),
-    );
-    writeFileSync(STATE, JSON.stringify({ session, driver: pid, profile } satisfies State));
+    const session = await Promise.race([
+      stopped,
+      newSession(
+        application,
+        files.map((file) => path.resolve(file)),
+      ),
+    ]);
+    writeFileSync(lock, JSON.stringify({ session, driver: pid, profile } satisfies State));
     await waitFor("the window to render", () =>
       execute<boolean>(session, "return document.querySelector('#root > :not(#splash)') !== null"),
     );
@@ -195,8 +239,10 @@ async function start(files: string[]): Promise<void> {
   } catch (error) {
     if (pid !== undefined) killGroup(pid);
     rmSync(STATE, { force: true });
-    rmSync(profile, { recursive: true, force: true });
+    if (profile) rmSync(profile, { recursive: true, force: true });
     throw error;
+  } finally {
+    closeSync(lock);
   }
 }
 
@@ -222,7 +268,8 @@ async function stop(): Promise<void> {
   } finally {
     killGroup(driver);
     rmSync(STATE);
-    if (profile) rmSync(profile, { recursive: true, force: true });
+    // The state file names the profile, so only a folder the harness makes is deleted.
+    if (isAppProfile(profile)) rmSync(profile, { recursive: true, force: true });
   }
 }
 
@@ -275,5 +322,6 @@ async function main([command, ...args]: string[]): Promise<void> {
 
 await main(process.argv.slice(2)).catch((error: Error) => {
   console.error(error.message);
-  process.exitCode = 1;
+  // Exit now: a wait the failure overtook would otherwise hold the process until it times out.
+  process.exit(1);
 });

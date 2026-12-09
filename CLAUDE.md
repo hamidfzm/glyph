@@ -26,7 +26,7 @@ The spec stays current throughout: tasks are ticked on the issue as they land, a
 - **Ask, don't guess.** When acceptance criteria or scope are ambiguous, ask the user before writing code.
 - **Follow the rules in `.claude/rules/`**, which are authoritative for code organization, frontend, i18n, Rust, tests, security (grants, capabilities, telemetry), app-shell, docs, cleanup, CI hygiene, GitHub comments and PRs, the worktree workflow, sibling repos (the glyph-md org), PR screenshots, Sentry issue fixes, and verification (proof, risk tiers, independent review, real use, corrections as checks).
 - **Never break the [engineering invariants](docs/engineering-invariants.md).** Stateful or security-sensitive changes name the invariants they touch and cover the adversarial scenario matrix with tests.
-- **Run the gates before every PR** (the Husky pre-commit hook runs them on every commit, and CI on every PR):
+- **Run the gates before every PR** (the Husky pre-commit hook runs them on every commit, Biome on the staged files only, and CI on every PR):
   ```bash
   pnpm typecheck && pnpm check && pnpm test
   cd src-tauri && cargo test --workspace --lib && cargo clippy --workspace --all-targets -- -D warnings

@@ -2,7 +2,8 @@
 // The risk tier a change earns from the paths it touches, so the scrutiny it
 // gets is decided by the diff, not by its author (.claude/rules/verification.md).
 //
-//   T0  docs and tests, except a deleted test and the RUBRICS below (T1)
+//   T0  docs and source tests, except the RUBRICS below, a deleted test, and a
+//       test the invariants doc or the corrections ledger cites (T1)
 //   T1  anything a user or contributor reaches
 //   T2  a one-way door: an invariant owner (docs/engineering-invariants.md, as
 //       the base had it or as the change has it), a Tauri command, or a path
@@ -10,14 +11,16 @@
 //
 // The tier is a floor: an author may declare a higher one, never a lower one.
 //
-// Usage: node scripts/risk-tier.mjs [--base <ref>] [--json]
+// Usage: node scripts/risk-tier.mjs [--base <ref>] [--json], from the checkout.
+// CI runs the base branch's copy of this file from outside the checkout, so
+// the root is the working directory's repository, not this file's.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 
 // One-way doors the invariants doc does not name as owners. An entry ending in
 // "/" covers everything below it.
@@ -47,6 +50,7 @@ export const ONE_WAY_DOORS = [
 
 // What every later change must prove is decided here: weakening one lowers every later tier.
 export const RUBRICS = [
+  "CLAUDE.md",
   "docs/engineering-invariants.md",
   "docs/corrections.md",
   "scripts/corrections.test.mjs",
@@ -56,8 +60,8 @@ export const RUBRICS = [
   ".claude/agents/",
 ];
 
-// Source tests only: a workflow or capability named like a test is still a door.
-const TEST = /(\.test\.[cm]?[jt]sx?|\.spec\.ts|(^|\/)tests\.rs|(^|\/)test_support\.rs)$|^src\/test\//;
+// Source tests only: a workflow, action script or capability named like a test is still a door.
+const TEST = /^(src|src-tauri|scripts)\/(.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs|\/test_support\.rs)$|test\/)/;
 const COMMAND = /#\[tauri::command/;
 const DOC = /\.md$|^docs\//;
 
@@ -75,6 +79,17 @@ export function invariantOwners(doc) {
   return owners;
 }
 
+/**
+ * The tests the invariants doc and the corrections ledger cite as evidence, as
+ * patterns: editing one can gut the proof of an invariant or a correction.
+ */
+export function citedTests(...docs) {
+  const cited = docs.flatMap((doc) => [...doc.matchAll(/`((?:src|src-tauri|scripts)\/[^`\s]+)`/g)].map(([, file]) => file));
+  return cited
+    .filter((file) => TEST.test(file.replaceAll("*", "x")))
+    .map((file) => new RegExp(`^${file.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")}$`));
+}
+
 /** The files `cargo mutants` examines, relative to the repo root. */
 export function mutationScope(config) {
   const globs = config.match(/examine_globs\s*=\s*\[([^\]]*)\]/)?.[1] ?? "";
@@ -87,15 +102,17 @@ const covers = (entry, file) => file === entry || (entry.endsWith("/") && file.s
  * `changes` is `[{ status, file }]` with git's one-letter status; `scope` is the
  * mutation-scoped files, which come back as `mutants` when changed.
  */
-export function classify(changes, doors, scope = []) {
+export function classify(changes, doors, scope = [], cited = []) {
   const reasons = changes.map(({ status, file }) => {
     if (RUBRICS.some((entry) => covers(entry, file))) {
       return { file, tier: 1, why: "decides what other changes must prove" };
     }
     if (TEST.test(file)) {
-      return status === "D"
-        ? { file, tier: 1, why: "deletes a test" }
-        : { file, tier: 0, why: "test" };
+      if (status === "D") return { file, tier: 1, why: "deletes a test" };
+      if (cited.some((pattern) => pattern.test(file))) {
+        return { file, tier: 1, why: "a test the invariants or the corrections ledger cite" };
+      }
+      return { file, tier: 0, why: "test" };
     }
     const door = doors.find(([entry]) => covers(entry, file));
     if (door) return { file, tier: 2, why: door[1] };
@@ -134,22 +151,12 @@ function changedFiles(fork) {
 }
 
 /**
- * The tier of the working tree against `base`, with the mutation-scoped files it
- * touches. The owners and the mutation scope are read both as the fork had them
- * and as the change has them, so a change cannot lower its own tier by editing them.
+ * The tier of `changes`, given each file's text at the fork and now. The owners,
+ * cited tests, commands and mutation scope are read both ways, so a change
+ * cannot lower its own tier by editing them.
  */
-export function riskTier(base = "origin/main") {
-  const fork = git("merge-base", base, "HEAD").trim();
-  const now = (file) => (existsSync(path.join(ROOT, file)) ? readFileSync(path.join(ROOT, file), "utf8") : "");
-  const atFork = (file) => {
-    try {
-      return git("show", `${fork}:${file}`);
-    } catch {
-      return "";
-    }
-  };
+export function tierFrom(changes, atFork, now) {
   const both = (file) => `${atFork(file)}\n${now(file)}`;
-  const changes = changedFiles(fork);
   const doors = [
     ...invariantOwners(atFork("docs/engineering-invariants.md")),
     ...invariantOwners(now("docs/engineering-invariants.md")),
@@ -160,7 +167,18 @@ export function riskTier(base = "origin/main") {
     ...mutationScope(atFork("src-tauri/.cargo/mutants.toml")),
     ...mutationScope(now("src-tauri/.cargo/mutants.toml")),
   ];
-  return classify(changes, doors, scope);
+  const cited = citedTests(both("docs/engineering-invariants.md"), both("docs/corrections.md"));
+  return classify(changes, doors, scope, cited);
+}
+
+/** The tier of the working tree against `base`, with the mutation-scoped files it touches. */
+export function riskTier(base = "origin/main") {
+  const fork = git("merge-base", base, "HEAD").trim();
+  const now = (file) => (existsSync(path.join(ROOT, file)) ? readFileSync(path.join(ROOT, file), "utf8") : "");
+  // Absent at the fork reads as empty; any other failure, such as a blob a
+  // partial clone cannot fetch, throws rather than drop the fork's owners.
+  const atFork = (file) => (git("ls-tree", "--name-only", fork, "--", file).trim() ? git("show", `${fork}:${file}`) : "");
+  return tierFrom(changedFiles(fork), atFork, now);
 }
 
 /** The ref after `--base`, if the option is given. */

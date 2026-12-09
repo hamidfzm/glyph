@@ -1,6 +1,6 @@
 # Verification Rules
 
-Glyph ships fast by making proof cheap and review proportional, not by trusting a "done". Five rules, adapted from [How to Verify AI-Generated Code: 5 Rules](https://www.mindstudio.ai/blog/ai-coding-verification-rules-2027). Tools enforce what they can (`scripts/risk-tier.mjs`, CI's `Smoke / Proof` check, the corrections ledger's test); the `/verify` stage carries the rest.
+Glyph ships fast by making proof cheap and review proportional, not by trusting a "done". Five rules, adapted from [How to Verify AI-Generated Code: 5 Rules](https://www.mindstudio.ai/blog/ai-coding-verification-rules-2027). Tools check what they can (`scripts/risk-tier.mjs`, CI's `Smoke / Proof` check, the corrections ledger's test); the `/verify` stage carries the rest.
 
 ## 1. Done means proof
 
@@ -40,7 +40,7 @@ The agent that wrote a change does not review it and does not certify its claims
 
 Reversible changes take the fast lane; one-way doors get the heavy gates. `node scripts/risk-tier.mjs` computes the tier from the changed paths, and it is a floor: an author may raise it (for example for a persisted-format change in a T1 file), never lower it.
 
-- **T0** is docs and tests, except a deleted test and the files that decide what every change must prove (this file, the invariants doc, `/verify`, `/ship`, the agents, and the corrections ledger with its test), which are T1.
+- **T0** is docs and source tests, except a deleted test, a test the invariants doc or the corrections ledger cites, and the files that decide what every change must prove (this file, CLAUDE.md with its gates, the invariants doc, `/verify`, `/ship`, the agents, and the corrections ledger with its test), which are T1.
 - **T2** is the owners named in [docs/engineering-invariants.md](../../docs/engineering-invariants.md), as the base had them or as the change has them, every Rust file that defines a Tauri command, and the script's `ONE_WAY_DOORS` (capabilities and every Tauri config, CI and release, the proof check itself, sync, the plugin API, the Markdown sanitizer, telemetry).
 - **T1** is everything else.
 

@@ -64,6 +64,42 @@ describe("PR description proof check", () => {
     ]);
   });
 
+  // Each of these hid an unproven row from the check while GitHub showed it (review of #1130).
+  it("shows a mid-line `<!--` that never closes, and a double-backtick span, as GitHub does", () => {
+    const unproven = (cell) => body("T2", `| Saves | ${cell} |\n| Loads | unproven |`);
+    for (const cell of ['`a.test.ts` "saves" <!--', "``<!--`` in `a.test.ts`"]) {
+      expect(checkPrBody(unproven(cell), T2)).toEqual([
+        'Not proven yet: "Loads". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("pairs quotes and code spans within a line, so a stray one hides nothing", () => {
+    expect(checkPrBody(body("T1", '| Fits | a 13" screen, unproven |'), T0)).toEqual([
+      'Not proven yet: "Fits". Prove it, or descope it as the rules say.',
+    ]);
+    const stray = 'A 13" screen and a ` key.\nclosing #12\n\n## Verification\n\nTier: T0\n';
+    expect(checkPrBody(stray, T0)).toEqual([
+      '"closing #12" does not close the issue on merge; write "Closes #N".',
+    ]);
+    for (const cell of ['"TBD"', "`unproven`"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${cell} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("keeps a fence open past a line that carries an info string", () => {
+    const fenced = "## Verification\n\n```md\n```js\nTier: T2\n| Saves | `a.test.ts` |\n```\n";
+    expect(checkPrBody(fenced, T2)).toContain('Declare the tier in the Verification section: "Tier: T2".');
+  });
+
+  it("reads only the first table, and a claim in any script", () => {
+    const second = '| Saves | `a.test.ts` "saves" |\n\n| Other | Head |\n| --- | --- |\n| z | unproven |';
+    expect(checkPrBody(body("T1", second), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", '| \u4fdd\u5b58 | `a.test.ts` "saves" |'), T0)).toEqual([]);
+  });
+
   it("takes the tier only from the Verification section, outside fenced code", () => {
     const fenced = "## Verification\n\n```md\nTier: T0\n```\n";
     const elsewhere = "## Summary\n\nTier: T0\n\n## Verification\n";
