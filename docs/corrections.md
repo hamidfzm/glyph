@@ -25,3 +25,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | A PR never uses a closing word GitHub ignores (`closing #N`, `closed out #N`) | `scripts/check-pr-body.mjs` "does not close the issue on merge" |
 | The release channel list names every channel the release publishes to | `scripts/corrections.test.mjs` "publish only to channels CONTRIBUTING.md names" |
 | The local gates fail on Biome warnings, as CI's Lint job does | `scripts/corrections.test.mjs` "fail on Biome warnings, as CI does" |
+| Markup is never stripped from text with one regex replace (incomplete multi-character sanitization) | `.github/workflows/security.yml` "codeql-action/analyze" |

@@ -49,6 +49,13 @@ describe("PR description proof check", () => {
     ]);
   });
 
+  it("reads only what GitHub shows: text after a closed comment, nothing after an unclosed one", () => {
+    expect(checkPrBody("<!-- note -->Tier: T0\n", T0)).toEqual([]);
+    expect(checkPrBody("<!-- note\nTier: T0\n", T0)).toEqual([
+      'Declare the tier in the Verification section: "Tier: T0".',
+    ]);
+  });
+
   it("refuses a declared tier below the diff's and names the files that raised it", () => {
     const problems = checkPrBody(body("T1", "| a | b |"), T2);
     expect(problems).toEqual([

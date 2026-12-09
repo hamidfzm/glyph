@@ -22,9 +22,23 @@ function proofRows(body) {
     .map((line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()));
 }
 
+/** `body` as GitHub shows it: without its HTML comments, an unclosed one hiding the rest. */
+function visibleText(body) {
+  let text = "";
+  let at = 0;
+  while (true) {
+    const open = body.indexOf("<!--", at);
+    if (open === -1) return text + body.slice(at);
+    text += body.slice(at, open);
+    const close = body.indexOf("-->", open + 4);
+    if (close === -1) return text;
+    at = close + 3;
+  }
+}
+
 /** What is wrong with `body` for a diff of tier `computed`; empty when nothing is. */
 export function checkPrBody(body, computed) {
-  const text = body.replace(/<!--[\s\S]*?-->/g, "");
+  const text = visibleText(body);
   const problems = [];
 
   for (const [phrase] of text.matchAll(/\b(closing|closed out|fixing|resolving) #\d+/gi)) {
