@@ -209,8 +209,9 @@ export function checkPrBody(body, computed) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
   for (const { claim, proof } of rows) {
-    // A cell that is one quote or code span and nothing else is read as what it says.
-    const said = /^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof);
+    // A cell that is one quote or code span and nothing else is read as what it says. An underscore
+    // is a word character to \b, so `_TBD_` hid the word (review of #1130).
+    const said = (/^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof)).replaceAll("_", " ");
     const outsideCode = (cell) => cell.replace(/(`+)[^`]*\1/g, "");
     if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
@@ -221,7 +222,10 @@ export function checkPrBody(body, computed) {
     }
   }
   for (const label of BELOW_TABLE) {
-    if (!new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(?:\\*\\*)?[ \\t]*\\S`, "im").test(verification)) {
+    // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
+    const after = verification.match(new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
+    const said = after?.replace(/[*_]/g, "").trim();
+    if (!said || /^<[^>]*>$/.test(said) || PLACEHOLDER.test(withoutCodeSpans(said))) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }

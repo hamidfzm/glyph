@@ -145,7 +145,7 @@ describe("risk tier", () => {
     // files that only import their types.
     const library = '"(react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)"';
     const renders = new RegExp(
-      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\(${library}\\)|renderPageHtml\\(`,
+      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\s*\\(\\s*(?:/\\*[\\s\\S]*?\\*/\\s*)*${library}|renderPageHtml\\(`,
       "m",
     );
     const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml", "--", "src"], {
@@ -169,6 +169,8 @@ describe("risk tier", () => {
       'import * as DOMPurify from "dompurify";',
       'import { defaultSchema } from "rehype-sanitize";',
       'const Markdown = lazy(() => import("react-markdown"));',
+      'const purify = () => import(/* @vite-ignore */ "dompurify");',
+      'const purify = () => import (\n  "dompurify"\n);',
       'import ReactMarkdown, {\n  type Components,\n  type ExtraProps,\n} from "react-markdown";',
       'export { default as Markdown } from "react-markdown";',
     ]) {

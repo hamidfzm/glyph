@@ -272,7 +272,14 @@ describe("PR description proof check", () => {
       'From T1 up, fill the "Not reached:" line below the table (none or nothing, when so).',
     ]);
     expect(checkPrBody(bare.replace("Tier: T1", "Tier: T0"), { tier: 0, reasons: [] })).toEqual([]);
-    for (const proof of ["pending verification", "to be verified", "will verify after merge", "TBC", "N / A"]) {
+    // Bold that closes the label, or a placeholder after it, left the line empty on GitHub (review of #1130).
+    for (const line of ["**Dismissed:**", "- **Dismissed:**", "Dismissed: <finding>", "Dismissed: a <finding, reason>"]) {
+      expect(checkPrBody(body("T1", '| Saves | `a.test.ts` "saves" |').replace("Dismissed: none.", line), T0)).toEqual([
+        'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
+      ]);
+    }
+    expect(checkPrBody(body("T1", '| Saves | `a.test.ts` "saves" |').replace("Dismissed: none.", "**Dismissed:** none."), T0)).toEqual([]);
+    for (const proof of ["pending verification", "to be verified", "will verify after merge", "TBC", "N / A", "_TBD_", "__unproven__", "_not yet_"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);

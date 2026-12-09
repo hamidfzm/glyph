@@ -166,16 +166,27 @@ describe("workflows", () => {
 
   // The PR's own copies let a PR drop a door and pass itself at T1 (review of #1130).
   it("judge a PR's proof with the base branch's scripts", () => {
-    // From its key to the next job's, without its comments.
-    const job = (read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "")
+    // From its key to the next job's, without its comments or the lines they leave blank.
+    const lines = (read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "")
       .split(/^ {2}[\w-]+:$/m)[0]
       .split("\n")
       .map(uncommented)
-      .join("\n");
-    expect(job).toContain('git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"');
-    expect(job).toContain("for script in check-pr-body.mjs risk-tier.mjs; do");
-    expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"');
-    expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
+      .filter((line) => line.trim() !== "");
+    const job = lines.join("\n");
+    // Its script, word for word: a line that only had to appear let a later copy or an `if false` run
+    // the PR's own scripts (review of #1130).
+    expect(lines.slice(lines.findIndex((line) => /^ {8}run: \|$/.test(line)) + 1).map((line) => line.trim())).toEqual([
+      `gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr.md"`,
+      'mkdir "$RUNNER_TEMP/proof"',
+      "for script in check-pr-body.mjs risk-tier.mjs; do",
+      'if [ -n "$(git ls-tree --name-only "origin/$BASE_REF" -- "scripts/$script")" ]; then',
+      'git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"',
+      "else",
+      'cp "scripts/$script" "$RUNNER_TEMP/proof/$script"',
+      "fi",
+      "done",
+      'node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"',
+    ]);
     // It runs untrusted text through a script, so it holds nothing worth taking and installs nothing.
     expect(job).toMatch(/^ {4}permissions:\n {6}contents: read\n(?! {6})/m);
     // Its one action is the pinned checkout, and it names no secret and runs no package tool.
@@ -191,7 +202,7 @@ describe("workflows", () => {
         ...text.matchAll(/^\s*import\s*["']([^"']+)["']/gm),
       ].map(([, from]) => from);
       expect(loads.filter((from) => !from.startsWith("node:") && !/^\.\/(check-pr-body|risk-tier)\.mjs$/.test(from))).toEqual([]);
-      expect(text).not.toMatch(/\bimport\(|\brequire\(|createRequire/);
+      expect(text).not.toMatch(/\bimport\s*\(|\brequire\s*\(|createRequire/);
     }
   });
 
