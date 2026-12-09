@@ -9,12 +9,12 @@ import path from "node:path";
 export type State = { root?: string; driver?: number; profile?: string; session?: string };
 
 /**
- * A folder only this user can write, for the state and log files: the session's
- * runtime dir, else a private one in the temp folder, whose shared top level
- * anyone could plant a file or link in.
+ * A folder only this user can write, for the state and log files: a private one
+ * in the temp folder, whose shared top level anyone could plant a file or link
+ * in. Not the session's runtime dir: the app creates a missing one, which would
+ * move the state between one command and the next.
  */
-export function runDir(env = process.env, tmp = os.tmpdir()): string {
-  if (env.XDG_RUNTIME_DIR) return env.XDG_RUNTIME_DIR;
+export function runDir(tmp = os.tmpdir()): string {
   const uid = process.getuid?.();
   const dir = path.join(tmp, `glyph-drive-${uid}`);
   mkdirSync(dir, { recursive: true, mode: 0o700 });

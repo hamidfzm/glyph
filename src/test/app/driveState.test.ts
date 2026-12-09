@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseState, runDir, stopRefusal } from "./driveState";
 
 const made: string[] = [];
@@ -48,14 +48,16 @@ describe("driver state", () => {
     expect(stopRefusal({ root: "/elsewhere" }, "/repo", running)).toBeUndefined();
   });
 
+  // A missing runtime dir moved the state: start said "already running", stop "not running" (review of #1130).
   it("keeps its files in a folder only this user can write", () => {
-    expect(runDir({ XDG_RUNTIME_DIR: "/run/user/1000" })).toBe("/run/user/1000");
     const tmp = scratch();
-    const dir = runDir({}, tmp);
+    vi.stubEnv("XDG_RUNTIME_DIR", scratch());
+    const dir = runDir(tmp);
+    vi.unstubAllEnvs();
     expect(path.dirname(dir)).toBe(tmp);
     expect(statSync(dir).mode & 0o777).toBe(0o700);
     chmodSync(dir, 0o777);
-    expect(() => runDir({}, tmp)).toThrow("is not a folder only you can write");
+    expect(() => runDir(tmp)).toThrow("is not a folder only you can write");
   });
 
   it("refuses a planted file or link where its folder should be", () => {
@@ -64,6 +66,6 @@ describe("driver state", () => {
     const planted = path.join(tmp, `glyph-drive-${process.getuid?.()}`);
     rmSync(planted, { force: true });
     symlinkSync(path.join(tmp, "elsewhere"), planted);
-    expect(() => runDir({}, tmp)).toThrow();
+    expect(() => runDir(tmp)).toThrow();
   });
 });

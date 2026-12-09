@@ -82,6 +82,10 @@ jobs:
     name: Proof
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
+    # Read-only whatever the caller grants: it reads the description and git,
+    # and writes nothing. A called job may not ask for more than ci.yml gives.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

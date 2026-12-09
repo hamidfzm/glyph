@@ -50,6 +50,8 @@ describe("risk tier", () => {
     expect(tierOf("scripts/risk-tier.mjs")).toBe(2);
     expect(tierOf("scripts/check-pr-body.mjs")).toBe(2);
     expect(tierOf("src/components/markdown/sanitizeSchema.ts")).toBe(2);
+    expect(tierOf("src-tauri/sentry.json")).toBe(2);
+    expect(tierOf("DONATE.md", "docs/assets/donate/tron-usdt.svg")).toBe(2);
   });
 
   // The test pattern matched any ".test." name, so these were T0 (code review of #1130).
@@ -121,13 +123,31 @@ describe("risk tier", () => {
 
   // A urlTransform or a dropped sanitizer in MarkdownContent.tsx was only T1 (review of #1130).
   it("makes every file that turns Markdown into HTML T2", () => {
-    // The renderers themselves, not the files that only import their types.
-    const pattern = '^import [A-Za-z]+ from "(react-markdown|rehype-sanitize|rehype-stringify)"';
+    // The renderers and sanitizers themselves, not the files that only import their types.
+    const pattern =
+      '^import [A-Za-z]+ from "(react-markdown|rehype-sanitize|rehype-stringify|dompurify)"|import\\("dompurify"\\)|renderPageHtml\\(';
     const rendering = execFileSync("git", ["grep", "-lE", pattern, "--", "src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/\.(test|spec)\./.test(file));
-    expect(rendering).toEqual(expect.arrayContaining(["src/lib/markdown/pipeline.ts", "src/components/markdown/MarkdownContent.tsx"]));
+    expect(rendering).toEqual(
+      expect.arrayContaining([
+        "src/lib/markdown/pipeline.ts",
+        "src/components/markdown/MarkdownContent.tsx",
+        "src/preview/renderPreview.ts",
+        "src/plugins/core/mermaid/mermaidRender.ts",
+      ]),
+    );
     expect(rendering.filter((file) => tierOf(file) !== 2)).toEqual([]);
+  });
+
+  // Grants minted in setup.rs, the MCP server and launch handling were T1 (review of #1130).
+  it("makes every Rust file that mints a grant outside its tests T2", () => {
+    const minting = execFileSync("git", ["grep", "-lE", "\\.grant_[a-z_]+\\(", "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
+      .filter((file) => /\.grant_[a-z_]+\(/.test(read(file).split("#[cfg(test)]")[0]));
+    expect(minting).toEqual(expect.arrayContaining(["src-tauri/src/setup.rs", "src-tauri/src/windows_runtime.rs"]));
+    expect(minting.filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
 
   it("makes every Rust file that defines a Tauri command a door", () => {

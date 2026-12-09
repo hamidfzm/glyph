@@ -35,7 +35,10 @@ describe("PR description proof check", () => {
 
   it("passes a test seen failing on the base, and a step named as not reached below the table", () => {
     const proven = '| Save lands at the new path | `useTabs.saving.test.tsx` "renamed tab saves": failed on the base, passes at HEAD |';
-    const withNotReached = `${body("T2", proven)}\nNot reached: the native Save As dialog (unverified).\n`;
+    const withNotReached = body("T2", proven).replace(
+      "\n\n## Testing",
+      "\n\nNot reached: the native Save As dialog (unverified).\n\n## Testing",
+    );
     expect(checkPrBody(withNotReached, T2)).toEqual([]);
   });
 
@@ -164,6 +167,10 @@ describe("PR description proof check", () => {
       "\u201cunproven\u201d",
       "not  tested",
       "Not reached: native menu",
+      "to do",
+      "WIP",
+      "not done",
+      "not applicable",
     ]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
@@ -177,11 +184,25 @@ describe("PR description proof check", () => {
     expect(checkPrBody(`${numbered.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing")}`, T0)).toEqual([
       'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
     ]);
+    // With no Proof column, the proof is the column after the claim, never the claim itself.
+    const evidence = numbered.replace("| # | Claim | Proof |", "| # | Claim | Evidence |");
+    expect(checkPrBody(evidence.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing"), T0)).toHaveLength(1);
+    // A header and delimiter row of different widths is no table on GitHub.
+    const notTable = body("T1", "| Saves | unproven |").replace("| Claim | Proof |\n", "| Claim | Proof | Extra |\n");
+    expect(checkPrBody(notTable, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof."]);
+  });
+
+  it("reads a tier declared in bold, as a list item, or in lower case", () => {
+    for (const line of ["**Tier:** T2", "- Tier: T2", "Tier: t2"]) {
+      const declared = body("T2", '| Saves | `a.test.ts` "saves" |').replace("Tier: T2", line);
+      expect(checkPrBody(declared, T2)).toEqual([]);
+    }
   });
 
   it("finds the Verification section at any heading level, up to the next heading at its level", () => {
     const nested = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("## Verification", "### Verification");
     expect(checkPrBody(nested, T2)).toEqual([]);
+    expect(checkPrBody(nested.replace("### Verification", "   ### Verification"), T2)).toEqual([]);
     const later = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("\nTier: T2", "\n#### Steps\n\nTier: T2");
     expect(checkPrBody(later, T2)).toEqual([]);
   });
@@ -206,6 +227,10 @@ describe("PR description proof check", () => {
       ),
     );
     expect(checkPrBody("Closing  #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    expect(checkPrBody("closing hamidfzm/glyph#12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    // `<!-->` is a whole comment, so what follows it is shown.
+    expect(checkPrBody("<!-->\nclosing #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    expect(checkPrBody("<!--->\nclosing #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
     const quoted = 'Never write `closing #110` or "fixing #111".\n\n## Verification\n\nTier: T0\n';
     expect(checkPrBody(quoted, T0)).toEqual([]);
   });

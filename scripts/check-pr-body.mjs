@@ -14,7 +14,7 @@ import { baseOption, riskTier } from "./risk-tier.mjs";
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|tbd|tba|not\s+(yet|proven|verified|tested|run|reached))\b|\bn\/a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|to[\s-]?do|tbd|tba|wip|not\s+(yet|proven|verified|tested|run|reached|done|applicable))\b|\bn\/a\b/i;
 // A cell that says only this, however it is quoted or punctuated.
 const NOTHING = /^[^\p{L}\p{N}]*(none|pending)[^\p{L}\p{N}]*$/iu;
 const WORD = /[\p{L}\p{N}]/u;
@@ -60,7 +60,8 @@ function uncommented(line, inComment) {
   let at = 0;
   const opensBlock = !inComment && /^ {0,3}<!--/.test(line);
   if (inComment || opensBlock) {
-    const close = line.indexOf("-->", opensBlock ? line.indexOf("<!--") + 4 : 0);
+    // `<!-->` and `<!--->` are whole comments, so the close may overlap the opening.
+    const close = line.indexOf("-->", opensBlock ? line.indexOf("<!--") + 2 : 0);
     if (close === -1) return { text, inComment: true };
     at = close + 3;
   }
@@ -73,7 +74,7 @@ function uncommented(line, inComment) {
       at = spanEnd;
       continue;
     }
-    const close = open === -1 ? -1 : line.indexOf("-->", open + 4);
+    const close = open === -1 ? -1 : line.indexOf("-->", open + 2);
     if (close === -1) return { text: text + line.slice(at), inComment: false };
     text += line.slice(at, open);
     at = close + 3;
@@ -132,14 +133,20 @@ function cells(line) {
  */
 function proofRows(section) {
   const lines = section.split("\n");
+  // GitHub makes a table only when the header has as many cells as the delimiter row.
   const delimiter = lines.findIndex(
-    (line, at) => at > 0 && line.includes("|") && DELIMITER_ROW.test(line) && lines[at - 1].includes("|"),
+    (line, at) =>
+      at > 0 &&
+      line.includes("|") &&
+      DELIMITER_ROW.test(line) &&
+      lines[at - 1].includes("|") &&
+      cells(lines[at - 1]).length === cells(line).length,
   );
   if (delimiter === -1) return [];
   const header = cells(lines[delimiter - 1]).map((cell) => cell.toLowerCase());
   const column = (name, fallback) => (header.includes(name) ? header.indexOf(name) : fallback);
   const claimAt = column("claim", 0);
-  const proofAt = column("proof", 1);
+  const proofAt = column("proof", claimAt + 1);
   const rows = [];
   for (const line of lines.slice(delimiter + 1)) {
     if (!line.trim()) break;
@@ -152,8 +159,8 @@ function proofRows(section) {
 /** The section under the heading `name`, at any level, up to the next heading at its level or above. */
 function section(text, name) {
   const lines = text.split("\n");
-  const level = (line) => line.match(/^(#{1,6})\s/)?.[1].length ?? 0;
-  const start = lines.findIndex((line) => level(line) > 0 && line.replace(/^#+\s+/, "").startsWith(name));
+  const level = (line) => line.match(/^ {0,3}(#{1,6})\s/)?.[1].length ?? 0;
+  const start = lines.findIndex((line) => level(line) > 0 && line.replace(/^ {0,3}#+\s+/, "").startsWith(name));
   if (start === -1) return "";
   const end = lines.findIndex((line, at) => at > start && level(line) > 0 && level(line) <= level(lines[start]));
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
@@ -165,11 +172,14 @@ export function checkPrBody(body, computed) {
   const verification = section(text, "Verification");
   const problems = [];
 
-  for (const [phrase] of unquoted(text).matchAll(/\b(closing|closed\s+out|fixing|resolving)\s+#\d+/gi)) {
+  for (const [phrase] of unquoted(text).matchAll(/\b(closing|closed\s+out|fixing|resolving)\s+([\w.-]+\/[\w.-]+)?#\d+/gi)) {
     problems.push(`"${phrase}" does not close the issue on merge; write "Closes #N".`);
   }
 
-  const declared = Number(verification.match(/^Tier:\s*T([0-2])\b/m)?.[1] ?? Number.NaN);
+  // Bold or a list marker around the label still declares it.
+  const declared = Number(
+    verification.match(/^(?:[-*+]\s+)?(?:\*\*)?Tier:(?:\*\*)?\s*T([0-2])\b/im)?.[1] ?? Number.NaN,
+  );
   if (Number.isNaN(declared)) {
     problems.push(`Declare the tier in the Verification section: "Tier: T${computed.tier}".`);
   } else if (declared < computed.tier) {

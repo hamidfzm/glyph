@@ -1,9 +1,17 @@
 import { spawn } from "node:child_process";
-import { closeSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { killGroup, removeProfile } from "./appProcesses.ts";
 import { binary, portTaken } from "./driverHost.ts";
-import type { State } from "./driveState.ts";
+import { parseState, type State } from "./driveState.ts";
 import {
   appEnv,
   appProfile,
@@ -27,7 +35,8 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
   // Taken first and exclusively, so a second start refuses instead of racing this one.
   try {
     closeSync(openSync(files.state, "wx", 0o600));
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     throw new Error("Glyph is already running, or a start was interrupted; `stop` first.");
   }
   // Written whole through a rename, so `stop` never reads half a state.
@@ -55,7 +64,9 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
       {
         detached: true,
         stdio: ["ignore", log, log],
-        env: hiddenDisplayEnv(env),
+        // xvfb-run keeps its display's key in a temp folder it leaves when
+        // killed, so that folder is made inside the profile, which stop removes.
+        env: { ...hiddenDisplayEnv(env), TMPDIR: profile },
       },
     );
     driver.unref();
@@ -107,8 +118,10 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
     );
     console.log(`Glyph is running: ${path.relative(root, application)}, session ${session}.`);
   } catch (error) {
-    if (pid !== undefined) killGroup(pid);
-    rmSync(files.state, { force: true });
+    if (pid !== undefined) await killGroup(pid);
+    // Only while it is still this start's: a stop and a newer start may have come since.
+    const now = existsSync(files.state) ? parseState(readFileSync(files.state, "utf8")) : {};
+    if (now.driver === undefined || now.driver === pid) rmSync(files.state, { force: true });
     if (profile) await removeProfile(profile);
     throw error;
   }

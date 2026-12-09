@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-// The processes the smoke suite and the driver launch, found through /proc:
-// both run the app on Linux only.
+// The processes the smoke suite and the driver launch, found through /proc, so
+// on Linux only: elsewhere none is found, and a profile is removed at once.
 
 function pids(): number[] {
   try {
@@ -32,32 +33,62 @@ function members(group: number): number[] {
   });
 }
 
-/** Whether group `group` still holds the driver (xvfb-run, Xvfb or tauri-driver), and is not a reused pid. */
+// What `start` launches into the group; xvfb-run is a script, so its name is the second argument.
+const LAUNCHED = new Set(["xvfb-run", "Xvfb", "tauri-driver", "WebKitWebDriver", "glyph"]);
+
+/** Whether group `group` still holds something the driver launched, and is not a reused pid. */
 export function driverRunning(group: number): boolean {
   return members(group).some((pid) =>
-    /xvfb-run|Xvfb|tauri-driver/.test(read(`/proc/${pid}/cmdline`)),
+    read(`/proc/${pid}/cmdline`)
+      .split("\0")
+      .slice(0, 2)
+      .some((arg) => LAUNCHED.has(path.basename(arg))),
   );
 }
 
-/** End group `group` if it still holds the driver, with or without its leader. */
-export function killGroup(group: number): void {
+/**
+ * End group `group` if it still holds the driver, with or without its leader:
+ * a terminate signal, then a kill for whatever is left after `grace` ms.
+ */
+export async function killGroup(group: number, grace = 3_000): Promise<void> {
+  const signal = (name: NodeJS.Signals) => {
+    try {
+      // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus, the driver and the app.
+      process.kill(-group, name);
+    } catch {
+      // Already gone.
+    }
+  };
   if (!driverRunning(group)) return;
-  try {
-    // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus, the driver and the app.
-    process.kill(-group);
-  } catch {
-    // Already gone.
-  }
+  signal("SIGTERM");
+  const deadline = Date.now() + grace;
+  while (Date.now() < deadline && members(group).length > 0) await sleep(100);
+  if (members(group).length > 0) signal("SIGKILL");
 }
 
 /**
- * Remove profile `dir` once no process runs with it in its environment, waiting
- * up to `timeout` ms: an app that is closing still writes into it.
+ * Remove profile `dir` once no process runs with it in its environment: an app
+ * that is closing still writes into it. What still runs with it after `timeout`
+ * ms is ended first; only this suite's launches carry the throwaway path, and
+ * one left running would hold the test runner's output open.
  */
 export async function removeProfile(dir: string, timeout = 10_000): Promise<void> {
-  const inUse = () =>
-    pids().some((pid) => pid !== process.pid && read(`/proc/${pid}/environ`).includes(dir));
+  const holders = () =>
+    pids().filter((pid) => pid !== process.pid && read(`/proc/${pid}/environ`).includes(dir));
   const deadline = Date.now() + timeout;
-  while (Date.now() < deadline && inUse()) await sleep(100);
+  while (Date.now() < deadline && holders().length > 0) await sleep(100);
+  const left = holders();
+  if (left.length > 0) {
+    console.error(`Ending process ${left.join(", ")}, still running with ${dir}.`);
+    for (const pid of left) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }
+    const killed = Date.now() + 2_000;
+    while (Date.now() < killed && holders().length > 0) await sleep(50);
+  }
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }

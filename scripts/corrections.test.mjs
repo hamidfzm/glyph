@@ -160,6 +160,9 @@ describe("workflows", () => {
     expect(job).toContain("for script in check-pr-body.mjs risk-tier.mjs; do");
     expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"');
     expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
+    // It runs untrusted text through a script, so it holds nothing worth taking and installs nothing.
+    expect(job).toMatch(/^ {4}permissions:\n {6}contents: read\n(?! {6})/m);
+    expect(job).not.toMatch(/secrets\.|pnpm install|npm (ci|install)|setup-node|action-setup/);
   });
 
   // A prose list of channels drifts when a publish job is added.

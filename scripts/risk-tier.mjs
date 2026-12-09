@@ -45,6 +45,9 @@ export const ONE_WAY_DOORS = [
   ["src/components/markdown/sanitizeSchema.ts", "Markdown sanitizer (INV-5)"],
   ["src/lib/telemetry.ts", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/src/telemetry.rs", "telemetry: a leaked path cannot be recalled"],
+  ["src-tauri/sentry.json", "telemetry: where reports go"],
+  ["DONATE.md", "donation addresses: money sent to a wrong one cannot be recalled"],
+  ["docs/assets/donate/", "donation addresses: money sent to a wrong one cannot be recalled"],
 ];
 
 // What every later change must prove is decided here: weakening one lowers every later tier.
