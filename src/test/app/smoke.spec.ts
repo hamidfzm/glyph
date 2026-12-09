@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { rmSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { removeProfile } from "./appProcesses.ts";
 import {
   appEnv,
   appProfile,
@@ -89,7 +89,7 @@ after(async () => {
     if (session) await deleteSession(session);
   } finally {
     driver?.kill();
-    if (!skip) rmSync(appProfile(), { recursive: true, force: true });
+    if (!skip) await removeProfile(appProfile());
   }
 });
 

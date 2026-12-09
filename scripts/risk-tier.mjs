@@ -2,8 +2,9 @@
 // The risk tier a change earns from the paths it touches, so the scrutiny it
 // gets is decided by the diff, not by its author (.claude/rules/verification.md).
 //
-//   T0  docs and source tests, except the RUBRICS below, a deleted test, and a
-//       test the invariants doc or the corrections ledger cites (T1)
+//   T0  docs and source tests, except the RUBRICS below, a deleted test, a
+//       test of a T2 file, and a test the invariants doc or the corrections
+//       ledger cites (T1)
 //   T1  anything a user or contributor reaches
 //   T2  a one-way door: an invariant owner (docs/engineering-invariants.md, as
 //       the base had it or as the change has it), a Tauri command, or a path
@@ -34,6 +35,7 @@ export const ONE_WAY_DOORS = [
   [".github/release-install.md", "release notes"],
   ["scripts/risk-tier.mjs", "CI's proof check: decides every later tier"],
   ["scripts/check-pr-body.mjs", "CI's proof check: decides every later tier"],
+  ["src-tauri/src/lib.rs", "registers the commands the renderer can call (INV-5)"],
   ["src-tauri/src/sync/", "sync writes to the user's own remote"],
   ["src/lib/plugins/apiVersion.ts", "plugin API, shipped ecosystem-wide"],
   ["src/lib/plugins/pluginContext.ts", "plugin API, shipped ecosystem-wide"],
@@ -60,8 +62,9 @@ export const RUBRICS = [
 // Source test files only: a workflow, action script or capability named like a
 // test is still a door, and a shared helper or fixture many tests run is code.
 const TEST = /^(src|src-tauri|scripts)\/.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs)$/;
-const COMMAND = /#\[tauri::command/;
+const COMMAND = /#\[(tauri::)?command\b/;
 const DOC = /\.md$|^docs\//;
+const FIXTURE = /(^|\/)fixtures\//;
 
 /** The source paths each invariant's Owners line names, as `[path, reason]`. */
 export function invariantOwners(doc) {
@@ -102,6 +105,22 @@ function covers(entry, file) {
 }
 
 /**
+ * The door a source test is the test of: one under a door folder, a `tests.rs`
+ * beside a door file, or `<name>.test.ts` (or `<name>.<case>.test.ts`) of
+ * `<name>.ts`. Gutting its assertions weakens that door's proof.
+ */
+function testedDoor(test, doors) {
+  const folder = test.endsWith("/tests.rs") ? test.slice(0, -"tests.rs".length) : undefined;
+  const stem = test.replace(/\.(test|spec)\.[cm]?[jt]sx?$/, "");
+  return doors.find(([entry]) => {
+    if (entry.endsWith("/")) return test.startsWith(entry);
+    if (folder) return entry.startsWith(folder) && !entry.slice(folder.length).includes("/");
+    const source = entry.replace(/\.[^./]+$/, "");
+    return stem === source || stem.startsWith(`${source}.`);
+  });
+}
+
+/**
  * `changes` is `[{ status, file }]` with git's one-letter status; `scope` is the
  * mutation-scoped files, which come back as `mutants` when changed.
  */
@@ -118,11 +137,14 @@ export function classify(changes, doors, scope = [], cited = []) {
       if (cited.some((pattern) => pattern.test(file))) {
         return { file, tier: 1, why: "a test the invariants or the corrections ledger cite" };
       }
+      const tested = testedDoor(file, doors);
+      if (tested) return { file, tier: 1, why: `tests a one-way door (${tested[1]})` };
       return { file, tier: 0, why: "test" };
     }
     const door = doors.find(([entry]) => covers(entry, file));
     if (door) return { file, tier: 2, why: door[1] };
-    if (DOC.test(file)) return { file, tier: 0, why: "docs" };
+    // A Markdown fixture is test input, which a reviewer reads like code.
+    if (DOC.test(file) && !FIXTURE.test(file)) return { file, tier: 0, why: "docs" };
     return { file, tier: 1, why: "reachable by users or contributors" };
   });
   const mutants = changes.map(({ file }) => file).filter((file) => scope.includes(file));

@@ -4,17 +4,13 @@
 // there; this file holds the repo-wide ones. docs/corrections.md is the ledger.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const read = (file) => readFileSync(path.join(ROOT, file), "utf8").replaceAll("\r\n", "\n");
 const exists = (file) => existsSync(path.join(ROOT, file));
-const walk = (dir, keep) =>
-  readdirSync(path.join(ROOT, dir), { recursive: true })
-    .map((file) => `${dir}/${file.replaceAll(path.sep, "/")}`)
-    .filter(keep);
 const ignored = (file) => {
   try {
     execFileSync("git", ["check-ignore", "-q", file], { cwd: ROOT });
@@ -37,7 +33,7 @@ const agentFiles = listed("CLAUDE.md", "CONTRIBUTING.md", ".github/PULL_REQUEST_
 
 /** A front matter description, folded (`>`, `|`) or not, as one line. */
 function description(text) {
-  const front = text.replaceAll("\r\n", "\n").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const front = text.replaceAll("\r\n", "\n").match(/^\uFEFF?---\n([\s\S]*?)\n---/)?.[1] ?? "";
   const lines = front.split("\n");
   const at = lines.findIndex((line) => /^description:/.test(line));
   if (at === -1) return "";
@@ -68,6 +64,18 @@ function missingPaths(file, line) {
   ].filter((target) => !exists(target) && !ignored(target));
 }
 
+/** A YAML line without its comment. */
+const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
+
+const INHERIT = /secrets:\s*["']?inherit\b/;
+
+/** Whether `text` holds `anchor` on a line that runs: not a comment, a skipped test or a todo. */
+function anchored(text, anchor) {
+  return text
+    .split("\n")
+    .some((line) => line.includes(anchor) && !/^\s*(\/\/|#|\*|\/\*)/.test(line) && !/\.(skip|todo)\(/.test(line));
+}
+
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
 function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
@@ -80,7 +88,7 @@ function leakyCheckouts(yaml) {
     const indent = lines[start].indexOf("-");
     let end = at + 1;
     while (end < lines.length && !(lines[end].trim() && lines[end].search(/\S/) <= indent)) end++;
-    const step = lines.slice(start, end).filter((code) => !code.trim().startsWith("#"));
+    const step = lines.slice(start, end).map(uncommented);
     if (!step.some((code) => /(^|[\s{,])persist-credentials:\s*["']?false\b/.test(code))) leaky.push(at + 1);
   });
   return leaky;
@@ -130,14 +138,14 @@ describe("tests", () => {
 
 describe("workflows", () => {
   const yaml = listed(".github/workflows", ".github/actions").filter((file) => /\.ya?ml$/.test(file));
-  const code = (file) => read(file).split("\n").filter((line) => !line.trim().startsWith("#"));
+  const code = (file) => read(file).split("\n").map(uncommented);
 
   it("pin the runner image, never ubuntu-latest", () => {
     expect(yaml.filter((file) => code(file).some((line) => line.includes("ubuntu-latest")))).toEqual([]);
   });
 
   it("hand a reusable workflow the secrets it names, never all of them", () => {
-    expect(yaml.filter((file) => code(file).some((line) => /secrets:\s*inherit/.test(line)))).toEqual([]);
+    expect(yaml.filter((file) => code(file).some((line) => INHERIT.test(line)))).toEqual([]);
   });
 
   // A token left in .git/config belongs to every install and build script that runs after.
@@ -149,7 +157,8 @@ describe("workflows", () => {
   it("judge a PR's proof with the base branch's scripts", () => {
     const job = read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "";
     expect(job).toContain('git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"');
-    expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs"');
+    expect(job).toContain("for script in check-pr-body.mjs risk-tier.mjs; do");
+    expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"');
     expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
   });
 
@@ -171,6 +180,7 @@ describe("the detectors", () => {
     expect(description("---\nname: x\ndescription: >\n  first line\n  second line\n---\n")).toBe("first line second line");
     expect(description("---\r\ndescription: one line\r\n---\r\n")).toBe("one line");
     expect(description("no front matter")).toBe("");
+    expect(description("\uFEFF---\ndescription: after a byte order mark\n---\n")).toBe("after a byte order mark");
   });
 
   it("catch every snapshot matcher", () => {
@@ -199,6 +209,16 @@ describe("the detectors", () => {
     expect(leakyCheckouts("steps:\n  - { uses: actions/checkout@abc }\n")).toEqual([2]);
     expect(leakyCheckouts("steps:\n  - uses: Actions/Checkout@abc\n")).toEqual([2]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: { persist-credentials: false }\n")).toEqual([]);
+    expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: # persist-credentials: false\n")).toEqual([2]);
+  });
+
+  it("catch secrets inherited in quotes, and an anchor that only a comment or skipped test still holds", () => {
+    expect(['secrets: "inherit"', "secrets: 'inherit'", "secrets: inherit"].every((line) => INHERIT.test(line))).toBe(true);
+    expect(INHERIT.test("secrets: inherited-token")).toBe(false);
+    expect(anchored('it("saves a file", () => {});', "saves a file")).toBe(true);
+    expect(anchored('it.skip("saves a file", () => {});', "saves a file")).toBe(false);
+    expect(anchored('// it("saves a file")', "saves a file")).toBe(false);
+    expect(anchored(' * "saves a file" is gone', "saves a file")).toBe(false);
   });
 
   it("flag a backticked path or relative link that does not exist", () => {
@@ -229,7 +249,7 @@ describe("the corrections ledger", () => {
     const broken = rows.filter((row) => {
       const check = row.split("|").at(-2) ?? "";
       const [, file, anchor] = check.match(/`([^`]+)`(?:\s+"([^"]+)")?/) ?? [];
-      return !file || !exists(file) || (anchor !== undefined && !read(file).includes(anchor));
+      return !file || !exists(file) || (anchor !== undefined && !anchored(read(file), anchor));
     });
     expect(broken).toEqual([]);
   });

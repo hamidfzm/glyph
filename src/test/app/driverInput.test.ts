@@ -15,7 +15,7 @@ describe("driver input", () => {
   });
 
   it("turns a key combo into WebDriver key values", () => {
-    expect(keyValues("Control+k")).toEqual(["", "k"]);
+    expect(keyValues("Control+k")).toEqual(["\uE009", "k"]);
     expect(() => keyValues("Bogus+x")).toThrow('Unknown key "Bogus"');
     expect(() => keyValues("toString")).toThrow('Unknown key "toString"');
   });

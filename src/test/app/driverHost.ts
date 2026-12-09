@@ -1,11 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// What the driver needs from the machine: the build to run, a free port, and
-// a way to end the process group it started.
+// What the driver needs from the machine: the build to run and a free port.
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -47,17 +46,6 @@ export function binary(): string {
     console.error(`${built[0]} is older than the source: rebuild, or this drives the old code.`);
   }
   return built[0];
-}
-
-/** End the process group `pid` leads, if that is still the driver's xvfb-run and not a reused pid. */
-export function killGroup(pid: number): void {
-  try {
-    if (!readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("xvfb-run")) return;
-    // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus and the driver.
-    process.kill(-pid);
-  } catch {
-    // Already gone.
-  }
 }
 
 /** Whether anything accepts connections on `port`, HTTP or not. */

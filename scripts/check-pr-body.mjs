@@ -14,7 +14,9 @@ import { baseOption, riskTier } from "./risk-tier.mjs";
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|tbd|tba|not yet|not (proven|verified|tested|run))\b|\bn\/a\b|^(none|pending)$/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|tbd|tba|not\s+(yet|proven|verified|tested|run|reached))\b|\bn\/a\b/i;
+// A cell that says only this, however it is quoted or punctuated.
+const NOTHING = /^[^\p{L}\p{N}]*(none|pending)[^\p{L}\p{N}]*$/iu;
 const WORD = /[\p{L}\p{N}]/u;
 const DELIMITER_ROW = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
@@ -49,8 +51,9 @@ function withoutCodeSpans(line) {
 /**
  * One line's text outside HTML comments, and whether a comment is still open at
  * its end. A comment opening a line is an HTML block, which an unclosed one
- * extends to the end of the description; mid-line, GitHub hides a comment only
- * when it closes on the line, and shows a `<!--` in a code span as text.
+ * extends to the end of the description. Mid-line, this hides a comment that
+ * closes on the line; GitHub also hides one closing on a later line of the same
+ * paragraph, which this leaves visible. A `<!--` in a code span is text.
  */
 function uncommented(line, inComment) {
   let text = "";
@@ -111,10 +114,21 @@ function unquoted(text) {
     .join("\n");
 }
 
+/** A table row's trimmed cells; an escaped `\|` stays in its cell. */
+function cells(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+}
+
 /**
- * The body rows of the section's first GFM table (a line with a pipe, then a
- * delimiter row), as arrays of trimmed cells, up to the first blank line. An
- * escaped `\|` stays in its cell.
+ * Each body row of the section's first GFM table (a line with a pipe, then a
+ * delimiter row), up to the first blank line, as its claim and proof: the
+ * columns headed Claim and Proof, else the first two. `filled` is whether any
+ * of its cells holds anything.
  */
 function proofRows(section) {
   const lines = section.split("\n");
@@ -122,32 +136,40 @@ function proofRows(section) {
     (line, at) => at > 0 && line.includes("|") && DELIMITER_ROW.test(line) && lines[at - 1].includes("|"),
   );
   if (delimiter === -1) return [];
+  const header = cells(lines[delimiter - 1]).map((cell) => cell.toLowerCase());
+  const column = (name, fallback) => (header.includes(name) ? header.indexOf(name) : fallback);
+  const claimAt = column("claim", 0);
+  const proofAt = column("proof", 1);
   const rows = [];
   for (const line of lines.slice(delimiter + 1)) {
     if (!line.trim()) break;
-    rows.push(
-      line
-        .trim()
-        .replace(/^\|/, "")
-        .replace(/(?<!\\)\|$/, "")
-        .split(/(?<!\\)\|/)
-        .map((cell) => cell.trim()),
-    );
+    const row = cells(line);
+    rows.push({ claim: row[claimAt] ?? "", proof: row[proofAt] ?? "", filled: row.some(Boolean) });
   }
   return rows;
+}
+
+/** The section under the heading `name`, at any level, up to the next heading at its level or above. */
+function section(text, name) {
+  const lines = text.split("\n");
+  const level = (line) => line.match(/^(#{1,6})\s/)?.[1].length ?? 0;
+  const start = lines.findIndex((line) => level(line) > 0 && line.replace(/^#+\s+/, "").startsWith(name));
+  if (start === -1) return "";
+  const end = lines.findIndex((line, at) => at > start && level(line) > 0 && level(line) <= level(lines[start]));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
 }
 
 /** What is wrong with `body` for a diff of tier `computed`; empty when nothing is. */
 export function checkPrBody(body, computed) {
   const text = visibleText(body);
-  const section = text.split(/^## /m).find((part) => part.startsWith("Verification")) ?? "";
+  const verification = section(text, "Verification");
   const problems = [];
 
-  for (const [phrase] of unquoted(text).matchAll(/\b(closing|closed out|fixing|resolving) #\d+/gi)) {
+  for (const [phrase] of unquoted(text).matchAll(/\b(closing|closed\s+out|fixing|resolving)\s+#\d+/gi)) {
     problems.push(`"${phrase}" does not close the issue on merge; write "Closes #N".`);
   }
 
-  const declared = Number(section.match(/^Tier:\s*T([0-2])\b/m)?.[1] ?? Number.NaN);
+  const declared = Number(verification.match(/^Tier:\s*T([0-2])\b/m)?.[1] ?? Number.NaN);
   if (Number.isNaN(declared)) {
     problems.push(`Declare the tier in the Verification section: "Tier: T${computed.tier}".`);
   } else if (declared < computed.tier) {
@@ -160,16 +182,16 @@ export function checkPrBody(body, computed) {
 
   const tier = Number.isNaN(declared) ? computed.tier : Math.max(declared, computed.tier);
   if (tier === 0) return problems;
-  const rows = proofRows(section).filter((cells) => cells.some(Boolean));
+  const rows = proofRows(verification).filter((row) => row.filled);
   if (rows.length === 0) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
-  for (const [claim = "", proof = ""] of rows) {
+  for (const { claim, proof } of rows) {
     // A cell that is one quote or code span and nothing else is read as what it says.
-    const said = /^("[^"]*"|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof);
+    const said = /^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof);
     if (!WORD.test(claim) || !WORD.test(proof)) {
       problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
-    } else if (NOT_PROVEN.test(said)) {
+    } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
       problems.push(`Not proven yet: "${claim}". Prove it, or descope it as the rules say.`);
     }
   }

@@ -156,11 +156,34 @@ describe("PR description proof check", () => {
       "TBA",
       "none",
       "pending",
+      // A bare "nothing yet" passed once punctuated or quoted (review of #1130).
+      "None.",
+      "Pending.",
+      "`none`",
+      '"pending"',
+      "\u201cunproven\u201d",
+      "not  tested",
+      "Not reached: native menu",
     ]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
+  });
+
+  // Only the first two columns were read, so a leading "#" column hid the proof (review of #1130).
+  it("reads the columns headed Claim and Proof, wherever they are", () => {
+    const numbered = body("T1", "").replace("| Claim | Proof |\n| --- | --- |", "| # | Claim | Proof |\n| --- | --- | --- |");
+    expect(checkPrBody(`${numbered.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing")}`, T0)).toEqual([
+      'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+    ]);
+  });
+
+  it("finds the Verification section at any heading level, up to the next heading at its level", () => {
+    const nested = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("## Verification", "### Verification");
+    expect(checkPrBody(nested, T2)).toEqual([]);
+    const later = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("\nTier: T2", "\n#### Steps\n\nTier: T2");
+    expect(checkPrBody(later, T2)).toEqual([]);
   });
 
   it("refuses a row whose claim or proof is only punctuation, or whose escaped pipe hides the proof", () => {
@@ -182,6 +205,7 @@ describe("PR description proof check", () => {
         (phrase) => `"${phrase}" does not close the issue on merge; write "Closes #N".`,
       ),
     );
+    expect(checkPrBody("Closing  #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
     const quoted = 'Never write `closing #110` or "fixing #111".\n\n## Verification\n\nTier: T0\n';
     expect(checkPrBody(quoted, T0)).toEqual([]);
   });

@@ -25,8 +25,8 @@ const tierOf = (...files) => classify(files.map((file) => ({ status: "M", file }
 describe("risk tier", () => {
   it("is T0 for docs and tests alone, and for an empty diff", () => {
     expect(tierOf()).toBe(0);
-    expect(tierOf("README.md", ".claude/commands/plan.md", "src/hooks/useTabs.closing.test.tsx")).toBe(0);
-    expect(tierOf("src-tauri/src/sync/settings_repo/tests.rs", "docs/assets/demo.gif")).toBe(0);
+    expect(tierOf("README.md", ".claude/commands/plan.md", "src/lib/wordCount.test.ts")).toBe(0);
+    expect(tierOf("src-tauri/src/vault/tests.rs", "docs/assets/demo.gif", "samples/README.md")).toBe(0);
   });
 
   it("is T1 for code users reach, a deleted test, and the rubrics", () => {
@@ -57,7 +57,24 @@ describe("risk tier", () => {
     expect(tierOf(".github/workflows/nightly.test.yml")).toBe(2);
     expect(tierOf("src-tauri/capabilities/default.test.json")).toBe(2);
     expect(tierOf(".github/actions/app-smoke/index.test.mjs")).toBe(2);
-    expect(tierOf("src-tauri/src/sync/git/tests.rs", "src/lib/plugins/sandbox/sandbox.test.ts")).toBe(0);
+    expect(tierOf("src-tauri/src/sync/git/tests.rs", "src/lib/plugins/sandbox/sandbox.test.ts")).toBe(1);
+  });
+
+  // The sanitizer's own test and the sync symlink cases could be gutted at T0 (review of #1130).
+  it("makes the test of a one-way door or an owner T1, and leaves other tests T0", () => {
+    const tested = (file) => classify([{ status: "M", file }], doors).reasons[0];
+    expect(tested("src/components/markdown/sanitizeSchema.test.tsx")).toMatchObject({
+      tier: 1,
+      why: "tests a one-way door (Markdown sanitizer (INV-5))",
+    });
+    expect(tested("src/lib/telemetry.test.ts").tier).toBe(1);
+    expect(tested("src/hooks/useWindowClose.test.ts").tier).toBe(1);
+    expect(tested("src/hooks/useTabs.closing.test.tsx").tier).toBe(1);
+    expect(tested("src-tauri/src/commands/plugins/tests.rs").tier).toBe(1);
+    expect(tested("src-tauri/src/sync/settings_repo/tests.rs").tier).toBe(1);
+    expect(tested("src/lib/plugins/sandbox/protocol.test.ts").tier).toBe(1);
+    expect(tested("src/hooks/useTabsExtra.test.ts").tier).toBe(0);
+    expect(tested("src/components/layout/StatusBar.test.tsx").tier).toBe(0);
   });
 
   // Gutting an assertion in one of these at T0 kept an old proof current (review of #1130).
@@ -69,7 +86,7 @@ describe("risk tier", () => {
     const now = (file) => texts[file] ?? "";
     const edit = (file) => [{ status: "M", file }];
     expect(tierFrom(edit("src/hooks/useWriteQueue.test.ts"), () => "", now).tier).toBe(1);
-    expect(tierFrom(edit("src/hooks/useTabs.closing.test.tsx"), () => "", now).tier).toBe(1);
+    expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), () => "", now).reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("scripts/risk-tier.test.mjs"), now, () => "").tier).toBe(1);
     expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
   });
@@ -97,14 +114,20 @@ describe("risk tier", () => {
     expect(tierOf("src-tauri/src/vault/test_support.rs")).toBe(1);
     expect(tierOf(".github/workflows/README.md")).toBe(2);
     expect(tierOf("src-tauri/capabilities/README.md")).toBe(2);
+    // The dead-end vault the INV-7 cases read was T0 as a doc, even deleted.
+    expect(tierOf("src-tauri/fixtures/vault/Broken.md")).toBe(1);
+    expect(classify([{ status: "D", file: "src/test/app/fixtures/alpha.md" }], doors).tier).toBe(1);
   });
 
-  it("makes every file that wires the Markdown sanitizer into rendering T2", () => {
-    const wiring = execFileSync("git", ["grep", "-l", "from \"rehype-sanitize\"", "--", "src"], { cwd: ROOT, encoding: "utf8" })
+  // A urlTransform or a dropped sanitizer in MarkdownContent.tsx was only T1 (review of #1130).
+  it("makes every file that turns Markdown into HTML T2", () => {
+    // The renderers themselves, not the files that only import their types.
+    const pattern = '^import [A-Za-z]+ from "(react-markdown|rehype-sanitize|rehype-stringify)"';
+    const rendering = execFileSync("git", ["grep", "-lE", pattern, "--", "src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/\.(test|spec)\./.test(file));
-    expect(wiring).toContain("src/lib/markdown/pipeline.ts");
-    for (const file of wiring) expect(tierOf(file)).toBe(2);
+    expect(rendering).toEqual(expect.arrayContaining(["src/lib/markdown/pipeline.ts", "src/components/markdown/MarkdownContent.tsx"]));
+    expect(rendering.filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
 
   it("makes every Rust file that defines a Tauri command a door", () => {
@@ -118,6 +141,11 @@ describe("risk tier", () => {
     expect(classify(changes, [...doors, ...found]).reasons.map(({ tier }) => tier)).toEqual([1, 2]);
     const inTests = [{ status: "M", file: "src-tauri/src/sync/git/evil/tests.rs" }];
     expect(classify(inTests, [...doors, ...commandDoors(inTests, () => "#[tauri::command]")]).tier).toBe(2);
+    // Registering an existing command exposes it as surely as defining one.
+    expect(read("src-tauri/src/lib.rs")).toContain("generate_handler!");
+    expect(tierOf("src-tauri/src/lib.rs")).toBe(2);
+    const imported = [{ status: "M", file: "src-tauri/src/menu_runtime/apply.rs" }];
+    expect(commandDoors(imported, () => "use tauri::command;\n#[command]\nfn apply() {}")).toHaveLength(1);
   });
 
   it("reads commands and the mutation scope as the base had them too", () => {
@@ -199,6 +227,11 @@ describe("risk tier", () => {
   });
 
   it("reads owners from the invariants doc, leaving out the tests it cites", () => {
+    // An Owners line reflowed into sub-bullets would drop its owners silently.
+    const invariants = [...read("docs/engineering-invariants.md").matchAll(/^### (INV-\d+)/gm)].map(([, id]) => id);
+    expect(invariants.length).toBeGreaterThan(6);
+    const named = new Set(owners.map(([, why]) => why));
+    expect(invariants.filter((id) => !named.has(`${id} owner`))).toEqual([]);
     expect(owners).toContainEqual(["src/hooks/useDocumentSave.ts", "INV-1 owner"]);
     expect(owners).toContainEqual(["src-tauri/src/grants.rs", "INV-5 owner"]);
     expect(owners.filter(([file]) => /\.test\./.test(file))).toEqual([]);
@@ -224,6 +257,8 @@ describe("risk tier", () => {
       const [before, after] = path.basename(entry).split("*");
       return readdirSync(path.join(ROOT, path.dirname(entry))).some((file) => file.startsWith(before) && file.endsWith(after));
     };
-    expect([...doors.map(([entry]) => entry), ...scope, ...RUBRICS].filter((entry) => !exists(entry))).toEqual([]);
+    expect([...doors.map(([entry]) => entry), ...RUBRICS].filter((entry) => !exists(entry))).toEqual([]);
+    // The script matches the mutation scope exactly, so a glob there would list no file.
+    expect(scope.filter((entry) => entry.includes("*") || !existsSync(path.join(ROOT, entry)))).toEqual([]);
   });
 });

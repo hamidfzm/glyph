@@ -8,8 +8,8 @@ import { PROFILE_PREFIX } from "./appProfile.ts";
 
 // tauri-driver proxies the W3C WebDriver protocol to the platform's native
 // driver (WebKitWebDriver on Linux, msedgedriver on Windows), which launches
-// the binary itself. Three endpoints are all the smoke needs, so this is a raw
-// client over fetch rather than a WebDriver library.
+// the binary itself. The smoke and the driver need a handful of endpoints, so
+// this is a raw client over fetch rather than a WebDriver library.
 export const DRIVER_URL = "http://127.0.0.1:4444";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -18,7 +18,7 @@ let profile: { dir: string; env: NodeJS.ProcessEnv } | undefined;
 // Typed against Settings, so a renamed key fails typecheck instead of being ignored at launch.
 const SEED = {
   appearance: { locale: "en" },
-  behavior: { defaultAppPrompt: "never" },
+  behavior: { defaultAppPrompt: "never", checkForUpdates: false },
   privacy: { errorReportingPrompt: "declined" },
 } satisfies { [Section in keyof Settings]?: Partial<Settings[Section]> };
 
@@ -29,8 +29,9 @@ const SEED = {
  * overrides isolate Linux; Windows resolves its dirs through known-folder
  * APIs and ignores them. The seeded settings pin the UI language, since the
  * "Edit mode" selector reads the aria-label and locale "system" would follow
- * the host OS language, and answer the first-run prompts, whose banners
- * would otherwise sit over the top of every screenshot. Made on first use,
+ * the host OS language, and answer the first-run prompts and turn off the
+ * update check, whose banners would otherwise sit over the top of every
+ * screenshot (the check would also call GitHub). Made on first use,
  * so importing the harness makes no profile.
  */
 export function appEnv(): NodeJS.ProcessEnv {

@@ -36,7 +36,16 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The invariants doc names every owner and evidence file by a full path the tier script can read | `scripts/risk-tier.test.mjs` "names every owner and evidence file by a full path" |
 | The proof check pairs quotes and code spans within a line, and shows a mid-line `<!--` that never closes | `scripts/check-pr-body.test.mjs` "pairs quotes and code spans within a line" |
 | The driver deletes only a profile the harness made, whatever its state file names | `src/test/app/appProfile.test.ts` "accepts only a smoke profile directly in the temp folder" |
-| A helper or fixture that tests share is code (T1), not a test, so a gutted helper cannot keep an old proof | `scripts/risk-tier.test.mjs` "treats a helper or fixture tests share as code" |
-| Every file that wires the Markdown sanitizer into rendering is T2 | `scripts/risk-tier.test.mjs` "makes every file that wires the Markdown sanitizer into rendering T2" |
+| A helper or fixture that tests share, Markdown fixtures included, is code (T1), not a test or a doc, so a gutted helper cannot keep an old proof | `scripts/risk-tier.test.mjs` "treats a helper or fixture tests share as code" |
+| Every file that turns Markdown into HTML (the sanitizer's chain, each react-markdown mount, the website renderer) is T2 | `scripts/risk-tier.test.mjs` "makes every file that turns Markdown into HTML T2" |
 | `stop` clears what an interrupted driver `start` left | `src/test/app/driveState.test.ts` "reads an empty or partial state file as what it holds" |
 | The driver keeps its state and log in a folder only the user can write | `src/test/app/driveState.test.ts` "keeps its files in a folder only this user can write" |
+| The test of a one-way door or an invariant owner is T1, so the door's proof cannot be gutted at T0 | `scripts/risk-tier.test.mjs` "makes the test of a one-way door or an owner T1" |
+| Every invariant keeps at least one owner the tier script can read | `scripts/risk-tier.test.mjs` "reads owners from the invariants doc" |
+| A proof cell that says only none or pending, or says not reached, is refused, however it is quoted, spaced or punctuated | `scripts/check-pr-body.test.mjs` "from T1 up, refuses an empty table, a half row, and an unproven claim" |
+| The proof check reads the columns headed Claim and Proof, and the Verification section at any heading level | `scripts/check-pr-body.test.mjs` "reads the columns headed Claim and Proof" |
+| The driver's `stop` leaves a session another checkout started running | `src/test/app/driveState.test.ts` "leaves another checkout's running session alone" |
+| The file that registers the Tauri commands is T2, like one that defines them | `scripts/risk-tier.test.mjs` "makes every Rust file that defines a Tauri command a door" |
+| The repo-wide checks read inherited secrets in quotes and a trailing YAML comment, and a ledger anchor counts only where it runs | `scripts/corrections.test.mjs` "catch secrets inherited in quotes" |
+| The driver ends its process group even after the group's leader died | `src/test/app/appProcesses.test.ts` "ends the driver's group after its leader died" |
+| The smoke suite and the driver delete a profile only once the app has let go of it | `src/test/app/appProcesses.test.ts` "removes a profile only once no process runs with it" |

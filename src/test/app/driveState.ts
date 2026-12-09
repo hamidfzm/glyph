@@ -2,8 +2,11 @@ import { lstatSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-/** What `start` recorded: the driver's process group and profile once launched, the session once open. */
-export type State = { driver?: number; profile?: string; session?: string };
+/**
+ * What `start` recorded: the checkout it ran from, the driver's process group
+ * and profile once launched, and the session once open.
+ */
+export type State = { root?: string; driver?: number; profile?: string; session?: string };
 
 /**
  * A folder only this user can write, for the state and log files: the session's
@@ -22,13 +25,36 @@ export function runDir(env = process.env, tmp = os.tmpdir()): string {
   return dir;
 }
 
-/** The state file's text; an empty file, which an interrupted start leaves, is an empty state. */
+/**
+ * The state file's text; an empty or unreadable file, which an interrupted
+ * start can leave, is an empty state, so `stop` can still clear it.
+ */
 export function parseState(text: string): State {
-  if (!text.trim()) return {};
-  const value = JSON.parse(text);
+  let value: Record<string, unknown>;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  if (typeof value !== "object" || value === null) return {};
   return {
-    driver: Number.isInteger(value.driver) ? value.driver : undefined,
+    root: typeof value.root === "string" ? value.root : undefined,
+    driver: Number.isInteger(value.driver) ? (value.driver as number) : undefined,
     profile: typeof value.profile === "string" ? value.profile : undefined,
     session: typeof value.session === "string" ? value.session : undefined,
   };
+}
+
+/**
+ * Why `stop` from checkout `root` must leave the session alone, if it must: the
+ * driver is one per user, so another checkout's agent may still be using it.
+ */
+export function stopRefusal(
+  state: State,
+  root: string,
+  running: (driver: number) => boolean,
+): string | undefined {
+  const { root: owner, driver } = state;
+  if (!owner || owner === root || driver === undefined || !running(driver)) return undefined;
+  return `Glyph was started from ${owner} and is still running; stop it there, or end it with \`kill -- -${driver}\`.`;
 }
