@@ -13,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [macos-latest, ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
+        # ubuntu-22.04 is its own job, build-linux, below.
+        platform: [macos-latest, ubuntu-22.04-arm, windows-latest]
         # Single-value dimension so `exclude` can key off the event:
         # ARM Linux only builds on pushes to main.
         is_pr:
@@ -30,17 +31,6 @@ jobs:
             args_pr: "--target aarch64-apple-darwin --bundles app"
             targets_full: "aarch64-apple-darwin,x86_64-apple-darwin"
             targets_pr: "aarch64-apple-darwin"
-          - platform: ubuntu-22.04
-            # Bundle analysis is the codecov Vite plugin, which runs during
-            # the frontend build; it does not need installer packaging.
-            args_full: ""
-            # The Docker check and the desktop entry smoke test both install
-            # this leg's .deb, and a later step looks inside the .rpm, so a
-            # pull request has to produce both. Not the AppImage: bundling it
-            # downloads linuxdeploy and is minutes of work nothing here
-            # consumes.
-            args_pr: "--bundles deb,rpm"
-            bundle_analysis: true
           # No include entry for ubuntu-22.04-arm: include is processed
           # AFTER exclude, so an entry here would resurrect the excluded
           # PR leg as a new combination. Undefined args_full is ''.
@@ -50,7 +40,7 @@ jobs:
             # MSI, so a pull request has to produce one for the smoke test.
             args_pr: "--bundles msi"
     runs-on: ${{ matrix.platform }}
-    steps:
+    steps: &build-steps
       # No token in the checkout, here and in every job: `pnpm install` and
       # the Rust build run every dependency's lifecycle and build scripts, and
       # a credential in .git/config would be theirs.
@@ -76,7 +66,9 @@ jobs:
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CODECOV_TOKEN: ${{ matrix.bundle_analysis && secrets.CODECOV_TOKEN || '' }}
+          # Bundle analysis (the codecov Vite plugin) uploads from one leg:
+          # every platform ships the same frontend.
+          CODECOV_TOKEN: ${{ matrix.platform == 'ubuntu-22.04' && secrets.CODECOV_TOKEN || '' }}
         with:
           args: ${{ github.event_name == 'pull_request' && matrix.args_pr || matrix.args_full }}
       # Installs the MSI, checks it registers the Explorer preview handler for
@@ -193,6 +185,28 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04' && steps.app-smoke.outcome == 'failure'
         run: echo "::warning title=Built-app smoke failed::pnpm test:app failed; it hard-fails on pushes to main and at release."
 
+  # The ubuntu-22.04 leg, split out so the Docker jobs wait on it alone (a
+  # `needs:` waits for a whole matrix). Same steps through the anchor; the
+  # one-entry matrix keeps the `Build / ubuntu-22.04` check name.
+  build-linux:
+    name: ${{ matrix.platform }}
+    strategy:
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args_full: ""
+            # The Docker check and the desktop entry smoke test both install
+            # this leg's .deb, and a later step looks inside the .rpm, so a
+            # pull request has to produce both. Not the AppImage: bundling it
+            # downloads linuxdeploy and is minutes of work nothing here
+            # consumes.
+            args_pr: "--bundles deb,rpm"
+            # No extra Rust targets; the shared steps read both keys.
+            targets_full: ""
+            targets_pr: ""
+    runs-on: ${{ matrix.platform }}
+    steps: *build-steps
+
   build-android:
     name: Android
     # Runs on PRs too: this is the only job that compiles a `cfg(mobile)`
@@ -303,8 +317,8 @@ jobs:
       - name: Build iOS app (debug, simulator)
         run: pnpm tauri ios build --debug --target aarch64-sim
 
-  # The container image, built from the .deb the ubuntu-22.04 leg just
-  # produced rather than from a published release, so it tests this checkout.
+  # The container image, built from the .deb build-linux just produced rather
+  # than from a published release, so it tests this checkout.
   #
   # It used to be a standalone, path-filtered workflow that installed the
   # newest release. That made it unrequirable, since a check that reports
@@ -314,7 +328,7 @@ jobs:
   # understand the new command yet.
   docker:
     name: Docker
-    needs: build
+    needs: build-linux
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
