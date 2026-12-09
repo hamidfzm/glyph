@@ -37,6 +37,8 @@ describe.skipIf(process.platform !== "linux")("the app's processes", () => {
     const member = await new Promise<number>((resolve) =>
       leader.stdout?.once("data", (data) => resolve(Number(String(data).trim()))),
     );
+    // The subshell is still bash until it execs, which a busy runner can delay past the kill.
+    expect(await until(() => driverRunning(leader.pid as number))).toBe(true);
     leader.kill("SIGKILL");
     expect(await until(() => gone(leader.pid as number))).toBe(true);
     expect(driverRunning(leader.pid as number)).toBe(true);
