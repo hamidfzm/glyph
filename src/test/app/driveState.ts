@@ -1,12 +1,18 @@
-import { lstatSync, mkdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 /**
- * What `start` recorded: the checkout it ran from, the driver's process group
- * and profile once launched, and the session once open.
+ * What `start` recorded: the checkout it ran from and its own id, the driver's
+ * process group and profile once launched, and the session once open.
  */
-export type State = { root?: string; driver?: number; profile?: string; session?: string };
+export type State = {
+  root?: string;
+  start?: string;
+  driver?: number;
+  profile?: string;
+  session?: string;
+};
 
 /**
  * A folder only this user can write, for the state and log files: a private one
@@ -26,7 +32,7 @@ export function runDir(tmp = os.tmpdir()): string {
 }
 
 /**
- * The state file's text; an empty or unreadable file, which an interrupted
+ * The state file's text; an empty or unparseable file, which an interrupted
  * start can leave, is an empty state, so `stop` can still clear it.
  */
 export function parseState(text: string): State {
@@ -39,10 +45,20 @@ export function parseState(text: string): State {
   if (typeof value !== "object" || value === null) return {};
   return {
     root: typeof value.root === "string" ? value.root : undefined,
+    start: typeof value.start === "string" ? value.start : undefined,
     driver: Number.isInteger(value.driver) ? (value.driver as number) : undefined,
     profile: typeof value.profile === "string" ? value.profile : undefined,
     session: typeof value.session === "string" ? value.session : undefined,
   };
+}
+
+/**
+ * Remove the state file only while it is still start `start`'s: a stop and a
+ * newer start may have come since this one failed.
+ */
+export function clearOwnState(file: string, start: string): void {
+  const now = existsSync(file) ? parseState(readFileSync(file, "utf8")) : {};
+  if (now.start === start) rmSync(file, { force: true });
 }
 
 /**

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Settings } from "@/lib/settings";
 import { PROFILE_PREFIX } from "./appProfile.ts";
+import { ensurePortFree } from "./driverHost.ts";
 
 // tauri-driver proxies the W3C WebDriver protocol to the platform's native
 // driver (WebKitWebDriver on Linux, msedgedriver on Windows), which launches
@@ -102,6 +103,8 @@ export async function waitFor<T>(
 
 /** Spawn `tauri-driver` (from PATH) and wait until it accepts connections. */
 export async function startDriver(): Promise<ChildProcess> {
+  // A `drive.ts` session on the port would answer the status probe below for this driver.
+  await ensurePortFree(Number(new URL(DRIVER_URL).port));
   const driver = spawn("tauri-driver", [], {
     stdio: ["ignore", "inherit", "inherit"],
     env: appEnv(),

@@ -3,8 +3,8 @@
 // gets is decided by the diff, not by its author (.claude/rules/verification.md).
 //
 //   T0  docs and source tests, except the RUBRICS below, a deleted test, a
-//       test of a T2 file, and a test the invariants doc or the corrections
-//       ledger cites (T1)
+//       test of a T2 file, a test the invariants doc or the corrections
+//       ledger cites, and a Markdown test fixture (T1)
 //   T1  anything a user or contributor reaches
 //   T2  a one-way door: an invariant owner (docs/engineering-invariants.md, as
 //       the base had it or as the change has it), a Tauri command, or a path
@@ -48,17 +48,18 @@ export const ONE_WAY_DOORS = [
   ["src-tauri/sentry.json", "telemetry: where reports go"],
   ["DONATE.md", "donation addresses: money sent to a wrong one cannot be recalled"],
   ["docs/assets/donate/", "donation addresses: money sent to a wrong one cannot be recalled"],
+  [".github/FUNDING.yml", "donation addresses: money sent to a wrong one cannot be recalled"],
 ];
 
-// What every later change must prove is decided here: weakening one lowers every later tier.
+// What every later change must prove, and the tools the agents doing the work
+// may use, are decided here: weakening one lowers every later tier.
 export const RUBRICS = [
   "CLAUDE.md",
   "docs/engineering-invariants.md",
   "docs/corrections.md",
   "scripts/corrections.test.mjs",
   ".claude/rules/verification.md",
-  ".claude/commands/verify.md",
-  ".claude/commands/ship.md",
+  ".claude/commands/",
   ".claude/agents/",
 ];
 

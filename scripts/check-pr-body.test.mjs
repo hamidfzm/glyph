@@ -168,6 +168,12 @@ describe("PR description proof check", () => {
       "not  tested",
       "Not reached: native menu",
       "to do",
+      "none yet",
+      "No proof",
+      "pending review",
+      "<proof>",
+      "To-do",
+      "to do.",
       "WIP",
       "not done",
       "not applicable",
@@ -176,6 +182,8 @@ describe("PR description proof check", () => {
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
+    // Prose that only uses the words is a proof (review of #1130).
+    expect(checkPrBody(body("T1", '| Saves | used the app to do a save; `a.test.ts` "saves" |'), T0)).toEqual([]);
   });
 
   // Only the first two columns were read, so a leading "#" column hid the proof (review of #1130).
@@ -185,15 +193,22 @@ describe("PR description proof check", () => {
       'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
     ]);
     // With no Proof column, the proof is the column after the claim, never the claim itself.
-    const evidence = numbered.replace("| # | Claim | Proof |", "| # | Claim | Evidence |");
+    const evidence = numbered.replace("| # | Claim | Proof |", "| # | Claim | Note |");
     expect(checkPrBody(evidence.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing"), T0)).toHaveLength(1);
+    // Headers in bold, in the plural or in other words still name the columns (review of #1130).
+    for (const header of ["| # | **Claim** | **Proof** |", "| # | Claims | Proofs |", "| # | Criterion | Evidence |"]) {
+      const renamed = numbered.replace("| # | Claim | Proof |", header);
+      expect(checkPrBody(renamed.replace("\n\n## Testing", "| 1 | Saves | TBD |\n\n## Testing"), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
     // A header and delimiter row of different widths is no table on GitHub.
     const notTable = body("T1", "| Saves | unproven |").replace("| Claim | Proof |\n", "| Claim | Proof | Extra |\n");
     expect(checkPrBody(notTable, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof."]);
   });
 
   it("reads a tier declared in bold, as a list item, or in lower case", () => {
-    for (const line of ["**Tier:** T2", "- Tier: T2", "Tier: t2"]) {
+    for (const line of ["**Tier:** T2", "**Tier**: T2", "- Tier: T2", "Tier: t2"]) {
       const declared = body("T2", '| Saves | `a.test.ts` "saves" |').replace("Tier: T2", line);
       expect(checkPrBody(declared, T2)).toEqual([]);
     }
@@ -205,6 +220,9 @@ describe("PR description proof check", () => {
     expect(checkPrBody(nested.replace("### Verification", "   ### Verification"), T2)).toEqual([]);
     const later = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("\nTier: T2", "\n#### Steps\n\nTier: T2");
     expect(checkPrBody(later, T2)).toEqual([]);
+    // An earlier "Verification notes" section declared the tier the real one lacked (review of #1130).
+    const notes = body("T0", "| Saves | `a.test.ts` \"saves\" |").replace("## Verification", "## Verification notes\n\nTier: T2\n\n## Verification ##");
+    expect(checkPrBody(notes, T2)).toContain("Declared T0, but the diff is T2:");
   });
 
   it("refuses a row whose claim or proof is only punctuation, or whose escaped pipe hides the proof", () => {

@@ -1,8 +1,17 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseState, runDir, stopRefusal } from "./driveState";
+import { clearOwnState, parseState, runDir, stopRefusal } from "./driveState";
 
 const made: string[] = [];
 const scratch = () => {
@@ -48,6 +57,22 @@ describe("driver state", () => {
     expect(stopRefusal({ root: "/elsewhere" }, "/repo", running)).toBeUndefined();
   });
 
+  // A failed start that had not yet recorded a driver deleted a newer start's state (review of #1130).
+  it("removes the state file only while it is still its own", () => {
+    const file = path.join(scratch(), "state.json");
+    expect(parseState('{"root":"/repo","start":"a"}').start).toBe("a");
+    writeFileSync(file, JSON.stringify({ root: "/repo", start: "b" }));
+    clearOwnState(file, "a");
+    expect(existsSync(file)).toBe(true);
+    clearOwnState(file, "b");
+    expect(existsSync(file)).toBe(false);
+    clearOwnState(file, "b");
+  });
+});
+
+// The driver runs on Linux only, and Windows has neither user ids nor these modes,
+// so there these would fail the pre-commit hook (review of #1130).
+describe.skipIf(process.platform !== "linux")("the driver's run folder", () => {
   // A missing runtime dir moved the state: start said "already running", stop "not running" (review of #1130).
   it("keeps its files in a folder only this user can write", () => {
     const tmp = scratch();

@@ -1,17 +1,10 @@
 import { spawn } from "node:child_process";
-import {
-  closeSync,
-  existsSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, openSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { killGroup, removeProfile } from "./appProcesses.ts";
-import { binary, portTaken } from "./driverHost.ts";
-import { parseState, type State } from "./driveState.ts";
+import { binary, ensurePortFree } from "./driverHost.ts";
+import { clearOwnState, type State } from "./driveState.ts";
 import {
   appEnv,
   appProfile,
@@ -33,24 +26,25 @@ export type RunFiles = { state: string; log: string };
  */
 export async function startApp(documents: string[], files: RunFiles, root: string): Promise<void> {
   // Taken first and exclusively, so a second start refuses instead of racing this one.
+  let taken: number;
   try {
-    closeSync(openSync(files.state, "wx", 0o600));
+    taken = openSync(files.state, "wx", 0o600);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     throw new Error("Glyph is already running, or a start was interrupted; `stop` first.");
   }
+  const start = randomUUID();
+  writeFileSync(taken, JSON.stringify({ root, start }));
+  closeSync(taken);
   // Written whole through a rename, so `stop` never reads half a state.
   const record = (state: State) => {
-    writeFileSync(`${files.state}.new`, JSON.stringify(state), { mode: 0o600 });
+    writeFileSync(`${files.state}.new`, JSON.stringify({ ...state, start }), { mode: 0o600 });
     renameSync(`${files.state}.new`, files.state);
   };
   let pid: number | undefined;
   let profile: string | undefined;
   try {
-    // Another driver on the port would take this one's commands and run its own app.
-    const port = Number(new URL(DRIVER_URL).port);
-    if (await portTaken(port))
-      throw new Error(`Something already listens on port ${port}; stop it first.`);
+    await ensurePortFree(Number(new URL(DRIVER_URL).port));
     const application = binary();
     const log = openSync(files.log, "w", 0o600);
     const env = appEnv();
@@ -119,9 +113,7 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
     console.log(`Glyph is running: ${path.relative(root, application)}, session ${session}.`);
   } catch (error) {
     if (pid !== undefined) await killGroup(pid);
-    // Only while it is still this start's: a stop and a newer start may have come since.
-    const now = existsSync(files.state) ? parseState(readFileSync(files.state, "utf8")) : {};
-    if (now.driver === undefined || now.driver === pid) rmSync(files.state, { force: true });
+    clearOwnState(files.state, start);
     if (profile) await removeProfile(profile);
     throw error;
   }

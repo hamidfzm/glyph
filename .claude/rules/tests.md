@@ -38,5 +38,6 @@ paths:
 ## Both
 
 - Tests assert behavior, not implementation: no snapshot tests, no asserting on internal state shape.
+- A test that needs Linux (`/proc`, user ids, file modes, directory symlinks) sits in `describe.skipIf(process.platform !== "linux")`. CI runs Vitest only on Linux, but the pre-commit hook runs every test on contributors' Windows and macOS machines.
 - Stateful or security-sensitive changes cover the applicable rows of the adversarial scenario matrix in [docs/engineering-invariants.md](../../docs/engineering-invariants.md).
 - Every gate in CLAUDE.md ("Run the gates before every PR") must stay green.

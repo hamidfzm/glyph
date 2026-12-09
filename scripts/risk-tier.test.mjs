@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,8 +25,8 @@ const tierOf = (...files) => classify(files.map((file) => ({ status: "M", file }
 describe("risk tier", () => {
   it("is T0 for docs and tests alone, and for an empty diff", () => {
     expect(tierOf()).toBe(0);
-    expect(tierOf("README.md", ".claude/commands/plan.md", "src/lib/wordCount.test.ts")).toBe(0);
-    expect(tierOf("src-tauri/src/vault/tests.rs", "docs/assets/demo.gif", "samples/README.md")).toBe(0);
+    expect(tierOf("README.md", ".claude/skills/run-glyph/SKILL.md", "src/lib/wordCount.test.ts")).toBe(0);
+    expect(tierOf("src-tauri/src/menu/tests.rs", "docs/assets/demo.gif", "samples/README.md")).toBe(0);
   });
 
   it("is T1 for code users reach, a deleted test, and the rubrics", () => {
@@ -36,6 +36,8 @@ describe("risk tier", () => {
     expect(tierOf(".claude/agents/verifier.md")).toBe(1);
     expect(tierOf(".claude/commands/verify.md")).toBe(1);
     expect(tierOf(".claude/commands/ship.md")).toBe(1);
+    // A command's front matter grants its agent tools, which a docs change could widen (review of #1130).
+    expect(tierOf(".claude/commands/implement.md")).toBe(1);
     expect(tierOf(".claude/rules/verification.md")).toBe(1);
     expect(tierOf("CLAUDE.md")).toBe(1);
     expect(tierOf("docs/corrections.md")).toBe(1);
@@ -52,6 +54,7 @@ describe("risk tier", () => {
     expect(tierOf("src/components/markdown/sanitizeSchema.ts")).toBe(2);
     expect(tierOf("src-tauri/sentry.json")).toBe(2);
     expect(tierOf("DONATE.md", "docs/assets/donate/tron-usdt.svg")).toBe(2);
+    expect(tierOf(".github/FUNDING.yml")).toBe(2);
   });
 
   // The test pattern matched any ".test." name, so these were T0 (code review of #1130).
@@ -123,12 +126,16 @@ describe("risk tier", () => {
 
   // A urlTransform or a dropped sanitizer in MarkdownContent.tsx was only T1 (review of #1130).
   it("makes every file that turns Markdown into HTML T2", () => {
-    // The renderers and sanitizers themselves, not the files that only import their types.
-    const pattern =
-      '^import [A-Za-z]+ from "(react-markdown|rehype-sanitize|rehype-stringify|dompurify)"|import\\("dompurify"\\)|renderPageHtml\\(';
-    const rendering = execFileSync("git", ["grep", "-lE", pattern, "--", "src"], { cwd: ROOT, encoding: "utf8" })
+    // The renderers and sanitizers themselves, in any import form, not the files that only import their types.
+    const library = '"(react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)"';
+    const renders = new RegExp(`^import (?!type\\b).* from ${library}|import\\(${library}\\)|renderPageHtml\\(`);
+    const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml", "--", "src"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    })
       .split("\n")
-      .filter((file) => file && !/\.(test|spec)\./.test(file));
+      .filter((file) => file && !/\.(test|spec)\./.test(file))
+      .filter((file) => read(file).split("\n").some((line) => renders.test(line)));
     expect(rendering).toEqual(
       expect.arrayContaining([
         "src/lib/markdown/pipeline.ts",
@@ -138,15 +145,44 @@ describe("risk tier", () => {
       ]),
     );
     expect(rendering.filter((file) => tierOf(file) !== 2)).toEqual([]);
+    for (const line of [
+      'import ReactMarkdown, { type Components } from "react-markdown";',
+      'import * as DOMPurify from "dompurify";',
+      'import { defaultSchema } from "rehype-sanitize";',
+      'const Markdown = lazy(() => import("react-markdown"));',
+    ]) {
+      expect(renders.test(line)).toBe(true);
+    }
+    expect(renders.test('import type { Options } from "react-markdown";')).toBe(false);
+  });
+
+  // The image and media files that pass a document's src on, and the native preview hosts, were T1 (review of #1130).
+  it("makes every file that resolves a document's asset, or hosts or guards its page, T2", () => {
+    const grep = (pattern, ...paths) =>
+      execFileSync("git", ["grep", "-lE", pattern, "--", ...paths], { cwd: ROOT, encoding: "utf8" })
+        .split("\n")
+        .filter((file) => file && !/\.(test|spec)\.|(^|\/)tests\.rs$/.test(file));
+    const resolving = grep('from "[^"]*/(resolveAssetRef|useAssetRef|useImageSource)"', "src");
+    expect(resolving).toEqual(expect.arrayContaining(["src/components/markdown/MarkdownImage.tsx", "src/hooks/useAssetRef.ts"]));
+    const hosting = grep("on_navigation|NavigationStarting|SetVirtualHostNameToFolderMapping|WKURLSchemeHandler", "src-tauri");
+    expect(hosting).toEqual(
+      expect.arrayContaining(["src-tauri/src/navigation_runtime.rs", "src-tauri/macos/quicklook/SchemeHandler.swift"]),
+    );
+    expect([...resolving, ...hosting].filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
 
   // Grants minted in setup.rs, the MCP server and launch handling were T1 (review of #1130).
   it("makes every Rust file that mints a grant outside its tests T2", () => {
-    const minting = execFileSync("git", ["grep", "-lE", "\\.grant_[a-z_]+\\(", "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
+    const mints = /\.grant_[a-z_]+\(|allow_asset_(dir|file)\(|asset_protocol_scope\(\)/;
+    // Code above the first test module, past any one-line `#[cfg(test)] mod x;` declaration.
+    const shipped = (file) => read(file).replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split("#[cfg(test)]")[0];
+    const minting = execFileSync("git", ["grep", "-lE", mints.source, "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
-      .filter((file) => /\.grant_[a-z_]+\(/.test(read(file).split("#[cfg(test)]")[0]));
-    expect(minting).toEqual(expect.arrayContaining(["src-tauri/src/setup.rs", "src-tauri/src/windows_runtime.rs"]));
+      .filter((file) => mints.test(shipped(file)));
+    expect(minting).toEqual(
+      expect.arrayContaining(["src-tauri/src/setup.rs", "src-tauri/src/windows_runtime.rs", "src-tauri/src/mcp/mod.rs"]),
+    );
     expect(minting.filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
 
@@ -187,7 +223,7 @@ describe("risk tier", () => {
       git("init", "-q", "-b", "main");
       git("config", "user.email", "test@example.com");
       git("config", "user.name", "Test");
-      execFileSync("mkdir", ["docs"], { cwd: repo });
+      mkdirSync(path.join(repo, "docs"));
       writeFileSync(path.join(repo, "docs/engineering-invariants.md"), "### INV-1: x\n- Owners: `src/save.ts`\n");
       git("add", ".");
       git("commit", "-q", "-m", "base");
@@ -259,13 +295,18 @@ describe("risk tier", () => {
 
   // "Markdown/link/image rendering components" and `settings_repo/tests.rs` were invisible to the script (review of #1130).
   it("names every owner and evidence file by a full path the script can read", () => {
-    const loose = read("docs/engineering-invariants.md")
-      .split("\n")
-      .filter((line) => /^- (Owners|Evidence):/.test(line))
-      .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map(([, token]) => token))
-      .filter((token) => /\.(rs|tsx?|mjs|json|toml)$|\/$/.test(token))
-      .filter((token) => !/^(src|src-tauri)\//.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token))));
-    expect(loose).toEqual([]);
+    const lines = read("docs/engineering-invariants.md").split("\n");
+    const files = (label) =>
+      lines
+        .filter((line) => line.startsWith(`- ${label}:`))
+        .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map(([, token]) => token))
+        .filter((token) => /\.(rs|tsx?|mjs|json|toml|swift|entitlements)$|\/$/.test(token));
+    const missing = (token) => !/^(src|src-tauri)\//.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token)));
+    // The script skips a glob owner, and a wrapped Owners line hides the rest of its owners (review of #1130).
+    expect(files("Owners").filter((token) => token.includes("*") || missing(token))).toEqual([]);
+    expect(files("Evidence").filter(missing)).toEqual([]);
+    const wrapped = lines.filter((line, at) => line.startsWith("- Owners:") && !lines[at + 1]?.startsWith("- Evidence:"));
+    expect(wrapped).toEqual([]);
   });
 
   // A renamed file would silently drop out of its tier.

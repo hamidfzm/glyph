@@ -69,11 +69,22 @@ const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
 
 const INHERIT = /secrets:\s*["']?inherit\b/;
 
-/** Whether `text` holds `anchor` on a line that runs: not a comment, a skipped test or a todo. */
+const SKIPPED = /\.(skip|todo|fails)\(|\.skipIf\(true\)|\.runIf\(false\)/;
+
+/**
+ * Whether `text` holds `anchor` on a line that runs: not a comment, nor a test
+ * skipped on its line or the line before, nor in a file with a skipped block.
+ */
 function anchored(text, anchor) {
-  return text
-    .split("\n")
-    .some((line) => line.includes(anchor) && !/^\s*(\/\/|#|\*|\/\*)/.test(line) && !/\.(skip|todo)\(/.test(line));
+  if (/^\s*(describe|suite)\.(skip|todo)\(/m.test(text)) return false;
+  const lines = text.split("\n");
+  return lines.some(
+    (line, at) =>
+      line.includes(anchor) &&
+      !/^\s*(\/\/|#|\*|\/\*)/.test(line) &&
+      !SKIPPED.test(line) &&
+      !SKIPPED.test(lines[at - 1] ?? ""),
+  );
 }
 
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
@@ -155,14 +166,26 @@ describe("workflows", () => {
 
   // The PR's own copies let a PR drop a door and pass itself at T1 (review of #1130).
   it("judge a PR's proof with the base branch's scripts", () => {
-    const job = read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "";
+    // From its key to the next job's, without its comments.
+    const job = (read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "")
+      .split(/^ {2}[\w-]+:$/m)[0]
+      .split("\n")
+      .map(uncommented)
+      .join("\n");
     expect(job).toContain('git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"');
     expect(job).toContain("for script in check-pr-body.mjs risk-tier.mjs; do");
     expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"');
     expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
     // It runs untrusted text through a script, so it holds nothing worth taking and installs nothing.
     expect(job).toMatch(/^ {4}permissions:\n {6}contents: read\n(?! {6})/m);
-    expect(job).not.toMatch(/secrets\.|pnpm install|npm (ci|install)|setup-node|action-setup/);
+    expect(job).not.toMatch(/secrets\s*[.[]|pnpm |npm (ci|install)|npx |pip install|setup-node|action-setup|uses: \.\/|continue-on-error/);
+    // The job copies only these two files, so they may import nothing else.
+    for (const script of ["check-pr-body.mjs", "risk-tier.mjs"]) {
+      const text = read(`scripts/${script}`);
+      const imports = [...text.matchAll(/^import [^;]* from "([^"]+)"/gm)].map(([, from]) => from);
+      expect(imports.filter((from) => !from.startsWith("node:") && !/^\.\/(check-pr-body|risk-tier)\.mjs$/.test(from))).toEqual([]);
+      expect(text).not.toMatch(/\bimport\(|\brequire\(/);
+    }
   });
 
   // A prose list of channels drifts when a publish job is added.
@@ -220,6 +243,12 @@ describe("the detectors", () => {
     expect(INHERIT.test("secrets: inherited-token")).toBe(false);
     expect(anchored('it("saves a file", () => {});', "saves a file")).toBe(true);
     expect(anchored('it.skip("saves a file", () => {});', "saves a file")).toBe(false);
+    // A skip that wraps, a skipped block, or a test expected to fail ran nothing (review of #1130).
+    expect(anchored('it.skip(\n  "saves a file",\n  () => {});', "saves a file")).toBe(false);
+    expect(anchored('describe.skip("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('it.skipIf(true)("saves a file", () => {});', "saves a file")).toBe(false);
+    expect(anchored('it.fails("saves a file", () => {});', "saves a file")).toBe(false);
+    expect(anchored('describe.skipIf(windows)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
     expect(anchored('// it("saves a file")', "saves a file")).toBe(false);
     expect(anchored(' * "saves a file" is gone', "saves a file")).toBe(false);
   });
