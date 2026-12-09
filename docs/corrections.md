@@ -26,3 +26,9 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The release channel list names every channel the release publishes to | `scripts/corrections.test.mjs` "publish only to channels CONTRIBUTING.md names" |
 | The local gates fail on Biome warnings, as CI's Lint job does | `scripts/corrections.test.mjs` "fail on Biome warnings, as CI does" |
 | Markup is never stripped from text with one regex replace (incomplete multi-character sanitization) | `.github/workflows/security.yml` "codeql-action/analyze" |
+| A one-way door named like a test (`nightly.test.yml`) stays T2 | `scripts/risk-tier.test.mjs` "keeps a door named like a test a door" |
+| Every Rust file that defines a Tauri command is T2, whatever folder it sits in | `scripts/risk-tier.test.mjs` "finds every command in the app, whatever folder it is in" |
+| The proof check and the tier classifier are one-way doors, so a PR cannot weaken them in the fast lane | `scripts/risk-tier.mjs` "CI's proof check: decides every later tier" |
+| The proof check reads a description as GitHub shows it: a backticked `<!--` is text, an escaped pipe stays in its cell, and the tier counts only in the Verification section | `scripts/check-pr-body.test.mjs` "inside a code span as text, as GitHub shows it" |
+| The repo-wide checks read folded and CRLF descriptions, every snapshot matcher, and a commented-out `persist-credentials` as missing | `scripts/corrections.test.mjs` "the detectors" |
+| The driver opens Glyph on the hidden X display only, never on a Wayland desktop | `src/test/app/hiddenDisplay.test.ts` "keeps the app off a Wayland desktop" |

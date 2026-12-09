@@ -1,17 +1,19 @@
-import { spawn } from "node:child_process";
-import {
-  existsSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appEnv, deleteSession, execute, newSession, request, waitFor } from "./harness.ts";
+import {
+  appEnv,
+  appProfile,
+  DRIVER_URL,
+  deleteSession,
+  execute,
+  newSession,
+  request,
+  waitFor,
+} from "./harness.ts";
+import { hiddenDisplayEnv } from "./hiddenDisplay.ts";
 
 // Drive the built app the way a user does, one action per call, so an agent
 // can act, look at the screenshot, and decide the next step. The driver and
@@ -27,11 +29,23 @@ const USAGE = `node src/test/app/drive.ts <command>
   shot <file.png>      screenshot the window
   stop                 quit the app and the driver`;
 
-const COMMANDS = ["start", "click", "type", "keys", "text", "eval", "shot", "stop"];
+// How many arguments each command takes: [fewest, most].
+const ARITY: Record<string, [number, number]> = {
+  start: [0, Number.POSITIVE_INFINITY],
+  click: [1, 1],
+  type: [2, 2],
+  keys: [1, 1],
+  text: [0, 1],
+  eval: [1, 1],
+  shot: [1, 1],
+  stop: [0, 0],
+};
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const STATE = path.join(os.tmpdir(), "glyph-drive.json");
-const LOG = path.join(os.tmpdir(), "glyph-drive.log");
+// Per user where the session has a runtime dir, rather than the shared temp folder.
+const RUN_DIR = process.env.XDG_RUNTIME_DIR ?? os.tmpdir();
+const STATE = path.join(RUN_DIR, "glyph-drive.json");
+const LOG = path.join(RUN_DIR, "glyph-drive.log");
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 // WebDriver's code points for the keys that are not a character.
 const KEYS: Record<string, string> = {
@@ -55,28 +69,55 @@ const KEYS: Record<string, string> = {
   PageDown: "\uE00F",
 };
 
-type State = { session: string; driver: number };
+type State = { session: string; driver: number; profile: string };
+
+// What a build is made from: the app, its config and the frontend build setup.
+// src-tauri/gen is what a build writes, so it is always newer than the binary.
+const BUILD_INPUTS = [
+  "src",
+  "src-tauri",
+  ":(exclude)src-tauri/gen",
+  "index.html",
+  "package.json",
+  "vite.config.ts",
+];
 
 /** `GLYPH_BIN`, else the newer of the release and debug builds, warning when the source is newer still. */
 function binary(): string {
-  if (process.env.GLYPH_BIN) return process.env.GLYPH_BIN;
-  const built = ["release", "debug"]
-    .map((profile) => path.join(ROOT, "src-tauri", "target", profile, "glyph"))
-    .filter((file) => existsSync(file))
-    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  const built = process.env.GLYPH_BIN
+    ? [process.env.GLYPH_BIN]
+    : ["release", "debug"]
+        .map((profile) => path.join(ROOT, "src-tauri", "target", profile, "glyph"))
+        .filter((file) => existsSync(file))
+        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   if (built.length === 0)
     throw new Error("No Glyph build; run `pnpm tauri build --debug --no-bundle`.");
-  const source = ["src", "src-tauri/src"].flatMap((dir) =>
-    readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
-      .filter((file) => !/\.(test|spec)\.|^test\//.test(file))
-      .map((file) => statSync(path.join(ROOT, dir, file)))
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.mtimeMs),
-  );
-  if (Math.max(...source) > statSync(built[0]).mtimeMs) {
+  if (!existsSync(built[0])) throw new Error(`GLYPH_BIN names no file: ${built[0]}.`);
+  const sources = execFileSync(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...BUILD_INPUTS],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+    .split("\0")
+    .filter((file) => file && !/\.(test|spec)\.|(^|\/)tests?\//.test(file))
+    .map((file) => path.join(ROOT, file))
+    .filter((file) => existsSync(file));
+  const newest = Math.max(...sources.map((file) => statSync(file).mtimeMs));
+  if (newest > statSync(built[0]).mtimeMs) {
     console.error(`${built[0]} is older than the source: rebuild, or this drives the old code.`);
   }
   return built[0];
+}
+
+/** End the process group `pid` leads, if that is still the driver's xvfb-run and not a reused pid. */
+function killGroup(pid: number): void {
+  try {
+    if (!readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("xvfb-run")) return;
+    // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus and the driver.
+    process.kill(-pid);
+  } catch {
+    // Already gone.
+  }
 }
 
 function state(): State {
@@ -103,7 +144,15 @@ async function start(files: string[]): Promise<void> {
       "The driver runs on Linux only: elsewhere the window would open on the desktop.",
     );
   if (existsSync(STATE)) throw new Error("Glyph is already running; `stop` it first.");
+  // Another driver on the port would take this one's commands and run its own app.
+  const busy = await fetch(`${DRIVER_URL}/status`, { signal: AbortSignal.timeout(2_000) }).then(
+    () => true,
+    () => false,
+  );
+  if (busy) throw new Error("Something already listens on port 4444; stop that driver first.");
   const application = binary();
+  const env = appEnv();
+  const profile = appProfile();
   const log = openSync(LOG, "w");
   // The app gets its own hidden display, so it never takes the user's focus,
   // and the driver's session bus, which the single-instance plugin uses: a
@@ -111,19 +160,28 @@ async function start(files: string[]): Promise<void> {
   const driver = spawn("xvfb-run", ["--auto-servernum", "dbus-run-session", "--", "tauri-driver"], {
     detached: true,
     stdio: ["ignore", log, log],
-    env: { ...appEnv(), WEBKIT_DISABLE_COMPOSITING_MODE: "1" },
+    env: hiddenDisplayEnv(env),
   });
+  const spawnFailed = new Promise<never>((_, reject) =>
+    driver.once("error", (error) =>
+      reject(new Error(`Could not run xvfb-run (${error.message}); see the run-glyph skill.`)),
+    ),
+  );
   driver.unref();
-  if (driver.pid === undefined) throw new Error("Could not run xvfb-run; see the run-glyph skill.");
+  const pid = driver.pid;
   try {
-    await waitFor(`tauri-driver to listen (log: ${LOG})`, () =>
-      request<{ ready: boolean }>("GET", "/status").then((status) => status.ready),
-    );
+    if (pid === undefined) return await spawnFailed;
+    await Promise.race([
+      spawnFailed,
+      waitFor(`tauri-driver to listen (log: ${LOG})`, () =>
+        request<{ ready: boolean }>("GET", "/status").then((status) => status.ready),
+      ),
+    ]);
     const session = await newSession(
       application,
       files.map((file) => path.resolve(file)),
     );
-    writeFileSync(STATE, JSON.stringify({ session, driver: driver.pid }));
+    writeFileSync(STATE, JSON.stringify({ session, driver: pid, profile } satisfies State));
     await waitFor("the window to render", () =>
       execute<boolean>(session, "return document.querySelector('#root > :not(#splash)') !== null"),
     );
@@ -135,8 +193,9 @@ async function start(files: string[]): Promise<void> {
     );
     console.log(`Glyph is running: ${path.relative(ROOT, application)}, session ${session}.`);
   } catch (error) {
-    process.kill(-driver.pid);
+    if (pid !== undefined) killGroup(pid);
     rmSync(STATE, { force: true });
+    rmSync(profile, { recursive: true, force: true });
     throw error;
   }
 }
@@ -157,24 +216,23 @@ async function keys(session: string, combo: string): Promise<void> {
 }
 
 async function stop(): Promise<void> {
-  const { session, driver } = state();
+  const { session, driver, profile } = state();
   try {
     await deleteSession(session);
   } finally {
-    // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus and the driver.
-    try {
-      process.kill(-driver);
-    } catch {
-      // Already gone.
-    }
+    killGroup(driver);
     rmSync(STATE);
+    if (profile) rmSync(profile, { recursive: true, force: true });
   }
 }
 
 async function main([command, ...args]: string[]): Promise<void> {
-  if (!COMMANDS.includes(command)) {
-    console.log(USAGE);
-    process.exitCode = command ? 1 : 0;
+  const arity = ARITY[command];
+  if (!arity || args.length < arity[0] || args.length > arity[1]) {
+    if (command) {
+      console.error(USAGE);
+      process.exitCode = 1;
+    } else console.log(USAGE);
     return;
   }
   if (command === "start") return start(args);

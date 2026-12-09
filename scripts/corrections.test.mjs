@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
-const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
+const read = (file) => readFileSync(path.join(ROOT, file), "utf8").replaceAll("\r\n", "\n");
 const exists = (file) => existsSync(path.join(ROOT, file));
 const walk = (dir, keep) =>
   readdirSync(path.join(ROOT, dir), { recursive: true })
@@ -23,10 +23,49 @@ const ignored = (file) => {
     return false;
   }
 };
+const listed = (...paths) =>
+  execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...paths], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((file) => file && exists(file));
 
-const agentFiles = ["CLAUDE.md", ...walk(".claude", (file) => file.endsWith(".md"))].filter(
-  (file) => !ignored(file),
-);
+const agentFiles = listed("CLAUDE.md", ".claude").filter((file) => file.endsWith(".md"));
+
+/** A front matter description, folded (`>`, `|`) or not, as one line. */
+function description(text) {
+  const front = text.replaceAll("\r\n", "\n").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const lines = front.split("\n");
+  const at = lines.findIndex((line) => /^description:/.test(line));
+  if (at === -1) return "";
+  const first = lines[at].replace(/^description:\s*/, "");
+  const rest = [];
+  for (const line of lines.slice(at + 1)) {
+    if (!/^\s/.test(line)) break;
+    rest.push(line.trim());
+  }
+  return [/^[>|][-+]?$/.test(first) ? "" : first, ...rest].filter(Boolean).join(" ");
+}
+
+const SNAPSHOT = /\.(toMatch(Inline|File)?Snapshot|toThrowErrorMatching(Inline)?Snapshot)\(/;
+
+/** The lines of each `actions/checkout` step that leaves the token in .git/config. */
+function leakyCheckouts(yaml) {
+  const lines = yaml.replaceAll("\r\n", "\n").split("\n");
+  const leaky = [];
+  lines.forEach((line, at) => {
+    if (!/^\s*(-\s+)?uses:\s*["']?actions\/checkout@/.test(line)) return;
+    let start = at;
+    while (start > 0 && !/^\s*- /.test(lines[start])) start--;
+    const indent = lines[start].indexOf("-");
+    let end = at + 1;
+    while (end < lines.length && !(lines[end].trim() && lines[end].search(/\S/) <= indent)) end++;
+    const step = lines.slice(start, end).filter((code) => !code.trim().startsWith("#"));
+    if (!step.some((code) => /^\s*persist-credentials:\s*["']?false\b/.test(code))) leaky.push(at + 1);
+  });
+  return leaky;
+}
 
 describe("agent instructions", () => {
   it("carry no em dashes", () => {
@@ -36,7 +75,7 @@ describe("agent instructions", () => {
   // The listing of every skill, command and agent is in the prompt on every turn.
   it("keep each description short enough to pay for on every turn", () => {
     const long = agentFiles
-      .map((file) => [file, read(file).match(/^---\n[\s\S]*?^description:\s*(.*)$/m)?.[1] ?? ""])
+      .map((file) => [file, description(read(file))])
       .filter(([, description]) => description.length > 250)
       .map(([file, description]) => `${file} (${description.length} chars)`);
     expect(long).toEqual([]);
@@ -69,18 +108,15 @@ describe("tests", () => {
   });
 
   it("assert behavior, never a snapshot", () => {
-    const snapshots = walk("src", (file) => /\.test\.tsx?$/.test(file)).filter((file) =>
-      /\btoMatch(Inline)?Snapshot\(/.test(read(file)),
+    const snapshots = listed("src", "scripts").filter(
+      (file) => /\.test\.[cm]?[jt]sx?$/.test(file) && SNAPSHOT.test(read(file)),
     );
     expect(snapshots).toEqual([]);
   });
 });
 
 describe("workflows", () => {
-  const yaml = [
-    ...walk(".github/workflows", (file) => file.endsWith(".yml")),
-    ...walk(".github/actions", (file) => file.endsWith(".yml")),
-  ];
+  const yaml = listed(".github/workflows", ".github/actions").filter((file) => /\.ya?ml$/.test(file));
   const code = (file) => read(file).split("\n").filter((line) => !line.trim().startsWith("#"));
 
   it("pin the runner image, never ubuntu-latest", () => {
@@ -93,31 +129,42 @@ describe("workflows", () => {
 
   // A token left in .git/config belongs to every install and build script that runs after.
   it("check out without persisting the token", () => {
-    const leaky = [];
-    for (const file of yaml) {
-      const lines = read(file).split("\n");
-      lines.forEach((line, at) => {
-        if (!line.includes("uses: actions/checkout@")) return;
-        let start = at;
-        while (start > 0 && !/^\s*- /.test(lines[start])) start--;
-        const indent = lines[start].indexOf("-");
-        let end = at + 1;
-        while (end < lines.length && !(lines[end].trim() && lines[end].search(/\S/) <= indent)) end++;
-        const step = lines.slice(start, end).join("\n");
-        if (!/persist-credentials:\s*false/.test(step)) leaky.push(`${file}:${at + 1}`);
-      });
-    }
-    expect(leaky).toEqual([]);
+    expect(yaml.flatMap((file) => leakyCheckouts(read(file)).map((line) => `${file}:${line}`))).toEqual([]);
   });
 
   // A prose list of channels drifts when a publish job is added.
   it("publish only to channels CONTRIBUTING.md names", () => {
-    const jobs = [...read(".github/workflows/release.yml").matchAll(/^ {2}publish-([a-z]+):/gm)];
+    const jobs = [...read(".github/workflows/release.yml").matchAll(/^ {2}publish-([a-z0-9-]+):/gm)];
     const prose = read("CONTRIBUTING.md")
       .split("\n")
       .find((line) => line.startsWith("The release workflow builds all platforms and publishes to"));
     expect(jobs.length).toBeGreaterThan(0);
-    expect(jobs.map(([, job]) => job).filter((job) => !prose?.toLowerCase().includes(job))).toEqual([]);
+    const named = (job) => new RegExp(`\\b${job.replaceAll("-", "[\\s-]")}\\b`, "i").test(prose ?? "");
+    expect(jobs.map(([, job]) => job).filter((job) => !named(job))).toEqual([]);
+  });
+});
+
+// The detectors above, on the inputs that slipped past them once (review of #1130).
+describe("the detectors", () => {
+  it("read a folded or CRLF description whole", () => {
+    expect(description("---\nname: x\ndescription: >\n  first line\n  second line\n---\n")).toBe("first line second line");
+    expect(description("---\r\ndescription: one line\r\n---\r\n")).toBe("one line");
+    expect(description("no front matter")).toBe("");
+  });
+
+  it("catch every snapshot matcher", () => {
+    for (const call of ["toMatchSnapshot(", "toMatchInlineSnapshot(", "toMatchFileSnapshot(", "toThrowErrorMatchingInlineSnapshot("]) {
+      expect(SNAPSHOT.test(`expect(x).${call})`)).toBe(true);
+    }
+    expect(SNAPSHOT.test("expect(x).toEqual(y)")).toBe(false);
+  });
+
+  it("catch a checkout whose persist-credentials is commented out, quoted or absent", () => {
+    const step = (uses, extra) => `steps:\n  - name: Checkout\n    uses: ${uses}\n    with:\n${extra}  - run: ls\n`;
+    expect(leakyCheckouts(step("actions/checkout@abc", "      persist-credentials: false\n"))).toEqual([]);
+    expect(leakyCheckouts(step("actions/checkout@abc", "      # persist-credentials: false\n"))).toEqual([3]);
+    expect(leakyCheckouts(step('"actions/checkout@abc"', "      fetch-depth: 0\n"))).toEqual([3]);
+    expect(leakyCheckouts(step("actions/checkout@abc", "      persist-credentials: false\n").replaceAll("\n", "\r\n"))).toEqual([]);
   });
 });
 

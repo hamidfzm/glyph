@@ -3,15 +3,23 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Settings } from "@/lib/settings";
 
 // tauri-driver proxies the W3C WebDriver protocol to the platform's native
 // driver (WebKitWebDriver on Linux, msedgedriver on Windows), which launches
 // the binary itself. Three endpoints are all the smoke needs, so this is a raw
 // client over fetch rather than a WebDriver library.
-const DRIVER_URL = "http://127.0.0.1:4444";
+export const DRIVER_URL = "http://127.0.0.1:4444";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-let env: NodeJS.ProcessEnv | undefined;
+let profile: { dir: string; env: NodeJS.ProcessEnv } | undefined;
+
+// Typed against Settings, so a renamed key fails typecheck instead of being ignored at launch.
+const SEED = {
+  appearance: { locale: "en" },
+  behavior: { defaultAppPrompt: "never" },
+  privacy: { errorReportingPrompt: "declined" },
+} satisfies { [Section in keyof Settings]?: Partial<Settings[Section]> };
 
 /**
  * Environment for every process the suite launches (tauri-driver, and through
@@ -25,29 +33,29 @@ let env: NodeJS.ProcessEnv | undefined;
  * so importing the harness makes no profile.
  */
 export function appEnv(): NodeJS.ProcessEnv {
-  env ??= profileEnv();
-  return env;
+  profile ??= makeProfile();
+  return profile.env;
 }
 
-function profileEnv(): NodeJS.ProcessEnv {
-  const profile = mkdtempSync(path.join(os.tmpdir(), "glyph-smoke-"));
-  const dataDir = path.join(profile, "data", "com.hamidfzm.glyph");
+/** The folder `appEnv` made, for whoever removes it. */
+export function appProfile(): string {
+  profile ??= makeProfile();
+  return profile.dir;
+}
+
+function makeProfile(): { dir: string; env: NodeJS.ProcessEnv } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "glyph-smoke-"));
+  const dataDir = path.join(dir, "data", "com.hamidfzm.glyph");
   mkdirSync(dataDir, { recursive: true });
-  writeFileSync(
-    path.join(dataDir, "settings.json"),
-    JSON.stringify({
-      settings: {
-        appearance: { locale: "en" },
-        behavior: { defaultAppPrompt: "never" },
-        privacy: { errorReportingPrompt: "declined" },
-      },
-    }),
-  );
+  writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify({ settings: SEED }));
   return {
-    ...process.env,
-    XDG_CONFIG_HOME: path.join(profile, "config"),
-    XDG_DATA_HOME: path.join(profile, "data"),
-    XDG_CACHE_HOME: path.join(profile, "cache"),
+    dir,
+    env: {
+      ...process.env,
+      XDG_CONFIG_HOME: path.join(dir, "config"),
+      XDG_DATA_HOME: path.join(dir, "data"),
+      XDG_CACHE_HOME: path.join(dir, "cache"),
+    },
   };
 }
 

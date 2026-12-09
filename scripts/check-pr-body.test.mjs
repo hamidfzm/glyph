@@ -50,10 +50,31 @@ describe("PR description proof check", () => {
   });
 
   it("reads only what GitHub shows: text after a closed comment, nothing after an unclosed one", () => {
-    expect(checkPrBody("<!-- note -->Tier: T0\n", T0)).toEqual([]);
-    expect(checkPrBody("<!-- note\nTier: T0\n", T0)).toEqual([
+    expect(checkPrBody("## Verification\n\n<!-- note -->Tier: T0\n", T0)).toEqual([]);
+    expect(checkPrBody("## Verification\n\n<!-- note\nTier: T0\n", T0)).toEqual([
       'Declare the tier in the Verification section: "Tier: T0".',
     ]);
+  });
+
+  it("reads a `<!--` inside a code span as text, as GitHub shows it", () => {
+    const summary = "## Summary\n\nThe check skips `<!--` comments.\n\n";
+    expect(checkPrBody(`${summary}${body("T2", '| Comments hidden | `x.test.mjs` "skips comments" |')}`, T2)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Comments hidden | `<!--` handling: unproven |"), T0)).toEqual([
+      'Not proven yet: "Comments hidden". Prove it, or descope it as the rules say.',
+    ]);
+  });
+
+  it("takes the tier only from the Verification section, outside fenced code", () => {
+    const fenced = "## Verification\n\n```md\nTier: T0\n```\n";
+    const elsewhere = "## Summary\n\nTier: T0\n\n## Verification\n";
+    for (const text of [fenced, elsewhere, ""]) {
+      expect(checkPrBody(text, T0)).toEqual(['Declare the tier in the Verification section: "Tier: T0".']);
+    }
+  });
+
+  it("reads a description saved with CRLF line endings", () => {
+    const proven = '| Saves | `useTabs.saving.test.tsx` "renamed tab saves" |';
+    expect(checkPrBody(body("T2", proven).replaceAll("\n", "\r\n"), T2)).toEqual([]);
   });
 
   it("refuses a declared tier below the diff's and names the files that raised it", () => {
@@ -71,17 +92,41 @@ describe("PR description proof check", () => {
     expect(checkPrBody(body("T1", "| Saves |  |"), T0)).toEqual([
       'A row needs both a claim and a proof: "Saves".',
     ]);
-    for (const proof of ["unproven", "unverified: needs the native menu", "refuted by step 2", "TBD"]) {
+    for (const proof of [
+      "unproven",
+      "unverified: needs the native menu",
+      "refuted by step 2",
+      "TBD",
+      "todo",
+      "n/a",
+      "not yet run",
+    ]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
   });
 
-  it("refuses a closing phrase GitHub does not act on", () => {
-    expect(checkPrBody("closing #110, closed out #111\n\n## Verification\n\nTier: T0\n", T0)).toEqual([
-      '"closing #110" does not close the issue on merge; write "Closes #N".',
-      '"closed out #111" does not close the issue on merge; write "Closes #N".',
+  it("refuses a row whose claim or proof is only punctuation, or whose escaped pipe hides the proof", () => {
+    expect(checkPrBody(body("T1", "| Saves | - |"), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
+    expect(checkPrBody(body("T1", "| Splits on a \\| b | unproven |"), T0)).toEqual([
+      'Not proven yet: "Splits on a \\| b". Prove it, or descope it as the rules say.',
     ]);
+  });
+
+  it("reads a banned word inside a quoted test name or code span as a name, not a verdict", () => {
+    const cited = '| Refuses an unproven row | `check-pr-body.test.mjs` "refuses an empty table, a half row, and an unproven claim" |';
+    expect(checkPrBody(body("T1", cited), T0)).toEqual([]);
+  });
+
+  it("refuses a closing phrase GitHub does not act on, outside code and quotes", () => {
+    const words = "closing #110, closed out #111, fixing #112, resolving #113";
+    expect(checkPrBody(`${words}\n\n## Verification\n\nTier: T0\n`, T0)).toEqual(
+      ["closing #110", "closed out #111", "fixing #112", "resolving #113"].map(
+        (phrase) => `"${phrase}" does not close the issue on merge; write "Closes #N".`,
+      ),
+    );
+    const quoted = 'Never write `closing #110` or "fixing #111".\n\n## Verification\n\nTier: T0\n';
+    expect(checkPrBody(quoted, T0)).toEqual([]);
   });
 });
