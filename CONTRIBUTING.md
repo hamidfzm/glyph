@@ -322,7 +322,7 @@ Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` 
 - **Link to the issue**: include `Closes #N` in the PR body so the issue auto-closes on merge
 - Keep PRs focused: one feature or fix per PR
 - Include tests for new functionality
-- **Prove what the PR claims** in its Verification section: the risk tier `node scripts/risk-tier.mjs` prints, and from T1 up each claim with the test that asserts it or what using it in the app showed. The `Smoke / Proof` check reads it; [.claude/rules/verification.md](.claude/rules/verification.md) has the tiers and the format
+- **Prove what the PR claims** in its Verification section: the risk tier `node scripts/risk-tier.mjs` prints, and from T1 up each claim with the test that asserts it or what using it in the app showed. The `Smoke / Proof` check reads it as it runs, so after editing the description re-run that check; [.claude/rules/verification.md](.claude/rules/verification.md) has the tiers and the format
 - **Show what people will see**: a change people can see carries before and after screenshots in the Screenshots section, as [.claude/rules/screenshots.md](.claude/rules/screenshots.md) says
 - Ensure CI passes on all 3 platforms (macOS, Windows, Linux)
 - Use conventional commit style for the PR title (e.g. `feat: add search`)

@@ -178,14 +178,29 @@ describe("workflows", () => {
     expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
     // It runs untrusted text through a script, so it holds nothing worth taking and installs nothing.
     expect(job).toMatch(/^ {4}permissions:\n {6}contents: read\n(?! {6})/m);
-    expect(job).not.toMatch(/secrets\s*[.[]|pnpm |npm (ci|install)|npx |pip install|setup-node|action-setup|uses: \.\/|continue-on-error/);
-    // The job copies only these two files, so they may import nothing else.
+    // Its one action is the pinned checkout, and it names no secret and runs no package tool.
+    expect([...job.matchAll(/uses:\s*["']?([^@\s"']+)/g)].map(([, action]) => action)).toEqual(["actions/checkout"]);
+    expect(job).not.toMatch(
+      /secrets|\b(pnpm|npm|npx|yarn|corepack|pip3?|pipx|python3?|apt|apt-get|brew|cargo|curl|wget)\b|continue-on-error/,
+    );
+    // The job copies only these two files, so they may load nothing else.
     for (const script of ["check-pr-body.mjs", "risk-tier.mjs"]) {
       const text = read(`scripts/${script}`);
-      const imports = [...text.matchAll(/^import [^;]* from "([^"]+)"/gm)].map(([, from]) => from);
-      expect(imports.filter((from) => !from.startsWith("node:") && !/^\.\/(check-pr-body|risk-tier)\.mjs$/.test(from))).toEqual([]);
-      expect(text).not.toMatch(/\bimport\(|\brequire\(/);
+      const loads = [
+        ...text.matchAll(/^\s*(?:import|export)\b[^;"']*?\bfrom\s*["']([^"']+)["']/gm),
+        ...text.matchAll(/^\s*import\s*["']([^"']+)["']/gm),
+      ].map(([, from]) => from);
+      expect(loads.filter((from) => !from.startsWith("node:") && !/^\.\/(check-pr-body|risk-tier)\.mjs$/.test(from))).toEqual([]);
+      expect(text).not.toMatch(/\bimport\(|\brequire\(|createRequire/);
     }
+  });
+
+  // The run-glyph skill, CONTRIBUTING.md and CI each name the tauri-driver version (review of #1130).
+  it("pin one tauri-driver version everywhere it is installed", () => {
+    const files = [".claude/skills/run-glyph/SKILL.md", "CONTRIBUTING.md", ".github/actions/app-smoke/action.yml"];
+    const versions = files.map((file) => [...read(file).matchAll(/tauri-driver(?:-| --version )(\d+\.\d+\.\d+)/g)].map(([, v]) => v));
+    expect(versions.every((found) => found.length > 0)).toBe(true);
+    expect(new Set(versions.flat()).size).toBe(1);
   });
 
   // A prose list of channels drifts when a publish job is added.

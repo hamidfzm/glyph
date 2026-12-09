@@ -112,7 +112,7 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
     );
     console.log(`Glyph is running: ${path.relative(root, application)}, session ${session}.`);
   } catch (error) {
-    if (pid !== undefined) await killGroup(pid);
+    if (pid !== undefined) await killGroup(pid, profile);
     clearOwnState(files.state, start);
     if (profile) await removeProfile(profile);
     throw error;

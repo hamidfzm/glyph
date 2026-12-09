@@ -52,7 +52,8 @@ export const ONE_WAY_DOORS = [
 ];
 
 // What every later change must prove, and the tools the agents doing the work
-// may use, are decided here: weakening one lowers every later tier.
+// may use (a command's or skill's front matter), are decided here: weakening
+// one lowers every later tier.
 export const RUBRICS = [
   "CLAUDE.md",
   "docs/engineering-invariants.md",
@@ -60,6 +61,7 @@ export const RUBRICS = [
   "scripts/corrections.test.mjs",
   ".claude/rules/verification.md",
   ".claude/commands/",
+  ".claude/skills/",
   ".claude/agents/",
 ];
 
@@ -190,9 +192,11 @@ function changedFiles(root, fork) {
  */
 export function tierFrom(changes, atFork, now) {
   const both = (file) => `${atFork(file)}\n${now(file)}`;
+  const ownersBefore = invariantOwners(atFork("docs/engineering-invariants.md"));
+  const ownersNow = invariantOwners(now("docs/engineering-invariants.md"));
   const doors = [
-    ...invariantOwners(atFork("docs/engineering-invariants.md")),
-    ...invariantOwners(now("docs/engineering-invariants.md")),
+    ...ownersBefore,
+    ...ownersNow,
     ...commandDoors(changes, both),
     ...ONE_WAY_DOORS,
   ];
@@ -201,7 +205,14 @@ export function tierFrom(changes, atFork, now) {
     ...mutationScope(now("src-tauri/.cargo/mutants.toml")),
   ];
   const cited = citedTests(both("docs/engineering-invariants.md"), both("docs/corrections.md"));
-  return classify(changes, doors, scope, cited);
+  const result = classify(changes, doors, scope, cited);
+  // Dropping an owner lowers every later change to that file, as editing this script would.
+  const kept = new Set(ownersNow.map(([file]) => file));
+  const dropped = ownersBefore
+    .filter(([file]) => !kept.has(file))
+    .map(([file, why]) => ({ file: "docs/engineering-invariants.md", tier: 2, why: `drops ${file} (${why})` }));
+  if (dropped.length === 0) return result;
+  return { ...result, tier: 2, reasons: [...result.reasons, ...dropped] };
 }
 
 /** The tier of the working tree of `root` against `base`, with the mutation-scoped files it touches. */

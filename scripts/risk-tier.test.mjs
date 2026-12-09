@@ -25,7 +25,7 @@ const tierOf = (...files) => classify(files.map((file) => ({ status: "M", file }
 describe("risk tier", () => {
   it("is T0 for docs and tests alone, and for an empty diff", () => {
     expect(tierOf()).toBe(0);
-    expect(tierOf("README.md", ".claude/skills/run-glyph/SKILL.md", "src/lib/wordCount.test.ts")).toBe(0);
+    expect(tierOf("README.md", ".claude/rules/frontend.md", "src/lib/wordCount.test.ts", "src/test/e2e/new.spec.ts")).toBe(0);
     expect(tierOf("src-tauri/src/menu/tests.rs", "docs/assets/demo.gif", "samples/README.md")).toBe(0);
   });
 
@@ -36,8 +36,9 @@ describe("risk tier", () => {
     expect(tierOf(".claude/agents/verifier.md")).toBe(1);
     expect(tierOf(".claude/commands/verify.md")).toBe(1);
     expect(tierOf(".claude/commands/ship.md")).toBe(1);
-    // A command's front matter grants its agent tools, which a docs change could widen (review of #1130).
+    // A command's or skill's front matter grants its agent tools, which a docs change could widen (review of #1130).
     expect(tierOf(".claude/commands/implement.md")).toBe(1);
+    expect(tierOf(".claude/skills/run-glyph/SKILL.md")).toBe(1);
     expect(tierOf(".claude/rules/verification.md")).toBe(1);
     expect(tierOf("CLAUDE.md")).toBe(1);
     expect(tierOf("docs/corrections.md")).toBe(1);
@@ -78,6 +79,8 @@ describe("risk tier", () => {
     expect(tested("src-tauri/src/commands/plugins/tests.rs").tier).toBe(1);
     expect(tested("src-tauri/src/sync/settings_repo/tests.rs").tier).toBe(1);
     expect(tested("src/lib/plugins/sandbox/protocol.test.ts").tier).toBe(1);
+    // A tests.rs beside an owner file, not under a door folder.
+    expect(tested("src-tauri/src/windows/tests.rs")).toMatchObject({ tier: 1, why: "tests a one-way door (INV-3 owner)" });
     expect(tested("src/hooks/useTabsExtra.test.ts").tier).toBe(0);
     expect(tested("src/components/layout/StatusBar.test.tsx").tier).toBe(0);
   });
@@ -92,7 +95,9 @@ describe("risk tier", () => {
     const edit = (file) => [{ status: "M", file }];
     expect(tierFrom(edit("src/hooks/useWriteQueue.test.ts"), () => "", now).tier).toBe(1);
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), () => "", now).reasons[0].why).toMatch(/cite/);
-    expect(tierFrom(edit("scripts/risk-tier.test.mjs"), now, () => "").tier).toBe(1);
+    expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), now, () => "").reasons[0].why).toMatch(/cite/);
+    const ledgerOnly = (file) => (file === "docs/corrections.md" ? texts[file] : "");
+    expect(tierFrom(edit("scripts/risk-tier.test.mjs"), ledgerOnly, () => "").tier).toBe(1);
     expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
   });
 
@@ -103,6 +108,16 @@ describe("risk tier", () => {
     const { tier, reasons } = tierFrom([{ status: "M", file: "src/hooks/useSaver.ts" }], atFork, now);
     expect(tier).toBe(2);
     expect(reasons[0].why).toBe("INV-1 owner");
+    expect(tierFrom([{ status: "M", file: "src/hooks/useOther.ts" }], atFork, now).tier).toBe(2);
+    // Dropping it alone lowered every later change to that file to T1 (review of #1130).
+    const dropping = tierFrom([{ status: "M", file: "docs/engineering-invariants.md" }], atFork, now);
+    expect(dropping.tier).toBe(2);
+    expect(dropping.reasons).toContainEqual({
+      file: "docs/engineering-invariants.md",
+      tier: 2,
+      why: "drops src/hooks/useSaver.ts (INV-1 owner)",
+    });
+    expect(tierFrom([{ status: "M", file: "docs/engineering-invariants.md" }], atFork, atFork).tier).toBe(1);
   });
 
   it("covers every Tauri config, since the platform ones merge over the main one", () => {
@@ -126,16 +141,20 @@ describe("risk tier", () => {
 
   // A urlTransform or a dropped sanitizer in MarkdownContent.tsx was only T1 (review of #1130).
   it("makes every file that turns Markdown into HTML T2", () => {
-    // The renderers and sanitizers themselves, in any import form, not the files that only import their types.
+    // The renderers and sanitizers themselves, in any import or re-export form, wrapped or not, not the
+    // files that only import their types.
     const library = '"(react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)"';
-    const renders = new RegExp(`^import (?!type\\b).* from ${library}|import\\(${library}\\)|renderPageHtml\\(`);
+    const renders = new RegExp(
+      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\(${library}\\)|renderPageHtml\\(`,
+      "m",
+    );
     const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml", "--", "src"], {
       cwd: ROOT,
       encoding: "utf8",
     })
       .split("\n")
       .filter((file) => file && !/\.(test|spec)\./.test(file))
-      .filter((file) => read(file).split("\n").some((line) => renders.test(line)));
+      .filter((file) => renders.test(read(file)));
     expect(rendering).toEqual(
       expect.arrayContaining([
         "src/lib/markdown/pipeline.ts",
@@ -150,10 +169,13 @@ describe("risk tier", () => {
       'import * as DOMPurify from "dompurify";',
       'import { defaultSchema } from "rehype-sanitize";',
       'const Markdown = lazy(() => import("react-markdown"));',
+      'import ReactMarkdown, {\n  type Components,\n  type ExtraProps,\n} from "react-markdown";',
+      'export { default as Markdown } from "react-markdown";',
     ]) {
       expect(renders.test(line)).toBe(true);
     }
     expect(renders.test('import type { Options } from "react-markdown";')).toBe(false);
+    expect(renders.test('import type {\n  Options,\n} from "react-markdown";\nimport x from "y";')).toBe(false);
   });
 
   // The image and media files that pass a document's src on, and the native preview hosts, were T1 (review of #1130).
@@ -164,16 +186,34 @@ describe("risk tier", () => {
         .filter((file) => file && !/\.(test|spec)\.|(^|\/)tests\.rs$/.test(file));
     const resolving = grep('from "[^"]*/(resolveAssetRef|useAssetRef|useImageSource)"', "src");
     expect(resolving).toEqual(expect.arrayContaining(["src/components/markdown/MarkdownImage.tsx", "src/hooks/useAssetRef.ts"]));
-    const hosting = grep("on_navigation|NavigationStarting|SetVirtualHostNameToFolderMapping|WKURLSchemeHandler", "src-tauri");
+    // Where a native webview loads the page, guards its navigation or blocks its requests.
+    const guards = [
+      "on_navigation|on_new_window|on_web_resource_request",
+      "NavigationStarting|NewWindowRequested|SetVirtualHostNameToFolderMapping|WebResourceRequested",
+      "WKURLSchemeHandler|setURLSchemeHandler|decidePolicyFor|WKContentRuleList|navigationDelegate",
+    ];
+    const hosting = grep(guards.join("|"), "src-tauri");
     expect(hosting).toEqual(
-      expect.arrayContaining(["src-tauri/src/navigation_runtime.rs", "src-tauri/macos/quicklook/SchemeHandler.swift"]),
+      expect.arrayContaining([
+        "src-tauri/src/navigation_runtime.rs",
+        "src-tauri/crates/preview-handler/src/webview.rs",
+        "src-tauri/macos/quicklook/PreviewViewController.swift",
+      ]),
     );
     expect([...resolving, ...hosting].filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
 
   // Grants minted in setup.rs, the MCP server and launch handling were T1 (review of #1130).
   it("makes every Rust file that mints a grant outside its tests T2", () => {
-    const mints = /\.grant_[a-z_]+\(|allow_asset_(dir|file)\(|asset_protocol_scope\(\)/;
+    // Every grants.rs function that mints one: a grant_ or allow_asset_ one, or one that calls self.grant_.
+    const registry = read("src-tauri/src/grants.rs").split("#[cfg(test)]")[0];
+    const minters = registry
+      .split(/\bpub fn /)
+      .slice(1)
+      .filter((body) => /^(grant_|allow_asset_)/.test(body) || /self\.grant_\w+\(/.test(body.split(/\n {4}pub fn |\n}\n/)[0]))
+      .map((body) => body.match(/^\w+/)[0]);
+    expect(minters).toEqual(expect.arrayContaining(["grant_workspace", "seed_from_settings_json", "allow_asset_dir"]));
+    const mints = new RegExp(`\\b(${minters.join("|")})\\(|asset_protocol_scope\\(\\)`);
     // Code above the first test module, past any one-line `#[cfg(test)] mod x;` declaration.
     const shipped = (file) => read(file).replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split("#[cfg(test)]")[0];
     const minting = execFileSync("git", ["grep", "-lE", mints.source, "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
@@ -181,7 +221,12 @@ describe("risk tier", () => {
       .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
       .filter((file) => mints.test(shipped(file)));
     expect(minting).toEqual(
-      expect.arrayContaining(["src-tauri/src/setup.rs", "src-tauri/src/windows_runtime.rs", "src-tauri/src/mcp/mod.rs"]),
+      expect.arrayContaining([
+        "src-tauri/src/setup.rs",
+        "src-tauri/src/windows_runtime.rs",
+        "src-tauri/src/mcp/mod.rs",
+        "src-tauri/src/mcp/session.rs",
+      ]),
     );
     expect(minting.filter((file) => tierOf(file) !== 2)).toEqual([]);
   });
@@ -214,6 +259,10 @@ describe("risk tier", () => {
     const result = tierFrom(changes, atFork, () => "");
     expect(result.tier).toBe(2);
     expect(result.mutants).toEqual(["src-tauri/src/menu_runtime/apply.rs"]);
+    // And as the change has them.
+    const added = tierFrom(changes, () => "", atFork);
+    expect(added.tier).toBe(2);
+    expect(added.mutants).toEqual(["src-tauri/src/menu_runtime/apply.rs"]);
   });
 
   it("reads a real repository: untracked files count, and an unreadable base fails the run", () => {

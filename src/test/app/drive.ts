@@ -60,7 +60,7 @@ async function keys(session: string, combo: string): Promise<void> {
 
 async function stop(file: string): Promise<void> {
   const current = state(file);
-  const refusal = stopRefusal(current, ROOT, driverRunning);
+  const refusal = stopRefusal(current, ROOT, (driver) => driverRunning(driver, current.profile));
   if (refusal) throw new Error(refusal);
   const { session, driver, profile } = current;
   try {
@@ -68,7 +68,7 @@ async function stop(file: string): Promise<void> {
   } catch {
     // A driver that already died took its session with it; the group is ended below either way.
   } finally {
-    if (driver !== undefined) await killGroup(driver);
+    if (driver !== undefined) await killGroup(driver, profile);
     rmSync(file, { force: true });
     // The state file names the profile, so only a folder the harness makes is deleted.
     if (isAppProfile(profile)) await removeProfile(profile);

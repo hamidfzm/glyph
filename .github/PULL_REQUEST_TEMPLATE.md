@@ -30,7 +30,7 @@
 
 ## Verification
 
-<!-- Done means proof (.claude/rules/verification.md has the tiers and the format). Declare the tier `node scripts/risk-tier.mjs` prints, or a higher one. From T1 up, give every claim this PR makes a row: the test that asserts it, or what was done in the running app and what it showed. CI's Proof check fails an undeclared or lower tier, and from T1 up an empty or unproven row. -->
+<!-- Done means proof (.claude/rules/verification.md has the tiers and the format). Declare the tier `node scripts/risk-tier.mjs` prints, or a higher one. From T1 up, give every claim this PR makes a row: the test that asserts it, or what was done in the running app and what it showed. CI's Proof check fails an undeclared or lower tier, and from T1 up an empty or unproven row, or an empty Invariants, Dismissed or Not reached line. -->
 
 Tier: T
 

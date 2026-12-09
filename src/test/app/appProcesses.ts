@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isAppProfile } from "./appProfile.ts";
 
 // The processes the smoke suite and the driver launch, found through /proc, so
 // on Linux only: elsewhere none is found, and a profile is removed at once.
@@ -33,24 +34,46 @@ function members(group: number): number[] {
   });
 }
 
+/** Whether process `pid` has `dir`, or a path inside it, in its environment. */
+function runsWith(pid: number, dir: string): boolean {
+  return read(`/proc/${pid}/environ`)
+    .split("\0")
+    .some((entry) => {
+      const value = entry.slice(entry.indexOf("=") + 1);
+      return value === dir || value.startsWith(`${dir}/`);
+    });
+}
+
 // What `start` launches into the group; xvfb-run is a script, so its name is the second argument.
 const LAUNCHED = new Set(["xvfb-run", "Xvfb", "tauri-driver", "WebKitWebDriver", "glyph"]);
 
-/** Whether group `group` still holds something the driver launched, and is not a reused pid. */
-export function driverRunning(group: number): boolean {
-  return members(group).some((pid) =>
-    read(`/proc/${pid}/cmdline`)
-      .split("\0")
-      .slice(0, 2)
-      .some((arg) => LAUNCHED.has(path.basename(arg))),
+/**
+ * Whether group `group` still holds something the driver launched with profile
+ * `profile`, which every launch carries: a reused pid, even the user's own
+ * Glyph, does not.
+ */
+export function driverRunning(group: number, profile: string | undefined): boolean {
+  if (!profile) return false;
+  return members(group).some(
+    (pid) =>
+      runsWith(pid, profile) &&
+      read(`/proc/${pid}/cmdline`)
+        .split("\0")
+        .slice(0, 2)
+        .some((arg) => LAUNCHED.has(path.basename(arg))),
   );
 }
 
 /**
- * End group `group` if it still holds the driver, with or without its leader:
- * a terminate signal, then a kill for whatever is left after `grace` ms.
+ * End group `group` if it still holds the driver launched with `profile`, with
+ * or without its leader: a terminate signal, then a kill for whatever is left
+ * after `grace` ms.
  */
-export async function killGroup(group: number, grace = 3_000): Promise<void> {
+export async function killGroup(
+  group: number,
+  profile: string | undefined,
+  grace = 3_000,
+): Promise<void> {
   const signal = (name: NodeJS.Signals) => {
     try {
       // The negative pid reaches the whole group: xvfb-run, Xvfb, the bus, the driver and the app.
@@ -59,7 +82,7 @@ export async function killGroup(group: number, grace = 3_000): Promise<void> {
       // Already gone.
     }
   };
-  if (!driverRunning(group)) return;
+  if (!driverRunning(group, profile)) return;
   signal("SIGTERM");
   const deadline = Date.now() + grace;
   while (Date.now() < deadline && members(group).length > 0) await sleep(100);
@@ -70,11 +93,14 @@ export async function killGroup(group: number, grace = 3_000): Promise<void> {
  * Remove profile `dir` once no process runs with it in its environment: an app
  * that is closing still writes into it. What still runs with it after `timeout`
  * ms is ended first; only this suite's launches carry the throwaway path, and
- * one left running would hold the test runner's output open.
+ * one left running would hold the test runner's output open. Anything but a
+ * profile the harness made is refused, so no other folder or process is touched.
  */
 export async function removeProfile(dir: string, timeout = 10_000): Promise<void> {
-  const holders = () =>
-    pids().filter((pid) => pid !== process.pid && read(`/proc/${pid}/environ`).includes(dir));
+  if (!isAppProfile(dir) || !path.isAbsolute(dir)) {
+    throw new Error(`Refusing to remove ${dir}: not a profile the harness made.`);
+  }
+  const holders = () => pids().filter((pid) => pid !== process.pid && runsWith(pid, dir));
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline && holders().length > 0) await sleep(100);
   const left = holders();

@@ -14,10 +14,14 @@ import { baseOption, riskTier } from "./risk-tier.mjs";
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|wip|not\s+(yet|proven|verified|tested|run|reached|done|applicable))\b|\bn\/a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not\s+(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(verify|prove|test))\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
 // `<placeholder>`, which GitHub shows as nothing.
-const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+review)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
+const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+\p{L}+)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
+// A template's `<claim, as written>` or `"<test name>"` left in: GitHub drops it as a tag.
+const PLACEHOLDER = /<[a-z]+[ ,][^<>=]*>/i;
+// What the proof says below its table, from T1 up (.claude/rules/verification.md).
+const BELOW_TABLE = ["Invariants", "Dismissed", "Not reached"];
 const WORD = /[\p{L}\p{N}]/u;
 const DELIMITER_ROW = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
@@ -127,8 +131,9 @@ function cells(line) {
 }
 
 /**
- * Each body row of the section's first GFM table (a line with a pipe, then a
- * delimiter row), up to the first blank line, as its claim and proof: the
+ * Each body row of the section's claims table (its first GFM table, a line with
+ * a pipe then a delimiter row, with a column headed Claim or Criterion, else its
+ * first table), up to the first blank line, as its claim and proof: the
  * columns headed Claim (or Criterion) and Proof (or Evidence), else the first
  * column headed by a word and the one after it. `filled` is whether any of its
  * cells holds anything.
@@ -136,15 +141,19 @@ function cells(line) {
 function proofRows(section) {
   const lines = section.split("\n");
   // GitHub makes a table only when the header has as many cells as the delimiter row.
-  const delimiter = lines.findIndex(
-    (line, at) =>
-      at > 0 &&
-      line.includes("|") &&
-      DELIMITER_ROW.test(line) &&
-      lines[at - 1].includes("|") &&
-      cells(lines[at - 1]).length === cells(line).length,
-  );
-  if (delimiter === -1) return [];
+  const tables = lines
+    .map((line, at) => at)
+    .filter(
+      (at) =>
+        at > 0 &&
+        lines[at].includes("|") &&
+        DELIMITER_ROW.test(lines[at]) &&
+        lines[at - 1].includes("|") &&
+        cells(lines[at - 1]).length === cells(lines[at]).length,
+    );
+  if (tables.length === 0) return [];
+  const claims = tables.find((at) => /claim|criteri/i.test(lines[at - 1]));
+  const delimiter = claims ?? tables[0];
   const header = cells(lines[delimiter - 1]).map((cell) => cell.toLowerCase());
   const headed = (pattern) => header.findIndex((cell) => pattern.test(cell));
   // A "#" column numbers the rows; it holds no claim.
@@ -202,10 +211,18 @@ export function checkPrBody(body, computed) {
   for (const { claim, proof } of rows) {
     // A cell that is one quote or code span and nothing else is read as what it says.
     const said = /^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof);
-    if (!WORD.test(claim) || !WORD.test(proof)) {
+    const outsideCode = (cell) => cell.replace(/(`+)[^`]*\1/g, "");
+    if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
+    } else if (PLACEHOLDER.test(outsideCode(claim)) || PLACEHOLDER.test(outsideCode(proof))) {
+      problems.push(`Fill in the template's placeholder: "${claim}".`);
     } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
       problems.push(`Not proven yet: "${claim}". Prove it, or descope it as the rules say.`);
+    }
+  }
+  for (const label of BELOW_TABLE) {
+    if (!new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(?:\\*\\*)?[ \\t]*\\S`, "im").test(verification)) {
+      problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }
   return problems;

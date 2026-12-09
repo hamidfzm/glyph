@@ -10,6 +10,8 @@ const T2 = {
   ],
 };
 
+const BELOW = "Invariants: none touched.\nDismissed: none.\nNot reached: nothing.";
+
 const body = (tier, rows) => `## Summary
 
 Saves survive a rename.
@@ -19,6 +21,8 @@ Saves survive a rename.
 <!-- Tier: T0 in a comment is not a declaration -->
 
 Tier: ${tier}
+
+${BELOW}
 
 | Claim | Proof |
 | --- | --- |
@@ -102,7 +106,7 @@ describe("PR description proof check", () => {
     const bare = "Claim | Proof\n--- | ---\nSaves | unproven\n\n| Claim | Proof |\n| --- | --- |\n" + proven;
     const notFence = "```a`b\n| Claim | Proof |\n| --- | --- |\n| Saves | unproven |\n```";
     for (const table of [bare, notFence]) {
-      expect(checkPrBody(`## Verification\n\nTier: T1\n\n${table}\n`, T0)).toEqual([
+      expect(checkPrBody(`## Verification\n\nTier: T1\n\n${BELOW}\n\n${table}\n`, T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
@@ -251,5 +255,48 @@ describe("PR description proof check", () => {
     expect(checkPrBody("<!--->\nclosing #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
     const quoted = 'Never write `closing #110` or "fixing #111".\n\n## Verification\n\nTier: T0\n';
     expect(checkPrBody(quoted, T0)).toEqual([]);
+  });
+  // The template's example row and three lines under the table passed unfilled (review of #1130).
+  it("refuses the template's placeholders, and from T1 up asks for the lines below the table", () => {
+    const example = '| <claim, as written> | `src/lib/<module>.test.ts` "<test name>"; real use: opened a copy |';
+    expect(checkPrBody(body("T1", example), T0)).toEqual(['A row needs both a claim and a proof: "<claim, as written>".']);
+    expect(checkPrBody(body("T1", '| Saves | `src/lib/<module>.test.ts` "<test name>" |'), T0)).toEqual([
+      'Fill in the template\'s placeholder: "Saves".',
+    ]);
+    // A code span shows its text, and a line break is no placeholder.
+    expect(checkPrBody(body("T1", '| Saves | `a <b c> d` "saves"<br>and reloads |'), T0)).toEqual([]);
+    const bare = body("T1", '| Saves | `a.test.ts` "saves" |').replace(`${BELOW}\n\n`, "Dismissed:\n\n");
+    expect(checkPrBody(bare, T0)).toEqual([
+      'From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).',
+      'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
+      'From T1 up, fill the "Not reached:" line below the table (none or nothing, when so).',
+    ]);
+    expect(checkPrBody(bare.replace("Tier: T1", "Tier: T0"), { tier: 0, reasons: [] })).toEqual([]);
+    for (const proof of ["pending verification", "to be verified", "will verify after merge", "TBC", "N / A"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("reads the claims table, not a table before it", () => {
+    const gates = "| Gate | Result |\n| --- | --- |\n| typecheck | passes |\n\n";
+    const both = body("T1", "| Saves | unproven |").replace("| Claim | Proof |", `${gates}| Claim | Proof |`);
+    expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+    // With no Claim column anywhere, the first table, and in it the first column headed by a word.
+    const untitled = body("T1", "").replace("| Claim | Proof |\n| --- | --- |\n", "| # | What | How |\n| --- | --- | --- |\n| 1 | Saves | TBD |\n");
+    expect(checkPrBody(untitled, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+  });
+
+  it("reads fences, comments and sections as GitHub does", () => {
+    const at = (text) => checkPrBody(`${text}\n\n## Verification\n\nTier: T0\n`, T0);
+    // A closing phrase inside a tilde fence, a longer fence or a comment is not read.
+    expect(at("~~~\nclosing #12\n~~~")).toEqual([]);
+    expect(at("````md\n```\nclosing #12\n```\n````")).toEqual([]);
+    expect(at("<!-- closing #12 -->")).toEqual([]);
+    expect(at("Text <!-- closing #12 --> and more.")).toEqual([]);
+    // The section ends at a heading above its level.
+    const higher = "### Verification\n\nTier: T0\n\n## Notes\n\nTier: T2\n";
+    expect(checkPrBody(higher, T2)).toContain("Declared T0, but the diff is T2:");
   });
 });
