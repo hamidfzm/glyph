@@ -1,0 +1,51 @@
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { parseState, runDir } from "./driveState";
+
+const made: string[] = [];
+const scratch = () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "drive-state-"));
+  made.push(dir);
+  return dir;
+};
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("driver state", () => {
+  // An interrupted start left an empty file that neither stop nor start could clear (review of #1130).
+  it("reads an empty or partial state file as what it holds", () => {
+    expect(parseState("")).toEqual({ driver: undefined, profile: undefined, session: undefined });
+    expect(parseState('{"driver":42,"profile":"/tmp/glyph-smoke-a"}')).toEqual({
+      driver: 42,
+      profile: "/tmp/glyph-smoke-a",
+      session: undefined,
+    });
+    expect(parseState('{"driver":"42","session":7}')).toEqual({
+      driver: undefined,
+      profile: undefined,
+      session: undefined,
+    });
+  });
+
+  it("keeps its files in a folder only this user can write", () => {
+    expect(runDir({ XDG_RUNTIME_DIR: "/run/user/1000" })).toBe("/run/user/1000");
+    const tmp = scratch();
+    const dir = runDir({}, tmp);
+    expect(path.dirname(dir)).toBe(tmp);
+    expect(statSync(dir).mode & 0o777).toBe(0o700);
+    chmodSync(dir, 0o777);
+    expect(() => runDir({}, tmp)).toThrow("is not a folder only you can write");
+  });
+
+  it("refuses a planted file or link where its folder should be", () => {
+    const tmp = scratch();
+    mkdirSync(path.join(tmp, "elsewhere"));
+    const planted = path.join(tmp, `glyph-drive-${process.getuid?.()}`);
+    rmSync(planted, { force: true });
+    symlinkSync(path.join(tmp, "elsewhere"), planted);
+    expect(() => runDir({}, tmp)).toThrow();
+  });
+});

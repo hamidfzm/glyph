@@ -97,11 +97,12 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr.md"
           # The base branch's copy judges the PR, so a PR cannot weaken the
-          # check, or the tiers it reads, to pass itself. Only before the base
-          # has one does the PR's own copy run.
+          # scripts, or the tiers they read, to pass itself; a PR that edits
+          # this workflow instead is T2, which a person reads. A script the
+          # base does not have yet runs from the PR.
           mkdir "$RUNNER_TEMP/proof"
           for script in check-pr-body.mjs risk-tier.mjs; do
-            if [ -n "$(git ls-tree --name-only "origin/$BASE_REF" -- scripts/check-pr-body.mjs)" ]; then
+            if [ -n "$(git ls-tree --name-only "origin/$BASE_REF" -- "scripts/$script")" ]; then
               git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"
             else
               cp "scripts/$script" "$RUNNER_TEMP/proof/$script"

@@ -21,7 +21,7 @@ You are the **ship** stage of Glyph's spec-driven workflow. Get the proven work 
    - Create it: `gh pr create --title "..." --body-file <file>`. When the branch already has an open PR (re-verified after `/try` rebased it), update that one instead: `gh pr edit <number> --body-file <file>`, then re-run its `Smoke / Proof` job (`gh run rerun <run-id> --job <job-id>`): it reads the description when it runs, and an edit does not start it.
    - Read the posted PR back (`gh pr view <number>`) and check its title, `Closes` line and boxes against the result, not the draft.
 
-3. **Resolve the Codecov comment** as `.claude/rules/ci-hygiene.md` says. Tests added only for coverage are T0 commits, so the proof stays current.
+3. **Resolve the Codecov comment** as `.claude/rules/ci-hygiene.md` says, then run step 1's check again on the commits it added: a coverage test is T0 unless the invariants doc or the corrections ledger cites its file, and anything higher sends the change back to `/verify $ARGUMENTS`.
 
 4. Print the PR URL and remind the user that CI must pass on all 3 platforms before merge.
 

@@ -28,7 +28,7 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | Markup is never stripped from text with one regex replace (incomplete multi-character sanitization) | `.github/workflows/security.yml` "codeql-action/analyze" |
 | A one-way door named like a test (`nightly.test.yml`) stays T2 | `scripts/risk-tier.test.mjs` "keeps a door named like a test a door" |
 | Every Rust file that defines a Tauri command is T2, whatever folder it sits in | `scripts/risk-tier.test.mjs` "finds every command in the app, whatever folder it is in" |
-| A PR is judged by the base branch's proof check and tier classifier, never by copies it can edit | `.github/workflows/ci-smoke.yml` "The base branch's copy judges the PR" |
+| A PR is judged by the base branch's proof check and tier classifier, never by copies it can edit | `scripts/corrections.test.mjs` "judge a PR's proof with the base branch's scripts" |
 | The proof check reads a description as GitHub shows it: a backticked `<!--` is text, an escaped pipe stays in its cell, and the tier counts only in the Verification section | `scripts/check-pr-body.test.mjs` "inside a code span as text, as GitHub shows it" |
 | The repo-wide checks read folded and CRLF descriptions, every snapshot matcher, and a commented-out `persist-credentials` as missing | `scripts/corrections.test.mjs` "the detectors" |
 | The driver opens Glyph on the hidden X display only, never on a Wayland desktop | `src/test/app/hiddenDisplay.test.ts` "keeps the app off a Wayland desktop" |
@@ -36,3 +36,7 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The invariants doc names every owner and evidence file by a full path the tier script can read | `scripts/risk-tier.test.mjs` "names every owner and evidence file by a full path" |
 | The proof check pairs quotes and code spans within a line, and shows a mid-line `<!--` that never closes | `scripts/check-pr-body.test.mjs` "pairs quotes and code spans within a line" |
 | The driver deletes only a profile the harness made, whatever its state file names | `src/test/app/appProfile.test.ts` "accepts only a smoke profile directly in the temp folder" |
+| A helper or fixture that tests share is code (T1), not a test, so a gutted helper cannot keep an old proof | `scripts/risk-tier.test.mjs` "treats a helper or fixture tests share as code" |
+| Every file that wires the Markdown sanitizer into rendering is T2 | `scripts/risk-tier.test.mjs` "makes every file that wires the Markdown sanitizer into rendering T2" |
+| `stop` clears what an interrupted driver `start` left | `src/test/app/driveState.test.ts` "reads an empty or partial state file as what it holds" |
+| The driver keeps its state and log in a folder only the user can write | `src/test/app/driveState.test.ts` "keeps its files in a folder only this user can write" |

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,6 +13,7 @@ import {
   parseNameStatus,
   ROOT,
   RUBRICS,
+  riskTier,
   tierFrom,
 } from "./risk-tier.mjs";
 
@@ -85,6 +87,24 @@ describe("risk tier", () => {
     const configs = readdirSync(path.join(ROOT, "src-tauri")).filter((file) => /^tauri.*\.conf\.json$/.test(file));
     expect(configs.length).toBeGreaterThan(1);
     for (const file of configs) expect(tierOf(`src-tauri/${file}`)).toBe(2);
+    expect(tierOf("src-tauri/tauri.linux.conf.json")).toBe(2);
+    expect(tierOf("src-tauri/nested/tauri.conf.json")).toBe(1);
+  });
+
+  // A shared helper changes what every test that runs it proves (review of #1130).
+  it("treats a helper or fixture tests share as code, and a doc under a door as the door", () => {
+    expect(tierOf("src/test/tabsHarness.ts")).toBe(1);
+    expect(tierOf("src-tauri/src/vault/test_support.rs")).toBe(1);
+    expect(tierOf(".github/workflows/README.md")).toBe(2);
+    expect(tierOf("src-tauri/capabilities/README.md")).toBe(2);
+  });
+
+  it("makes every file that wires the Markdown sanitizer into rendering T2", () => {
+    const wiring = execFileSync("git", ["grep", "-l", "from \"rehype-sanitize\"", "--", "src"], { cwd: ROOT, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && !/\.(test|spec)\./.test(file));
+    expect(wiring).toContain("src/lib/markdown/pipeline.ts");
+    for (const file of wiring) expect(tierOf(file)).toBe(2);
   });
 
   it("makes every Rust file that defines a Tauri command a door", () => {
@@ -96,6 +116,44 @@ describe("risk tier", () => {
     const found = commandDoors(changes, contents);
     expect(found).toEqual([["src-tauri/src/commands/new.rs", "a Tauri command (INV-5)"]]);
     expect(classify(changes, [...doors, ...found]).reasons.map(({ tier }) => tier)).toEqual([1, 2]);
+    const inTests = [{ status: "M", file: "src-tauri/src/sync/git/evil/tests.rs" }];
+    expect(classify(inTests, [...doors, ...commandDoors(inTests, () => "#[tauri::command]")]).tier).toBe(2);
+  });
+
+  it("reads commands and the mutation scope as the base had them too", () => {
+    const changes = [{ status: "M", file: "src-tauri/src/menu_runtime/apply.rs" }];
+    const atFork = (file) =>
+      ({
+        "src-tauri/src/menu_runtime/apply.rs": "#[tauri::command]\nfn apply() {}",
+        "src-tauri/.cargo/mutants.toml": 'examine_globs = ["src/menu_runtime/apply.rs"]',
+      })[file] ?? "";
+    const result = tierFrom(changes, atFork, () => "");
+    expect(result.tier).toBe(2);
+    expect(result.mutants).toEqual(["src-tauri/src/menu_runtime/apply.rs"]);
+  });
+
+  it("reads a real repository: untracked files count, and an unreadable base fails the run", () => {
+    const repo = mkdtempSync(path.join(os.tmpdir(), "risk-tier-"));
+    const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: "pipe" });
+    try {
+      git("init", "-q", "-b", "main");
+      git("config", "user.email", "test@example.com");
+      git("config", "user.name", "Test");
+      execFileSync("mkdir", ["docs"], { cwd: repo });
+      writeFileSync(path.join(repo, "docs/engineering-invariants.md"), "### INV-1: x\n- Owners: `src/save.ts`\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      writeFileSync(path.join(repo, "new.ts"), "export {};\n");
+      expect(riskTier("main", repo).reasons).toEqual([
+        { file: "new.ts", tier: 1, why: "reachable by users or contributors" },
+      ]);
+      // A blob the clone cannot read, as a partial clone's failed fetch leaves it.
+      const blob = git("rev-parse", "HEAD:docs/engineering-invariants.md").trim();
+      unlinkSync(path.join(repo, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+      expect(() => riskTier("main", repo)).toThrow();
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   // A command outside src-tauri/src/commands/ (watcher.rs, sync/ops.rs) is as reachable as one inside it.
@@ -161,9 +219,11 @@ describe("risk tier", () => {
   it("lists only paths that exist", () => {
     const scope = mutationScope(read("src-tauri/.cargo/mutants.toml"));
     expect(scope).toContain("src-tauri/src/grants.rs");
-    const missing = [...doors.map(([entry]) => entry), ...scope, ...RUBRICS].filter(
-      (entry) => !existsSync(path.join(ROOT, entry)),
-    );
-    expect(missing).toEqual([]);
+    const exists = (entry) => {
+      if (!entry.includes("*")) return existsSync(path.join(ROOT, entry));
+      const [before, after] = path.basename(entry).split("*");
+      return readdirSync(path.join(ROOT, path.dirname(entry))).some((file) => file.startsWith(before) && file.endsWith(after));
+    };
+    expect([...doors.map(([entry]) => entry), ...scope, ...RUBRICS].filter((entry) => !exists(entry))).toEqual([]);
   });
 });

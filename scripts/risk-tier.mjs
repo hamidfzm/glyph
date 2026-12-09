@@ -23,13 +23,10 @@ import { pathToFileURL } from "node:url";
 export const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 
 // One-way doors the invariants doc does not name as owners. An entry ending in
-// "/" covers everything below it.
+// "/" covers everything below it, and a "*" stands for any part of one name.
 export const ONE_WAY_DOORS = [
   ["src-tauri/capabilities/", "Tauri permission grants"],
-  ["src-tauri/tauri.conf.json", "CSP, bundle and file associations"],
-  ["src-tauri/tauri.macos.conf.json", "merged over tauri.conf.json"],
-  ["src-tauri/tauri.windows.conf.json", "merged over tauri.conf.json"],
-  ["src-tauri/tauri.offline-msi.conf.json", "merged over tauri.conf.json"],
+  ["src-tauri/tauri*.conf.json", "CSP, bundle and file associations; platform configs merge over the main one"],
   [".github/workflows/", "CI and release: a release publishes to every channel at once"],
   [".github/actions/", "CI and release: a release publishes to every channel at once"],
   ["scripts/bump-version.sh", "release versioning"],
@@ -60,8 +57,9 @@ export const RUBRICS = [
   ".claude/agents/",
 ];
 
-// Source tests only: a workflow, action script or capability named like a test is still a door.
-const TEST = /^(src|src-tauri|scripts)\/(.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs|\/test_support\.rs)$|test\/)/;
+// Source test files only: a workflow, action script or capability named like a
+// test is still a door, and a shared helper or fixture many tests run is code.
+const TEST = /^(src|src-tauri|scripts)\/.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs)$/;
 const COMMAND = /#\[tauri::command/;
 const DOC = /\.md$|^docs\//;
 
@@ -96,7 +94,12 @@ export function mutationScope(config) {
   return [...globs.matchAll(/"([^"]+)"/g)].map(([, file]) => `src-tauri/${file}`);
 }
 
-const covers = (entry, file) => file === entry || (entry.endsWith("/") && file.startsWith(entry));
+function covers(entry, file) {
+  if (entry.endsWith("/")) return file.startsWith(entry);
+  if (!entry.includes("*")) return file === entry;
+  const [before, after] = entry.split("*");
+  return file.startsWith(before) && file.endsWith(after) && !file.slice(before.length).includes("/");
+}
 
 /**
  * `changes` is `[{ status, file }]` with git's one-letter status; `scope` is the
@@ -107,6 +110,9 @@ export function classify(changes, doors, scope = [], cited = []) {
     if (RUBRICS.some((entry) => covers(entry, file))) {
       return { file, tier: 1, why: "decides what other changes must prove" };
     }
+    // A door naming this very file wins over its name: a tests.rs can define a command.
+    const named = doors.find(([entry]) => !entry.endsWith("/") && covers(entry, file));
+    if (named) return { file, tier: 2, why: named[1] };
     if (TEST.test(file)) {
       if (status === "D") return { file, tier: 1, why: "deletes a test" };
       if (cited.some((pattern) => pattern.test(file))) {
@@ -120,7 +126,8 @@ export function classify(changes, doors, scope = [], cited = []) {
     return { file, tier: 1, why: "reachable by users or contributors" };
   });
   const mutants = changes.map(({ file }) => file).filter((file) => scope.includes(file));
-  return { tier: Math.max(0, ...reasons.map((reason) => reason.tier)), reasons, mutants };
+  const tier = reasons.reduce((highest, reason) => Math.max(highest, reason.tier), 0);
+  return { tier, reasons, mutants };
 }
 
 /** The changed Rust files that define a Tauri command, read through `contents`, as doors. */
@@ -140,13 +147,13 @@ export function parseNameStatus(output) {
   return changes;
 }
 
-const git = (...args) =>
-  execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const git = (root, ...args) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 /** Every path changed since `fork`, committed or not, untracked files included. */
-function changedFiles(fork) {
-  const tracked = parseNameStatus(git("diff", "--name-status", "--no-renames", "-z", fork));
-  const untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);
+function changedFiles(root, fork) {
+  const tracked = parseNameStatus(git(root, "diff", "--name-status", "--no-renames", "-z", fork));
+  const untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);
   return [...tracked, ...untracked.map((file) => ({ status: "A", file }))];
 }
 
@@ -171,14 +178,15 @@ export function tierFrom(changes, atFork, now) {
   return classify(changes, doors, scope, cited);
 }
 
-/** The tier of the working tree against `base`, with the mutation-scoped files it touches. */
-export function riskTier(base = "origin/main") {
-  const fork = git("merge-base", base, "HEAD").trim();
-  const now = (file) => (existsSync(path.join(ROOT, file)) ? readFileSync(path.join(ROOT, file), "utf8") : "");
+/** The tier of the working tree of `root` against `base`, with the mutation-scoped files it touches. */
+export function riskTier(base = "origin/main", root = ROOT) {
+  const fork = git(root, "merge-base", base, "HEAD").trim();
+  const now = (file) => (existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : "");
   // Absent at the fork reads as empty; any other failure, such as a blob a
   // partial clone cannot fetch, throws rather than drop the fork's owners.
-  const atFork = (file) => (git("ls-tree", "--name-only", fork, "--", file).trim() ? git("show", `${fork}:${file}`) : "");
-  return tierFrom(changedFiles(fork), atFork, now);
+  const atFork = (file) =>
+    git(root, "ls-tree", "--name-only", fork, "--", file).trim() ? git(root, "show", `${fork}:${file}`) : "";
+  return tierFrom(changedFiles(root, fork), atFork, now);
 }
 
 /** The ref after `--base`, if the option is given. */

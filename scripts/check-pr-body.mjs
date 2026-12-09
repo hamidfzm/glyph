@@ -11,10 +11,12 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { baseOption, riskTier } from "./risk-tier.mjs";
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const NOT_PROVEN = /\b(unproven|unverified|refuted|todo|tbd|not yet)\b|\bn\/a\b/i;
+// A backtick fence's info string cannot hold a backtick, or it is not a fence.
+const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
+const NOT_PROVEN =
+  /\b(unproven|unproved|unverified|untested|refuted|todo|tbd|tba|not yet|not (proven|verified|tested|run))\b|\bn\/a\b|^(none|pending)$/i;
 const WORD = /[\p{L}\p{N}]/u;
-const TABLE_LINE = /^ {0,3}\|/;
+const DELIMITER_ROW = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
 function codeSpanEnd(line, at) {
@@ -88,7 +90,8 @@ function visibleText(body) {
       if (close && close[0] === fence[0] && close.length >= fence.length) fence = "";
       continue;
     }
-    const opening = inComment ? undefined : line.match(FENCE)?.[1];
+    const match = inComment ? null : line.match(FENCE);
+    const opening = match ? (match[1] ?? match[2]) : undefined;
     if (opening) {
       fence = opening;
       continue;
@@ -108,22 +111,30 @@ function unquoted(text) {
     .join("\n");
 }
 
-/** The rows of the section's first table, as arrays of trimmed cells; an escaped `\|` stays in its cell. */
+/**
+ * The body rows of the section's first GFM table (a line with a pipe, then a
+ * delimiter row), as arrays of trimmed cells, up to the first blank line. An
+ * escaped `\|` stays in its cell.
+ */
 function proofRows(section) {
   const lines = section.split("\n");
-  const start = lines.findIndex((line) => TABLE_LINE.test(line));
-  if (start === -1) return [];
-  const end = lines.findIndex((line, at) => at > start && !TABLE_LINE.test(line));
-  return lines
-    .slice(start + 1, end === -1 ? undefined : end)
-    .filter((line) => !/^\|[\s|:-]*$/.test(line.trim()))
-    .map((line) =>
+  const delimiter = lines.findIndex(
+    (line, at) => at > 0 && line.includes("|") && DELIMITER_ROW.test(line) && lines[at - 1].includes("|"),
+  );
+  if (delimiter === -1) return [];
+  const rows = [];
+  for (const line of lines.slice(delimiter + 1)) {
+    if (!line.trim()) break;
+    rows.push(
       line
         .trim()
-        .replace(/^\||\|$/g, "")
+        .replace(/^\|/, "")
+        .replace(/(?<!\\)\|$/, "")
         .split(/(?<!\\)\|/)
         .map((cell) => cell.trim()),
     );
+  }
+  return rows;
 }
 
 /** What is wrong with `body` for a diff of tier `computed`; empty when nothing is. */

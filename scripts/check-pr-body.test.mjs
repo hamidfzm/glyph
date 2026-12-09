@@ -94,6 +94,19 @@ describe("PR description proof check", () => {
     expect(checkPrBody(fenced, T2)).toContain('Declare the tier in the Verification section: "Tier: T2".');
   });
 
+  it("reads a table without outer pipes, and a backtick line that is not a fence, as GitHub does", () => {
+    const proven = '| Loads | `a.test.ts` "loads" |';
+    const bare = "Claim | Proof\n--- | ---\nSaves | unproven\n\n| Claim | Proof |\n| --- | --- |\n" + proven;
+    const notFence = "```a`b\n| Claim | Proof |\n| --- | --- |\n| Saves | unproven |\n```";
+    for (const table of [bare, notFence]) {
+      expect(checkPrBody(`## Verification\n\nTier: T1\n\n${table}\n`, T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+    const prose = '| Saves | real use: the pending write landed, `a.test.ts` "saves" |';
+    expect(checkPrBody(body("T1", prose), T0)).toEqual([]);
+  });
+
   it("reads only the first table, and a claim in any script", () => {
     const second = '| Saves | `a.test.ts` "saves" |\n\n| Other | Head |\n| --- | --- |\n| z | unproven |';
     expect(checkPrBody(body("T1", second), T0)).toEqual([]);
@@ -136,6 +149,13 @@ describe("PR description proof check", () => {
       "todo",
       "n/a",
       "not yet run",
+      "not proven",
+      "not verified",
+      "untested",
+      "unproved",
+      "TBA",
+      "none",
+      "pending",
     ]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',

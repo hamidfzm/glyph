@@ -52,13 +52,16 @@ function description(text) {
 
 // Vitest's, Playwright's and node:test's.
 const SNAPSHOT =
-  /\.(toMatch(Inline|File|Aria)?Snapshot|toThrowErrorMatching(Inline)?Snapshot|toHaveScreenshot)\s*\(|\bassert\.snapshot\s*\(/;
+  /\.(toMatch(Inline|File|Aria)?Snapshot|toThrowErrorMatching(Inline)?Snapshot|toHaveScreenshot)\s*\(|\bassert\.(snapshot|fileSnapshot)\s*\(/;
 
 /** The repo paths a line of `file` names, in backticks or as a relative link, that do not exist. */
 function missingPaths(file, line) {
   if (line.includes("glyph-md/")) return [];
   const named = [...line.matchAll(/`((?:src|src-tauri|scripts|docs|samples|\.github|\.claude|\.husky)\/[\w./-]+)`/g)];
-  const linked = [...line.matchAll(/\]\(((?!https?:|mailto:|#)[^)#\s<]+)/g)];
+  const linked = [
+    ...line.matchAll(/\]\(((?!https?:|mailto:|#)[^)#\s<]+)/g),
+    ...line.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?((?!https?:|mailto:|#)[^>#\s]+)/g),
+  ];
   return [
     ...named.map(([, target]) => target),
     ...linked.map(([, target]) => path.relative(ROOT, path.join(ROOT, path.dirname(file), target))),
@@ -70,7 +73,8 @@ function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
   const leaky = [];
   lines.forEach((line, at) => {
-    if (!/(^|[\s{,])uses:\s*["']?actions\/checkout@/.test(line)) return;
+    // GitHub reads an action's owner and name in any case.
+    if (!/(^|[\s{,])uses:\s*["']?actions\/checkout@/i.test(line)) return;
     let start = at;
     while (start > 0 && !/^\s*- /.test(lines[start])) start--;
     const indent = lines[start].indexOf("-");
@@ -141,6 +145,14 @@ describe("workflows", () => {
     expect(yaml.flatMap((file) => leakyCheckouts(read(file)).map((line) => `${file}:${line}`))).toEqual([]);
   });
 
+  // The PR's own copies let a PR drop a door and pass itself at T1 (review of #1130).
+  it("judge a PR's proof with the base branch's scripts", () => {
+    const job = read(".github/workflows/ci-smoke.yml").split(/^ {2}proof:$/m)[1] ?? "";
+    expect(job).toContain('git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"');
+    expect(job).toContain('node "$RUNNER_TEMP/proof/check-pr-body.mjs"');
+    expect(job).not.toMatch(/node scripts\/check-pr-body\.mjs/);
+  });
+
   // A prose list of channels drifts when a publish job is added.
   it("publish only to channels CONTRIBUTING.md names", () => {
     const jobs = [...read(".github/workflows/release.yml").matchAll(/^ {2}publish-([a-z0-9-]+):/gm)];
@@ -171,6 +183,7 @@ describe("the detectors", () => {
       "await expect(locator).toMatchAriaSnapshot()",
       "expect(x).toMatchSnapshot ()",
       "t.assert.snapshot(value)",
+      "t.assert.fileSnapshot(value, 'out.snap')",
     ]) {
       expect(SNAPSHOT.test(call)).toBe(true);
     }
@@ -184,6 +197,7 @@ describe("the detectors", () => {
     expect(leakyCheckouts(step('"actions/checkout@abc"', "      fetch-depth: 0\n"))).toEqual([3]);
     expect(leakyCheckouts(step("actions/checkout@abc", "      persist-credentials: false\n").replaceAll("\n", "\r\n"))).toEqual([]);
     expect(leakyCheckouts("steps:\n  - { uses: actions/checkout@abc }\n")).toEqual([2]);
+    expect(leakyCheckouts("steps:\n  - uses: Actions/Checkout@abc\n")).toEqual([2]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: { persist-credentials: false }\n")).toEqual([]);
   });
 
@@ -192,6 +206,7 @@ describe("the detectors", () => {
       "scripts/no-such-check.mjs",
       "docs/gone.md",
     ]);
+    expect(missingPaths("CLAUDE.md", "[gates]: docs/no-such-gates.md")).toEqual(["docs/no-such-gates.md"]);
     expect(missingPaths(".claude/rules/x.md", "[rule](../../CLAUDE.md) and `scripts/risk-tier.mjs`")).toEqual([]);
   });
 });
