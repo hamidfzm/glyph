@@ -229,9 +229,10 @@ export function checkPrBody(body, computed) {
     // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
     const after = verification.match(new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
     const said = after?.replace(/[*_]/g, "").trim();
-    // What GitHub shows: a code span is text, a `<tag>` is nothing.
-    const shown = said?.replace(/(`+)[^`]*\1/g, "x").replace(/<\/?[a-z][^<>]*>/gi, "");
-    if (!said || !WORD.test(shown) || PLACEHOLDER.test(withoutCodeSpans(said)) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(said)) {
+    // What GitHub shows: a code span is text, a `<tag>` is nothing. Matched, not stripped, so no tag
+    // text is ever rebuilt from what is left (CodeQL on #1130).
+    const showsNothing = /^(?:<\/?[a-z][^<>]*>|[^\p{L}\p{N}`])*$/iu;
+    if (!said || showsNothing.test(said) || PLACEHOLDER.test(withoutCodeSpans(said)) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(said)) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }
