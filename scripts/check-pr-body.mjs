@@ -210,8 +210,12 @@ export function checkPrBody(body, computed) {
   }
   for (const { claim, proof } of rows) {
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
-    // is a word character to \b, so `_TBD_` hid the word (review of #1130).
-    const said = (/^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof)).replaceAll("_", " ");
+    // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
+    // such as `does_not_run_twice` stays.
+    const said = (/^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof)).replace(
+      /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
+      " ",
+    );
     const outsideCode = (cell) => cell.replace(/(`+)[^`]*\1/g, "");
     if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
@@ -225,7 +229,9 @@ export function checkPrBody(body, computed) {
     // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
     const after = verification.match(new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
     const said = after?.replace(/[*_]/g, "").trim();
-    if (!said || /^<[^>]*>$/.test(said) || PLACEHOLDER.test(withoutCodeSpans(said))) {
+    // What GitHub shows: a code span is text, a `<tag>` is nothing.
+    const shown = said?.replace(/(`+)[^`]*\1/g, "x").replace(/<\/?[a-z][^<>]*>/gi, "");
+    if (!said || !WORD.test(shown) || PLACEHOLDER.test(withoutCodeSpans(said)) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(said)) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }

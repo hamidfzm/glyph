@@ -98,6 +98,8 @@ describe("risk tier", () => {
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), now, () => "").reasons[0].why).toMatch(/cite/);
     const ledgerOnly = (file) => (file === "docs/corrections.md" ? texts[file] : "");
     expect(tierFrom(edit("scripts/risk-tier.test.mjs"), ledgerOnly, () => "").tier).toBe(1);
+    // A test only the ledger cites, testing no door, is T1 for the citation alone (review of #1130).
+    expect(tierFrom(edit("src/test/app/driveState.test.ts"), ledgerOnly, () => "").reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
   });
 
@@ -145,7 +147,7 @@ describe("risk tier", () => {
     // files that only import their types.
     const library = '"(react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)"';
     const renders = new RegExp(
-      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\s*\\(\\s*(?:/\\*[\\s\\S]*?\\*/\\s*)*${library}|renderPageHtml\\(`,
+      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\s*\\(\\s*(?:/\\*(?:[^*]|\\*(?!/))*\\*/\\s*|//[^\\n]*\\n\\s*)*${library}|renderPageHtml\\(`,
       "m",
     );
     const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml", "--", "src"], {
@@ -171,12 +173,14 @@ describe("risk tier", () => {
       'const Markdown = lazy(() => import("react-markdown"));',
       'const purify = () => import(/* @vite-ignore */ "dompurify");',
       'const purify = () => import (\n  "dompurify"\n);',
+      'const purify = () =>\n  import(\n    // loaded on first paste\n    "dompurify"\n  );',
       'import ReactMarkdown, {\n  type Components,\n  type ExtraProps,\n} from "react-markdown";',
       'export { default as Markdown } from "react-markdown";',
     ]) {
       expect(renders.test(line)).toBe(true);
     }
     expect(renders.test('import type { Options } from "react-markdown";')).toBe(false);
+    expect(renders.test('import(/* a */ "./other"); /* b */ "dompurify";')).toBe(false);
     expect(renders.test('import type {\n  Options,\n} from "react-markdown";\nimport x from "y";')).toBe(false);
   });
 
@@ -194,7 +198,12 @@ describe("risk tier", () => {
       "NavigationStarting|NewWindowRequested|SetVirtualHostNameToFolderMapping|WebResourceRequested",
       "WKURLSchemeHandler|setURLSchemeHandler|decidePolicyFor|WKContentRuleList|navigationDelegate",
     ];
-    const hosting = grep(guards.join("|"), "src-tauri");
+    // A builder or navigation that loads a page, above the file's first test module (review of #1130).
+    const loads = /WebviewWindowBuilder|WebviewBuilder|WebviewUrl|NavigateToString|loadHTMLString|loadFileURL/;
+    const shipped = (file) => read(file).replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split("#[cfg(test)]")[0];
+    const loading = grep(loads.source, "src-tauri").filter((file) => loads.test(shipped(file)));
+    expect(loading).toEqual(expect.arrayContaining(["src-tauri/src/windows_runtime.rs"]));
+    const hosting = [...grep(guards.join("|"), "src-tauri"), ...loading];
     expect(hosting).toEqual(
       expect.arrayContaining([
         "src-tauri/src/navigation_runtime.rs",

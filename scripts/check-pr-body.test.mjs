@@ -186,8 +186,9 @@ describe("PR description proof check", () => {
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
-    // Prose that only uses the words is a proof (review of #1130).
+    // Prose that only uses the words is a proof, and so is a name that holds them (review of #1130).
     expect(checkPrBody(body("T1", '| Saves | used the app to do a save; `a.test.ts` "saves" |'), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Watches once | `watcher::tests::does_not_run_twice` |"), T0)).toEqual([]);
   });
 
   // Only the first two columns were read, so a leading "#" column hid the proof (review of #1130).
@@ -273,7 +274,15 @@ describe("PR description proof check", () => {
     ]);
     expect(checkPrBody(bare.replace("Tier: T1", "Tier: T0"), { tier: 0, reasons: [] })).toEqual([]);
     // Bold that closes the label, or a placeholder after it, left the line empty on GitHub (review of #1130).
-    for (const line of ["**Dismissed:**", "- **Dismissed:**", "Dismissed: <finding>", "Dismissed: a <finding, reason>"]) {
+    for (const line of [
+      "**Dismissed:**",
+      "- **Dismissed:**",
+      "Dismissed: <finding>",
+      "Dismissed: <finding>.",
+      "Dismissed: -",
+      "Dismissed: a <finding, reason>",
+      "Dismissed: TBD",
+    ]) {
       expect(checkPrBody(body("T1", '| Saves | `a.test.ts` "saves" |').replace("Dismissed: none.", line), T0)).toEqual([
         'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
       ]);

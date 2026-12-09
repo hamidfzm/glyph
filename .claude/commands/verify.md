@@ -22,7 +22,7 @@ You are the **verify** stage of Glyph's spec-driven workflow, between `/implemen
 
 4. **Act on the findings.** Fix each gate failure, critical finding and refuted claim in a new commit; a finding you dismiss gets a one-line reason on the proof's Dismissed line. Run the self-review skill before that commit, and the codify skill in it when the same mistake could recur. A fix moves HEAD and the proof describes one commit, so run step 3 again at the new HEAD.
 
-5. **Write the proof** for HEAD in the rule's format, under a first line reading `Proof at <short sha>` (plain text, not a heading, which would end the PR's Verification section): the verifier's table and Not reached line, and `code-reviewer`'s counterexample attempts on the Invariants line.
+5. **Write the proof** for HEAD in the rule's format, under a first line reading `Proof at <short sha>` (plain text, not a heading, which would end the PR's Verification section): the verifier's table and Not reached line, and `code-reviewer`'s counterexample attempts on the Invariants line. The proof check reads each of the three lines' text on the label's own line, not in a list under it.
    - With an issue, post it: `gh issue comment $ARGUMENTS --body-file <file>`. When the thread's latest comment is your own earlier proof, replace it (`--edit-last`) instead of adding another. Then tick in the issue body exactly the acceptance criteria the table proves (`gh issue edit $ARGUMENTS --body-file <file>`).
    - Without one, print it; `/ship` puts it in the PR.
 

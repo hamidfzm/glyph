@@ -14,7 +14,7 @@ You are the **implement** stage of Glyph's spec-driven workflow. Build the featu
 
 3. **Add tests beside the source**: `*.test.{ts,tsx}` (Vitest + Testing Library) and Rust `#[cfg(test)]` modules, covering each claim.
 
-4. **Run the gates** from CLAUDE.md before declaring any task done (delegate to the `tester` agent, or run them directly). Fix every Biome warning per `ci-hygiene.md`: apply the fix, do not suppress.
+4. **Run the gates** from CLAUDE.md before declaring any task done (delegate to the `tester` agent). Fix every Biome warning per `ci-hygiene.md`: apply the fix, do not suppress.
 
 5. **Cover your own lines** before committing, as the Codecov rule in `.claude/rules/ci-hygiene.md` says.
 

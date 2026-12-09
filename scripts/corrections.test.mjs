@@ -76,12 +76,14 @@ const SKIPPED = /\.(skip|todo|fails)\(|\.skipIf\(true\)|\.runIf\(false\)/;
  * skipped on its line or the line before, nor in a file with a skipped block.
  */
 function anchored(text, anchor) {
-  if (/^\s*(describe|suite)\.(skip|todo)\(/m.test(text)) return false;
+  if (/^\s*(describe|suite)(\.(skip|todo)\(|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
   const lines = text.split("\n");
   return lines.some(
     (line, at) =>
       line.includes(anchor) &&
       !/^\s*(\/\/|#|\*|\/\*)/.test(line) &&
+      // Nor in a comment that ends the line (review of #1130).
+      !/(^|\s)(\/\/|#\s)|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
       !SKIPPED.test(line) &&
       !SKIPPED.test(lines[at - 1] ?? ""),
   );
@@ -173,9 +175,29 @@ describe("workflows", () => {
       .map(uncommented)
       .filter((line) => line.trim() !== "");
     const job = lines.join("\n");
-    // Its script, word for word: a line that only had to appear let a later copy or an `if false` run
-    // the PR's own scripts (review of #1130).
-    expect(lines.slice(lines.findIndex((line) => /^ {8}run: \|$/.test(line)) + 1).map((line) => line.trim())).toEqual([
+    // The workflow's own env and run defaults reach every job, this one included (review of #1130).
+    expect(read(".github/workflows/ci-smoke.yml")).not.toMatch(/^(env|defaults):/m);
+    // The whole job, word for word but the checkout's pinned commit: a line that only had to appear let
+    // a later copy, an `if: false`, another shell or the head branch as BASE_REF judge a PR by its own
+    // scripts (review of #1130).
+    expect(lines.map((line) => line.trim().replace(/@[0-9a-f]{40}$/, "@<sha>"))).toEqual([
+      "name: Proof",
+      "if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'",
+      "runs-on: ubuntu-24.04",
+      "permissions:",
+      "contents: read",
+      "steps:",
+      "- uses: actions/checkout@<sha>",
+      "with:",
+      "persist-credentials: false",
+      "fetch-depth: 0",
+      "filter: blob:none",
+      "- name: Check the description proves the change",
+      "env:",
+      "GH_TOKEN: ${{ github.token }}",
+      "NUMBER: ${{ github.event.pull_request.number }}",
+      "BASE_REF: ${{ github.event.pull_request.base.ref }}",
+      "run: |",
       `gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr.md"`,
       'mkdir "$RUNNER_TEMP/proof"',
       "for script in check-pr-body.mjs risk-tier.mjs; do",
@@ -198,8 +220,10 @@ describe("workflows", () => {
     for (const script of ["check-pr-body.mjs", "risk-tier.mjs"]) {
       const text = read(`scripts/${script}`);
       const loads = [
-        ...text.matchAll(/^\s*(?:import|export)\b[^;"']*?\bfrom\s*["']([^"']+)["']/gm),
-        ...text.matchAll(/^\s*import\s*["']([^"']+)["']/gm),
+        // Every specifier anywhere: a second import on a line, or an apostrophe in a comment between the
+        // braces, hid one from a match that started at the line's `import` (review of #1130).
+        ...text.matchAll(/\bfrom\s*["']([^"']+)["']/g),
+        ...text.matchAll(/\bimport\s*["']([^"']+)["']/g),
       ].map(([, from]) => from);
       expect(loads.filter((from) => !from.startsWith("node:") && !/^\.\/(check-pr-body|risk-tier)\.mjs$/.test(from))).toEqual([]);
       expect(text).not.toMatch(/\bimport\s*\(|\brequire\s*\(|createRequire/);
@@ -277,6 +301,9 @@ describe("the detectors", () => {
     expect(anchored('describe.skipIf(windows)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
     expect(anchored('// it("saves a file")', "saves a file")).toBe(false);
     expect(anchored(' * "saves a file" is gone', "saves a file")).toBe(false);
+    expect(anchored('it("saves", () => { // saves a file', "saves a file")).toBe(false);
+    expect(anchored('describe.skipIf(true)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('it("opens https://a.b and saves a file", () => {});', "saves a file")).toBe(true);
   });
 
   it("flag a backticked path or relative link that does not exist", () => {
