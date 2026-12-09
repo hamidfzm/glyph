@@ -1,16 +1,23 @@
-// Shared pdfmake bootstrap. The virtual font filesystem must be registered
-// exactly once per session; both PDF builders (document and canvas board) go
-// through this accessor so the flag lives in one place.
+// Shared pdfmake bootstrap. Both PDF builders (document and canvas board) and the
+// embedded-font registry go through this loader, so the Roboto files are read and
+// registered once per session.
 
 import pdfMake from "pdfmake/build/pdfmake";
-import vfs from "pdfmake/build/vfs_fonts";
+import { loadRobotoVfs } from "./pdfFonts";
 
-let registered = false;
+let engine: Promise<typeof pdfMake> | null = null;
 
-export function pdfEngine(): typeof pdfMake {
-  if (!registered) {
-    pdfMake.addVirtualFileSystem(vfs);
-    registered = true;
-  }
-  return pdfMake;
+export function loadPdfEngine(): Promise<typeof pdfMake> {
+  engine ??= loadRobotoVfs().then(
+    (vfs) => {
+      pdfMake.addVirtualFileSystem(vfs);
+      return pdfMake;
+    },
+    (error: unknown) => {
+      // Forgotten, so the next export tries again.
+      engine = null;
+      throw error;
+    },
+  );
+  return engine;
 }

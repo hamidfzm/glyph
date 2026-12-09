@@ -21,8 +21,8 @@ async function register(family: string, base64: string): Promise<void> {
     const sfnt = await toSfnt(bytes);
     // On demand: every export reaches this module (rasterize imports
     // svgPdfNode), and only a PDF build should load the engine.
-    const { pdfEngine } = await import("./pdfEngine");
-    const engine = pdfEngine();
+    const { loadPdfEngine } = await import("./pdfEngine");
+    const engine = await loadPdfEngine();
     engine.addVirtualFileSystem({ [family]: sfnt === bytes ? base64 : bytesToBase64(sfnt) });
     // Every style slot: the text asks for the face by name, and pdfmake rejects
     // a bold or italic lookup in a family that lacks that slot.

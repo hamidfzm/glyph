@@ -3,6 +3,7 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildEditorExtensions, externalContentSync } from "./editorExtensions";
+import { DEFAULT_KEYMAP } from "./editorKeymap";
 
 const LABELS = {
   bold: "Bold",
@@ -27,7 +28,7 @@ function mount(doc: string) {
       doc,
       selection: { anchor: 0, head: doc.length },
       extensions: buildEditorExtensions({
-        keymapPreset: "default",
+        keymapExtensions: DEFAULT_KEYMAP,
         workspaceFilesRef: { current: [] },
         workspaceRootRef: { current: undefined },
         formatBindingsRef: {

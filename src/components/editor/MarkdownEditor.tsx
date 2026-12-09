@@ -4,6 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
+import { useEditorKeymap } from "@/hooks/useEditorKeymap";
 import { usePlatform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import type { EditorMenuLabels } from "@/lib/editorContextMenu";
@@ -58,7 +59,9 @@ export function MarkdownEditor({
   const { t, i18n } = useTranslation("settings");
   const { settings } = useSettings();
   const platform = usePlatform();
-  const keymapPreset = settings.editor.keymap;
+  // Null until a vim or VS Code keymap loads: the view waits for it, so the
+  // preset handles the very first keystroke.
+  const keymapExtensions = useEditorKeymap(settings.editor.keymap);
 
   // Formatting accelerators are read at keydown time through this ref, so a
   // remap in Settings -> Hotkeys applies without rebuilding the editor.
@@ -143,13 +146,13 @@ export function MarkdownEditor({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: content is synced via separate effect below to avoid destroying the editor on every keystroke
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !keymapExtensions) return;
 
     const view = new EditorView({
       state: EditorState.create({
         doc: content,
         extensions: buildEditorExtensions({
-          keymapPreset,
+          keymapExtensions,
           workspaceFilesRef,
           workspaceRootRef,
           formatBindingsRef,
@@ -178,7 +181,7 @@ export function MarkdownEditor({
       viewRef.current = null;
       onViewReadyRef.current?.(null);
     };
-  }, [keymapPreset]);
+  }, [keymapExtensions]);
 
   // Sync content from outside (e.g., file reload) without losing cursor. The
   // annotation keeps the update listener from reporting the text straight back

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
 import { buildCanvasPdf } from "./canvasPdf";
+
+vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
 const MODEL: CanvasBoardModel = {
   width: 500,

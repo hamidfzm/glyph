@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { act, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
@@ -125,6 +125,31 @@ describe("MarkdownEditor external content sync", () => {
   });
 });
 
+describe("MarkdownEditor keymap presets", () => {
+  const editor = (container: HTMLElement) => container.querySelector(".cm-editor");
+  // Vim marks its active mode on the scroller.
+  const inVimMode = (container: HTMLElement) =>
+    container.querySelector(".cm-scroller")?.classList.contains("cm-vimMode");
+
+  it("creates the editor once the vim keymap has loaded, already in vim mode", async () => {
+    const { container } = render(<MarkdownEditor content="text" onChange={() => {}} />, {
+      wrapper: wrapper(settingsWithKeymap("vim")),
+    });
+    expect(editor(container)).toBeNull();
+
+    await waitFor(() => expect(editor(container)).not.toBeNull());
+    expect(inVimMode(container)).toBe(true);
+  });
+
+  it("creates the editor at once for the default keymap", () => {
+    const { container } = render(<MarkdownEditor content="text" onChange={() => {}} />, {
+      wrapper: wrapper(settingsWithKeymap("default")),
+    });
+    expect(editor(container)).not.toBeNull();
+    expect(inVimMode(container)).toBe(false);
+  });
+});
+
 describe("MarkdownEditor find and replace", () => {
   afterEach(async () => {
     await act(async () => {
@@ -184,7 +209,7 @@ describe("MarkdownEditor find and replace", () => {
   // A keymap change rebuilds the EditorView, which drops the panel; the parent
   // still believes search is open, so the panel has to be restored or Find
   // becomes a permanent no-op for that tab.
-  it("restores the panel after a keymap change rebuilds the editor", () => {
+  it("restores the panel after a keymap change rebuilds the editor", async () => {
     const tree = (settings: Settings) => (
       <SettingsContext.Provider
         value={{
@@ -202,7 +227,7 @@ describe("MarkdownEditor find and replace", () => {
     expect(panel(container)).not.toBeNull();
 
     act(() => rerender(tree(settingsWithKeymap("vscode"))));
-    expect(panel(container)).not.toBeNull();
+    await waitFor(() => expect(panel(container)).not.toBeNull());
   });
 
   it("labels the panel in the active locale", async () => {
