@@ -74,8 +74,15 @@ export function stopRefusal(
   root: string,
   running: (driver: number) => boolean,
 ): string | undefined {
-  const { root: owner, driver } = state;
-  if (!owner || owner === root || driver === undefined || !running(driver)) return undefined;
+  const { root: owner, driver, session } = state;
+  if (!owner || owner === root) return undefined;
+  // With no valid driver, its session, if it has one, may still be in use.
+  if (driver === undefined) {
+    return session
+      ? `Glyph was started from ${owner} and has a session; stop it there.`
+      : undefined;
+  }
+  if (!running(driver)) return undefined;
   return `Glyph was started from ${owner} and is still running; stop it there, or end it with \`kill -- -${driver}\`.`;
 }
 

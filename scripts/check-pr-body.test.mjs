@@ -323,10 +323,19 @@ describe("PR description proof check", () => {
     }
     expect(checkPrBody(body("T1", "| Saves | `a.test.ts` &amp; real use |"), T0)).toEqual([]);
     // A name that is no entity shows as typed, and a numeric one as the letter it names (review of #1132).
-    for (const proof of ["`a.test.ts` &TBD;", "`a.test.ts` &wip;", "`a.test.ts` &#84;&#66;&#68;", "&#x54;BD"]) {
+    // An entity backtick or quote shows as typed, so it opens no code span or quote (review of #1132).
+    for (const proof of ["`a.test.ts` &TBD;", "`a.test.ts` &wip;", "`a.test.ts` &#84;&#66;&#68;", "&#x54;BD", "tests &#96;not run&#96;", "tests &quot;not run&quot;"]) {
       expect([proof, checkPrBody(body("T1", `| Saves | ${proof} |`), T0)]).toEqual([
         proof,
         ['Not proven yet: "Saves". Prove it, or descope it as the rules say.'],
+      ]);
+    }
+    // A space GitHub renders blank is no word (review of #1132).
+    for (const blank of ["&ensp;", "&emsp;", "&thinsp;", "&ZeroWidthSpace;", "&NonBreakingSpace;"]) {
+      expect([blank, checkPrBody(body("T1", `| Saves | ${blank} |`), T0)]).toEqual([blank, ['A row needs both a claim and a proof: "Saves".']]);
+      expect([blank, checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", `Dismissed: ${blank}`), T0)]).toEqual([
+        blank,
+        ['From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).'],
       ]);
     }
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: menus &TBD;"), T0)).toEqual([
@@ -365,10 +374,16 @@ describe("PR description proof check", () => {
     expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
     // Nor a claims column headed in other words or in markup, after another table (review of #1132).
     const note = "| Note | Detail |\n| --- | --- |\n| a | b |\n\n";
-    for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria", "Claimed behavior"]) {
+    for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria", "Claimed behavior", "Reclaimed"]) {
       const titled = body("T1", "| Saves | TBD |").replace("| Claim | Proof |", `${note}| ${header} | Proof |`);
       expect([header, checkPrBody(titled, T0)]).toEqual([header, ['Not proven yet: "Saves". Prove it, or descope it as the rules say.']]);
     }
+  });
+
+  // Only the first claims table was read, so a second one could hold TBD (review of #1132).
+  it("reads every claims table in the section", () => {
+    const second = body("T1", PROVEN).replace("\n\n## Testing", "\n\n| Claim | Proof |\n| --- | --- |\n| Deletes | TBD |\n\n## Testing");
+    expect(checkPrBody(second, T0)).toEqual(['Not proven yet: "Deletes". Prove it, or descope it as the rules say.']);
   });
 
   // An indented code block, by tab or by four spaces, is code on GitHub, not a table (review of #1132).
@@ -427,6 +442,12 @@ describe("PR description proof check", () => {
         checkPrBody(long, T0);
         expect(performance.now() - started).toBeLessThan(250);
       }
+    }
+    // Nor a run of blockquote markers before a label (review of #1132).
+    for (const quoted of [">\n".repeat(32_768), "> \n".repeat(21_845)]) {
+      const started = performance.now();
+      checkPrBody(`## Verification\n\n${quoted}`, T0);
+      expect(performance.now() - started).toBeLessThan(250);
     }
     // Nor a proof cell of backticks (review of #1132).
     const ticks = body("T1", `| Saves | ${"`".repeat(65_530)}x |`);

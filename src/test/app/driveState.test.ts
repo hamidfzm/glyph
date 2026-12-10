@@ -55,6 +55,9 @@ describe("driver state", () => {
     expect(stopRefusal(theirs, "/repo/.claude/worktrees/b", () => false)).toBeUndefined();
     expect(stopRefusal({ driver: 42 }, "/repo", running)).toBeUndefined();
     expect(stopRefusal({ root: "/elsewhere" }, "/repo", running)).toBeUndefined();
+    // A session with no valid driver is still another checkout's to end (review of #1132).
+    const corrupt = parseState(JSON.stringify({ root: "/elsewhere", driver: 0, session: "s" }));
+    expect(stopRefusal(corrupt, "/repo", running)).toContain("started from /elsewhere");
   });
 
   // A group id of 0, 1 or below would have `stop` signal every process the user owns (review of #1130).

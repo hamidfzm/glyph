@@ -23,14 +23,33 @@ const PLACEHOLDER = /<[a-z]+[ ,][^<>=]*>/i;
 // What the proof says below its table, from T1 up (.claude/rules/verification.md).
 const BELOW_TABLE = ["Invariants", "Dismissed", "Not reached"];
 const WORD = /[\p{L}\p{N}]/u;
-// A numeric entity, or one of the named ones a proof would use; any other `&name;` shows as typed.
-const ENTITY = /&(?:#(\d{1,7})|#x([\da-f]{1,6})|(nbsp|amp|quot|apos|lt|gt));/gi;
-// What each named one shows; `<` and `>` as look-alikes, so a decoded `&lt;b&gt;` is not read as a tag.
-const NAMED = { nbsp: " ", amp: "&", quot: '"', apos: "'", lt: "\u2039", gt: "\u203a" };
-// A list marker, bulleted or numbered, then bold, around a label still declares it.
-const LABEL_PREFIX = String.raw`(?:>\s*)*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
+// What GitHub shows for a named entity a proof would use or one that renders blank; `<` and `>` as look-alikes,
+// so a decoded `&lt;b&gt;` is not read as a tag. Any other name is read as typed, which errs toward a word.
+const NAMED = {
+  nbsp: " ",
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  hairsp: " ",
+  nonbreakingspace: " ",
+  zerowidthspace: "",
+  zwj: "",
+  zwnj: "",
+  shy: "",
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "\u2039",
+  gt: "\u203a",
+};
+const ENTITY = new RegExp(String.raw`&(?:#(\d{1,7})|#x([\da-f]{1,6})|(${Object.keys(NAMED).join("|")}));`, "gi");
+// A blockquote or list marker, bulleted or numbered, then bold, around a label still declares it. Each stays on
+// its line, so a run of `>` lines cannot make the match backtrack across them.
+const LABEL_PREFIX = String.raw`(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\*\*)?`;
 // A header cell naming the claim column in any words or markup ("Claimed behavior"), but not a "Disclaimer" column.
 const CLAIM_HEADER = /(^|[^\p{L}])(claim|criteri)/iu;
+// Failing that, one holding the word mid-word ("Reclaimed"), still not "Disclaimer".
+const CLAIM_INSIDE = /(?<!dis)(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
@@ -43,7 +62,7 @@ function isDelimiterRow(line) {
 /** `text` with each entity as the character GitHub shows for it, and a no-break space as a space. */
 function entitiesShown(text) {
   return text.replace(ENTITY, (_, decimal, hex, name) => {
-    if (name) return NAMED[name.toLowerCase()];
+    if (name !== undefined) return NAMED[name.toLowerCase()];
     const point = decimal ? Number(decimal) : Number.parseInt(hex, 16);
     if (point === 0xa0) return " ";
     return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : "\ufffd";
@@ -218,12 +237,17 @@ function proofRows(section) {
         cells(lines[at - 1]).length === cells(lines[at]).length,
     );
   if (tables.length === 0) return [];
-  const claims = tables.find((at) => cells(lines[at - 1]).some((cell) => CLAIM_HEADER.test(cell)));
-  const delimiter = claims ?? tables[0];
+  const headedBy = (pattern) => tables.filter((at) => cells(lines[at - 1]).some((cell) => pattern.test(cell)));
+  const claimTables = [headedBy(CLAIM_HEADER), headedBy(CLAIM_INSIDE), [tables[0]]].find((found) => found.length > 0);
+  return claimTables.flatMap((delimiter) => tableRows(lines, delimiter));
+}
+
+/** The claim and proof of each body row of the table whose delimiter row is line `delimiter`. */
+function tableRows(lines, delimiter) {
   const header = cells(lines[delimiter - 1]).map((cell) => cell.toLowerCase());
   const headed = (pattern) => header.findIndex((cell) => pattern.test(cell));
   // A "#" column numbers the rows; it holds no claim.
-  const claimAt = [headed(CLAIM_HEADER), headed(WORD), 0].find((at) => at !== -1);
+  const claimAt = [headed(CLAIM_HEADER), headed(CLAIM_INSIDE), headed(WORD), 0].find((at) => at !== -1);
   const proofAt = [headed(/proof|evidence/), claimAt + 1].find((at) => at !== -1 && at !== claimAt);
   const rows = [];
   for (const line of lines.slice(delimiter + 1)) {
@@ -292,12 +316,14 @@ export function checkPrBody(body, computed) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
   for (const row of rows) {
+    // Code spans and quotes are found as typed, so an entity backtick or quote opens neither.
     const [claim, proof] = [entitiesShown(row.claim), entitiesShown(row.proof)];
+    const raw = row.proof;
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
-    const oneSpan = proof.startsWith("`") && codeSpanEnd(proof, 0) === proof.length;
-    const said = (oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(proof) ? proof : unquoted(proof)).replace(
+    const oneSpan = raw.startsWith("`") && codeSpanEnd(raw, 0) === raw.length;
+    const said = entitiesShown(oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(raw) ? raw : unquoted(raw)).replace(
       /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
       " ",
     );
