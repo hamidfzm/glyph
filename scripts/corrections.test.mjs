@@ -69,16 +69,45 @@ const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
 
 const INHERIT = /secrets:\s*["']?inherit\b/;
 
-// `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object `{ skip: true }` all skip.
-const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{\s*skip:\s*true\b/;
+// `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object holding `skip: true` all skip.
+const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{[^}]*\bskip:\s*true\b/;
 
-/** `text` with each block comment blanked, its line breaks kept. A `/*` inside a glob such as `src/**\/*.ts` opens none. */
-const withoutBlockComments = (text) =>
-  text.replace(/(^|[\s;,(){}])\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+/**
+ * `text` with each block comment blanked, its line breaks kept. A `/*` in a
+ * string, such as the glob `"src/*"`, or one that never closes opens none, and a line comment is left
+ * for the line checks; a string other than a template ends with its line.
+ */
+function withoutBlockComments(text) {
+  let kept = "";
+  let quote = "";
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    const pair = text.slice(at, at + 2);
+    if (quote) {
+      kept += char;
+      if (char === "\\") kept += text[++at] ?? "";
+      else if (char === quote || (char === "\n" && quote !== "`")) quote = "";
+    } else if (pair === "//") {
+      const close = text.indexOf("\n", at);
+      const end = close === -1 ? text.length : close;
+      kept += text.slice(at, end);
+      at = end - 1;
+    } else if (pair === "/*" && text.includes("*/", at + 2)) {
+      // One that never closes is no comment, such as a shell glob `feat/*`.
+      const end = text.indexOf("*/", at + 2) + 2;
+      kept += text.slice(at, end).replace(/[^\n]/g, " ");
+      at = end - 1;
+    } else {
+      if (char === '"' || char === "'" || char === "`") quote = char;
+      kept += char;
+    }
+  }
+  return kept;
+}
 
 /**
  * Whether `text` holds `anchor` on a line that runs: not a comment, nor a test
- * skipped on its line or the line before, nor in a file with a skipped block.
+ * skipped on its line or the one before or after, nor in a file with a skipped block.
  */
 function anchored(text, anchor) {
   if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
@@ -91,7 +120,8 @@ function anchored(text, anchor) {
       // Nor in a comment that ends the line (review of #1130), with or without a space before it.
       !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
       !SKIPPED.test(line) &&
-      !SKIPPED.test(lines[at - 1] ?? ""),
+      !SKIPPED.test(lines[at - 1] ?? "") &&
+      !SKIPPED.test(lines[at + 1] ?? ""),
   );
 }
 
@@ -322,6 +352,12 @@ describe("the detectors", () => {
 
   it("read an anchor after a // with no space before it as gone", () => {
     expect(anchored('x();// saves a file', "saves a file")).toBe(false);
+    // A block comment straight after code, and one in a string, which opens none (review of #1132).
+    expect(anchored('x=/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
+    expect(anchored('foo/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
+    expect(anchored('const a = [/*\nit("saves a file")\n*/];', "saves a file")).toBe(false);
+    expect(anchored('const glob = "src/*";\nit("saves a file", () => {});\nconst end = "*/";', "saves a file")).toBe(true);
+    expect(anchored("// don't\nit(\"saves a file\", () => {});", "saves a file")).toBe(true);
     expect(anchored('it("opens http://a.b and saves a file", () => {});', "saves a file")).toBe(true);
   });
 
@@ -331,6 +367,9 @@ describe("the detectors", () => {
     expect(anchored('it("saves a file", { skip: true }, () => {});', "saves a file")).toBe(false);
     expect(anchored('describe("io", { skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
     expect(anchored('it.each([1])("saves a file", () => {});', "saves a file")).toBe(true);
+    // An option after another, or on the line after the name (review of #1132).
+    expect(anchored('it("saves a file", { timeout: 5_000, skip: true }, () => {});', "saves a file")).toBe(false);
+    expect(anchored('it(\n  "saves a file",\n  { skip: true },\n  () => {});', "saves a file")).toBe(false);
     expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 

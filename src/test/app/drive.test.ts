@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,7 +80,15 @@ describe.skipIf(process.platform !== "linux")("the driver command", () => {
   it("refuses to drive a session another checkout started", async () => {
     record({ root: "/elsewhere/glyph", driver: 42, session: "s1" });
     await expect(main(["click", "#open"])).rejects.toThrow("started from /elsewhere/glyph");
-    await expect(main(["shot", "a.png"])).rejects.toThrow("started from /elsewhere/glyph");
+    for (const command of [
+      ["type", "#x", "a"],
+      ["keys", "Escape"],
+      ["text"],
+      ["eval", "return 1"],
+      ["shot", "a.png"],
+    ]) {
+      await expect(main(command)).rejects.toThrow("started from /elsewhere/glyph");
+    }
     expect(harness.request).not.toHaveBeenCalled();
   });
 });
@@ -110,5 +119,22 @@ describe.skipIf(process.platform !== "linux")("the driver's stop", () => {
     expect(harness.deleteSession).not.toHaveBeenCalled();
     expect(processes.killGroup).not.toHaveBeenCalled();
     expect(existsSync(stateFile())).toBe(true);
+  });
+});
+
+// Run as a command, with the same guard the proof scripts got (review of #1132).
+describe.skipIf(process.platform !== "linux")("the driver run as a command", () => {
+  const script = fileURLToPath(new URL("./drive.ts", import.meta.url));
+  const run = (target: string) =>
+    spawnSync(process.execPath, [target, "fly"], { encoding: "utf8" });
+
+  it("runs its command directly and through a symlink", () => {
+    const link = path.join(tmp, "drive.ts");
+    symlinkSync(script, link);
+    for (const target of [script, link]) {
+      const result = run(target);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("start [file ...]");
+    }
   });
 });

@@ -132,7 +132,9 @@ export async function main([command, ...args]: string[]): Promise<void> {
 }
 
 // Run as a command, not when a test imports it. Resolved, since Node runs a symlinked script by its real path.
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+const entry =
+  process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry && import.meta.url === pathToFileURL(entry).href) {
   await main(process.argv.slice(2)).catch((error: Error) => {
     console.error(error.message);
     // Exit now: a wait the failure overtook would otherwise hold the process until it times out.

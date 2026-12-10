@@ -82,6 +82,21 @@ describe("starting the app for the driver", () => {
     expect(existsSync(files().state)).toBe(false);
   });
 
+  it("gives way to a stop that comes after the driver is recorded", async () => {
+    let opened = (_session: string) => {};
+    harness.newSession.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (opened = resolve)),
+    );
+    const starting = startApp([], files(), "/repo");
+    await vi.waitFor(() => expect(harness.newSession).toHaveBeenCalled());
+    expect(saved()).toMatchObject({ driver: DRIVER });
+    rmSync(files().state);
+    opened("s1");
+    await expect(starting).rejects.toThrow("stopped while it started");
+    expect(existsSync(files().state)).toBe(false);
+    expect(processes.killGroup).toHaveBeenCalledWith(DRIVER, "/tmp/glyph-smoke-run");
+  });
+
   // The start's next record brought the state back, so the app it launched ran on with nothing to stop it.
   it("gives way to a stop that comes while it starts", async () => {
     let portChecked = () => {};

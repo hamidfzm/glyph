@@ -7,14 +7,14 @@
 //
 // Usage: node scripts/check-pr-body.mjs <body-file> [--base <ref>]
 
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { baseOption, riskTier } from "./risk-tier.mjs";
 
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s-]+(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(be\s+)?(verif|prov|test|run)\w*)\b|\bn\s*\/\s*a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(be|get)\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
 // `<placeholder>`, which GitHub shows as nothing.
 const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+\p{L}+)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
@@ -27,12 +27,14 @@ const WORD = /[\p{L}\p{N}]/u;
 const ENTITY = /&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi;
 // A list marker, bulleted or numbered, then bold, around a label still declares it.
 const LABEL_PREFIX = String.raw`(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
-// A header cell that is the claim column, so a "Disclaimer" column is not.
-const CLAIM_HEADER = /^(claims?|criteri(on|a))\b/i;
+// A header cell naming the claim column in any words or markup, but not a "Disclaimer" column.
+const CLAIM_HEADER = /(^|[^\p{L}])(claims?|criteri(on|a))\b/iu;
+// Four columns of indent, by spaces or a tab, make an indented code block, never a table.
+const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
 /** Whether `line` is a GFM delimiter row, read cell by cell so a long line costs linear time. */
 function isDelimiterRow(line) {
-  if (/^ {4}/.test(line) || !line.includes("-")) return false;
+  if (INDENTED_CODE.test(line) || !line.includes("-")) return false;
   return cells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
@@ -163,6 +165,7 @@ function proofRows(section) {
         lines[at].includes("|") &&
         isDelimiterRow(lines[at]) &&
         lines[at - 1].includes("|") &&
+        !INDENTED_CODE.test(lines[at - 1]) &&
         cells(lines[at - 1]).length === cells(lines[at]).length,
     );
   if (tables.length === 0) return [];
@@ -243,14 +246,19 @@ export function checkPrBody(body, computed) {
   for (const label of BELOW_TABLE) {
     // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
     const after = verification.match(new RegExp(`^${LABEL_PREFIX}${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
-    const said = after === undefined ? undefined : entitiesShown(after.replace(/[*_]/g, "")).trim();
-    const prose = withoutCodeSpans(said ?? "");
+    const said = after?.replace(/[*_]/g, "").trim();
+    // A code span shows an entity as typed; outside one, an entity is a symbol.
+    const prose = entitiesShown(withoutCodeSpans(said ?? ""));
+    const inCode = [...(said ?? "").matchAll(/(`+)([^`]+)\1/g)].map(([, , text]) => text).join(" ");
     // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
     // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
-    const shows = [...(said ?? "").matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
+    const showsProse = [...prose.matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
       ([token]) => !token.startsWith("<"),
     );
-    if (!said || !shows || PLACEHOLDER.test(prose) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose)) {
+    const shows = showsProse || WORD.test(inCode);
+    // A line that is only a code span is read as what it says, as a proof cell is.
+    const verdict = WORD.test(prose) ? prose : said ?? "";
+    if (!said || !shows || PLACEHOLDER.test(prose) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(verdict)) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }
@@ -269,6 +277,8 @@ function main([file, ...args]) {
   process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+// Resolved, since Node runs a symlinked script by its real path; a name that is no file (`-`) is never this one.
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry && import.meta.url === pathToFileURL(entry).href) {
   main(process.argv.slice(2));
 }

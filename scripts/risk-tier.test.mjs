@@ -507,6 +507,13 @@ describe("risk tier, run as a command", () => {
       const run = spawnSync(process.execPath, [link, "--base", "HEAD"], { cwd: ROOT, encoding: "utf8" });
       expect(run.status).toBe(0);
       expect(run.stdout).toMatch(/^T[0-2]\n/);
+      // Imported where the command line names no file, it runs nothing and throws nothing (review of #1132).
+      const imported = spawnSync(process.execPath, ["--input-type=module", "-", "x"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        input: `await import(${JSON.stringify(path.join(import.meta.dirname, "risk-tier.mjs"))}); await import(${JSON.stringify(path.join(import.meta.dirname, "check-pr-body.mjs"))});`,
+      });
+      expect([imported.status, imported.stdout, imported.stderr]).toEqual([0, "", ""]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

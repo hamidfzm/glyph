@@ -330,6 +330,15 @@ describe("PR description proof check", () => {
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", "Dismissed: `a.ts` WIP"), T0)).toEqual([
       'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
     ]);
+    // A line that is only a code span is read as what it says, as a proof cell is (review of #1132).
+    for (const line of ["Invariants: `TBD`", "Invariants: `wip`"]) {
+      expect(checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", line), T0)).toEqual([
+        'From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).',
+      ]);
+    }
+    // A code span shows an entity as typed, so it is text.
+    expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `&nbsp;` in the menu label"), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `&nbsp;`"), T0)).toEqual([]);
   });
 
   it("reads a bare backtick on a label line as nothing, and an autolink as text", () => {
@@ -344,6 +353,21 @@ describe("PR description proof check", () => {
     const disclaimer = "| Disclaimer | Note |\n| --- | --- |\n| none | applies |\n\n";
     const both = body("T1", "| Saves | unproven |").replace("| Claim | Proof |", `${disclaimer}| Claim | Proof |`);
     expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+    // Nor a claims column headed in other words or in markup, after another table (review of #1132).
+    const note = "| Note | Detail |\n| --- | --- |\n| a | b |\n\n";
+    for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria"]) {
+      const titled = body("T1", "| Saves | TBD |").replace("| Claim | Proof |", `${note}| ${header} | Proof |`);
+      expect([header, checkPrBody(titled, T0)]).toEqual([header, ['Not proven yet: "Saves". Prove it, or descope it as the rules say.']]);
+    }
+  });
+
+  // An indented code block, by tab or by four spaces, is code on GitHub, not a table (review of #1132).
+  it("never takes an indented code block as the claims table", () => {
+    for (const indent of ["\t", "    ", "  \t"]) {
+      const code = ["| Claim | Proof |", "| --- | --- |", '| X | `a.test.ts` "x" |'].map((line) => indent + line).join("\n");
+      const hidden = body("T1", "| Saves | TBD |").replace("| Claim | Proof |", `${code}\n\n| Claim | Proof |`);
+      expect(checkPrBody(hidden, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+    }
   });
 
   it("reads a numbered label line as a bulleted one", () => {
@@ -353,11 +377,17 @@ describe("PR description proof check", () => {
   });
 
   it("refuses a future or hyphenated promise as proof", () => {
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified"]) {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
     }
+  });
+
+  // A proof that says what the code will do is still a proof (review of #1132).
+  it("passes a proof that describes what the code will do", () => {
+    expect(checkPrBody(body("T1", '| Saves once | `x.test.ts` "saves" asserts the save will run once |'), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Provides | `x.test.ts` asserts it will provide the path |"), T0)).toEqual([]);
   });
 
   it("checks the longest description GitHub accepts in linear time", () => {

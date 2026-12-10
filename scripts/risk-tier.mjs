@@ -44,8 +44,8 @@ export const ONE_WAY_DOORS = [
   ["src/lib/plugins/marketplace.ts", "plugin registry entries, shipped ecosystem-wide"],
   ["src/lib/plugins/sandbox/", "plugin sandbox"],
   ["src/components/markdown/sanitizeSchema.ts", "Markdown sanitizer (INV-5)"],
-  ["src/lib/export/pdf.ts", "mounts a document's rendered HTML into the page (INV-5)"],
-  ["src/lib/canvas/exportDoc.ts", "mounts a document's rendered HTML into the page (INV-5)"],
+  ["src/lib/export/pdf.ts", "mounts a document's rendered HTML into the page"],
+  ["src/lib/canvas/exportDoc.ts", "mounts a document's rendered HTML into the page"],
   ["src/lib/telemetry.ts", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/src/telemetry.rs", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/sentry.json", "telemetry: where reports go"],
@@ -263,5 +263,6 @@ function main(args) {
   console.log("Requirements per tier: .claude/rules/verification.md");
 }
 
-// Resolved, since Node runs a symlinked script by its real path: compared raw, a link ran nothing and exited 0.
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main(process.argv.slice(2));
+// Resolved, since Node runs a symlinked script by its real path; a name that is no file (`-`) is never this one.
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry && import.meta.url === pathToFileURL(entry).href) main(process.argv.slice(2));

@@ -72,3 +72,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The tier reads a rename as a deletion and an addition, so a door moved away is still a door | `scripts/risk-tier.test.mjs` "reads a rename as a deletion and an addition, and a deleted test as T1, in a real repository" |
 | Removing a profile ends only a process the harness pointed at it, never a shell that only cd'd into it | `src/test/app/appProcesses.test.ts` "is only through a variable the harness sets, never PWD or OLDPWD" |
 | A stop that comes during a driver start wins, and the start ends what it launched | `src/test/app/startApp.test.ts` "gives way to a stop that comes while it starts" |
+| The proof check never takes an indented code block, by tab or by spaces, as the claims table, and finds a claims column headed in other words or markup after another table | `scripts/check-pr-body.test.mjs` "never takes an indented code block as the claims table" |
