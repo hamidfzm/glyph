@@ -95,14 +95,14 @@ const wordsShown = (text) =>
 const INVISIBLE = /[\p{Cf}\u115f\u1160\u3164\uffa0]/gu;
 
 /**
- * `text` as GitHub shows it in prose: entities decoded, invisible characters, tags without attributes (`<b>`)
- * and link targets dropped, so neither an empty link nor an empty tag inside a word hides or fakes one. Each
- * pattern stops at the next bracket, so none backtracks.
+ * `text` as GitHub shows it in prose: entities decoded, invisible characters and link targets dropped, and each
+ * tag without attributes (`<b>`, `<br>`) replaced by `tagAs`. A word check reads both a space, since `<br>` breaks
+ * the line, and nothing, since `T<b></b>BD` shows TBD. Each pattern stops at the next bracket, so none backtracks.
  */
-function shownText(text) {
+function shownText(text, tagAs = " ") {
   return entitiesShown(text)
     .replace(INVISIBLE, "")
-    .replace(/<\/?[a-z][a-z\d-]*\s*\/?>/gi, "")
+    .replace(/<\/?[a-z][a-z\d-]*\s*\/?>/gi, tagAs)
     .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, "$1");
 }
 
@@ -373,10 +373,11 @@ function labelFilled(after) {
   );
   const shows = showsProse || WORD.test(codeSpanText(said));
   // In a code span the word still says itself, unless it is part of a name such as `src/lib/wip.ts`: joined to a
-  // word character directly or through a `.`, `/` or `-`, so `TBD.` alone is still the word.
+  // word character directly or through a `.` or `/`, so `TBD.` and `TBD-later` are still the word.
   const unfinished =
     /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose) ||
-    codeSpans(said).some((span) => /(?<!\w)(?<!\w[./-])(tbd|tba|tbc|todo|wip)(?!\w)(?![./-]\w)/i.test(span));
+    /\b(tbd|tba|tbc|todo|wip)\b/i.test(shownText(withoutCodeSpans(said), "")) ||
+    codeSpans(said).some((span) => /(?<!\w)(?<!\w[./])(tbd|tba|tbc|todo|wip)(?!\w)(?![./]\w)/i.test(span));
   return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !unfinished;
 }
 
@@ -426,10 +427,13 @@ export function checkPrBody(body, computed) {
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
     const oneSpan = raw.startsWith("`") && codeSpanEnd(raw, 0) === raw.length;
-    const said = shownText(oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(raw) ? raw : unquoted(raw)).replace(
-      /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
-      " ",
-    );
+    const shownAs = (tagAs) =>
+      shownText(oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(raw) ? raw : unquoted(raw), tagAs).replace(
+        /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
+        " ",
+      );
+    const said = shownAs(" ");
+    const saidJoined = shownAs("");
     // A placeholder or an unproven word is named before a proof that shows nothing, which is what a `<proof>`
     // placeholder also is.
     const hasPlaceholder =
@@ -439,7 +443,7 @@ export function checkPrBody(body, computed) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
     } else if (hasPlaceholder) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
-    } else if (NOT_PROVEN.test(said) || NOTHING.test(proof) || NOTHING.test(shownText(raw).trim())) {
+    } else if (NOT_PROVEN.test(said) || NOT_PROVEN.test(saidJoined) || NOTHING.test(proof) || NOTHING.test(shownText(raw).trim())) {
       problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);
     } else if (!proofShows) {
       problems.push(`A row needs both a claim and a proof: "${row.claim}".`);

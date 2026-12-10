@@ -355,13 +355,13 @@ describe("PR description proof check", () => {
     // A line that is only a code span naming a file passes too; only a span that is the word itself is refused (#1132).
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `src/lib/wip.ts`"), T0)).toEqual([]);
     // But a banned word in a span that is not part of a name still says it, whatever is around it (review of #1132).
-    for (const said of ["see `TBD`", "`TBD` for now", "INV-3 `wip`", "`TBD later`", "`TODO: run the matrix`", "**`TBD later`**", "`TBD.`", "`TODO.`", "`TBD...`", "`wip/`", "`TBD-`", "INV-3: `TBD.`"]) {
+    for (const said of ["see `TBD`", "`TBD` for now", "INV-3 `wip`", "`TBD later`", "`TODO: run the matrix`", "**`TBD later`**", "`TBD.`", "`TODO.`", "`TBD...`", "`wip/`", "`TBD-`", "INV-3: `TBD.`", "none<br>TBD", "INV-3 held<br/>TODO", "`TBD-later`", "`TODO-verify`"]) {
       expect([said, checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", `Invariants: ${said}`), T0)]).toEqual([
         said,
         ['From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).'],
       ]);
     }
-    for (const name of ["`does_not_run_twice`", "`todo.md` and `wip-notes`"]) {
+    for (const name of ["`does_not_run_twice`", "`todo.md` and `docs/wip/`"]) {
       expect(checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", `Invariants: none, see ${name}`), T0)).toEqual([]);
     }
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", "Dismissed: `a.ts` WIP"), T0)).toEqual([
@@ -486,7 +486,7 @@ describe("PR description proof check", () => {
 
   it("refuses a future or hyphenated promise as proof", () => {
     // A no-break space between the words is still a space (review of #1132).
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run", "will soon be verified", "will be manually verified", "awaiting verification", "verification pending", "T&#8203;BD", "TB&#173;D", "T<b></b>BD", "W\u200bIP"]) {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run", "will soon be verified", "will be manually verified", "awaiting verification", "verification pending", "T&#8203;BD", "TB&#173;D", "T<b></b>BD", "W\u200bIP", "ran it<br>not yet run", "ran it<br>TBD", "unit test<br>will verify on CI", "ran it</p>TBD"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
