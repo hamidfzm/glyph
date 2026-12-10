@@ -14,7 +14,7 @@ import { baseOption, riskTier } from "./risk-tier.mjs";
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s\u2010-\u2015-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(be|get)\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s\u2010-\u2015-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(\w+\s+)?(be|get)\s+(\w+\s+)?(verified|proven|tested|run|done|checked|confirmed)|awaiting\s+(verification|review|a\s+run)|verification\s+pending|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
 // `<placeholder>`, which GitHub shows as nothing.
 const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+\p{L}+)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
@@ -54,9 +54,12 @@ const CLAIM_INSIDE = /(?<!dis)(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
+/** Whether `line` is padded only by the spaces and tabs GitHub allows around a table row. */
+const paddedAsRow = (line) => !/^\s*[^\S \t]|[^\S \t]\s*$/.test(line);
+
 /** Whether `line` is a GFM delimiter row, read cell by cell so a long line costs linear time. */
 function isDelimiterRow(line) {
-  if (INDENTED_CODE.test(line) || !line.includes("-")) return false;
+  if (INDENTED_CODE.test(line) || !paddedAsRow(line) || !line.includes("-")) return false;
   return cells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
@@ -69,27 +72,44 @@ function entitiesShown(text) {
     if (name !== undefined) return NAMED[name.toLowerCase()];
     const point = decimal ? Number(decimal) : Number.parseInt(hex, 16);
     if (point === 0xa0) return " ";
+    // As look-alikes, like the named ones, so `&#60;b&#62;` shows as text, not a tag.
+    if (point === 60 || point === 62) return point === 60 ? NAMED.lt : NAMED.gt;
     return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : "\ufffd";
   });
 }
 
-/** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
-function codeSpanEnd(line, at) {
-  const run = line.slice(at).match(/^`+/)[0];
-  const rest = line.slice(at + run.length);
-  for (const close of rest.matchAll(/`+/g)) {
-    if (close[0].length === run.length) return at + run.length + close.index + run.length;
+/** How many backticks start at `at`. */
+function runLength(line, at) {
+  let length = 0;
+  while (line[at + length] === "`") length++;
+  return length;
+}
+
+/**
+ * The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it.
+ * `unclosed` holds the run lengths found to have no close past an earlier point of the same line, which none past
+ * a later point has either, so a scan of one line rereads it at most once per length.
+ */
+function codeSpanEnd(line, at, unclosed = new Set()) {
+  const run = runLength(line, at);
+  if (unclosed.has(run)) return -1;
+  for (let close = line.indexOf("`", at + run); close !== -1; ) {
+    const length = runLength(line, close);
+    if (length === run) return close + run;
+    close = line.indexOf("`", close + length);
   }
+  unclosed.add(run);
   return -1;
 }
 
 /** The text inside `line`'s code spans, found by the same scan as `withoutCodeSpans`. */
 function codeSpanText(line) {
   const texts = [];
+  const unclosed = new Set();
   let from = 0;
   for (let tick = line.indexOf("`"); tick !== -1; tick = line.indexOf("`", from)) {
-    const run = line.slice(tick).match(/^`+/)[0].length;
-    const end = codeSpanEnd(line, tick);
+    const run = runLength(line, tick);
+    const end = codeSpanEnd(line, tick, unclosed);
     if (end === -1) {
       from = tick + run;
       continue;
@@ -102,13 +122,14 @@ function codeSpanText(line) {
 
 /** `line` without its code spans, each replaced by a space. */
 function withoutCodeSpans(line) {
+  const unclosed = new Set();
   let kept = "";
   let at = 0;
   let from = 0;
   for (let tick = line.indexOf("`"); tick !== -1; tick = line.indexOf("`", from)) {
-    const end = codeSpanEnd(line, tick);
+    const end = codeSpanEnd(line, tick, unclosed);
     if (end === -1) {
-      from = tick + line.slice(tick).match(/^`+/)[0].length;
+      from = tick + runLength(line, tick);
       continue;
     }
     kept += `${line.slice(at, tick)} `;
@@ -126,6 +147,7 @@ function withoutCodeSpans(line) {
  * paragraph, which this leaves visible. A `<!--` in a code span is text.
  */
 function uncommented(line, inComment) {
+  const unclosed = new Set();
   let text = "";
   let at = 0;
   const opensBlock = !inComment && /^ {0,3}<!--/.test(line);
@@ -138,7 +160,7 @@ function uncommented(line, inComment) {
   while (at < line.length) {
     const tick = line.indexOf("`", at);
     const open = line.indexOf("<!--", at);
-    const spanEnd = tick === -1 ? -1 : codeSpanEnd(line, tick);
+    const spanEnd = tick === -1 ? -1 : codeSpanEnd(line, tick, unclosed);
     if (spanEnd !== -1 && (open === -1 || tick < open)) {
       text += line.slice(at, spanEnd);
       at = spanEnd;
@@ -238,6 +260,7 @@ function proofRows(section) {
         isDelimiterRow(lines[at]) &&
         lines[at - 1].includes("|") &&
         !INDENTED_CODE.test(lines[at - 1]) &&
+        paddedAsRow(lines[at - 1]) &&
         cells(lines[at - 1]).length === cells(lines[at]).length,
     );
   // A row that looks like a table's start is a body row of the table it sits in, so each line is read once.
@@ -308,9 +331,9 @@ export function checkPrBody(body, computed) {
   }
 
   // Bold or a list marker around the label still declares it.
-  const declared = Number(
-    verification.match(new RegExp(`^${LABEL_PREFIX}Tier(?:\\*\\*)?:(?:\\*\\*)?\\s*T([0-2])\\b`, "im"))?.[1] ?? Number.NaN,
-  );
+  // The highest any line declares, so a quoted or earlier line cannot shadow a later one.
+  const tiers = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}Tier[*_]{0,2}:[*_]{0,2}[ \\t]*T([0-2])\\b`, "gim"))];
+  const declared = tiers.length === 0 ? Number.NaN : Math.max(...tiers.map(([, tier]) => Number(tier)));
   if (Number.isNaN(declared)) {
     problems.push(`Declare the tier in the Verification section: "Tier: T${computed.tier}".`);
   } else if (declared < computed.tier) {
@@ -343,7 +366,7 @@ export function checkPrBody(body, computed) {
     );
     if (!WORD.test(wordsShown(row.claim)) || !proofShows || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
-    } else if (PLACEHOLDER.test(withoutCodeSpans(claim)) || PLACEHOLDER.test(withoutCodeSpans(proof))) {
+    } else if (PLACEHOLDER.test(entitiesShown(withoutCodeSpans(row.claim))) || PLACEHOLDER.test(entitiesShown(withoutCodeSpans(raw)))) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
     } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
       problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);

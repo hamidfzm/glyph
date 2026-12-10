@@ -368,6 +368,11 @@ describe("risk tier", () => {
       expect(cspTests([{ status: "M", file: "src/test/e2e/fonts.spec.ts" }], () => text)).toEqual(["src/test/e2e/fonts.spec.ts"]);
     }
     expect(cspTests([{ status: "M", file: "src/lib/a.test.ts" }], () => "const cspell = 1; const scspx = 2;")).toEqual([]);
+    // And the tier applies it, read at the fork and now (review of #1132).
+    const edited = [{ status: "M", file: "src/test/e2e/fonts.spec.ts" }];
+    const csp = (file) => (file === "src/test/e2e/fonts.spec.ts" ? 'import { shippedCsp } from "./cspPage";' : "");
+    expect(tierFrom(edited, csp, () => "").reasons).toEqual([{ file: "src/test/e2e/fonts.spec.ts", tier: 1, why: "tests the CSP" }]);
+    expect(tierFrom(edited, () => "", csp).tier).toBe(1);
     expect(tierOf(".claude/rules/frontend.md")).toBe(1);
     expect(tierOf(".claude/rules/security.md")).toBe(1);
     expect(tierOf("src/lib/export/pdf.ts")).toBe(2);

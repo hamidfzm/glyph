@@ -118,19 +118,22 @@ function callHead(lines, at) {
  */
 function anchored(text, anchor) {
   if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
+  // Comments are blanked to find the anchor, but a skip is read as typed, so nothing that looks like a
+  // comment (a regex literal holding `/*`) can blank the skip that opens a call.
   const lines = withoutBlockComments(text).split("\n");
+  const raw = text.split("\n");
   // A block skipped by its options, read up to its body so a skipped test inside it does not count.
-  if (lines.some((line, at) => /^\s*(describe|suite)\b/.test(line) && SKIPPED.test(callHead(lines, at)))) return false;
+  if (raw.some((line, at) => /^\s*(describe|suite)\b/.test(line) && SKIPPED.test(callHead(raw, at)))) return false;
   return lines.some(
     (line, at) =>
       line.includes(anchor) &&
       !/^\s*(\/\/|#|\*|\/\*)/.test(line) &&
       // Nor in a comment that ends the line (review of #1130), with or without a space before it.
       !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
-      !SKIPPED.test(line) &&
+      !SKIPPED.test(raw[at]) &&
       // The line before opens this call, as in `it.skip(` then the name, unless it ends a statement of its own.
-      !(SKIPPED.test(lines[at - 1] ?? "") && !/[;}]\s*$/.test(lines[at - 1])) &&
-      !SKIPPED.test(callHead(lines, at)),
+      !(SKIPPED.test(raw[at - 1] ?? "") && !/[;}]\s*$/.test(raw[at - 1])) &&
+      !SKIPPED.test(callHead(raw, at)),
   );
 }
 
@@ -364,6 +367,8 @@ describe("the detectors", () => {
     // A block comment straight after code, and one in a string, which opens none (review of #1132).
     expect(anchored('x=/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
     expect(anchored('foo/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
+    // A regex literal that looks like a comment's start cannot blank the skip that opens the call (review of #1132).
+    expect(anchored('const re = /\\/*/; it.skip( // */\n  "saves a file", () => {});', "saves a file")).toBe(false);
     expect(anchored('const a = [/*\nit("saves a file")\n*/];', "saves a file")).toBe(false);
     expect(anchored('const glob = "src/*";\nit("saves a file", () => {});\nconst end = "*/";', "saves a file")).toBe(true);
     expect(anchored("// don't\nit(\"saves a file\", () => {});", "saves a file")).toBe(true);

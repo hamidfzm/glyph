@@ -272,6 +272,8 @@ describe("PR description proof check", () => {
     expect(checkPrBody(body("T1", '| Saves | `src/lib/<module>.test.ts` "<test name>" |'), T0)).toEqual([
       'Fill in the template\'s placeholder: "Saves".',
     ]);
+    // An entity backtick shows as typed, so it hides no placeholder (review of #1132).
+    expect(checkPrBody(body("T1", "| Saves | &#96;<test name, here>&#96; |"), T0)).toEqual(['Fill in the template\'s placeholder: "Saves".']);
     // A code span shows its text, and a line break is no placeholder.
     expect(checkPrBody(body("T1", '| Saves | `a <b c> d` "saves"<br>and reloads |'), T0)).toEqual([]);
     const bare = body("T1", '| Saves | `a.test.ts` "saves" |').replace(`${BELOW}\n\n`, "Dismissed:\n\n");
@@ -394,6 +396,18 @@ describe("PR description proof check", () => {
     expect(checkPrBody(stacked, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.', 'A row needs both a claim and a proof: "claim".', 'A row needs both a claim and a proof: "-".']);
   });
 
+  // GitHub allows only spaces and tabs around a row, so a no-break space makes no table (review of #1132).
+  it("makes no table of a delimiter row led by a no-break space", () => {
+    const nbsp = body("T1", PROVEN).replace("| --- | --- |", "\u00a0| --- | --- |");
+    expect(checkPrBody(nbsp, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof."]);
+  });
+
+  // Only the first Tier line was read, so a quoted one could shadow it (review of #1132).
+  it("takes the highest tier any line declares", () => {
+    const shadowed = "## Verification\n\n> Tier: T0\nTier: T2\n";
+    expect(checkPrBody(shadowed, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof.", ...BELOW_LABELS.map((label) => `From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`)]);
+  });
+
   // An indented code block, by tab or by four spaces, is code on GitHub, not a table (review of #1132).
   it("never takes an indented code block as the claims table", () => {
     for (const indent of ["\t", "    ", "  \t"]) {
@@ -422,7 +436,7 @@ describe("PR description proof check", () => {
 
   it("refuses a future or hyphenated promise as proof", () => {
     // A no-break space between the words is still a space (review of #1132).
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run"]) {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run", "will soon be verified", "will be manually verified", "awaiting verification", "verification pending"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
@@ -457,6 +471,11 @@ describe("PR description proof check", () => {
       checkPrBody(`## Verification\n\n${quoted}`, T0);
       expect(performance.now() - started).toBeLessThan(500);
     }
+    // Nor comments before a run of backticks that never closes (review of #1132).
+    const commented = `## Verification\n\nx ${"<!---->".repeat(4_600)}\`\`${"` ".repeat(20_000)}\n`;
+    const commentTimed = performance.now();
+    checkPrBody(commented, T0);
+    expect(performance.now() - commentTimed).toBeLessThan(500);
     // Nor a stack of rows that each look like a table's start (review of #1132).
     const stack = body("T1", PROVEN).replace("\n\n## Testing", `\n${"|claim|\n|-|\n".repeat(5_400)}\n## Testing`);
     const stackTimed = performance.now();
