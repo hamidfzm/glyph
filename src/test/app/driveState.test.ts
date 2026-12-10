@@ -58,6 +58,7 @@ describe("driver state", () => {
     // A session with no valid driver is still another checkout's to end (review of #1132).
     const corrupt = parseState(JSON.stringify({ root: "/elsewhere", driver: 0, session: "s" }));
     expect(stopRefusal(corrupt, "/repo", running)).toContain("started from /elsewhere");
+    expect(stopRefusal(corrupt, "/repo", running)).toContain("delete glyph-drive.json");
   });
 
   // A group id of 0, 1 or below would have `stop` signal every process the user owns (review of #1130).

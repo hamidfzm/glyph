@@ -79,7 +79,7 @@ export function stopRefusal(
   // With no valid driver, its session, if it has one, may still be in use.
   if (driver === undefined) {
     return session
-      ? `Glyph was started from ${owner} and has a session; stop it there.`
+      ? `Glyph was started from ${owner} and has a session; stop it there, or delete glyph-drive.json in the driver's run folder if nothing runs.`
       : undefined;
   }
   if (!running(driver)) return undefined;

@@ -24,7 +24,8 @@ const PLACEHOLDER = /<[a-z]+[ ,][^<>=]*>/i;
 const BELOW_TABLE = ["Invariants", "Dismissed", "Not reached"];
 const WORD = /[\p{L}\p{N}]/u;
 // What GitHub shows for a named entity a proof would use or one that renders blank; `<` and `>` as look-alikes,
-// so a decoded `&lt;b&gt;` is not read as a tag. Any other name is read as typed, which errs toward a word.
+// so a decoded `&lt;b&gt;` is not read as a tag. Any other name stays as typed, so `&TBD;` still says TBD, but
+// counts as no word, since GitHub may show it blank (`&ThinSpace;`).
 const NAMED = {
   nbsp: " ",
   ensp: " ",
@@ -45,7 +46,7 @@ const NAMED = {
 const ENTITY = new RegExp(String.raw`&(?:#(\d{1,7})|#x([\da-f]{1,6})|(${Object.keys(NAMED).join("|")}));`, "gi");
 // A blockquote or list marker, bulleted or numbered, then bold, around a label still declares it. Each stays on
 // its line, so a run of `>` lines cannot make the match backtrack across them.
-const LABEL_PREFIX = String.raw`(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\*\*)?`;
+const LABEL_PREFIX = String.raw` {0,3}(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?[*_]{0,2}`;
 // A header cell naming the claim column in any words or markup ("Claimed behavior"), but not a "Disclaimer" column.
 const CLAIM_HEADER = /(^|[^\p{L}])(claim|criteri)/iu;
 // Failing that, one holding the word mid-word ("Reclaimed"), still not "Disclaimer".
@@ -58,6 +59,9 @@ function isDelimiterRow(line) {
   if (INDENTED_CODE.test(line) || !line.includes("-")) return false;
   return cells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
+
+/** `text` with each entity GitHub might show blank removed: what is left is a word only if GitHub shows one. */
+const wordsShown = (text) => entitiesShown(text).replace(/&[a-z][a-z\d]*;/gi, "");
 
 /** `text` with each entity as the character GitHub shows for it, and a no-break space as a space. */
 function entitiesShown(text) {
@@ -236,10 +240,18 @@ function proofRows(section) {
         !INDENTED_CODE.test(lines[at - 1]) &&
         cells(lines[at - 1]).length === cells(lines[at]).length,
     );
-  if (tables.length === 0) return [];
-  const headedBy = (pattern) => tables.filter((at) => cells(lines[at - 1]).some((cell) => pattern.test(cell)));
-  const claimTables = [headedBy(CLAIM_HEADER), headedBy(CLAIM_INSIDE), [tables[0]]].find((found) => found.length > 0);
-  return claimTables.flatMap((delimiter) => tableRows(lines, delimiter));
+  // A row that looks like a table's start is a body row of the table it sits in, so each line is read once.
+  const own = [];
+  let bodyEnd = 0;
+  for (const delimiter of tables) {
+    if (delimiter - 1 < bodyEnd) continue;
+    own.push(delimiter);
+    bodyEnd = delimiter + 1;
+    while (bodyEnd < lines.length && lines[bodyEnd].trim()) bodyEnd++;
+  }
+  if (own.length === 0) return [];
+  const claimTables = own.filter((at) => cells(lines[at - 1]).some((cell) => CLAIM_INSIDE.test(cell)));
+  return (claimTables.length > 0 ? claimTables : [own[0]]).flatMap((delimiter) => tableRows(lines, delimiter));
 }
 
 /** The claim and proof of each body row of the table whose delimiter row is line `delimiter`. */
@@ -272,16 +284,16 @@ function section(text, name) {
 function labelFilled(after) {
   // Without the bold that closes the label: `**Invariants:**` alone says nothing.
   const said = after.replace(/[*_]/g, "").trim();
-  // A code span shows an entity as typed; outside one, an entity is a symbol.
+  // A code span shows an entity as typed; outside one, an entity is what GitHub shows for it.
   const prose = entitiesShown(withoutCodeSpans(said));
   // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
   // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
-  const showsProse = [...prose.matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
+  const showsProse = [...wordsShown(withoutCodeSpans(said)).matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
     ([token]) => !token.startsWith("<"),
   );
   const shows = showsProse || WORD.test(codeSpanText(said));
   // A line that is only a code span is read as what it says, as a proof cell is.
-  const verdict = WORD.test(prose) ? prose : said;
+  const verdict = WORD.test(wordsShown(withoutCodeSpans(said))) ? prose : said;
   return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !/\b(tbd|tba|tbc|todo|wip)\b/i.test(verdict);
 }
 
@@ -316,9 +328,11 @@ export function checkPrBody(body, computed) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
   for (const row of rows) {
-    // Code spans and quotes are found as typed, so an entity backtick or quote opens neither.
+    // Code spans and quotes are found as typed, so an entity backtick or quote opens neither, and an entity
+    // inside a code span shows as typed.
     const [claim, proof] = [entitiesShown(row.claim), entitiesShown(row.proof)];
     const raw = row.proof;
+    const proofShows = WORD.test(wordsShown(withoutCodeSpans(raw))) || WORD.test(codeSpanText(raw));
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
@@ -327,7 +341,7 @@ export function checkPrBody(body, computed) {
       /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
       " ",
     );
-    if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
+    if (!WORD.test(wordsShown(row.claim)) || !proofShows || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
     } else if (PLACEHOLDER.test(withoutCodeSpans(claim)) || PLACEHOLDER.test(withoutCodeSpans(proof))) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
@@ -337,7 +351,7 @@ export function checkPrBody(body, computed) {
   }
   for (const label of BELOW_TABLE) {
     // Every line with the label counts, so a later one cannot say TBD behind a filled first one.
-    const lines = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}${label}(?:\\*\\*)?:(.*)$`, "gim"))];
+    const lines = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}${label}[*_]{0,2}:(.*)$`, "gim"))];
     if (lines.length === 0 || lines.some(([, after]) => !labelFilled(after))) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
