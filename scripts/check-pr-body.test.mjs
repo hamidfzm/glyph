@@ -360,8 +360,8 @@ describe("PR description proof check", () => {
     }
     // A code span shows an entity as typed, so it is text, in a proof cell as on a label line (review of #1132).
     expect(checkPrBody(body("T1", "| Saves | `&nbsp;` |"), T0)).toEqual([]);
-    // A cell of tags alone shows nothing (review of #1132).
-    for (const proof of ["<b></b>", "<img src=a><img src=b>"]) {
+    // A cell of tags, an empty link, or invisible characters alone shows nothing (review of #1132).
+    for (const proof of ["<b></b>", "<img src=a><img src=b>", "[](https://e.com)", "[&nbsp;](x)", "&#x3164;", "\u3164", "&#8203;"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
     }
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `&nbsp;` in the menu label"), T0)).toEqual([]);
@@ -396,6 +396,20 @@ describe("PR description proof check", () => {
 
   // Only the first claims table was read, so a second one could hold TBD (review of #1132).
   it("reads every claims table in the section", () => {
+    // A row padded by a vertical tab or form feed is still a row to GitHub (review of #1132).
+    const decoy = "\n\n| Claim | Proof |\n| --- | --- |\n" + PROVEN;
+    for (const pad of ["\v", "\f"]) {
+      const padded = body("T1", "| Real | TBD |").replace("| --- | --- |", `| --- | --- |${pad}`) + decoy;
+      expect(checkPrBody(padded.replace("\n\n## Testing\n", "").concat(""), T0)).toContain('Not proven yet: "Real". Prove it, or descope it as the rules say.');
+    }
+    // A line of a no-break space or vertical tab inside a table is an empty row, not its end.
+    for (const gap of ["\u00a0", "\v"]) {
+      const gapped = body("T1", `${PROVEN}\n${gap}\n| Real | TBD |`);
+      expect(checkPrBody(gapped, T0)).toContain('Not proven yet: "Real". Prove it, or descope it as the rules say.');
+    }
+    // With no claims column at all, every table is read.
+    const unheaded = body("T1", PROVEN).replace("| Claim | Proof |\n| --- | --- |\n" + PROVEN, "| What | Result |\n|---|---|\n| Real | TBD |\n\n| Note | Evidence |\n|---|---|\n| Note | `a.test.ts` x |");
+    expect(checkPrBody(unheaded, T0)).toEqual(['Not proven yet: "Real". Prove it, or descope it as the rules say.']);
     const second = body("T1", PROVEN).replace("\n\n## Testing", "\n\n| Claim | Proof |\n| --- | --- |\n| Deletes | TBD |\n\n## Testing");
     expect(checkPrBody(second, T0)).toEqual(['Not proven yet: "Deletes". Prove it, or descope it as the rules say.']);
     // A table headed mid-word is read beside one headed by the word (review of #1132).
@@ -438,6 +452,12 @@ describe("PR description proof check", () => {
     }
   });
 
+  // A label in a code block inside a blockquote is code, not a label (review of #1132).
+  it("reads no label from a blockquote's code block", () => {
+    const coded = body("T1", PROVEN).replace("Invariants: none touched.", ">     Invariants: held");
+    expect(checkPrBody(coded, T0)).toEqual(['From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).']);
+  });
+
   it("reads a numbered label line as a bulleted one", () => {
     const numbered = body("T1", PROVEN).replace(BELOW, "1. Invariants: none touched.\n2) Dismissed: none.\n3. Not reached: nothing.");
     expect(checkPrBody(numbered, T0)).toEqual([]);
@@ -446,7 +466,7 @@ describe("PR description proof check", () => {
 
   it("refuses a future or hyphenated promise as proof", () => {
     // A no-break space between the words is still a space (review of #1132).
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run", "will soon be verified", "will be manually verified", "awaiting verification", "verification pending"]) {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run", "will soon be verified", "will be manually verified", "awaiting verification", "verification pending", "T&#8203;BD", "TB&#173;D", "T<b></b>BD", "W\u200bIP"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
@@ -481,7 +501,7 @@ describe("PR description proof check", () => {
       checkPrBody(`## Verification\n\n${quoted}`, T0);
       expect(performance.now() - started).toBeLessThan(500);
     }
-    // Nor padding by any space GitHub does not allow around a row, nor a heading's trailing run (review of #1132).
+    // Nor long padding of any kind, nor a heading's trailing run of spaces or hashes (review of #1132).
     for (const pad of ["\u00a0", "\u3000", "\v", "\f", " "]) {
       for (const line of [`x|${pad.repeat(65_000)}y`, `| a |${pad.repeat(65_000)}b |`, `|-${pad.repeat(65_000)}-|`]) {
         const started = performance.now();
@@ -489,9 +509,11 @@ describe("PR description proof check", () => {
         expect([JSON.stringify(pad), performance.now() - started < 500]).toEqual([JSON.stringify(pad), true]);
       }
     }
-    const heading = performance.now();
-    checkPrBody(`# a${" ".repeat(65_500)}x\n## Verification\n`, T0);
-    expect(performance.now() - heading).toBeLessThan(500);
+    for (const title of [`# a${" ".repeat(65_500)}x`, `# ${"#".repeat(65_000)}x`, `## Summary #${"#".repeat(65_000)} x`]) {
+      const heading = performance.now();
+      checkPrBody(`${title}\n## Verification\n`, T0);
+      expect(performance.now() - heading).toBeLessThan(500);
+    }
     // Nor comments before a run of backticks that never closes (review of #1132).
     const commented = `## Verification\n\nx ${"<!---->".repeat(4_600)}\`\`${"` ".repeat(20_000)}\n`;
     const commentTimed = performance.now();

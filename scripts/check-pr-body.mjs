@@ -46,7 +46,8 @@ const NAMED = {
 const ENTITY = new RegExp(String.raw`&(?:#(\d{1,7})|#x([\da-f]{1,6})|(${Object.keys(NAMED).join("|")}));`, "gi");
 // A blockquote or list marker, bulleted or numbered, then bold, around a label still declares it. Each stays on
 // its line, so a run of `>` lines cannot make the match backtrack across them.
-const LABEL_PREFIX = String.raw` {0,3}(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?[*_]{0,2}`;
+// After `>`, a tab or up to four spaces: five open a code block. One way to match each, so none backtracks.
+const LABEL_PREFIX = String.raw` {0,3}(?:>(?:\t| {0,4}))*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?[*_]{0,2}`;
 // A header cell naming the claim column in any words or markup ("Claimed behavior"), but not a "Disclaimer" column.
 const CLAIM_HEADER = /(^|[^\p{L}])(claim|criteri)/iu;
 // Failing that, one holding the word mid-word ("Reclaimed"), still not "Disclaimer".
@@ -55,11 +56,16 @@ const CLAIM_INSIDE = /(?<!dis)(claim|criteri)/iu;
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
 /** Whether `line` is padded only by the spaces and tabs GitHub allows around a table row; scanned from both ends, so linear. */
+// GitHub pads a row with spaces, tabs, vertical tabs and form feeds; any other space is content.
+const PADDING = " \t\v\f";
+// Only spaces and tabs make a blank line, which ends a table; a line of a no-break space or `\v` is a row.
+const blankLine = (line) => /^[ \t]*$/.test(line);
+
 function paddedAsRow(line) {
   let start = 0;
-  while (line[start] === " " || line[start] === "\t") start++;
+  while (PADDING.includes(line[start])) start++;
   let end = line.length - 1;
-  while (end >= start && (line[end] === " " || line[end] === "\t")) end--;
+  while (end >= start && (PADDING.includes(line[end]))) end--;
   return end < start || (!/\s/.test(line[start]) && !/\s/.test(line[end]));
 }
 
@@ -70,7 +76,27 @@ function isDelimiterRow(line) {
 }
 
 /** `text` with each entity GitHub might show blank removed: what is left is a word only if GitHub shows one. */
-const wordsShown = (text) => entitiesShown(text).replace(/&[a-z][a-z\d]*;/gi, "");
+// Tags are left for the callers' tokenizer, which reads a `<placeholder>` as one.
+const wordsShown = (text) =>
+  entitiesShown(text)
+    .replace(INVISIBLE, "")
+    .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, "$1")
+    .replace(/&[a-z][a-z\d]*;/gi, "");
+
+// Characters GitHub draws as nothing: format characters (zero-width spaces, soft hyphens) and Hangul fillers.
+const INVISIBLE = /[\p{Cf}\u115f\u1160\u3164\uffa0]/gu;
+
+/**
+ * `text` as GitHub shows it in prose: entities decoded, invisible characters, tags without attributes (`<b>`)
+ * and link targets dropped, so neither an empty link nor an empty tag inside a word hides or fakes one. Each
+ * pattern stops at the next bracket, so none backtracks.
+ */
+function shownText(text) {
+  return entitiesShown(text)
+    .replace(INVISIBLE, "")
+    .replace(/<\/?[a-z][a-z\d-]*\s*\/?>/gi, "")
+    .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, "$1");
+}
 
 /** `text` with each entity as the character GitHub shows for it, and a no-break space as a space. */
 function entitiesShown(text) {
@@ -277,11 +303,12 @@ function proofRows(section) {
     if (delimiter - 1 < bodyEnd) continue;
     own.push(delimiter);
     bodyEnd = delimiter + 1;
-    while (bodyEnd < lines.length && lines[bodyEnd].trim()) bodyEnd++;
+    while (bodyEnd < lines.length && !blankLine(lines[bodyEnd])) bodyEnd++;
   }
   if (own.length === 0) return [];
   const headedBy = (pattern) => own.filter((at) => cells(lines[at - 1]).some((cell) => pattern.test(cell)));
-  const claimTables = [headedBy(CLAIM_INSIDE), headedBy(/proof|evidence/i), [own[0]]].find((found) => found.length > 0);
+  // With no claims column, every table is read, so a later one cannot hide behind an earlier one.
+  const claimTables = headedBy(CLAIM_INSIDE).length > 0 ? headedBy(CLAIM_INSIDE) : own;
   return claimTables.flatMap((delimiter) => tableRows(lines, delimiter));
 }
 
@@ -294,7 +321,7 @@ function tableRows(lines, delimiter) {
   const proofAt = [headed(/proof|evidence/), claimAt + 1].find((at) => at !== -1 && at !== claimAt);
   const rows = [];
   for (const line of lines.slice(delimiter + 1)) {
-    if (!line.trim()) break;
+    if (blankLine(line)) break;
     const row = cells(line);
     rows.push({ claim: row[claimAt] ?? "", proof: row[proofAt] ?? "", filled: row.some(Boolean) });
   }
@@ -304,9 +331,10 @@ function tableRows(lines, delimiter) {
 /** A heading line's text: without its opening `#`s and a closing run of them, found without backtracking. */
 function headingText(line) {
   const text = line.replace(/^ {0,3}#+\s+/, "").trimEnd();
-  const hashes = text.length - text.replace(/#+$/, "").length;
-  const before = text.slice(0, text.length - hashes);
-  return (hashes > 0 && (before === "" || /\s$/.test(before)) ? before : text).trim();
+  let start = text.length;
+  while (start > 0 && text[start - 1] === "#") start--;
+  const before = text.slice(0, start);
+  return (start < text.length && (before === "" || /\s$/.test(before)) ? before : text).trim();
 }
 
 /** The section headed exactly `name`, at any level, up to the next heading at its level or above. */
@@ -324,7 +352,7 @@ function labelFilled(after) {
   // Without the bold that closes the label: `**Invariants:**` alone says nothing.
   const said = after.replace(/[*_]/g, "").trim();
   // A code span shows an entity as typed; outside one, an entity is what GitHub shows for it.
-  const prose = entitiesShown(withoutCodeSpans(said));
+  const prose = shownText(withoutCodeSpans(said));
   // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
   // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
   const showsProse = [...wordsShown(withoutCodeSpans(said)).matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
@@ -378,7 +406,7 @@ export function checkPrBody(body, computed) {
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
     const oneSpan = raw.startsWith("`") && codeSpanEnd(raw, 0) === raw.length;
-    const said = entitiesShown(oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(raw) ? raw : unquoted(raw)).replace(
+    const said = shownText(oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(raw) ? raw : unquoted(raw)).replace(
       /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
       " ",
     );
