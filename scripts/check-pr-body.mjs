@@ -321,7 +321,7 @@ function proofRows(section) {
   }
   if (own.length === 0) return [];
   const headedBy = (pattern) => own.filter((at) => cells(lines[at - 1]).some((cell) => pattern.test(cell)));
-  // With no claims column, every table is read, so a later one cannot hide behind an earlier one.
+  // The tables with a claims column; with none, every table, so a later one cannot hide behind an earlier one.
   const claimTables = headedBy(CLAIM_INSIDE).length > 0 ? headedBy(CLAIM_INSIDE) : own;
   return claimTables.flatMap((delimiter) => tableRows(lines, delimiter));
 }
@@ -372,11 +372,11 @@ function labelFilled(after) {
     ([token]) => !token.startsWith("<"),
   );
   const shows = showsProse || WORD.test(codeSpanText(said));
-  // A line that is only code spans says TBD when a span is that word alone; one naming `src/lib/wip.ts` names a file.
-  // In a code span the word still says itself, unless it is part of a name such as `src/lib/wip.ts`.
+  // In a code span the word still says itself, unless it is part of a name such as `src/lib/wip.ts`: joined to a
+  // word character directly or through a `.`, `/` or `-`, so `TBD.` alone is still the word.
   const unfinished =
     /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose) ||
-    codeSpans(said).some((span) => /(?<![\w./-])(tbd|tba|tbc|todo|wip)(?![\w./-])/i.test(span));
+    codeSpans(said).some((span) => /(?<!\w)(?<!\w[./-])(tbd|tba|tbc|todo|wip)(?!\w)(?![./-]\w)/i.test(span));
   return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !unfinished;
 }
 
@@ -391,15 +391,19 @@ export function checkPrBody(body, computed) {
   }
 
   // Bold or a list marker around the label still declares it.
-  // The highest any line declares, so a quoted or earlier line cannot shadow a later one.
-  const tiers = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}Tier[*_]{0,2}:[*_]{0,2}[ \\t]*T([0-2])\\b`, "gim"))];
-  const declared = tiers.length === 0 ? Number.NaN : Math.max(...tiers.map(([, tier]) => Number(tier)));
+  // Every line that declares one: the lowest must reach the diff's, since a reader may see it first, and the
+  // highest sets what is required, so no line can shadow another.
+  const tiers = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}Tier[*_]{0,2}:[*_]{0,2}[ \\t]*T([0-2])\\b`, "gim"))].map(
+    ([, tier]) => Number(tier),
+  );
+  const declared = tiers.length === 0 ? Number.NaN : Math.max(...tiers);
+  const lowest = Math.min(...tiers);
   if (Number.isNaN(declared)) {
     problems.push(`Declare the tier in the Verification section: "Tier: T${computed.tier}".`);
-  } else if (declared < computed.tier) {
-    const raised = computed.reasons.filter((reason) => reason.tier > declared);
+  } else if (lowest < computed.tier) {
+    const raised = computed.reasons.filter((reason) => reason.tier > lowest);
     problems.push(
-      `Declared T${declared}, but the diff is T${computed.tier}:`,
+      `Declared T${lowest}, but the diff is T${computed.tier}:`,
       ...raised.map(({ file, tier, why }) => `  T${tier} ${file} (${why})`),
     );
   }
@@ -435,7 +439,7 @@ export function checkPrBody(body, computed) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
     } else if (hasPlaceholder) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
-    } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
+    } else if (NOT_PROVEN.test(said) || NOTHING.test(proof) || NOTHING.test(shownText(raw).trim())) {
       problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);
     } else if (!proofShows) {
       problems.push(`A row needs both a claim and a proof: "${row.claim}".`);

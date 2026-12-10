@@ -157,6 +157,9 @@ describe("PR description proof check", () => {
       'A row needs both a claim and a proof: "Saves".',
     ]);
     for (const proof of [
+      "<b>none</b>",
+      "<em>pending</em>",
+      "pending<br>",
       "unproven",
       "unverified: needs the native menu",
       "refuted by step 2",
@@ -352,7 +355,7 @@ describe("PR description proof check", () => {
     // A line that is only a code span naming a file passes too; only a span that is the word itself is refused (#1132).
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `src/lib/wip.ts`"), T0)).toEqual([]);
     // But a banned word in a span that is not part of a name still says it, whatever is around it (review of #1132).
-    for (const said of ["see `TBD`", "`TBD` for now", "INV-3 `wip`", "`TBD later`", "`TODO: run the matrix`", "**`TBD later`**"]) {
+    for (const said of ["see `TBD`", "`TBD` for now", "INV-3 `wip`", "`TBD later`", "`TODO: run the matrix`", "**`TBD later`**", "`TBD.`", "`TODO.`", "`TBD...`", "`wip/`", "`TBD-`", "INV-3: `TBD.`"]) {
       expect([said, checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", `Invariants: ${said}`), T0)]).toEqual([
         said,
         ['From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).'],
@@ -443,6 +446,8 @@ describe("PR description proof check", () => {
 
   // Only the first Tier line was read, so a quoted one could shadow it (review of #1132).
   it("takes the highest tier any line declares", () => {
+    // And refuses any line declaring less than the diff, which a reader would see first (review of #1132).
+    expect(checkPrBody(body("T2", PROVEN).replace("Tier: T2", "Tier: T0\n\nTier: T2"), T2)[0]).toBe("Declared T0, but the diff is T2:");
     const shadowed = "## Verification\n\n> Tier: T0\nTier: T2\n";
     expect(checkPrBody(shadowed, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof.", ...BELOW_LABELS.map((label) => `From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`)]);
   });

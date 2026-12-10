@@ -87,4 +87,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | Every driver command but `start` and `stop` refuses a session another checkout started | `src/test/app/drive.test.ts` "refuses to drive a session another checkout started" |
 | The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
-| The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
+| The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
