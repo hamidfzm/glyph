@@ -360,6 +360,10 @@ describe("PR description proof check", () => {
     }
     // A code span shows an entity as typed, so it is text, in a proof cell as on a label line (review of #1132).
     expect(checkPrBody(body("T1", "| Saves | `&nbsp;` |"), T0)).toEqual([]);
+    // A cell of tags alone shows nothing (review of #1132).
+    for (const proof of ["<b></b>", "<img src=a><img src=b>"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
+    }
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `&nbsp;` in the menu label"), T0)).toEqual([]);
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `&nbsp;`"), T0)).toEqual([]);
   });
@@ -376,6 +380,12 @@ describe("PR description proof check", () => {
     const disclaimer = "| Disclaimer | Note |\n| --- | --- |\n| none | applies |\n\n";
     const both = body("T1", "| Saves | unproven |").replace("| Claim | Proof |", `${disclaimer}| Claim | Proof |`);
     expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+    // With no claims column, a table with a Proof column is read, not the first table (review of #1132).
+    const disclaimed = body("T1", PROVEN).replace(
+      "| Claim | Proof |\n| --- | --- |\n" + PROVEN,
+      "| Foo | Bar |\n| --- | --- |\n| x | y |\n\n| Disclaimer | Proof |\n| --- | --- |\n| A | TBD |",
+    );
+    expect(checkPrBody(disclaimed, T0)).toEqual(['Not proven yet: "A". Prove it, or descope it as the rules say.']);
     // Nor a claims column headed in other words or in markup, after another table (review of #1132).
     const note = "| Note | Detail |\n| --- | --- |\n| a | b |\n\n";
     for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria", "Claimed behavior", "Reclaimed"]) {
@@ -471,6 +481,17 @@ describe("PR description proof check", () => {
       checkPrBody(`## Verification\n\n${quoted}`, T0);
       expect(performance.now() - started).toBeLessThan(500);
     }
+    // Nor padding by any space GitHub does not allow around a row, nor a heading's trailing run (review of #1132).
+    for (const pad of ["\u00a0", "\u3000", "\v", "\f", " "]) {
+      for (const line of [`x|${pad.repeat(65_000)}y`, `| a |${pad.repeat(65_000)}b |`, `|-${pad.repeat(65_000)}-|`]) {
+        const started = performance.now();
+        checkPrBody(`## Verification\n\nTier: T1\n\n| a | b |\n${line}\n`, T0);
+        expect([JSON.stringify(pad), performance.now() - started < 500]).toEqual([JSON.stringify(pad), true]);
+      }
+    }
+    const heading = performance.now();
+    checkPrBody(`# a${" ".repeat(65_500)}x\n## Verification\n`, T0);
+    expect(performance.now() - heading).toBeLessThan(500);
     // Nor comments before a run of backticks that never closes (review of #1132).
     const commented = `## Verification\n\nx ${"<!---->".repeat(4_600)}\`\`${"` ".repeat(20_000)}\n`;
     const commentTimed = performance.now();

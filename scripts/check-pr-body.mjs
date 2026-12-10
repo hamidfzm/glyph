@@ -54,8 +54,14 @@ const CLAIM_INSIDE = /(?<!dis)(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
-/** Whether `line` is padded only by the spaces and tabs GitHub allows around a table row. */
-const paddedAsRow = (line) => !/^\s*[^\S \t]|[^\S \t]\s*$/.test(line);
+/** Whether `line` is padded only by the spaces and tabs GitHub allows around a table row; scanned from both ends, so linear. */
+function paddedAsRow(line) {
+  let start = 0;
+  while (line[start] === " " || line[start] === "\t") start++;
+  let end = line.length - 1;
+  while (end >= start && (line[end] === " " || line[end] === "\t")) end--;
+  return end < start || (!/\s/.test(line[start]) && !/\s/.test(line[end]));
+}
 
 /** Whether `line` is a GFM delimiter row, read cell by cell so a long line costs linear time. */
 function isDelimiterRow(line) {
@@ -241,12 +247,13 @@ function cells(line) {
 }
 
 /**
- * Each body row of the section's claims table (its first GFM table, a line with
- * a pipe then a delimiter row, with a column headed Claim or Criterion, else its
- * first table), up to the first blank line, as its claim and proof: the
- * columns headed Claim (or Criterion) and Proof (or Evidence), else the first
- * column headed by a word and the one after it. `filled` is whether any of its
- * cells holds anything.
+ * Each body row of the section's claims tables (every GFM table, a line with a
+ * pipe then a delimiter row, with a column naming a claim or criterion; else
+ * every one with a Proof or Evidence column; else the first), up to the first
+ * blank line, as its claim and proof: the columns headed Claim (or Criterion)
+ * and Proof (or Evidence), else the first column headed by a word and the one
+ * after it. A table start inside another table's body is that table's row.
+ * `filled` is whether any of its cells holds anything.
  */
 function proofRows(section) {
   const lines = section.split("\n");
@@ -273,8 +280,9 @@ function proofRows(section) {
     while (bodyEnd < lines.length && lines[bodyEnd].trim()) bodyEnd++;
   }
   if (own.length === 0) return [];
-  const claimTables = own.filter((at) => cells(lines[at - 1]).some((cell) => CLAIM_INSIDE.test(cell)));
-  return (claimTables.length > 0 ? claimTables : [own[0]]).flatMap((delimiter) => tableRows(lines, delimiter));
+  const headedBy = (pattern) => own.filter((at) => cells(lines[at - 1]).some((cell) => pattern.test(cell)));
+  const claimTables = [headedBy(CLAIM_INSIDE), headedBy(/proof|evidence/i), [own[0]]].find((found) => found.length > 0);
+  return claimTables.flatMap((delimiter) => tableRows(lines, delimiter));
 }
 
 /** The claim and proof of each body row of the table whose delimiter row is line `delimiter`. */
@@ -293,11 +301,19 @@ function tableRows(lines, delimiter) {
   return rows;
 }
 
+/** A heading line's text: without its opening `#`s and a closing run of them, found without backtracking. */
+function headingText(line) {
+  const text = line.replace(/^ {0,3}#+\s+/, "").trimEnd();
+  const hashes = text.length - text.replace(/#+$/, "").length;
+  const before = text.slice(0, text.length - hashes);
+  return (hashes > 0 && (before === "" || /\s$/.test(before)) ? before : text).trim();
+}
+
 /** The section headed exactly `name`, at any level, up to the next heading at its level or above. */
 function section(text, name) {
   const lines = text.split("\n");
   const level = (line) => line.match(/^ {0,3}(#{1,6})\s/)?.[1].length ?? 0;
-  const start = lines.findIndex((line) => level(line) > 0 && line.replace(/^ {0,3}#+\s+|\s+#+\s*$/g, "").trim() === name);
+  const start = lines.findIndex((line) => level(line) > 0 && headingText(line) === name);
   if (start === -1) return "";
   const end = lines.findIndex((line, at) => at > start && level(line) > 0 && level(line) <= level(lines[start]));
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
@@ -355,7 +371,9 @@ export function checkPrBody(body, computed) {
     // inside a code span shows as typed.
     const [claim, proof] = [entitiesShown(row.claim), entitiesShown(row.proof)];
     const raw = row.proof;
-    const proofShows = WORD.test(wordsShown(withoutCodeSpans(raw))) || WORD.test(codeSpanText(raw));
+    // A tag shows nothing; read token by token, a tag whole, so nothing backtracks.
+    const proofTokens = [...wordsShown(withoutCodeSpans(raw)).matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)];
+    const proofShows = proofTokens.some(([token]) => !token.startsWith("<")) || WORD.test(codeSpanText(raw));
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
@@ -364,12 +382,19 @@ export function checkPrBody(body, computed) {
       /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
       " ",
     );
-    if (!WORD.test(wordsShown(row.claim)) || !proofShows || /^<[^>]*>$/.test(claim)) {
+    // A placeholder or an unproven word is named before a proof that shows nothing, which is what a `<proof>`
+    // placeholder also is.
+    const hasPlaceholder =
+      PLACEHOLDER.test(entitiesShown(withoutCodeSpans(row.claim))) || PLACEHOLDER.test(entitiesShown(withoutCodeSpans(raw)));
+    const proofWords = WORD.test(wordsShown(withoutCodeSpans(raw))) || WORD.test(codeSpanText(raw));
+    if (!WORD.test(wordsShown(row.claim)) || !proofWords || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
-    } else if (PLACEHOLDER.test(entitiesShown(withoutCodeSpans(row.claim))) || PLACEHOLDER.test(entitiesShown(withoutCodeSpans(raw)))) {
+    } else if (hasPlaceholder) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
     } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
       problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);
+    } else if (!proofShows) {
+      problems.push(`A row needs both a claim and a proof: "${row.claim}".`);
     }
   }
   for (const label of BELOW_TABLE) {
