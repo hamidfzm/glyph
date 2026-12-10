@@ -55,12 +55,12 @@ const CLAIM_INSIDE = /(?<!dis)(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
-/** Whether `line` is padded only by the spaces and tabs GitHub allows around a table row; scanned from both ends, so linear. */
 // GitHub pads a row with spaces, tabs, vertical tabs and form feeds; any other space is content.
 const PADDING = " \t\v\f";
 // Only spaces and tabs make a blank line, which ends a table; a line of a no-break space or `\v` is a row.
 const blankLine = (line) => /^[ \t]*$/.test(line);
 
+/** Whether `line` is padded only by what GitHub allows around a table row; scanned from both ends, so linear. */
 function paddedAsRow(line) {
   let start = 0;
   while (PADDING.includes(line[start])) start++;
@@ -136,6 +136,11 @@ function codeSpanEnd(line, at, unclosed = new Set()) {
 
 /** The text inside `line`'s code spans, found by the same scan as `withoutCodeSpans`. */
 function codeSpanText(line) {
+  return codeSpans(line).join(" ");
+}
+
+/** The text inside each of `line`'s code spans. */
+function codeSpans(line) {
   const texts = [];
   const unclosed = new Set();
   let from = 0;
@@ -149,7 +154,7 @@ function codeSpanText(line) {
     texts.push(line.slice(tick + run, end - run));
     from = end;
   }
-  return texts.join(" ");
+  return texts;
 }
 
 /** `line` without its code spans, each replaced by a space. */
@@ -179,6 +184,7 @@ function withoutCodeSpans(line) {
  * paragraph, which this leaves visible. A `<!--` in a code span is text.
  */
 function uncommented(line, inComment) {
+  const ends = new Map();
   const unclosed = new Set();
   let text = "";
   let at = 0;
@@ -192,7 +198,9 @@ function uncommented(line, inComment) {
   while (at < line.length) {
     const tick = line.indexOf("`", at);
     const open = line.indexOf("<!--", at);
-    const spanEnd = tick === -1 ? -1 : codeSpanEnd(line, tick, unclosed);
+    // Each span's end is found once, however many comments come before it.
+    if (tick !== -1 && !ends.has(tick)) ends.set(tick, codeSpanEnd(line, tick, unclosed));
+    const spanEnd = tick === -1 ? -1 : ends.get(tick);
     if (spanEnd !== -1 && (open === -1 || tick < open)) {
       text += line.slice(at, spanEnd);
       at = spanEnd;
@@ -275,10 +283,9 @@ function cells(line) {
 /**
  * Each body row of the section's claims tables (every GFM table, a line with a
  * pipe then a delimiter row, with a column naming a claim or criterion; else
- * every one with a Proof or Evidence column; else the first), up to the first
- * blank line, as its claim and proof: the columns headed Claim (or Criterion)
- * and Proof (or Evidence), else the first column headed by a word and the one
- * after it. A table start inside another table's body is that table's row.
+ * every table), up to the first blank line, as its claim and proof: the
+ * columns headed Claim (or Criterion) and Proof (or Evidence), else the first
+ * column headed by a word and the one after it. A table start inside another table's body is that table's row.
  * `filled` is whether any of its cells holds anything.
  */
 function proofRows(section) {
@@ -320,9 +327,8 @@ function tableRows(lines, delimiter) {
   const claimAt = [headed(CLAIM_HEADER), headed(CLAIM_INSIDE), headed(WORD), 0].find((at) => at !== -1);
   const proofAt = [headed(/proof|evidence/), claimAt + 1].find((at) => at !== -1 && at !== claimAt);
   const rows = [];
-  for (const line of lines.slice(delimiter + 1)) {
-    if (blankLine(line)) break;
-    const row = cells(line);
+  for (let at = delimiter + 1; at < lines.length && !blankLine(lines[at]); at++) {
+    const row = cells(lines[at]);
     rows.push({ claim: row[claimAt] ?? "", proof: row[proofAt] ?? "", filled: row.some(Boolean) });
   }
   return rows;
@@ -359,9 +365,11 @@ function labelFilled(after) {
     ([token]) => !token.startsWith("<"),
   );
   const shows = showsProse || WORD.test(codeSpanText(said));
-  // A line that is only a code span is read as what it says, as a proof cell is.
-  const verdict = WORD.test(wordsShown(withoutCodeSpans(said))) ? prose : said;
-  return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !/\b(tbd|tba|tbc|todo|wip)\b/i.test(verdict);
+  // A line that is only code spans says TBD when a span is that word alone; one naming `src/lib/wip.ts` names a file.
+  const unfinished = WORD.test(wordsShown(withoutCodeSpans(said)))
+    ? /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose)
+    : codeSpans(said).some((span) => /^\W*(tbd|tba|tbc|todo|wip)\W*$/i.test(span));
+  return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !unfinished;
 }
 
 /** What is wrong with `body` for a diff of tier `computed`; empty when nothing is. */

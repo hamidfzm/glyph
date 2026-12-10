@@ -46,7 +46,8 @@ export function parseState(text: string): State {
   return {
     root: typeof value.root === "string" ? value.root : undefined,
     start: typeof value.start === "string" ? value.start : undefined,
-    // A group id above 1: 0 and -1 signal every process the user owns, and 1 is init's.
+    // A group id above 1: stop signals `-driver`, so 1 would reach every process the user owns, 0 the caller's
+    // own group, and a negative one a single process such as init.
     driver:
       Number.isInteger(value.driver) && (value.driver as number) > 1
         ? (value.driver as number)

@@ -394,6 +394,10 @@ describe("the detectors", () => {
     // A describe whose options a formatter split onto their own line, and one holding a skipped sibling (review of #1132).
     expect(anchored('describe(\n  "io",\n  { skip: true },\n  () => { it("saves a file", () => {}); });', "saves a file")).toBe(false);
     expect(anchored('describe("io", () => {\n  it("other", { skip: true }, () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
+    // A test deep inside a skipped block, past the line-before rule (verification of #1132).
+    expect(anchored('describe.concurrent.skip("io", () => {\n  it("other", () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('describe("io", { skip: true }, () => {\n  it("other", () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('describe(\n  "io",\n  { timeout: 1, skip: true },\n  () => {\n    it("other", () => {});\n    it("saves a file", () => {});\n  });', "saves a file")).toBe(false);
     expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 

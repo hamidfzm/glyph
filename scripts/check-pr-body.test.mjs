@@ -349,6 +349,8 @@ describe("PR description proof check", () => {
   it("looks for a banned word on a label line outside its code spans", () => {
     const line = "Dismissed: the rename of `src/lib/wip.ts`, because it is generated.";
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", line), T0)).toEqual([]);
+    // A line that is only a code span naming a file passes too; only a span that is the word itself is refused (#1132).
+    expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `src/lib/wip.ts`"), T0)).toEqual([]);
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", "Dismissed: `a.ts` WIP"), T0)).toEqual([
       'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
     ]);
@@ -514,6 +516,11 @@ describe("PR description proof check", () => {
       checkPrBody(`${title}\n## Verification\n`, T0);
       expect(performance.now() - heading).toBeLessThan(500);
     }
+    // Nor comments before code spans that do close (review of #1132).
+    const closing = `## Verification\n\nTier: T1\n\n${"<!---->".repeat(4_213)}\`x${"\`\`x".repeat(11_900)}\`\n`;
+    const closingTimed = performance.now();
+    checkPrBody(closing, T0);
+    expect(performance.now() - closingTimed).toBeLessThan(500);
     // Nor comments before a run of backticks that never closes (review of #1132).
     const commented = `## Verification\n\nx ${"<!---->".repeat(4_600)}\`\`${"` ".repeat(20_000)}\n`;
     const commentTimed = performance.now();
