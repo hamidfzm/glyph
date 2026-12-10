@@ -386,6 +386,8 @@ describe("risk tier", () => {
       git("init", "-q", "-b", "main");
       git("config", "user.email", "test@example.com");
       git("config", "user.name", "Test");
+      // Rename detection on, whatever the user's config, so the test fails without --no-renames (review of #1132).
+      git("config", "diff.renames", "true");
       mkdirSync(path.join(repo, "src-tauri/capabilities"), { recursive: true });
       mkdirSync(path.join(repo, "src/lib"), { recursive: true });
       writeFileSync(path.join(repo, "src-tauri/capabilities/default.json"), `${JSON.stringify({ permissions: ["a", "b", "c"] })}\n`);

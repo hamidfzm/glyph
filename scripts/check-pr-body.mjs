@@ -11,8 +11,16 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { baseOption, riskTier } from "./risk-tier.mjs";
 
-// A backtick fence's info string cannot hold a backtick, or it is not a fence.
-const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
+/**
+ * The run that opens a fence on `line`, if it opens one. A backtick fence's info string cannot hold a backtick, or
+ * it is not a fence; that is checked after the run, not by a lookahead, which backtracks on a long run.
+ */
+function fenceOpening(line) {
+  const run = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+  if (!run) return undefined;
+  if (run[0] === "`" && line.slice(line.indexOf(run) + run.length).includes("`")) return undefined;
+  return run;
+}
 const NOT_PROVEN =
   /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s\u2010-\u2015-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(\w+\s+)?(be|get)\s+(\w+\s+)?(verified|proven|tested|run|done|checked|confirmed)|awaiting\s+(verification|review|a\s+run)|verification\s+pending|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
@@ -77,11 +85,11 @@ function isDelimiterRow(line) {
 
 /** `text` with each entity GitHub might show blank removed: what is left is a word only if GitHub shows one. */
 // Tags are left for the callers' tokenizer, which reads a `<placeholder>` as one.
+// Unknown names go before decoding, so an escaped one (`&amp;nbsp;`) shows as the text it is.
 const wordsShown = (text) =>
-  entitiesShown(text)
+  entitiesShown(text.replace(/&([a-z][a-z\d]*);/gi, (entity, name) => (Object.hasOwn(NAMED, name.toLowerCase()) ? entity : "")))
     .replace(INVISIBLE, "")
-    .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, "$1")
-    .replace(/&[a-z][a-z\d]*;/gi, "");
+    .replace(/\[([^[\]]*)\]\([^()\s]*\)/g, "$1");
 
 // Characters GitHub draws as nothing: format characters (zero-width spaces, soft hyphens) and Hangul fillers.
 const INVISIBLE = /[\p{Cf}\u115f\u1160\u3164\uffa0]/gu;
@@ -226,8 +234,7 @@ function visibleText(body) {
       if (close && close[0] === fence[0] && close.length >= fence.length) fence = "";
       continue;
     }
-    const match = inComment ? null : line.match(FENCE);
-    const opening = match ? (match[1] ?? match[2]) : undefined;
+    const opening = inComment ? undefined : fenceOpening(line);
     if (opening) {
       fence = opening;
       continue;
@@ -366,9 +373,10 @@ function labelFilled(after) {
   );
   const shows = showsProse || WORD.test(codeSpanText(said));
   // A line that is only code spans says TBD when a span is that word alone; one naming `src/lib/wip.ts` names a file.
-  const unfinished = WORD.test(wordsShown(withoutCodeSpans(said)))
-    ? /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose)
-    : codeSpans(said).some((span) => /^\W*(tbd|tba|tbc|todo|wip)\W*$/i.test(span));
+  // In a code span the word still says itself, unless it is part of a name such as `src/lib/wip.ts`.
+  const unfinished =
+    /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose) ||
+    codeSpans(said).some((span) => /(?<![\w./-])(tbd|tba|tbc|todo|wip)(?![\w./-])/i.test(span));
   return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !unfinished;
 }
 

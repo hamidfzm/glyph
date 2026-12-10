@@ -122,7 +122,7 @@ describe("PR description proof check", () => {
     expect(checkPrBody(body("T1", prose), T0)).toEqual([]);
   });
 
-  it("reads only the first table, and a claim in any script", () => {
+  it("reads the tables with a claims column, and a claim in any script", () => {
     const second = '| Saves | `a.test.ts` "saves" |\n\n| Other | Head |\n| --- | --- |\n| z | unproven |';
     expect(checkPrBody(body("T1", second), T0)).toEqual([]);
     expect(checkPrBody(body("T1", '| \u4fdd\u5b58 | `a.test.ts` "saves" |'), T0)).toEqual([]);
@@ -351,6 +351,16 @@ describe("PR description proof check", () => {
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", line), T0)).toEqual([]);
     // A line that is only a code span naming a file passes too; only a span that is the word itself is refused (#1132).
     expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `src/lib/wip.ts`"), T0)).toEqual([]);
+    // But a banned word in a span that is not part of a name still says it, whatever is around it (review of #1132).
+    for (const said of ["see `TBD`", "`TBD` for now", "INV-3 `wip`", "`TBD later`", "`TODO: run the matrix`", "**`TBD later`**"]) {
+      expect([said, checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", `Invariants: ${said}`), T0)]).toEqual([
+        said,
+        ['From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).'],
+      ]);
+    }
+    for (const name of ["`does_not_run_twice`", "`todo.md` and `wip-notes`"]) {
+      expect(checkPrBody(body("T1", PROVEN).replace("Invariants: none touched.", `Invariants: none, see ${name}`), T0)).toEqual([]);
+    }
     expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", "Dismissed: `a.ts` WIP"), T0)).toEqual([
       'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
     ]);
@@ -362,6 +372,9 @@ describe("PR description proof check", () => {
     }
     // A code span shows an entity as typed, so it is text, in a proof cell as on a label line (review of #1132).
     expect(checkPrBody(body("T1", "| Saves | `&nbsp;` |"), T0)).toEqual([]);
+    // An escaped entity shows as typed text (review of #1132).
+    expect(checkPrBody(body("T1", "| Saves | `a.test.ts` &amp;nbsp; |"), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Saves | &amp;nbsp; |"), T0)).toEqual([]);
     // A cell of tags, an empty link, or invisible characters alone shows nothing (review of #1132).
     for (const proof of ["<b></b>", "<img src=a><img src=b>", "[](https://e.com)", "[&nbsp;](x)", "&#x3164;", "\u3164", "&#8203;"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
@@ -516,6 +529,10 @@ describe("PR description proof check", () => {
       checkPrBody(`${title}\n## Verification\n`, T0);
       expect(performance.now() - heading).toBeLessThan(500);
     }
+    // Nor a line of backticks that looks like a fence's start (review of #1132).
+    const fenceTimed = performance.now();
+    checkPrBody(`${"`".repeat(65_534)}x\`\n`, T0);
+    expect(performance.now() - fenceTimed).toBeLessThan(500);
     // Nor comments before code spans that do close (review of #1132).
     const closing = `## Verification\n\nTier: T1\n\n${"<!---->".repeat(4_213)}\`x${"\`\`x".repeat(11_900)}\`\n`;
     const closingTimed = performance.now();
