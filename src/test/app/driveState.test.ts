@@ -11,7 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearOwnState, parseState, runDir, stopRefusal } from "./driveState";
+import { clearOwnState, parseState, runDir, sessionRefusal, stopRefusal } from "./driveState";
 
 const made: string[] = [];
 const scratch = () => {
@@ -55,6 +55,24 @@ describe("driver state", () => {
     expect(stopRefusal(theirs, "/repo/.claude/worktrees/b", () => false)).toBeUndefined();
     expect(stopRefusal({ driver: 42 }, "/repo", running)).toBeUndefined();
     expect(stopRefusal({ root: "/elsewhere" }, "/repo", running)).toBeUndefined();
+  });
+
+  // A group id of 0, 1 or below would have `stop` signal every process the user owns (review of #1130).
+  it("reads a driver group of 1 or below as none", () => {
+    for (const driver of [0, 1, -1, -42]) {
+      expect(parseState(JSON.stringify({ driver })).driver).toBeUndefined();
+    }
+    expect(parseState('{"driver":2}').driver).toBe(2);
+  });
+
+  // `click`, `type` and the rest drove a session another checkout's agent started (review of #1130).
+  it("leaves another checkout's session to it for every command but stop", () => {
+    const theirs = { root: "/repo/.claude/worktrees/a", driver: 42, session: "s" };
+    expect(sessionRefusal(theirs, "/repo/.claude/worktrees/b")).toContain(
+      "started from /repo/.claude/worktrees/a",
+    );
+    expect(sessionRefusal(theirs, "/repo/.claude/worktrees/a")).toBeUndefined();
+    expect(sessionRefusal({ session: "s" }, "/repo")).toBeUndefined();
   });
 
   // A failed start that had not yet recorded a driver deleted a newer start's state (review of #1130).

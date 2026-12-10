@@ -1,5 +1,11 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPrBody } from "./check-pr-body.mjs";
+
+const SCRIPT = path.join(import.meta.dirname, "check-pr-body.mjs");
 
 const T0 = { tier: 0, reasons: [{ file: "README.md", tier: 0, why: "docs" }] };
 const T2 = {
@@ -11,6 +17,8 @@ const T2 = {
 };
 
 const BELOW = "Invariants: none touched.\nDismissed: none.\nNot reached: nothing.";
+const BELOW_LABELS = ["Invariants", "Dismissed", "Not reached"];
+const PROVEN = '| Saves | `a.test.ts` "saves" |';
 
 const body = (tier, rows) => `## Summary
 
@@ -304,6 +312,64 @@ describe("PR description proof check", () => {
     expect(checkPrBody(untitled, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
   });
 
+  // Gaps a fresh review of #1130 found in the check itself.
+  it("reads an HTML entity as what GitHub shows, not as a word", () => {
+    expect(checkPrBody(body("T1", "| Saves | &nbsp; |"), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
+    expect(checkPrBody(body("T1", "| &#160; | `a.test.ts` |"), T0)).toEqual(['A row needs both a claim and a proof: "&#160;".']);
+    for (const label of BELOW_LABELS) {
+      expect(checkPrBody(body("T1", PROVEN).replace(new RegExp(`^${label}:.*$`, "m"), `${label}: &nbsp;`), T0)).toEqual([
+        `From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`,
+      ]);
+    }
+    expect(checkPrBody(body("T1", "| Saves | `a.test.ts` &amp; real use |"), T0)).toEqual([]);
+  });
+
+  it("looks for a banned word on a label line outside its code spans", () => {
+    const line = "Dismissed: the rename of `src/lib/wip.ts`, because it is generated.";
+    expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", line), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", PROVEN).replace("Dismissed: none.", "Dismissed: `a.ts` WIP"), T0)).toEqual([
+      'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
+    ]);
+  });
+
+  it("reads a bare backtick on a label line as nothing, and an autolink as text", () => {
+    expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: `"), T0)).toEqual([
+      'From T1 up, fill the "Not reached:" line below the table (none or nothing, when so).',
+    ]);
+    const linked = body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: <https://example.com/run/1>");
+    expect(checkPrBody(linked, T0)).toEqual([]);
+  });
+
+  it("takes the claims table by a column headed Claim, not one whose heading only holds the word", () => {
+    const disclaimer = "| Disclaimer | Note |\n| --- | --- |\n| none | applies |\n\n";
+    const both = body("T1", "| Saves | unproven |").replace("| Claim | Proof |", `${disclaimer}| Claim | Proof |`);
+    expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+  });
+
+  it("reads a numbered label line as a bulleted one", () => {
+    const numbered = body("T1", PROVEN).replace(BELOW, "1. Invariants: none touched.\n2) Dismissed: none.\n3. Not reached: nothing.");
+    expect(checkPrBody(numbered, T0)).toEqual([]);
+    expect(checkPrBody(body("T1", PROVEN).replace("Tier: T1", "1. Tier: T1"), T0)).toEqual([]);
+  });
+
+  it("refuses a future or hyphenated promise as proof", () => {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("checks the longest description GitHub accepts in linear time", () => {
+    for (const row of ["|-", "| -", "|-\t"]) {
+      const padding = (row.endsWith("\t") ? "\t" : " ").repeat(65_536);
+      const long = `## Verification\n\nTier: T1\n\n| a | b |\n${row}${padding}x\n`;
+      const started = performance.now();
+      checkPrBody(long, T0);
+      expect(performance.now() - started).toBeLessThan(250);
+    }
+  });
+
   it("reads fences, comments and sections as GitHub does", () => {
     const at = (text) => checkPrBody(`${text}\n\n## Verification\n\nTier: T0\n`, T0);
     // A closing phrase inside a tilde fence, a longer fence or a comment is not read.
@@ -314,5 +380,38 @@ describe("PR description proof check", () => {
     // The section ends at a heading above its level.
     const higher = "### Verification\n\nTier: T0\n\n## Notes\n\nTier: T2\n";
     expect(checkPrBody(higher, T2)).toContain("Declared T0, but the diff is T2:");
+  });
+});
+
+describe("PR description proof check, run as a command", () => {
+  const passing = body("T2", PROVEN);
+  const run = (script, text) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "pr-body-"));
+    try {
+      const file = path.join(dir, "body.md");
+      writeFileSync(file, text);
+      let target = script;
+      if (script === "link") {
+        target = path.join(dir, "check.mjs");
+        symlinkSync(SCRIPT, target);
+      }
+      return spawnSync(process.execPath, [target, file, "--base", "HEAD"], { cwd: import.meta.dirname, encoding: "utf8" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("exits 0 on a proven description and 1 on one with problems", () => {
+    expect(run(SCRIPT, passing)).toMatchObject({ status: 0 });
+    const failing = run(SCRIPT, "## Summary\n\nNo verification.\n");
+    expect(failing.status).toBe(1);
+    expect(failing.stderr).toContain("Declare the tier");
+  });
+
+  // Through a symlink, the main-module guard never matched, so nothing was checked and it exited 0 (review of #1130).
+  it.skipIf(process.platform === "win32")("checks the description when run through a symlink", () => {
+    const failing = run("link", "## Summary\n\nNo verification.\n");
+    expect(failing.status).toBe(1);
+    expect(failing.stderr).toContain("Declare the tier");
   });
 });

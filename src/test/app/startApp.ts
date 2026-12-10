@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, openSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { killGroup, removeProfile } from "./appProcesses.ts";
 import { binary, ensurePortFree } from "./driverHost.ts";
-import { clearOwnState, type State } from "./driveState.ts";
+import { clearOwnState, parseState, type State } from "./driveState.ts";
 import {
   appEnv,
   appProfile,
@@ -36,8 +36,11 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
   const start = randomUUID();
   writeFileSync(taken, JSON.stringify({ root, start }));
   closeSync(taken);
-  // Written whole through a rename, so `stop` never reads half a state.
+  // Written whole through a rename, so `stop` never reads half a state. A `stop` that came during this start
+  // removed the file: it wins, and the start fails, ending what it launched, rather than bring it back.
   const record = (state: State) => {
+    const current = existsSync(files.state) ? parseState(readFileSync(files.state, "utf8")) : {};
+    if (current.start !== start) throw new Error("Glyph was stopped while it started.");
     writeFileSync(`${files.state}.new`, JSON.stringify({ ...state, start }), { mode: 0o600 });
     renameSync(`${files.state}.new`, files.state);
   };

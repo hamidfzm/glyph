@@ -7,14 +7,14 @@
 //
 // Usage: node scripts/check-pr-body.mjs <body-file> [--base <ref>]
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { baseOption, riskTier } from "./risk-tier.mjs";
 
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not\s+(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(verify|prove|test))\b|\bn\s*\/\s*a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s-]+(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(be\s+)?(verif|prov|test|run)\w*)\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
 // `<placeholder>`, which GitHub shows as nothing.
 const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+\p{L}+)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
@@ -23,7 +23,21 @@ const PLACEHOLDER = /<[a-z]+[ ,][^<>=]*>/i;
 // What the proof says below its table, from T1 up (.claude/rules/verification.md).
 const BELOW_TABLE = ["Invariants", "Dismissed", "Not reached"];
 const WORD = /[\p{L}\p{N}]/u;
-const DELIMITER_ROW = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+// An entity such as `&nbsp;` shows as one character, never as the letters it is spelled with.
+const ENTITY = /&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi;
+// A list marker, bulleted or numbered, then bold, around a label still declares it.
+const LABEL_PREFIX = String.raw`(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
+// A header cell that is the claim column, so a "Disclaimer" column is not.
+const CLAIM_HEADER = /^(claims?|criteri(on|a))\b/i;
+
+/** Whether `line` is a GFM delimiter row, read cell by cell so a long line costs linear time. */
+function isDelimiterRow(line) {
+  if (/^ {4}/.test(line) || !line.includes("-")) return false;
+  return cells(line).every((cell) => /^:?-+:?$/.test(cell));
+}
+
+/** `text` with each HTML entity shown as a symbol, which is no word. */
+const entitiesShown = (text) => text.replace(ENTITY, "\u00b7");
 
 /** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
 function codeSpanEnd(line, at) {
@@ -147,17 +161,17 @@ function proofRows(section) {
       (at) =>
         at > 0 &&
         lines[at].includes("|") &&
-        DELIMITER_ROW.test(lines[at]) &&
+        isDelimiterRow(lines[at]) &&
         lines[at - 1].includes("|") &&
         cells(lines[at - 1]).length === cells(lines[at]).length,
     );
   if (tables.length === 0) return [];
-  const claims = tables.find((at) => /claim|criteri/i.test(lines[at - 1]));
+  const claims = tables.find((at) => cells(lines[at - 1]).some((cell) => CLAIM_HEADER.test(cell)));
   const delimiter = claims ?? tables[0];
   const header = cells(lines[delimiter - 1]).map((cell) => cell.toLowerCase());
   const headed = (pattern) => header.findIndex((cell) => pattern.test(cell));
   // A "#" column numbers the rows; it holds no claim.
-  const claimAt = [headed(/claim|criteri/), headed(WORD), 0].find((at) => at !== -1);
+  const claimAt = [headed(CLAIM_HEADER), headed(WORD), 0].find((at) => at !== -1);
   const proofAt = [headed(/proof|evidence/), claimAt + 1].find((at) => at !== -1 && at !== claimAt);
   const rows = [];
   for (const line of lines.slice(delimiter + 1)) {
@@ -190,7 +204,7 @@ export function checkPrBody(body, computed) {
 
   // Bold or a list marker around the label still declares it.
   const declared = Number(
-    verification.match(/^(?:[-*+]\s+)?(?:\*\*)?Tier(?:\*\*)?:(?:\*\*)?\s*T([0-2])\b/im)?.[1] ?? Number.NaN,
+    verification.match(new RegExp(`^${LABEL_PREFIX}Tier(?:\\*\\*)?:(?:\\*\\*)?\\s*T([0-2])\\b`, "im"))?.[1] ?? Number.NaN,
   );
   if (Number.isNaN(declared)) {
     problems.push(`Declare the tier in the Verification section: "Tier: T${computed.tier}".`);
@@ -208,7 +222,8 @@ export function checkPrBody(body, computed) {
   if (rows.length === 0) {
     problems.push("From T1 up, the Verification table lists each claim with its proof.");
   }
-  for (const { claim, proof } of rows) {
+  for (const row of rows) {
+    const [claim, proof] = [entitiesShown(row.claim), entitiesShown(row.proof)];
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
@@ -218,21 +233,24 @@ export function checkPrBody(body, computed) {
     );
     const outsideCode = (cell) => cell.replace(/(`+)[^`]*\1/g, "");
     if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
-      problems.push(`A row needs both a claim and a proof: "${claim || proof}".`);
+      problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
     } else if (PLACEHOLDER.test(outsideCode(claim)) || PLACEHOLDER.test(outsideCode(proof))) {
-      problems.push(`Fill in the template's placeholder: "${claim}".`);
+      problems.push(`Fill in the template's placeholder: "${row.claim}".`);
     } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
-      problems.push(`Not proven yet: "${claim}". Prove it, or descope it as the rules say.`);
+      problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);
     }
   }
   for (const label of BELOW_TABLE) {
     // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
-    const after = verification.match(new RegExp(`^(?:[-*+]\\s+)?(?:\\*\\*)?${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
-    const said = after?.replace(/[*_]/g, "").trim();
-    // What GitHub shows: a code span is text, a `<tag>` is nothing. Read token by token, a tag whole, so
-    // nothing is stripped and nothing backtracks (CodeQL on #1130).
-    const shows = [...(said ?? "").matchAll(/<\/?[a-z][^<>]*>|[\p{L}\p{N}`]/giu)].some(([token]) => !token.startsWith("<"));
-    if (!said || !shows || PLACEHOLDER.test(withoutCodeSpans(said)) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(said)) {
+    const after = verification.match(new RegExp(`^${LABEL_PREFIX}${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
+    const said = after === undefined ? undefined : entitiesShown(after.replace(/[*_]/g, "")).trim();
+    const prose = withoutCodeSpans(said ?? "");
+    // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
+    // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
+    const shows = [...(said ?? "").matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
+      ([token]) => !token.startsWith("<"),
+    );
+    if (!said || !shows || PLACEHOLDER.test(prose) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(prose)) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }
@@ -251,6 +269,6 @@ function main([file, ...args]) {
   process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main(process.argv.slice(2));
 }

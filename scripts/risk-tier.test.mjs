@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import {
   baseOption,
   classify,
   commandDoors,
+  cspTests,
   invariantOwners,
   mutationScope,
   ONE_WAY_DOORS,
@@ -22,10 +23,35 @@ const owners = invariantOwners(read("docs/engineering-invariants.md"));
 const doors = [...owners, ...ONE_WAY_DOORS];
 const tierOf = (...files) => classify(files.map((file) => ({ status: "M", file })), doors).tier;
 
+/**
+ * A Rust file's shipped code: above its first test module block, past any one-line `#[cfg(test)] mod x;`
+ * declaration. A test-only item above that block does not end it (review of #1130).
+ */
+const shippedRust = (text) => text.replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split(/#\[cfg\(test\)\]\s*mod\s+\w+\s*\{/)[0];
+// A builder or navigation that loads a page into a native webview.
+const LOADS =
+  /WebviewWindowBuilder|WebviewBuilder|WebviewWindow::builder|WebviewUrl|\.navigate\(|NavigateToString|loadHTMLString|loadFileURL/;
+// Comments a specifier may hide behind.
+const COMMENTS = String.raw`(?:/\*(?:[^*]|\*(?!/))*\*/\s*|//[^\n]*\n\s*)*`;
+// The renderers and sanitizers themselves, or a path inside one, in either quote.
+const LIBRARY = String.raw`["'](?:react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)(?:/[^"'\n]*)?["']`;
+// Any import or re-export form of one, wrapped or not, but not one of its types alone, and any worker,
+// whose script can render where no import shows it.
+const RENDERS = new RegExp(
+  [
+    String.raw`^import (?!type\b)[^;]*?\bfrom\s*${COMMENTS}${LIBRARY}`,
+    String.raw`^export [^;]*?\bfrom\s*${COMMENTS}${LIBRARY}`,
+    String.raw`\bimport\s*${COMMENTS}\(\s*${COMMENTS}${LIBRARY}`,
+    String.raw`renderPageHtml\(`,
+    String.raw`\bnew\s+(?:Shared)?Worker\s*\(`,
+  ].join("|"),
+  "m",
+);
+
 describe("risk tier", () => {
   it("is T0 for docs and tests alone, and for an empty diff", () => {
     expect(tierOf()).toBe(0);
-    expect(tierOf("README.md", ".claude/rules/frontend.md", "src/lib/wordCount.test.ts", "src/test/e2e/new.spec.ts")).toBe(0);
+    expect(tierOf("README.md", "docs/architecture.md", "src/lib/wordCount.test.ts", "src/test/e2e/new.spec.ts")).toBe(0);
     expect(tierOf("src-tauri/src/menu/tests.rs", "docs/assets/demo.gif", "samples/README.md")).toBe(0);
   });
 
@@ -143,14 +169,8 @@ describe("risk tier", () => {
 
   // A urlTransform or a dropped sanitizer in MarkdownContent.tsx was only T1 (review of #1130).
   it("makes every file that turns Markdown into HTML T2", () => {
-    // The renderers and sanitizers themselves, in any import or re-export form, wrapped or not, not the
-    // files that only import their types.
-    const library = '"(react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)"';
-    const renders = new RegExp(
-      `^import (?!type\\b)[^;]*? from ${library}|^export [^;]*? from ${library}|import\\s*\\(\\s*(?:/\\*(?:[^*]|\\*(?!/))*\\*/\\s*|//[^\\n]*\\n\\s*)*${library}|renderPageHtml\\(`,
-      "m",
-    );
-    const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml", "--", "src"], {
+    const renders = RENDERS;
+    const rendering = execFileSync("git", ["grep", "-lE", "react-markdown|rehype-|dompurify|renderPageHtml|new (Shared)?Worker", "--", "src"], {
       cwd: ROOT,
       encoding: "utf8",
     })
@@ -199,8 +219,8 @@ describe("risk tier", () => {
       "WKURLSchemeHandler|setURLSchemeHandler|decidePolicyFor|WKContentRuleList|navigationDelegate",
     ];
     // A builder or navigation that loads a page, above the file's first test module (review of #1130).
-    const loads = /WebviewWindowBuilder|WebviewBuilder|WebviewUrl|NavigateToString|loadHTMLString|loadFileURL/;
-    const shipped = (file) => read(file).replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split("#[cfg(test)]")[0];
+    const loads = LOADS;
+    const shipped = (file) => shippedRust(read(file));
     const loading = grep(loads.source, "src-tauri").filter((file) => loads.test(shipped(file)));
     expect(loading).toEqual(expect.arrayContaining(["src-tauri/src/windows_runtime.rs"]));
     const hosting = [...grep(guards.join("|"), "src-tauri"), ...loading];
@@ -225,8 +245,7 @@ describe("risk tier", () => {
       .map((body) => body.match(/^\w+/)[0]);
     expect(minters).toEqual(expect.arrayContaining(["grant_workspace", "seed_from_settings_json", "allow_asset_dir"]));
     const mints = new RegExp(`\\b(${minters.join("|")})\\(|asset_protocol_scope\\(\\)`);
-    // Code above the first test module, past any one-line `#[cfg(test)] mod x;` declaration.
-    const shipped = (file) => read(file).replace(/#\[cfg\(test\)\]\s*mod \w+;/g, "").split("#[cfg(test)]")[0];
+    const shipped = (file) => shippedRust(read(file));
     const minting = execFileSync("git", ["grep", "-lE", mints.source, "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
@@ -274,6 +293,100 @@ describe("risk tier", () => {
     const added = tierFrom(changes, () => "", atFork);
     expect(added.tier).toBe(2);
     expect(added.mutants).toEqual(["src-tauri/src/menu_runtime/apply.rs"]);
+  });
+
+  // Gaps a fresh review of #1130 found in the tier itself and in the audits above.
+  it("reads a Rust file's shipped code down to its test module, past a test-only item", () => {
+    const file = [
+      "fn open() {}",
+      "#[cfg(test)]",
+      "pub fn test_only() {}",
+      "#[cfg(test)] mod fixtures;",
+      "fn preview() { WebviewWindowBuilder::new(); }",
+      "#[cfg(test)]",
+      "mod tests {",
+      "  fn builds() { WebviewUrl::App(); }",
+      "}",
+    ].join("\n");
+    expect(shippedRust(file)).toContain("WebviewWindowBuilder::new()");
+    expect(shippedRust(file)).not.toContain("WebviewUrl::App()");
+    expect(shippedRust("#[cfg(test)]\nmod tests {\n  fn a() {}\n}")).toBe("");
+  });
+
+  it("sees a page loaded through WebviewWindow::builder or a navigate call", () => {
+    expect(LOADS.test('let window = WebviewWindow::builder(app, "preview", url);')).toBe(true);
+    expect(LOADS.test("webview.navigate(url)?;")).toBe(true);
+    expect(LOADS.test("let label = window.label();")).toBe(false);
+  });
+
+  it("sees every form of importing a renderer or sanitizer, and a worker", () => {
+    for (const line of [
+      "import DOMPurify from 'dompurify';",
+      'import purify from "dompurify/dist/purify.es.mjs";',
+      'const purify = () => import /* c */ ("dompurify");',
+      'import DOMPurify from /* the sanitizer */ "dompurify";',
+      'import DOMPurify from\n  "dompurify";',
+      "const worker = new Worker(new URL(\"./render.worker.ts\", import.meta.url));",
+    ]) {
+      expect([line, RENDERS.test(line)]).toEqual([line, true]);
+    }
+    expect(RENDERS.test("import type { Config } from 'dompurify';")).toBe(false);
+    expect(RENDERS.test('import { sanitize } from "./dompurifyNotes";')).toBe(false);
+  });
+
+  it("sees a Tauri command attribute written as a path", () => {
+    const changes = [{ status: "M", file: "src-tauri/src/commands/new.rs" }];
+    for (const attribute of ["#[::tauri::command]", "#[tauri :: command]", "#[ tauri::command(rename_all = \"snake_case\") ]"]) {
+      expect([attribute, commandDoors(changes, () => `${attribute}\nfn open() {}`)]).toEqual([
+        attribute,
+        [["src-tauri/src/commands/new.rs", "a Tauri command (INV-5)"]],
+      ]);
+    }
+    expect(commandDoors(changes, () => "// tauri::command is how we register\nfn open() {}")).toEqual([]);
+  });
+
+  // Raised by the maintainer on #1132: what pins the CSP, what mounts HTML, and the rules agents follow.
+  it("makes a test of the CSP and every rule file T1, and the export HTML mounts T2", () => {
+    const tests = ["src/test/e2e/cspSurfaces.spec.ts", "src/test/e2e/d2Csp.spec.ts", "src/test/e2e/webViewer.spec.ts", "src/test/app/smoke.spec.ts"];
+    const pinned = cspTests(tests.map((file) => ({ status: "M", file })), read);
+    expect(pinned.sort()).toEqual([...tests].sort());
+    for (const file of tests) {
+      expect(classify([{ status: "M", file }], doors, [], [], pinned).reasons[0]).toMatchObject({ tier: 1, why: "tests the CSP" });
+    }
+    expect(cspTests([{ status: "M", file: "src/lib/linkCodec.test.ts" }], read)).toEqual([]);
+    expect(cspTests([{ status: "M", file: "src/lib/csp.ts" }], () => "csp")).toEqual([]);
+    expect(tierOf(".claude/rules/frontend.md")).toBe(1);
+    expect(tierOf(".claude/rules/security.md")).toBe(1);
+    expect(tierOf("src/lib/export/pdf.ts")).toBe(2);
+    expect(tierOf("src/lib/canvas/exportDoc.ts")).toBe(2);
+  });
+
+  it("reads a rename as a deletion and an addition, and a deleted test as T1, in a real repository", () => {
+    const repo = mkdtempSync(path.join(os.tmpdir(), "risk-tier-"));
+    const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: "pipe" });
+    try {
+      git("init", "-q", "-b", "main");
+      git("config", "user.email", "test@example.com");
+      git("config", "user.name", "Test");
+      mkdirSync(path.join(repo, "src-tauri/capabilities"), { recursive: true });
+      mkdirSync(path.join(repo, "src/lib"), { recursive: true });
+      writeFileSync(path.join(repo, "src-tauri/capabilities/default.json"), `${JSON.stringify({ permissions: ["a", "b", "c"] })}\n`);
+      writeFileSync(path.join(repo, "src/lib/words.test.ts"), 'it("counts", () => {});\n');
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      // Moved whole out of the door: as a rename, git prints three fields, and the pairs read lose a path.
+      git("mv", "src-tauri/capabilities/default.json", "src-tauri/moved.json");
+      git("commit", "-q", "-m", "move");
+      expect(riskTier("main~1", repo).reasons).toEqual([
+        { file: "src-tauri/capabilities/default.json", tier: 2, why: "Tauri permission grants" },
+        { file: "src-tauri/moved.json", tier: 1, why: "reachable by users or contributors" },
+      ]);
+      git("rm", "-q", "src/lib/words.test.ts");
+      git("commit", "-q", "-m", "drop test");
+      expect(riskTier("main~1", repo).reasons).toEqual([{ file: "src/lib/words.test.ts", tier: 1, why: "deletes a test" }]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it("reads a real repository: untracked files count, and an unreadable base fails the run", () => {
@@ -381,5 +494,21 @@ describe("risk tier", () => {
     expect([...doors.map(([entry]) => entry), ...RUBRICS].filter((entry) => !exists(entry))).toEqual([]);
     // The script matches the mutation scope exactly, so a glob there would list no file.
     expect(scope.filter((entry) => entry.includes("*") || !existsSync(path.join(ROOT, entry)))).toEqual([]);
+  });
+});
+
+describe("risk tier, run as a command", () => {
+  // Through a symlink, the main-module guard never matched, so it printed nothing and exited 0 (review of #1130).
+  it.skipIf(process.platform === "win32")("prints the tier when run through a symlink", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "risk-tier-link-"));
+    try {
+      const link = path.join(dir, "tier.mjs");
+      symlinkSync(path.join(import.meta.dirname, "risk-tier.mjs"), link);
+      const run = spawnSync(process.execPath, [link, "--base", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+      expect(run.status).toBe(0);
+      expect(run.stdout).toMatch(/^T[0-2]\n/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

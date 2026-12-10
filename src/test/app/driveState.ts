@@ -46,7 +46,11 @@ export function parseState(text: string): State {
   return {
     root: typeof value.root === "string" ? value.root : undefined,
     start: typeof value.start === "string" ? value.start : undefined,
-    driver: Number.isInteger(value.driver) ? (value.driver as number) : undefined,
+    // A group id above 1: 0 and -1 signal every process the user owns, and 1 is init's.
+    driver:
+      Number.isInteger(value.driver) && (value.driver as number) > 1
+        ? (value.driver as number)
+        : undefined,
     profile: typeof value.profile === "string" ? value.profile : undefined,
     session: typeof value.session === "string" ? value.session : undefined,
   };
@@ -73,4 +77,13 @@ export function stopRefusal(
   const { root: owner, driver } = state;
   if (!owner || owner === root || driver === undefined || !running(driver)) return undefined;
   return `Glyph was started from ${owner} and is still running; stop it there, or end it with \`kill -- -${driver}\`.`;
+}
+
+/**
+ * Why a command other than `start` and `stop`, run from checkout `root`, must
+ * leave the session alone, if it must: another checkout's agent started it.
+ */
+export function sessionRefusal(state: State, root: string): string | undefined {
+  if (!state.root || state.root === root) return undefined;
+  return `Glyph was started from ${state.root}; drive it from there, or \`stop\` it once it is done.`;
 }

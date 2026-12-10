@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { driverRunning, killGroup, removeProfile } from "./appProcesses.ts";
 import { isAppProfile } from "./appProfile.ts";
 import { acceptsArguments, keyValues, USAGE } from "./driverInput.ts";
-import { parseState, runDir, type State, stopRefusal } from "./driveState.ts";
+import { parseState, runDir, type State, sessionRefusal, stopRefusal } from "./driveState.ts";
 import { deleteSession, execute, request, waitFor } from "./harness.ts";
 import { type RunFiles, startApp } from "./startApp.ts";
 
@@ -28,7 +28,10 @@ function state(file: string): State {
 }
 
 function openSession(file: string): string {
-  const { session } = state(file);
+  const current = state(file);
+  const refusal = sessionRefusal(current, ROOT);
+  if (refusal) throw new Error(refusal);
+  const { session } = current;
   if (!session)
     throw new Error("Glyph is still starting, or a start was interrupted: `stop` clears it.");
   return session;
@@ -58,7 +61,8 @@ async function keys(session: string, combo: string): Promise<void> {
   });
 }
 
-async function stop(file: string): Promise<void> {
+/** End the session `file` records, its driver's group and its profile, unless another checkout's is still running. */
+export async function stop(file: string): Promise<void> {
   const current = state(file);
   const refusal = stopRefusal(current, ROOT, (driver) => driverRunning(driver, current.profile));
   if (refusal) throw new Error(refusal);
@@ -75,7 +79,8 @@ async function stop(file: string): Promise<void> {
   }
 }
 
-async function main([command, ...args]: string[]): Promise<void> {
+/** Run one driver command, as `node src/test/app/drive.ts <command> [args]` does. */
+export async function main([command, ...args]: string[]): Promise<void> {
   if (!acceptsArguments(command, args.length)) {
     if (command) {
       console.error(USAGE);
@@ -126,8 +131,11 @@ async function main([command, ...args]: string[]): Promise<void> {
   }
 }
 
-await main(process.argv.slice(2)).catch((error: Error) => {
-  console.error(error.message);
-  // Exit now: a wait the failure overtook would otherwise hold the process until it times out.
-  process.exit(1);
-});
+// Run as a command, not when a test imports it. Resolved, since Node runs a symlinked script by its real path.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  await main(process.argv.slice(2)).catch((error: Error) => {
+    console.error(error.message);
+    // Exit now: a wait the failure overtook would otherwise hold the process until it times out.
+    process.exit(1);
+  });
+}

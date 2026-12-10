@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { expectConsole } from "@/test/consoleGuard";
-import { driverRunning, killGroup, removeProfile } from "./appProcesses";
+import { driverRunning, environHolds, killGroup, removeProfile } from "./appProcesses";
 import { PROFILE_PREFIX } from "./appProfile";
 
 const gone = (pid: number) => {
@@ -32,6 +32,21 @@ afterEach(() => {
     }
   }
   for (const dir of profiles.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("a process's link to a profile", () => {
+  // A shell that only cd'd into the profile was force-killed with it (review of #1130).
+  it("is only through a variable the harness sets, never PWD or OLDPWD", () => {
+    const dir = "/tmp/glyph-smoke-abc";
+    const environ = (...entries: string[]) => ["HOME=/home/u", ...entries].join("\0");
+    expect(environHolds(environ(`PWD=${dir}`, `OLDPWD=${dir}/data`), dir)).toBe(false);
+    expect(environHolds(environ(`SOMETHING=${dir}`), dir)).toBe(false);
+    for (const name of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "TMPDIR"]) {
+      expect(environHolds(environ(`${name}=${dir}/${name.toLowerCase()}`), dir)).toBe(true);
+    }
+    expect(environHolds(environ(`TMPDIR=${dir}`), dir)).toBe(true);
+    expect(environHolds(environ(`TMPDIR=${dir}x`), dir)).toBe(false);
+  });
 });
 
 describe.skipIf(process.platform !== "linux")("the app's processes", () => {

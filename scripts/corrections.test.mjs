@@ -69,21 +69,27 @@ const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
 
 const INHERIT = /secrets:\s*["']?inherit\b/;
 
-const SKIPPED = /\.(skip|todo|fails)\(|\.skipIf\(true\)|\.runIf\(false\)/;
+// `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object `{ skip: true }` all skip.
+const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{\s*skip:\s*true\b/;
+
+/** `text` with each block comment blanked, its line breaks kept. A `/*` inside a glob such as `src/**\/*.ts` opens none. */
+const withoutBlockComments = (text) =>
+  text.replace(/(^|[\s;,(){}])\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
 
 /**
  * Whether `text` holds `anchor` on a line that runs: not a comment, nor a test
  * skipped on its line or the line before, nor in a file with a skipped block.
  */
 function anchored(text, anchor) {
-  if (/^\s*(describe|suite)(\.(skip|todo)\(|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
-  const lines = text.split("\n");
+  if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
+  if (/^\s*(describe|suite)\b[^\n]*\{\s*skip:\s*true\b/m.test(text)) return false;
+  const lines = withoutBlockComments(text).split("\n");
   return lines.some(
     (line, at) =>
       line.includes(anchor) &&
       !/^\s*(\/\/|#|\*|\/\*)/.test(line) &&
-      // Nor in a comment that ends the line (review of #1130).
-      !/(^|\s)(\/\/|#\s)|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
+      // Nor in a comment that ends the line (review of #1130), with or without a space before it.
+      !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
       !SKIPPED.test(line) &&
       !SKIPPED.test(lines[at - 1] ?? ""),
   );
@@ -304,6 +310,28 @@ describe("the detectors", () => {
     expect(anchored('it("saves", () => { // saves a file', "saves a file")).toBe(false);
     expect(anchored('describe.skipIf(true)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
     expect(anchored('it("opens https://a.b and saves a file", () => {});', "saves a file")).toBe(true);
+  });
+
+  // Each of these still counted as a running test (review of #1130).
+  it("read an anchor inside a multi-line block comment as gone", () => {
+    expect(anchored('/*\nit("saves a file", () => {});\n*/', "saves a file")).toBe(false);
+    expect(anchored('x(); /* old:\n  it("saves a file")\n*/\nit("loads", () => {});', "saves a file")).toBe(false);
+    expect(anchored('it("loads", () => {}); /* gone */\nit("saves a file", () => {});', "saves a file")).toBe(true);
+    expect(anchored('const glob = "src/**/*.ts";\nit("saves a file", () => {});\nconst x = "*/";', "saves a file")).toBe(true);
+  });
+
+  it("read an anchor after a // with no space before it as gone", () => {
+    expect(anchored('x();// saves a file', "saves a file")).toBe(false);
+    expect(anchored('it("opens http://a.b and saves a file", () => {});', "saves a file")).toBe(true);
+  });
+
+  it("read a concurrent, each, or options-object skip as skipped", () => {
+    expect(anchored('describe.concurrent.skip("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('it.skip.each([1])("saves a file", () => {});', "saves a file")).toBe(false);
+    expect(anchored('it("saves a file", { skip: true }, () => {});', "saves a file")).toBe(false);
+    expect(anchored('describe("io", { skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('it.each([1])("saves a file", () => {});', "saves a file")).toBe(true);
+    expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 
   it("flag a backticked path or relative link that does not exist", () => {
