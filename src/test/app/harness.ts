@@ -3,13 +3,25 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Settings } from "@/lib/settings";
+import { PROFILE_PREFIX } from "./appProfile.ts";
+import { ensurePortFree } from "./driverHost.ts";
 
 // tauri-driver proxies the W3C WebDriver protocol to the platform's native
 // driver (WebKitWebDriver on Linux, msedgedriver on Windows), which launches
-// the binary itself. Three endpoints are all the smoke needs, so this is a raw
-// client over fetch rather than a WebDriver library.
-const DRIVER_URL = "http://127.0.0.1:4444";
+// the binary itself. The smoke and the driver need a handful of endpoints, so
+// this is a raw client over fetch rather than a WebDriver library.
+export const DRIVER_URL = "http://127.0.0.1:4444";
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+let profile: { dir: string; env: NodeJS.ProcessEnv } | undefined;
+
+// Typed against Settings, so a renamed key fails typecheck instead of being ignored at launch.
+const SEED = {
+  appearance: { locale: "en" },
+  behavior: { defaultAppPrompt: "never", checkForUpdates: false },
+  privacy: { errorReportingPrompt: "declined" },
+} satisfies { [Section in keyof Settings]?: Partial<Settings[Section]> };
 
 /**
  * Environment for every process the suite launches (tauri-driver, and through
@@ -18,23 +30,37 @@ const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
  * overrides isolate Linux; Windows resolves its dirs through known-folder
  * APIs and ignores them. The seeded settings pin the UI language, since the
  * "Edit mode" selector reads the aria-label and locale "system" would follow
- * the host OS language.
+ * the host OS language, and answer the first-run prompts and turn off the
+ * update check, whose banners would otherwise sit over the top of every
+ * screenshot (the check would also call GitHub). Made on first use,
+ * so importing the harness makes no profile.
  */
-export const APP_ENV: NodeJS.ProcessEnv = (() => {
-  const profile = mkdtempSync(path.join(os.tmpdir(), "glyph-smoke-"));
-  const dataDir = path.join(profile, "data", "com.hamidfzm.glyph");
+export function appEnv(): NodeJS.ProcessEnv {
+  profile ??= makeProfile();
+  return profile.env;
+}
+
+/** The folder `appEnv` made, for whoever removes it. */
+export function appProfile(): string {
+  profile ??= makeProfile();
+  return profile.dir;
+}
+
+function makeProfile(): { dir: string; env: NodeJS.ProcessEnv } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), PROFILE_PREFIX));
+  const dataDir = path.join(dir, "data", "com.hamidfzm.glyph");
   mkdirSync(dataDir, { recursive: true });
-  writeFileSync(
-    path.join(dataDir, "settings.json"),
-    JSON.stringify({ settings: { locale: "en" } }),
-  );
+  writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify({ settings: SEED }));
   return {
-    ...process.env,
-    XDG_CONFIG_HOME: path.join(profile, "config"),
-    XDG_DATA_HOME: path.join(profile, "data"),
-    XDG_CACHE_HOME: path.join(profile, "cache"),
+    dir,
+    env: {
+      ...process.env,
+      XDG_CONFIG_HOME: path.join(dir, "config"),
+      XDG_DATA_HOME: path.join(dir, "data"),
+      XDG_CACHE_HOME: path.join(dir, "cache"),
+    },
   };
-})();
+}
 
 /** `GLYPH_BIN`, else the release build. Release-only: the single-instance plugin is release-gated (lib.rs). */
 export function resolveBinary(): string {
@@ -77,9 +103,11 @@ export async function waitFor<T>(
 
 /** Spawn `tauri-driver` (from PATH) and wait until it accepts connections. */
 export async function startDriver(): Promise<ChildProcess> {
+  // A `drive.ts` session on the port would answer the status probe below for this driver.
+  await ensurePortFree(Number(new URL(DRIVER_URL).port));
   const driver = spawn("tauri-driver", [], {
     stdio: ["ignore", "inherit", "inherit"],
-    env: APP_ENV,
+    env: appEnv(),
   });
   // tauri-driver exits immediately when its native driver is missing or the
   // ports are busy; surface that instead of a 15s "fetch failed" timeout.
@@ -111,7 +139,7 @@ export async function startDriver(): Promise<ChildProcess> {
   return driver;
 }
 
-async function request<T>(method: string, route: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, route: string, body?: unknown): Promise<T> {
   const response = await fetch(`${DRIVER_URL}${route}`, {
     method,
     headers: { "content-type": "application/json" },

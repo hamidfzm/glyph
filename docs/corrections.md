@@ -1,0 +1,64 @@
+# Corrections Ledger
+
+Every correction that could recur becomes a check that fails on the mistake ([verification rule 5](../.claude/rules/verification.md)). One row per correction: what was corrected, and the check that now catches it, as a backticked path plus, when the file holds several checks, the quoted name or text that identifies this one. `scripts/corrections.test.mjs` fails when a row points at a check that no longer exists. The codify skill (`.claude/skills/codify/SKILL.md`) adds rows; newest last.
+
+| Correction | Check |
+| --- | --- |
+| No agent co-author, "Generated with" footer, or agent identity on a commit or PR | `scripts/check-ai-attribution.sh` |
+| Branches are `feat/`, `fix/`, `chore/`, `docs/` or `refactor/` | `.husky/pre-push` "violates the naming convention" |
+| Imports use the `@/` alias, never `../` | `biome.json` "Use the @/ alias" |
+| The app loads core plugins only through `corePlugins.ts` | `biome.json` "Core plugins load only through the dynamic imports" |
+| Every third-party action is pinned to a commit SHA | `.github/workflows/ci-checks.yml` "Verify actions are pinned to commit SHAs" |
+| The renderer invokes only commands the backend registers | `scripts/tauri-commands.test.mjs` "are invoked only by names the backend registers" |
+| Every locale carries every English key | `src/locales/localeParity.test.ts` "mirrors every English namespace and key" |
+| The Linux desktop entry takes file arguments | `scripts/desktop-entry.test.mjs` "takes file arguments" |
+| The startup bundle stays within its gzip budget | `scripts/check-bundle-size.mjs` |
+| Agent instructions carry no em dashes | `scripts/corrections.test.mjs` "carry no em dashes" |
+| Skill, command and agent descriptions stay short: the listing is paid on every turn | `scripts/corrections.test.mjs` "short enough to pay for on every turn" |
+| Agent instructions name only paths that exist (backticked repo paths and relative links) | `scripts/corrections.test.mjs` "name only paths that exist" |
+| Tests sit beside their source, never in `__tests__` | `scripts/corrections.test.mjs` "never in __tests__" |
+| Tests assert behavior, never a snapshot | `scripts/corrections.test.mjs` "never a snapshot" |
+| Runner images are pinned, never `ubuntu-latest` | `scripts/corrections.test.mjs` "never ubuntu-latest" |
+| A reusable workflow gets named secrets, never `secrets: inherit` | `scripts/corrections.test.mjs` "never all of them" |
+| Every checkout sets `persist-credentials: false` | `scripts/corrections.test.mjs` "without persisting the token" |
+| A PR declares a risk tier at least its diff's, and proves each claim from T1 up | `scripts/check-pr-body.mjs` "Declare the tier" |
+| A PR never uses a closing word GitHub ignores (`closing #N`, `closed out #N`) | `scripts/check-pr-body.mjs` "does not close the issue on merge" |
+| The release channel list names every channel the release publishes to | `scripts/corrections.test.mjs` "publish only to channels CONTRIBUTING.md names" |
+| The local gates fail on Biome warnings, as CI's Lint job does | `scripts/corrections.test.mjs` "fail on Biome warnings, as CI does" |
+| Markup is never stripped from text with one regex replace (incomplete multi-character sanitization) | `.github/workflows/security.yml` "codeql-action/analyze" |
+| A one-way door named like a test (`nightly.test.yml`) stays T2 | `scripts/risk-tier.test.mjs` "keeps a door named like a test a door" |
+| Every Rust file that defines a Tauri command is T2, whatever folder it sits in | `scripts/risk-tier.test.mjs` "finds every command in the app, whatever folder it is in" |
+| A PR is judged by the base branch's proof check and tier classifier, never by copies it can edit, by a job pinned word for word but the checkout's commit, in a workflow that sets no env or run defaults for it, in a job that is read-only on its own even past a comment line, uses no action but the checkout, names no secret and runs no package tool, and whose two scripts load only Node's own modules and each other, however many imports share a line | `scripts/corrections.test.mjs` "judge a PR's proof with the base branch's scripts" |
+| The proof check reads a description as GitHub shows it: a backticked `<!--` is text, an escaped pipe stays in its cell, and the tier counts only in the Verification section | `scripts/check-pr-body.test.mjs` "inside a code span as text, as GitHub shows it" |
+| The repo-wide checks read folded and CRLF descriptions, every snapshot matcher, and a commented-out `persist-credentials` as missing | `scripts/corrections.test.mjs` "the detectors" |
+| The driver opens Glyph on the hidden X display only, never on a Wayland desktop | `src/test/app/hiddenDisplay.test.ts` "keeps the app off a Wayland desktop" |
+| Editing a test the invariants doc or the ledger cites is T1, so an old proof cannot survive a gutted assertion | `scripts/risk-tier.test.mjs` "makes a test the invariants doc or the ledger cites T1" |
+| The invariants doc names every owner and evidence file by a full path the tier script can read, never a glob owner or an Owners line wrapped onto the next | `scripts/risk-tier.test.mjs` "names every owner and evidence file by a full path" |
+| The proof check pairs quotes and code spans within a line, and shows a mid-line `<!--` that never closes | `scripts/check-pr-body.test.mjs` "pairs quotes and code spans within a line" |
+| The driver deletes only a profile the harness made, whatever its state file names | `src/test/app/appProfile.test.ts` "accepts only a smoke profile directly in the temp folder" |
+| A helper or fixture that tests share, Markdown fixtures included, is code (T1), not a test or a doc, so a gutted helper cannot keep an old proof | `scripts/risk-tier.test.mjs` "treats a helper or fixture tests share as code" |
+| Every file that turns a document into HTML or sanitizes its markup (the sanitizer's chain, each react-markdown mount, the website export, the preview page, each DOMPurify call) is T2, whatever form its import or re-export takes, wrapped, spaced or holding a comment | `scripts/risk-tier.test.mjs` "makes every file that turns Markdown into HTML T2" |
+| `stop` clears what an interrupted driver `start` left | `src/test/app/driveState.test.ts` "reads an empty or partial state file as what it holds" |
+| The driver keeps its state and log in a folder only the user can write | `src/test/app/driveState.test.ts` "keeps its files in a folder only this user can write" |
+| The test of a one-way door or an invariant owner is T1, so the door's proof cannot be gutted at T0 | `scripts/risk-tier.test.mjs` "makes the test of a one-way door or an owner T1" |
+| Every invariant keeps at least one owner the tier script can read | `scripts/risk-tier.test.mjs` "reads owners from the invariants doc" |
+| A proof cell that says only none, none yet, pending, no proof or a `<placeholder>`, or says not reached or to do, is refused however it is quoted, spaced or punctuated, while prose that only uses the words passes | `scripts/check-pr-body.test.mjs` "from T1 up, refuses an empty table, a half row, and an unproven claim" |
+| The proof check reads the columns headed Claim (or Criterion) and Proof (or Evidence), in bold or the plural, past a `#` column, and the section headed exactly Verification at any level | `scripts/check-pr-body.test.mjs` "reads the columns headed Claim and Proof" |
+| The driver's `stop` leaves a session another checkout started running | `src/test/app/driveState.test.ts` "leaves another checkout's running session alone" |
+| The file that registers the Tauri commands is T2, like one that defines them | `scripts/risk-tier.test.mjs` "makes every Rust file that defines a Tauri command a door" |
+| The repo-wide checks read inherited secrets in quotes and a trailing YAML comment, and a ledger anchor counts only where it runs: not in a comment, whole-line or ending the line, a skipped or failing test, or a file with a block skipped by `skip`, `todo`, `skipIf(true)` or `runIf(false)` | `scripts/corrections.test.mjs` "catch secrets inherited in quotes" |
+| The driver ends its process group even after the group's leader died, and only a group running with its own profile, never a reused pid | `src/test/app/appProcesses.test.ts` "ends the driver's group after its leader died" |
+| The smoke suite and the driver delete a profile only once no process runs with it, ending what still does after the wait, which also held the suite's output open | `src/test/app/appProcesses.test.ts` "removes a profile only once no process runs with it" |
+| Every Rust file that calls a grants.rs function that mints a grant, or an asset scope, outside its tests is T2, even past a one-line `#[cfg(test)] mod` declaration | `scripts/risk-tier.test.mjs` "makes every Rust file that mints a grant outside its tests T2" |
+| The proof check reads a tier in bold, as a list item or in lower case | `scripts/check-pr-body.test.mjs` "reads a tier declared in bold, as a list item, or in lower case" |
+| The driver ends a group only the native driver is left in, and kills what ignores the terminate signal | `src/test/app/appProcesses.test.ts` "ends a group only the native driver is left in" |
+| Every file that resolves a document's image or media reference, and each native host that loads, guards or blocks the requests of its page (the navigation wiring, every shipped window builder, the Windows preview pane, Quick Look), is T2 | `scripts/risk-tier.test.mjs` "makes every file that resolves a document's asset, or hosts or guards its page, T2" |
+| A workflow command or skill is T1, never T0: its front matter can grant its agent tools | `scripts/risk-tier.test.mjs` "is T1 for code users reach, a deleted test, and the rubrics" |
+| The Sponsor button's targets (`.github/FUNDING.yml`) are T2, like the donation addresses | `scripts/risk-tier.test.mjs` "is T2 for an invariant owner and for a one-way door below a listed folder" |
+| A failed driver `start` removes the state file only while it is still its own | `src/test/app/driveState.test.ts` "removes the state file only while it is still its own" |
+| The smoke suite, like the driver, refuses a port another driver holds | `src/test/app/driverHost.test.ts` "refuses a port something listens on" |
+| Dropping an owner from the invariants doc is T2, since it lowers every later change to that file | `scripts/risk-tier.test.mjs` "keeps an owner the base named, after the change drops it" |
+| The proof check refuses the template's placeholders and reads the claims table, not a table before it, and from T1 up asks for the Invariants, Dismissed and Not reached lines, refusing one left bold and empty, holding only a placeholder or punctuation, or saying TBD, and a proof that hides an unproven word in underscores, while a name such as `does_not_run_twice` passes | `scripts/check-pr-body.test.mjs` "refuses the template's placeholders, and from T1 up asks for the lines below the table" |
+| The proof check reads `<!-->` as a whole comment, and fences, comments and sections as GitHub does | `scripts/check-pr-body.test.mjs` "reads fences, comments and sections as GitHub does" |
+| Removing a profile refuses any folder the harness did not make, so an empty or wrong path ends no process | `src/test/app/appProcesses.test.ts` "refuses to remove a folder the harness did not make" |
+| The skill, CONTRIBUTING.md and CI install the same tauri-driver version | `scripts/corrections.test.mjs` "pin one tauri-driver version everywhere it is installed" |

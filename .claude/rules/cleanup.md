@@ -20,6 +20,6 @@ In the same commit as the removal, also delete or update:
 - **Docs.** Update `README.md`, `samples/README.md`, and any rule files that referenced the removed behaviour. If the change drops a keyboard shortcut, remove the row from the shortcuts table.
 - **Dependencies.** If a package or crate is no longer used after the change, remove it from `package.json` / `Cargo.toml` and refresh the lockfiles.
 
-Verify with the toolchain, not by eye: run `pnpm typecheck`, `pnpm lint`, and `cargo check` before opening the PR. Biome's `noUnusedImports` and `noUnusedVariables` plus `cargo`'s dead-code warnings catch most leftovers; treat any new warning as a blocker.
+Verify with the toolchain, not by eye: the gates in CLAUDE.md fail on Biome's `noUnusedImports` and `noUnusedVariables` and on clippy's dead-code warnings, which catch most leftovers.
 
 Refactors get the same rule: when you replace `oldThing` with `newThing`, delete `oldThing` and every adaptor or compatibility shim once the migration is finished. Don't leave deprecated paths "just in case". If a follow-up really must exist, file an issue and link it, don't drop a `// TODO`.

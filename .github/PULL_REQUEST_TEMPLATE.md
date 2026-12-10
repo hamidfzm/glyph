@@ -28,17 +28,27 @@
 
 <!-- For each checked area: which invariants from docs/engineering-invariants.md apply, and which tests (or reasoning) prove them. Example: "INV-3: stale write cannot clobber newer edit; covered by useTabs.saving.test.tsx 'newer edit lands during an in-flight write'." -->
 
-## Testing
+## Verification
 
-<!-- How was this tested? -->
+<!-- Done means proof (.claude/rules/verification.md has the tiers and the format). Declare the tier `node scripts/risk-tier.mjs` prints, or a higher one. From T1 up, give every claim this PR makes a row: the test that asserts it, or what was done in the running app and what it showed. CI's Proof check fails an undeclared or lower tier, and from T1 up an empty or unproven row, or an empty Invariants, Dismissed or Not reached line. -->
 
-- [ ] Tested on macOS
-- [ ] Tested on Windows
-- [ ] Tested on Linux
+Tier: T
+
+| Claim | Proof |
+| --- | --- |
+|  |  |
+
+Invariants:
+Dismissed:
+Not reached:
+
+- [ ] Used on macOS
+- [ ] Used on Windows
+- [ ] Used on Linux
 
 ## Screenshots
 
-<!-- Any change people can see: before and after of the same view (see CONTRIBUTING.md). Otherwise, replace the table with one line on why there is nothing to show. -->
+<!-- Any change people can see: before and after of the same view, as .claude/rules/screenshots.md says. Otherwise, replace the table with one line on why there is nothing to show. -->
 
 | Before | After |
 | --- | --- |

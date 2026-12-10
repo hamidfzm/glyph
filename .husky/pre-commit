@@ -1,7 +1,7 @@
-# Pre-commit gate. Runs every check CI runs so a green commit is a green
-# PR build. Expect roughly 1–2 minutes on a clean working tree; the fast
-# parts (lint-staged) gate the slow parts so a formatter miss fails in
-# seconds before the whole suite kicks off.
+# Pre-commit gate. Runs the gates CI runs, plus a rustfmt check CI does
+# not, so a green commit is a green PR build. Expect roughly 1–2 minutes on
+# a clean working tree; the fast parts (lint-staged) gate the slow parts so
+# a formatter miss fails in seconds before the whole suite kicks off.
 #
 # Steps:
 #   1. lint-staged: Biome on staged JS/TS/CSS (auto-fix + re-stage),
@@ -12,7 +12,7 @@
 #   5. cargo clippy --workspace --all-targets -- -D warnings
 #
 # To bypass in a genuine emergency: `git commit --no-verify`. Don't make
-# a habit of it — CI runs the same gate and will reject the PR.
+# a habit of it: CI runs the same gates, rustfmt aside, and will reject the PR.
 
 set -e
 

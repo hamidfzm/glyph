@@ -70,7 +70,7 @@ sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
 
 ### Git hooks
 
-`pnpm install` registers a Husky pre-commit hook that runs the same gate CI runs, so a green commit is a green PR build:
+`pnpm install` registers a Husky pre-commit hook that runs the gates CI runs, plus a rustfmt check CI does not run, so a green commit is a green PR build:
 
 1. **lint-staged**: Biome formats and lints staged `src/**/*.{ts,tsx,js,jsx,css}` files (auto-fixes and re-stages); `cargo fmt --check` runs once if any `src-tauri/**/*.rs` is staged.
 2. `pnpm typecheck`
@@ -80,7 +80,7 @@ sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
 
 Budget roughly 1–2 minutes on a clean working tree. The fast lint-staged step gates the slow tests so a formatter miss fails in seconds.
 
-To bypass in a genuine emergency: `git commit --no-verify`. Don't make a habit of it. CI runs the same gate and will reject the PR.
+To bypass in a genuine emergency: `git commit --no-verify`. Don't make a habit of it. CI runs the same gates, rustfmt aside, and will reject the PR.
 
 The commit-msg and pre-push hooks also reject AI attribution (see [Conventions](#conventions)), and the pre-push hook enforces the branch naming convention.
 
@@ -125,7 +125,7 @@ Supported on Linux and Windows; macOS has no WebKit WebDriver and is skipped.
 One-time setup:
 
 ```bash
-cargo install tauri-driver --locked                 # all platforms
+cargo install tauri-driver --version 2.0.6 --locked # all platforms; the version .github/actions/app-smoke pins
 sudo apt install webkit2gtk-driver xvfb             # Linux (WebKitWebDriver; xvfb only for headless runs)
 # Windows: put an msedgedriver.exe matching your installed WebView2 on PATH
 ```
@@ -313,11 +313,7 @@ Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` 
 1. Check the [GitHub Issues](https://github.com/hamidfzm/glyph/issues) for open tasks
 2. Create a branch from `main` (e.g. `feat/search`, `fix/link-opening`)
 3. Make your changes following the conventions above
-4. Run all checks before submitting:
-   ```bash
-   pnpm typecheck && pnpm check && pnpm test
-   cd src-tauri && cargo clippy
-   ```
+4. Commit: the pre-commit hook runs the gates on every commit (see [Git hooks](#git-hooks))
 5. Open a pull request referencing the issue (e.g. `Closes #7`)
 
 ### Pull Requests
@@ -326,7 +322,8 @@ Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` 
 - **Link to the issue**: include `Closes #N` in the PR body so the issue auto-closes on merge
 - Keep PRs focused: one feature or fix per PR
 - Include tests for new functionality
-- **Show what people will see**: a change to the UI, rendered Markdown or an export carries before and after screenshots of the same view (same document, size, theme and language) in the Screenshots section
+- **Prove what the PR claims** in its Verification section: the risk tier `node scripts/risk-tier.mjs` prints, and from T1 up each claim with the test that asserts it or what using it in the app showed. The `Smoke / Proof` check reads it as it runs, so after editing the description re-run that check; [.claude/rules/verification.md](.claude/rules/verification.md) has the tiers and the format
+- **Show what people will see**: a change people can see carries before and after screenshots in the Screenshots section, as [.claude/rules/screenshots.md](.claude/rules/screenshots.md) says
 - Ensure CI passes on all 3 platforms (macOS, Windows, Linux)
 - Use conventional commit style for the PR title (e.g. `feat: add search`)
 
@@ -376,7 +373,7 @@ Run the **Create Release** workflow from GitHub Actions (`create-release.yml`) w
 3. Commit and push to `main`
 4. Create and push the `vX.Y.Z` tag, which triggers `release.yml`
 
-The release workflow builds all platforms and publishes to Homebrew, Chocolatey, Scoop, AUR, PPA, the Debian apt repo, and the Fedora/RHEL dnf repo.
+The release workflow builds all platforms and publishes to Homebrew, Chocolatey, Scoop, winget, AUR, PPA, the Debian apt repo, Snap, the Fedora/RHEL dnf repo, Flathub, and Docker (GHCR).
 
 Do **not** create releases manually with `gh release create` or push tags by hand. Use the workflow. The one exception is a prerelease tag that rehearses a change to `release.yml` (below).
 

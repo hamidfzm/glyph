@@ -3,11 +3,13 @@ name: Smoke
 on:
   workflow_call:
 
-# CI-time smoke tests: fast checks that drive real engines or binaries, as
-# opposed to unit tests. The built-app tauri-driver smoke (#502) instead rides
-# the Build workflow's ubuntu-22.04 leg (.github/actions/app-smoke), reusing
-# the release binary already built there rather than building a second one.
-# Post-release channel smoke tests live in release-smoke-test.yml instead.
+# CI-time smoke tests: fast checks that drive real engines, binaries or
+# scripts, as opposed to unit tests, plus the Proof job, which holds a pull
+# request's description to the proof .claude/rules/verification.md asks for.
+# The built-app tauri-driver smoke (#502) instead rides the Build workflow's
+# ubuntu-22.04 leg (.github/actions/app-smoke), reusing the release binary
+# already built there rather than building a second one. Post-release channel
+# smoke tests live in release-smoke-test.yml instead.
 jobs:
   webkit:
     # Renders a real D2 diagram and probes every CSP-dependent render surface
@@ -69,3 +71,45 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" \
             --jq '.title + "\n\n" + (.body // "") + "\n"' > "$RUNNER_TEMP/pr.md"
           sh scripts/check-ai-attribution.sh text "$RUNNER_TEMP/pr.md"
+
+  proof:
+    # Done means proof (.claude/rules/verification.md): the description
+    # declares a risk tier no lower than the one scripts/risk-tier.mjs
+    # computes from the PR's paths, and from T1 up proves each claim it makes.
+    # Read live like the Release bump job's check, so after fixing the
+    # description re-run this job rather than pushing. Nothing is installed:
+    # the script needs only Node and git. Dependabot writes no description.
+    name: Proof
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    # Read-only whatever the caller grants: it reads the description and git,
+    # and writes nothing. A called job may not ask for more than ci.yml gives.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          # The base branch's history, to diff the PR against; trees only.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check the description proves the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr.md"
+          # The base branch's copy judges the PR, so a PR cannot weaken the
+          # scripts, or the tiers they read, to pass itself; a PR that edits
+          # this workflow instead is T2, which a person reads. A script the
+          # base does not have yet runs from the PR.
+          mkdir "$RUNNER_TEMP/proof"
+          for script in check-pr-body.mjs risk-tier.mjs; do
+            if [ -n "$(git ls-tree --name-only "origin/$BASE_REF" -- "scripts/$script")" ]; then
+              git show "origin/$BASE_REF:scripts/$script" > "$RUNNER_TEMP/proof/$script"
+            else
+              cp "scripts/$script" "$RUNNER_TEMP/proof/$script"
+            fi
+          done
+          node "$RUNNER_TEMP/proof/check-pr-body.mjs" "$RUNNER_TEMP/pr.md" --base "origin/$BASE_REF"

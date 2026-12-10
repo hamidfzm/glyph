@@ -1,0 +1,318 @@
+import { describe, expect, it } from "vitest";
+import { checkPrBody } from "./check-pr-body.mjs";
+
+const T0 = { tier: 0, reasons: [{ file: "README.md", tier: 0, why: "docs" }] };
+const T2 = {
+  tier: 2,
+  reasons: [
+    { file: "README.md", tier: 0, why: "docs" },
+    { file: "src/hooks/useDocumentSave.ts", tier: 2, why: "INV-1 owner" },
+  ],
+};
+
+const BELOW = "Invariants: none touched.\nDismissed: none.\nNot reached: nothing.";
+
+const body = (tier, rows) => `## Summary
+
+Saves survive a rename.
+
+## Verification
+
+<!-- Tier: T0 in a comment is not a declaration -->
+
+Tier: ${tier}
+
+${BELOW}
+
+| Claim | Proof |
+| --- | --- |
+${rows}
+
+## Testing
+`;
+
+describe("PR description proof check", () => {
+  it("passes a declared tier at or above the diff's with every claim proven", () => {
+    const proven = '| Save lands at the new path | `useTabs.saving.test.tsx` "renamed tab saves at its new path" |';
+    expect(checkPrBody(body("T2", proven), T2)).toEqual([]);
+  });
+
+  it("passes a test seen failing on the base, and a step named as not reached below the table", () => {
+    const proven = '| Save lands at the new path | `useTabs.saving.test.tsx` "renamed tab saves": failed on the base, passes at HEAD |';
+    const withNotReached = body("T2", proven).replace(
+      "\n\n## Testing",
+      "\n\nNot reached: the native Save As dialog (unverified).\n\n## Testing",
+    );
+    expect(checkPrBody(withNotReached, T2)).toEqual([]);
+  });
+
+  it("passes a T0 change with no proof table", () => {
+    expect(checkPrBody("## Verification\n\nTier: T0\n", T0)).toEqual([]);
+  });
+
+  it("asks for a tier when none is declared, ignoring comments", () => {
+    expect(checkPrBody(body("T", ""), T0)).toEqual([
+      'Declare the tier in the Verification section: "Tier: T0".',
+    ]);
+  });
+
+  it("reads only what GitHub shows: text after a closed comment, nothing after an unclosed one", () => {
+    expect(checkPrBody("## Verification\n\n<!-- note -->Tier: T0\n", T0)).toEqual([]);
+    expect(checkPrBody("## Verification\n\n<!-- note\nTier: T0\n", T0)).toEqual([
+      'Declare the tier in the Verification section: "Tier: T0".',
+    ]);
+  });
+
+  it("reads a `<!--` inside a code span as text, as GitHub shows it", () => {
+    const summary = "## Summary\n\nThe check skips `<!--` comments.\n\n";
+    expect(checkPrBody(`${summary}${body("T2", '| Comments hidden | `x.test.mjs` "skips comments" |')}`, T2)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Comments hidden | `<!--` handling: unproven |"), T0)).toEqual([
+      'Not proven yet: "Comments hidden". Prove it, or descope it as the rules say.',
+    ]);
+  });
+
+  // Each of these hid an unproven row from the check while GitHub showed it (review of #1130).
+  it("shows a mid-line `<!--` that never closes, and a double-backtick span, as GitHub does", () => {
+    const unproven = (cell) => body("T2", `| Saves | ${cell} |\n| Loads | unproven |`);
+    for (const cell of ['`a.test.ts` "saves" <!--', "``<!--`` in `a.test.ts`"]) {
+      expect(checkPrBody(unproven(cell), T2)).toEqual([
+        'Not proven yet: "Loads". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("pairs quotes and code spans within a line, so a stray one hides nothing", () => {
+    expect(checkPrBody(body("T1", '| Fits | a 13" screen, unproven |'), T0)).toEqual([
+      'Not proven yet: "Fits". Prove it, or descope it as the rules say.',
+    ]);
+    const stray = 'A 13" screen and a ` key.\nclosing #12\n\n## Verification\n\nTier: T0\n';
+    expect(checkPrBody(stray, T0)).toEqual([
+      '"closing #12" does not close the issue on merge; write "Closes #N".',
+    ]);
+    for (const cell of ['"TBD"', "`unproven`"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${cell} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("keeps a fence open past a line that carries an info string", () => {
+    const fenced = "## Verification\n\n```md\n```js\nTier: T2\n| Saves | `a.test.ts` |\n```\n";
+    expect(checkPrBody(fenced, T2)).toContain('Declare the tier in the Verification section: "Tier: T2".');
+  });
+
+  it("reads a table without outer pipes, and a backtick line that is not a fence, as GitHub does", () => {
+    const proven = '| Loads | `a.test.ts` "loads" |';
+    const bare = "Claim | Proof\n--- | ---\nSaves | unproven\n\n| Claim | Proof |\n| --- | --- |\n" + proven;
+    const notFence = "```a`b\n| Claim | Proof |\n| --- | --- |\n| Saves | unproven |\n```";
+    for (const table of [bare, notFence]) {
+      expect(checkPrBody(`## Verification\n\nTier: T1\n\n${BELOW}\n\n${table}\n`, T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+    const prose = '| Saves | real use: the pending write landed, `a.test.ts` "saves" |';
+    expect(checkPrBody(body("T1", prose), T0)).toEqual([]);
+  });
+
+  it("reads only the first table, and a claim in any script", () => {
+    const second = '| Saves | `a.test.ts` "saves" |\n\n| Other | Head |\n| --- | --- |\n| z | unproven |';
+    expect(checkPrBody(body("T1", second), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", '| \u4fdd\u5b58 | `a.test.ts` "saves" |'), T0)).toEqual([]);
+  });
+
+  it("takes the tier only from the Verification section, outside fenced code", () => {
+    const fenced = "## Verification\n\n```md\nTier: T0\n```\n";
+    const elsewhere = "## Summary\n\nTier: T0\n\n## Verification\n";
+    for (const text of [fenced, elsewhere, ""]) {
+      expect(checkPrBody(text, T0)).toEqual(['Declare the tier in the Verification section: "Tier: T0".']);
+    }
+  });
+
+  it("reads a description saved with CRLF line endings", () => {
+    const proven = '| Saves | `useTabs.saving.test.tsx` "renamed tab saves" |';
+    expect(checkPrBody(body("T2", proven).replaceAll("\n", "\r\n"), T2)).toEqual([]);
+  });
+
+  it("refuses a declared tier below the diff's and names the files that raised it", () => {
+    const problems = checkPrBody(body("T1", "| a | b |"), T2);
+    expect(problems).toEqual([
+      "Declared T1, but the diff is T2:",
+      "  T2 src/hooks/useDocumentSave.ts (INV-1 owner)",
+    ]);
+  });
+
+  it("from T1 up, refuses an empty table, a half row, and an unproven claim", () => {
+    expect(checkPrBody(body("T1", "|  |  |"), T0)).toEqual([
+      "From T1 up, the Verification table lists each claim with its proof.",
+    ]);
+    expect(checkPrBody(body("T1", "| Saves |  |"), T0)).toEqual([
+      'A row needs both a claim and a proof: "Saves".',
+    ]);
+    for (const proof of [
+      "unproven",
+      "unverified: needs the native menu",
+      "refuted by step 2",
+      "TBD",
+      "todo",
+      "n/a",
+      "not yet run",
+      "not proven",
+      "not verified",
+      "untested",
+      "unproved",
+      "TBA",
+      "none",
+      "pending",
+      // A bare "nothing yet" passed once punctuated or quoted (review of #1130).
+      "None.",
+      "Pending.",
+      "`none`",
+      '"pending"',
+      "\u201cunproven\u201d",
+      "not  tested",
+      "Not reached: native menu",
+      "to do",
+      "none yet",
+      "No proof",
+      "pending review",
+      "<proof>",
+      "To-do",
+      "to do.",
+      "WIP",
+      "not done",
+      "not applicable",
+    ]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+    // Prose that only uses the words is a proof, and so is a name that holds them (review of #1130).
+    expect(checkPrBody(body("T1", '| Saves | used the app to do a save; `a.test.ts` "saves" |'), T0)).toEqual([]);
+    expect(checkPrBody(body("T1", "| Watches once | `watcher::tests::does_not_run_twice` |"), T0)).toEqual([]);
+  });
+
+  // Only the first two columns were read, so a leading "#" column hid the proof (review of #1130).
+  it("reads the columns headed Claim and Proof, wherever they are", () => {
+    const numbered = body("T1", "").replace("| Claim | Proof |\n| --- | --- |", "| # | Claim | Proof |\n| --- | --- | --- |");
+    expect(checkPrBody(`${numbered.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing")}`, T0)).toEqual([
+      'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+    ]);
+    // With no Proof column, the proof is the column after the claim, never the claim itself.
+    const evidence = numbered.replace("| # | Claim | Proof |", "| # | Claim | Note |");
+    expect(checkPrBody(evidence.replace("\n\n## Testing", "| 1 | Saves | unproven |\n\n## Testing"), T0)).toHaveLength(1);
+    // Headers in bold, in the plural or in other words still name the columns (review of #1130).
+    for (const header of ["| # | **Claim** | **Proof** |", "| # | Claims | Proofs |", "| # | Criterion | Evidence |"]) {
+      const renamed = numbered.replace("| # | Claim | Proof |", header);
+      expect(checkPrBody(renamed.replace("\n\n## Testing", "| 1 | Saves | TBD |\n\n## Testing"), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+    // A header and delimiter row of different widths is no table on GitHub.
+    const notTable = body("T1", "| Saves | unproven |").replace("| Claim | Proof |\n", "| Claim | Proof | Extra |\n");
+    expect(checkPrBody(notTable, T0)).toEqual(["From T1 up, the Verification table lists each claim with its proof."]);
+  });
+
+  it("reads a tier declared in bold, as a list item, or in lower case", () => {
+    for (const line of ["**Tier:** T2", "**Tier**: T2", "- Tier: T2", "Tier: t2"]) {
+      const declared = body("T2", '| Saves | `a.test.ts` "saves" |').replace("Tier: T2", line);
+      expect(checkPrBody(declared, T2)).toEqual([]);
+    }
+  });
+
+  it("finds the Verification section at any heading level, up to the next heading at its level", () => {
+    const nested = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("## Verification", "### Verification");
+    expect(checkPrBody(nested, T2)).toEqual([]);
+    expect(checkPrBody(nested.replace("### Verification", "   ### Verification"), T2)).toEqual([]);
+    const later = body("T2", "| Saves | `a.test.ts` \"saves\" |").replace("\nTier: T2", "\n#### Steps\n\nTier: T2");
+    expect(checkPrBody(later, T2)).toEqual([]);
+    // An earlier "Verification notes" section declared the tier the real one lacked (review of #1130).
+    const notes = body("T0", "| Saves | `a.test.ts` \"saves\" |").replace("## Verification", "## Verification notes\n\nTier: T2\n\n## Verification ##");
+    expect(checkPrBody(notes, T2)).toContain("Declared T0, but the diff is T2:");
+  });
+
+  it("refuses a row whose claim or proof is only punctuation, or whose escaped pipe hides the proof", () => {
+    expect(checkPrBody(body("T1", "| Saves | - |"), T0)).toEqual(['A row needs both a claim and a proof: "Saves".']);
+    expect(checkPrBody(body("T1", "| Splits on a \\| b | unproven |"), T0)).toEqual([
+      'Not proven yet: "Splits on a \\| b". Prove it, or descope it as the rules say.',
+    ]);
+  });
+
+  it("reads a banned word inside a quoted test name or code span as a name, not a verdict", () => {
+    const cited = '| Refuses an unproven row | `check-pr-body.test.mjs` "refuses an empty table, a half row, and an unproven claim" |';
+    expect(checkPrBody(body("T1", cited), T0)).toEqual([]);
+  });
+
+  it("refuses a closing phrase GitHub does not act on, outside code and quotes", () => {
+    const words = "closing #110, closed out #111, fixing #112, resolving #113";
+    expect(checkPrBody(`${words}\n\n## Verification\n\nTier: T0\n`, T0)).toEqual(
+      ["closing #110", "closed out #111", "fixing #112", "resolving #113"].map(
+        (phrase) => `"${phrase}" does not close the issue on merge; write "Closes #N".`,
+      ),
+    );
+    expect(checkPrBody("Closing  #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    expect(checkPrBody("closing hamidfzm/glyph#12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    // `<!-->` is a whole comment, so what follows it is shown.
+    expect(checkPrBody("<!-->\nclosing #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    expect(checkPrBody("<!--->\nclosing #12\n\n## Verification\n\nTier: T0\n", T0)).toHaveLength(1);
+    const quoted = 'Never write `closing #110` or "fixing #111".\n\n## Verification\n\nTier: T0\n';
+    expect(checkPrBody(quoted, T0)).toEqual([]);
+  });
+  // The template's example row and three lines under the table passed unfilled (review of #1130).
+  it("refuses the template's placeholders, and from T1 up asks for the lines below the table", () => {
+    const example = '| <claim, as written> | `src/lib/<module>.test.ts` "<test name>"; real use: opened a copy |';
+    expect(checkPrBody(body("T1", example), T0)).toEqual(['A row needs both a claim and a proof: "<claim, as written>".']);
+    expect(checkPrBody(body("T1", '| Saves | `src/lib/<module>.test.ts` "<test name>" |'), T0)).toEqual([
+      'Fill in the template\'s placeholder: "Saves".',
+    ]);
+    // A code span shows its text, and a line break is no placeholder.
+    expect(checkPrBody(body("T1", '| Saves | `a <b c> d` "saves"<br>and reloads |'), T0)).toEqual([]);
+    const bare = body("T1", '| Saves | `a.test.ts` "saves" |').replace(`${BELOW}\n\n`, "Dismissed:\n\n");
+    expect(checkPrBody(bare, T0)).toEqual([
+      'From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).',
+      'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
+      'From T1 up, fill the "Not reached:" line below the table (none or nothing, when so).',
+    ]);
+    expect(checkPrBody(bare.replace("Tier: T1", "Tier: T0"), { tier: 0, reasons: [] })).toEqual([]);
+    // Bold that closes the label, or a placeholder after it, left the line empty on GitHub (review of #1130).
+    for (const line of [
+      "**Dismissed:**",
+      "- **Dismissed:**",
+      "Dismissed: <finding>",
+      "Dismissed: <finding>.",
+      "Dismissed: -",
+      "Dismissed: a <finding, reason>",
+      "Dismissed: TBD",
+    ]) {
+      expect(checkPrBody(body("T1", '| Saves | `a.test.ts` "saves" |').replace("Dismissed: none.", line), T0)).toEqual([
+        'From T1 up, fill the "Dismissed:" line below the table (none or nothing, when so).',
+      ]);
+    }
+    expect(checkPrBody(body("T1", '| Saves | `a.test.ts` "saves" |').replace("Dismissed: none.", "**Dismissed:** none."), T0)).toEqual([]);
+    for (const proof of ["pending verification", "to be verified", "will verify after merge", "TBC", "N / A", "_TBD_", "__unproven__", "_not yet_"]) {
+      expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
+        'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
+      ]);
+    }
+  });
+
+  it("reads the claims table, not a table before it", () => {
+    const gates = "| Gate | Result |\n| --- | --- |\n| typecheck | passes |\n\n";
+    const both = body("T1", "| Saves | unproven |").replace("| Claim | Proof |", `${gates}| Claim | Proof |`);
+    expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+    // With no Claim column anywhere, the first table, and in it the first column headed by a word.
+    const untitled = body("T1", "").replace("| Claim | Proof |\n| --- | --- |\n", "| # | What | How |\n| --- | --- | --- |\n| 1 | Saves | TBD |\n");
+    expect(checkPrBody(untitled, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
+  });
+
+  it("reads fences, comments and sections as GitHub does", () => {
+    const at = (text) => checkPrBody(`${text}\n\n## Verification\n\nTier: T0\n`, T0);
+    // A closing phrase inside a tilde fence, a longer fence or a comment is not read.
+    expect(at("~~~\nclosing #12\n~~~")).toEqual([]);
+    expect(at("````md\n```\nclosing #12\n```\n````")).toEqual([]);
+    expect(at("<!-- closing #12 -->")).toEqual([]);
+    expect(at("Text <!-- closing #12 --> and more.")).toEqual([]);
+    // The section ends at a heading above its level.
+    const higher = "### Verification\n\nTier: T0\n\n## Notes\n\nTier: T2\n";
+    expect(checkPrBody(higher, T2)).toContain("Declared T0, but the diff is T2:");
+  });
+});

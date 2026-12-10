@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { removeProfile } from "./appProcesses.ts";
 import {
-  APP_ENV,
+  appEnv,
+  appProfile,
   deleteSession,
   execute,
   newSession,
@@ -56,7 +58,7 @@ const openTabs = () =>
  * resolves to its exit code.
  */
 function launchAgain(command: string, args: string[]): Promise<number | null> {
-  const second = spawn(command, args, { stdio: "ignore", env: APP_ENV });
+  const second = spawn(command, args, { stdio: "ignore", env: appEnv() });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       second.kill();
@@ -87,6 +89,7 @@ after(async () => {
     if (session) await deleteSession(session);
   } finally {
     driver?.kill();
+    if (!skip) await removeProfile(appProfile());
   }
 });
 

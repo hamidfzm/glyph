@@ -1,33 +1,28 @@
 ---
-description: Review the diff with the code-reviewer agent, then open a PR that closes the spec issue
+description: Open the PR for a proven change, carrying its proof, so it closes the spec issue on merge
 argument-hint: <issue-number>
-allowed-tools: Bash(gh pr *), Bash(gh issue *), Bash(pnpm *), Bash(cd src-tauri && cargo *), Bash(git *), Read, Grep, Glob, Agent
+allowed-tools: Bash(gh pr *), Bash(gh issue *), Bash(gh run *), Bash(node scripts/*), Bash(node src/test/app/drive.ts *), Bash(pnpm *), Bash(git *), Read, Edit, Write, Grep, Glob, Skill
 ---
 
-You are the **ship** stage of Glyph's spec-driven workflow. Get the work for issue **#$ARGUMENTS** reviewed and into a PR. Do not add new features here.
+You are the **ship** stage of Glyph's spec-driven workflow. Get the proven work for issue **#$ARGUMENTS** into a PR. Do not add features or review the diff here; `/verify` did that.
 
 ## Steps
 
-1. **Verify done.** `gh issue view $ARGUMENTS` and confirm every Acceptance Criterion checkbox is checked. If any is unchecked, stop and route the user back to `/implement $ARGUMENTS`.
+1. **Confirm the proof is current.** The proof is the newest `Proof at <sha>` comment in `gh issue view $ARGUMENTS --comments`, or, for a change with no issue, the one `/verify` printed. It proves every claim, and every Acceptance Criterion the issue has is ticked or struck as moved to a follow-up. If commits landed after that sha, `node scripts/risk-tier.mjs --base <sha>` must print T0, and none of them may touch a file the proof cites. Anything higher, or a missing or partial proof, routes back to `/verify $ARGUMENTS`.
 
-2. **Confirm the gates are green** (re-run the gates from CLAUDE.md if unsure).
-
-3. **Review the diff.** Invoke the `code-reviewer` agent on `git diff main...HEAD`. Surface its findings by severity (critical / warning / suggestion) and fix anything critical or warranted before opening the PR. Re-run the gates after fixes.
-
-4. **Complete the risk declaration.** Fill the PR template's Risk classification section from the diff. If any risk area other than "No risk areas touched" is checked, the body must name the invariants at stake (if any) from `docs/engineering-invariants.md` and point at the tests that prove them. **Do not open the PR while that evidence is missing**; route back to `/implement` to add it.
-
-5. **Check patch coverage before pushing.** Run `pnpm test:coverage` and confirm every file touched by the diff has no uncovered lines from this change. If lines are missing, add tests now: pushing without them just means the Codecov bot flags the PR minutes later.
-
-6. **Push and open the PR:**
+2. **Push and open the PR.**
    - `git push -u origin <branch>`.
-   - Title: conventional-commit style matching the work (`feat: ...` / `fix: ...`).
-   - Body: fill in `.github/PULL_REQUEST_TEMPLATE.md` (Summary, Changes, Risk classification, Testing checklist, Screenshots). Include **`Closes #$ARGUMENTS`** in the body so the issue auto-closes on merge.
-     - Screenshots: before and after of every view the change touches, captured and attached as `.claude/rules/screenshots.md` says.
-     - Use only GitHub's recognized keywords (`Closes`, `Fixes`, `Resolves`). Never `closing`/`fixing`/`resolving`, which silently leave the issue open (see CLAUDE.md).
-   - Create it: `gh pr create --title "..." --body-file ...`.
+   - Title: conventional-commit style (`fix(settings): ...`, not a bare sentence), since squash merge makes it the `main` commit.
+   - Body: fill in `.github/PULL_REQUEST_TEMPLATE.md`.
+     - With an issue, `Closes #$ARGUMENTS`, so it closes on merge (CLAUDE.md lists the words GitHub acts on). A Sentry fix adds its lines as `.claude/rules/sentry.md` says.
+     - Risk classification: check every area the diff touches, and under "Invariants at stake and evidence" name the invariants on the proof's Invariants line with the tests its table cites for them.
+     - Verification: the proof from its Tier line down, unchanged: the tier, the table and the three lines under it. Tick "Used on <platform>" only where the proof shows the app used on that platform; gates and tests are not use. CI's `Smoke / Proof` check reads this section.
+     - Screenshots: as `.claude/rules/screenshots.md` says.
+   - Create it: `gh pr create --title "..." --body-file <file>`. When the branch already has an open PR (re-verified after `/try` rebased it), update that one instead: `gh pr edit <number> --body-file <file>`, then re-run its `Smoke / Proof` job (`gh run rerun <run-id> --job <job-id>`): it reads the description when it runs, and an edit does not start it.
+   - Read the posted PR back (`gh pr view <number>`) and check its title, `Closes` line and boxes against the result, not the draft.
 
-7. **Resolve the Codecov report.** After CI uploads coverage, the `codecov` bot comments on the PR. Check it (`gh pr view <number> --comments`, look for "Patch coverage"). If it reports missing lines, treat that as a blocker, not a note: reproduce locally with `pnpm test:coverage`, add tests for the flagged lines, and push. The bot edits its comment on the next upload; done means the comment shows no missing patch lines (or the only misses are genuinely untestable and you have said so on the PR). Never leave a red patch-coverage comment unaddressed and unacknowledged.
+3. **Resolve the Codecov comment** as `.claude/rules/ci-hygiene.md` says, then run step 1's check again on the commits it added: a coverage test that is not T0 there (one of a T2 file, or one the invariants doc or the corrections ledger cites) sends the change back to `/verify $ARGUMENTS`.
 
-8. Print the PR URL and remind the user CI must pass on all 3 platforms (and Codecov patch coverage) before merge.
+4. Print the PR URL and remind the user that CI must pass on all 3 platforms before merge.
 
-No em dashes. Do not push to `main` or create releases.
+Do not push to `main`, merge, or create releases.

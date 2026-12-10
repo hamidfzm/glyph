@@ -15,7 +15,7 @@ Idea: **$ARGUMENTS**
 2. **Draft the spec** matching the Feature Request issue template (`.github/ISSUE_TEMPLATE/feature_request.yml`). Sections:
    - **Problem**: the user need / frustration, concrete.
    - **Proposed Solution**: what we'll build, grounded in the files you found.
-   - **Acceptance Criteria**: a `- [ ]` checklist of observable, testable outcomes. These define "done".
+   - **Acceptance Criteria**: a `- [ ]` checklist of outcomes a test or a user can observe. These define "done", and `/verify` proves each one as written, so word them as something that can be shown true or false.
    - **Scope / Out of scope**: what this issue does and explicitly does not cover.
    - **Implementation Tasks**: a `- [ ]` checklist (frontend, Rust, tests, docs). Keep coarse; `/plan` refines it.
    - **Affected areas**: pick from markdown rendering, layout / app-shell, modals, Rust backend, settings, build / CI.
@@ -34,4 +34,4 @@ Idea: **$ARGUMENTS**
    - Add it to the **Glyph Roadmap** project board with status **Todo** (`gh project item-add`; resolve the project number via `gh project list --owner hamidfzm`).
    - Print the new issue URL and tell the user the next step is `/plan <issue-number>`.
 
-Keep writing tight and free of em dashes. Do not start implementing; that is `/implement`.
+Keep writing tight. Do not start implementing; that is `/implement`.
