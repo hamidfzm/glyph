@@ -322,6 +322,16 @@ describe("PR description proof check", () => {
       ]);
     }
     expect(checkPrBody(body("T1", "| Saves | `a.test.ts` &amp; real use |"), T0)).toEqual([]);
+    // A name that is no entity shows as typed, and a numeric one as the letter it names (review of #1132).
+    for (const proof of ["`a.test.ts` &TBD;", "`a.test.ts` &wip;", "`a.test.ts` &#84;&#66;&#68;", "&#x54;BD"]) {
+      expect([proof, checkPrBody(body("T1", `| Saves | ${proof} |`), T0)]).toEqual([
+        proof,
+        ['Not proven yet: "Saves". Prove it, or descope it as the rules say.'],
+      ]);
+    }
+    expect(checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", "Not reached: menus &TBD;"), T0)).toEqual([
+      'From T1 up, fill the "Not reached:" line below the table (none or nothing, when so).',
+    ]);
   });
 
   it("looks for a banned word on a label line outside its code spans", () => {
@@ -372,7 +382,7 @@ describe("PR description proof check", () => {
 
   // Only the first line with a label was read, so a later one could say TBD (review of #1132).
   it("reads every line with a label, not only the first", () => {
-    for (const later of ["Invariants: TBD", "- Invariants: <counterexample>", "Invariants:"]) {
+    for (const later of ["Invariants: TBD", "- Invariants: <counterexample>", "Invariants:", "> Invariants: TBD"]) {
       const twice = body("T1", PROVEN).replace("Invariants: none touched.", `1. Invariants: none touched.\n${later}`);
       expect([later, checkPrBody(twice, T0)]).toEqual([
         later,
@@ -389,7 +399,7 @@ describe("PR description proof check", () => {
 
   it("refuses a future or hyphenated promise as proof", () => {
     // A no-break space between the words is still a space (review of #1132).
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified"]) {
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified", "to be checked", "to be confirmed", "not\u2013yet run"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
@@ -418,6 +428,11 @@ describe("PR description proof check", () => {
         expect(performance.now() - started).toBeLessThan(250);
       }
     }
+    // Nor a proof cell of backticks (review of #1132).
+    const ticks = body("T1", `| Saves | ${"`".repeat(65_530)}x |`);
+    const timed = performance.now();
+    checkPrBody(ticks, T0);
+    expect(performance.now() - timed).toBeLessThan(250);
     // Nor a label line of backticks (review of #1132).
     for (const line of ["`".repeat(65_536), "` ".repeat(32_768)]) {
       const started = performance.now();
@@ -466,6 +481,24 @@ describe("PR description proof check, run as a command", () => {
     const failing = run(SCRIPT, "## Summary\n\nNo verification.\n");
     expect(failing.status).toBe(1);
     expect(failing.stderr).toContain("Declare the tier");
+  });
+
+  // Run with --preserve-symlinks-main, the module keeps the link's path (review of #1132).
+  it.skipIf(process.platform === "win32")("checks the description when Node keeps a symlink's path", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "pr-body-"));
+    try {
+      const file = path.join(dir, "body.md");
+      writeFileSync(file, "## Summary\n\nNo verification.\n");
+      const link = path.join(dir, "check.mjs");
+      symlinkSync(SCRIPT, link);
+      const run = spawnSync(process.execPath, ["--preserve-symlinks", "--preserve-symlinks-main", link, file, "--base", "HEAD"], {
+        cwd: import.meta.dirname,
+        encoding: "utf8",
+      });
+      expect(run.status).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // Through a symlink, the main-module guard never matched, so nothing was checked and it exited 0 (review of #1130).

@@ -105,14 +105,11 @@ function withoutBlockComments(text) {
   return kept;
 }
 
-/** The lines of the call that names a test on line `at`, up to its body, where its options end. */
+/** The call that names a test or block on line `at`, up to where its body starts, where its options end. */
 function callHead(lines, at) {
-  const head = [];
-  for (const line of lines.slice(at, at + 6)) {
-    head.push(line);
-    if (/=>|\bfunction\b/.test(line)) break;
-  }
-  return head.join("\n");
+  const text = lines.slice(at, at + 6).join("\n");
+  const body = text.search(/=>|\bfunction\b/);
+  return body === -1 ? text : text.slice(0, body);
 }
 
 /**
@@ -121,8 +118,9 @@ function callHead(lines, at) {
  */
 function anchored(text, anchor) {
   if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
-  if (/^\s*(describe|suite)\b[^\n]*\{[^}]*\bskip:\s*true\b/m.test(text)) return false;
   const lines = withoutBlockComments(text).split("\n");
+  // A block skipped by its options, read up to its body so a skipped test inside it does not count.
+  if (lines.some((line, at) => /^\s*(describe|suite)\b/.test(line) && SKIPPED.test(callHead(lines, at)))) return false;
   return lines.some(
     (line, at) =>
       line.includes(anchor) &&
@@ -130,7 +128,8 @@ function anchored(text, anchor) {
       // Nor in a comment that ends the line (review of #1130), with or without a space before it.
       !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
       !SKIPPED.test(line) &&
-      !SKIPPED.test(lines[at - 1] ?? "") &&
+      // The line before opens this call, as in `it.skip(` then the name, unless it ends a statement of its own.
+      !(SKIPPED.test(lines[at - 1] ?? "") && !/[;}]\s*$/.test(lines[at - 1])) &&
       !SKIPPED.test(callHead(lines, at)),
   );
 }
@@ -384,6 +383,9 @@ describe("the detectors", () => {
     expect(anchored('it("saves a file", {\n  timeout: 1,\n  skip: true,\n}, () => {});', "saves a file")).toBe(false);
     expect(anchored('describe("io", { timeout: 5_000, skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
     expect(anchored('it("saves a file", () => {\n  expect(x).toBe(1);\n});\nit("other", { skip: true }, () => {});', "saves a file")).toBe(true);
+    // A describe whose options a formatter split onto their own line, and one holding a skipped sibling (review of #1132).
+    expect(anchored('describe(\n  "io",\n  { skip: true },\n  () => { it("saves a file", () => {}); });', "saves a file")).toBe(false);
+    expect(anchored('describe("io", () => {\n  it("other", { skip: true }, () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
     expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 

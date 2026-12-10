@@ -66,11 +66,11 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The ledger reads an anchor left in a multi-line block comment as gone | `scripts/corrections.test.mjs` "read an anchor inside a multi-line block comment as gone" |
 | The ledger reads an anchor after a `//` with no space before it as gone | `scripts/corrections.test.mjs` "read an anchor after a // with no space before it as gone" |
 | The ledger reads a concurrent, each or options-object skip as skipped | `scripts/corrections.test.mjs` "read a concurrent, each, or options-object skip as skipped" |
-| The proof check reads an HTML entity as a symbol, not as the letters it is spelled with | `scripts/check-pr-body.test.mjs` "reads an HTML entity as what GitHub shows, not as a word" |
+| The proof check reads an HTML entity as the character GitHub shows, and a name that is no entity as typed | `scripts/check-pr-body.test.mjs` "reads an HTML entity as what GitHub shows, not as a word" |
 | The proof check looks for a banned word on a label line outside its code spans, unless the line is only a code span | `scripts/check-pr-body.test.mjs` "looks for a banned word on a label line outside its code spans" |
 | The proof check reads a numbered label line as a bulleted one | `scripts/check-pr-body.test.mjs` "reads a numbered label line as a bulleted one" |
 | The proof check refuses a promise such as "will be verified" or "not-yet run" as proof | `scripts/check-pr-body.test.mjs` "refuses a future or hyphenated promise as proof" |
-| The proof check reads delimiter rows, label lines and quotes that never close in linear time, so the longest description GitHub accepts cannot stall it | `scripts/check-pr-body.test.mjs` "checks the longest description GitHub accepts in linear time" |
+| The proof check reads delimiter rows, label lines, proof cells of backticks and quotes that never close in linear time, so the longest description GitHub accepts cannot stall it | `scripts/check-pr-body.test.mjs` "checks the longest description GitHub accepts in linear time" |
 | The proof check checks what it is given when run through a symlink, instead of exiting 0 having checked nothing | `scripts/check-pr-body.test.mjs` "checks the description when run through a symlink" |
 | The tier script prints the tier when run through a symlink, instead of exiting 0 having printed nothing | `scripts/risk-tier.test.mjs` "prints the tier when run through a symlink" |
 | The tier audits read a Rust file's shipped code down to its test module, not to its first test-only item | `scripts/risk-tier.test.mjs` "reads a Rust file's shipped code down to its test module, past a test-only item" |
@@ -81,3 +81,8 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The proof check never takes an indented code block, by tab or by spaces, as the claims table | `scripts/check-pr-body.test.mjs` "never takes an indented code block as the claims table" |
 | The proof check finds a claims column headed in other words or markup after another table, but not a "Disclaimer" one | `scripts/check-pr-body.test.mjs` "takes the claims table by a column headed Claim, not one whose heading only holds the word" |
 | The proof check reads every line with a label, so a later one cannot say TBD behind a filled first one | `scripts/check-pr-body.test.mjs` "reads every line with a label, not only the first" |
+| The tier audit sees a page loaded through `WebviewWindow::builder` or a navigate call | `scripts/risk-tier.test.mjs` "sees a page loaded through WebviewWindow::builder or a navigate call" |
+| The tier audit sees a renderer or sanitizer imported by a subpath, in any quote, behind a comment, or run in a worker | `scripts/risk-tier.test.mjs` "sees every form of importing a renderer or sanitizer, and a worker" |
+| A Tauri command attribute written as a path, spaced, or under `cfg_attr` is a Tauri command | `scripts/risk-tier.test.mjs` "sees a Tauri command attribute written as a path" |
+| Every driver command but `start` and `stop` refuses a session another checkout started | `src/test/app/drive.test.ts` "refuses to drive a session another checkout started" |
+| The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |

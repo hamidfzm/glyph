@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { driverRunning, killGroup, removeProfile } from "./appProcesses.ts";
 import { isAppProfile } from "./appProfile.ts";
 import { acceptsArguments, keyValues, USAGE } from "./driverInput.ts";
@@ -131,10 +131,11 @@ export async function main([command, ...args]: string[]): Promise<void> {
   }
 }
 
-// Run as a command, not when a test imports it. Resolved, since Node runs a symlinked script by its real path.
+// Run as a command, not when a test imports it. Both real paths, since Node runs a symlink by its target unless
+// told to keep it; a name that is no file (`-`) is never this one.
 const entry =
   process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
-if (entry && import.meta.url === pathToFileURL(entry).href) {
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   await main(process.argv.slice(2)).catch((error: Error) => {
     console.error(error.message);
     // Exit now: a wait the failure overtook would otherwise hold the process until it times out.

@@ -237,7 +237,8 @@ describe("risk tier", () => {
   // Grants minted in setup.rs, the MCP server and launch handling were T1 (review of #1130).
   it("makes every Rust file that mints a grant outside its tests T2", () => {
     // Every grants.rs function that mints one: a grant_ or allow_asset_ one, or one that calls self.grant_.
-    const registry = read("src-tauri/src/grants.rs").split("#[cfg(test)]")[0];
+    // Read down to its test module too, so a test-only item cannot hide a minter below it (review of #1132).
+    const registry = shippedRust(read("src-tauri/src/grants.rs"));
     const minters = registry
       .split(/\bpub fn /)
       .slice(1)
@@ -337,7 +338,13 @@ describe("risk tier", () => {
 
   it("sees a Tauri command attribute written as a path", () => {
     const changes = [{ status: "M", file: "src-tauri/src/commands/new.rs" }];
-    for (const attribute of ["#[::tauri::command]", "#[tauri :: command]", "#[ tauri::command(rename_all = \"snake_case\") ]"]) {
+    for (const attribute of [
+      "#[::tauri::command]",
+      "#[tauri :: command]",
+      "#[ tauri::command(rename_all = \"snake_case\") ]",
+      "# [tauri::command]",
+      '#[cfg_attr(feature = "x", tauri::command)]',
+    ]) {
       expect([attribute, commandDoors(changes, () => `${attribute}\nfn open() {}`)]).toEqual([
         attribute,
         [["src-tauri/src/commands/new.rs", "a Tauri command (INV-5)"]],
@@ -356,6 +363,11 @@ describe("risk tier", () => {
     }
     expect(cspTests([{ status: "M", file: "src/lib/linkCodec.test.ts" }], read)).toEqual([]);
     expect(cspTests([{ status: "M", file: "src/lib/csp.ts" }], () => "csp")).toEqual([]);
+    // One that reaches the CSP only through the page helper's names, or names it in camel case (review of #1132).
+    for (const text of ['import { runCspProbe, shippedCsp } from "./cspPage";', "const { contentSecurityPolicy } = config;"]) {
+      expect(cspTests([{ status: "M", file: "src/test/e2e/fonts.spec.ts" }], () => text)).toEqual(["src/test/e2e/fonts.spec.ts"]);
+    }
+    expect(cspTests([{ status: "M", file: "src/lib/a.test.ts" }], () => "const cspell = 1; const scspx = 2;")).toEqual([]);
     expect(tierOf(".claude/rules/frontend.md")).toBe(1);
     expect(tierOf(".claude/rules/security.md")).toBe(1);
     expect(tierOf("src/lib/export/pdf.ts")).toBe(2);

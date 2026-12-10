@@ -8,13 +8,13 @@
 // Usage: node scripts/check-pr-body.mjs <body-file> [--base <ref>]
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { baseOption, riskTier } from "./risk-tier.mjs";
 
 // A backtick fence's info string cannot hold a backtick, or it is not a fence.
 const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const NOT_PROVEN =
-  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done)|will\s+(be|get)\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
+  /\b(unproven|unproved|unverified|untested|refuted|todo|to-do|to\s+do(?!\s+[a-z])|tbd|tba|tbc|wip|not[\s\u2010-\u2015-]+(been\s+)?(yet|proven|verified|tested|run|reached|done|applicable)|to\s+be\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(be|get)\s+(verified|proven|tested|run|done|checked|confirmed)|will\s+(verify|prove|test|check|confirm))\b|\bn\s*\/\s*a\b/i;
 // A cell that says only this, however it is quoted or punctuated, or only a
 // `<placeholder>`, which GitHub shows as nothing.
 const NOTHING = /^[^\p{L}\p{N}]*(none(\s+yet)?|pending(\s+\p{L}+)?|no\s+proof)[^\p{L}\p{N}]*$|^<[^>]*>$/iu;
@@ -23,10 +23,12 @@ const PLACEHOLDER = /<[a-z]+[ ,][^<>=]*>/i;
 // What the proof says below its table, from T1 up (.claude/rules/verification.md).
 const BELOW_TABLE = ["Invariants", "Dismissed", "Not reached"];
 const WORD = /[\p{L}\p{N}]/u;
-// An entity such as `&nbsp;` shows as one character, never as the letters it is spelled with.
-const ENTITY = /&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi;
+// A numeric entity, or one of the named ones a proof would use; any other `&name;` shows as typed.
+const ENTITY = /&(?:#(\d{1,7})|#x([\da-f]{1,6})|(nbsp|amp|quot|apos|lt|gt));/gi;
+// What each named one shows; `<` and `>` as look-alikes, so a decoded `&lt;b&gt;` is not read as a tag.
+const NAMED = { nbsp: " ", amp: "&", quot: '"', apos: "'", lt: "\u2039", gt: "\u203a" };
 // A list marker, bulleted or numbered, then bold, around a label still declares it.
-const LABEL_PREFIX = String.raw`(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
+const LABEL_PREFIX = String.raw`(?:>\s*)*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
 // A header cell naming the claim column in any words or markup ("Claimed behavior"), but not a "Disclaimer" column.
 const CLAIM_HEADER = /(^|[^\p{L}])(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
@@ -38,9 +40,15 @@ function isDelimiterRow(line) {
   return cells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
-/** `text` with each HTML entity shown as a symbol, which is no word, and a no-break space as a space. */
-const entitiesShown = (text) =>
-  text.replace(ENTITY, (entity) => (/^&(nbsp|#160|#xa0);$/i.test(entity) ? " " : "\u00b7"));
+/** `text` with each entity as the character GitHub shows for it, and a no-break space as a space. */
+function entitiesShown(text) {
+  return text.replace(ENTITY, (_, decimal, hex, name) => {
+    if (name) return NAMED[name.toLowerCase()];
+    const point = decimal ? Number(decimal) : Number.parseInt(hex, 16);
+    if (point === 0xa0) return " ";
+    return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : "\ufffd";
+  });
+}
 
 /** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
 function codeSpanEnd(line, at) {
@@ -288,14 +296,14 @@ export function checkPrBody(body, computed) {
     // A cell that is one quote or code span and nothing else is read as what it says. An underscore
     // around a word is a word character to \b, so `_TBD_` hid it (review of #1130); one inside a name
     // such as `does_not_run_twice` stays.
-    const said = (/^("[^"]*"|\u201c[^\u201d]*\u201d|`+[^`]*`+)$/.test(proof) ? proof : unquoted(proof)).replace(
+    const oneSpan = proof.startsWith("`") && codeSpanEnd(proof, 0) === proof.length;
+    const said = (oneSpan || /^("[^"]*"|\u201c[^\u201d]*\u201d)$/.test(proof) ? proof : unquoted(proof)).replace(
       /(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu,
       " ",
     );
-    const outsideCode = (cell) => cell.replace(/(`+)[^`]*\1/g, "");
     if (!WORD.test(claim) || !WORD.test(proof) || /^<[^>]*>$/.test(claim)) {
       problems.push(`A row needs both a claim and a proof: "${row.claim || row.proof}".`);
-    } else if (PLACEHOLDER.test(outsideCode(claim)) || PLACEHOLDER.test(outsideCode(proof))) {
+    } else if (PLACEHOLDER.test(withoutCodeSpans(claim)) || PLACEHOLDER.test(withoutCodeSpans(proof))) {
       problems.push(`Fill in the template's placeholder: "${row.claim}".`);
     } else if (NOT_PROVEN.test(said) || NOTHING.test(proof)) {
       problems.push(`Not proven yet: "${row.claim}". Prove it, or descope it as the rules say.`);
@@ -323,8 +331,8 @@ function main([file, ...args]) {
   process.exitCode = 1;
 }
 
-// Resolved, since Node runs a symlinked script by its real path; a name that is no file (`-`) is never this one.
+// Both real paths, since Node runs a symlink by its target unless told to keep it; a name that is no file (`-`) is never this one.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
-if (entry && import.meta.url === pathToFileURL(entry).href) {
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2));
 }

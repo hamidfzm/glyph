@@ -20,7 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 
@@ -71,10 +71,12 @@ export const RUBRICS = [
 // Source test files only: a workflow, action script or capability named like a
 // test is still a door, and a shared helper or fixture many tests run is code.
 const TEST = /^(src|src-tauri|scripts)\/.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs)$/;
-// `#[command]`, `#[tauri::command]`, and the path forms `#[::tauri::command]` and `#[tauri :: command]`.
-const COMMAND = /#\[\s*(?:(?:::\s*)?tauri\s*::\s*)?command\b/;
-// A test that names the CSP pins a one-way door (the CSP in the Tauri configs and the web viewer's page).
-const CSP = /content-security-policy|\bcsp\b/i;
+// `#[command]`, `#[tauri::command]`, its path forms (`#[::tauri::command]`, `# [tauri :: command]`), and one
+// a `cfg_attr` applies.
+const COMMAND = /#\s*\[\s*(?:cfg_attr\s*\([^\]]*?,\s*)?(?:(?:::\s*)?tauri\s*::\s*)?command\b/;
+// A test that names the CSP pins a one-way door (the CSP in the Tauri configs and the web viewer's page), in any
+// case, or through the page helper's names (`cspPage`, `shippedCsp`).
+const CSP = /[Cc]ontent-?[Ss]ecurity-?[Pp]olicy|CONTENT-SECURITY-POLICY|\b(?:csp|CSP)(?![a-z])|\bcsp(?=[A-Z])|Csp(?![a-z])/;
 const DOC = /\.md$|^docs\//;
 const FIXTURE = /(^|\/)fixtures\//;
 
@@ -263,6 +265,6 @@ function main(args) {
   console.log("Requirements per tier: .claude/rules/verification.md");
 }
 
-// Resolved, since Node runs a symlinked script by its real path; a name that is no file (`-`) is never this one.
+// Both real paths, since Node runs a symlink by its target unless told to keep it; a name that is no file (`-`) is never this one.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
-if (entry && import.meta.url === pathToFileURL(entry).href) main(process.argv.slice(2));
+if (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));
