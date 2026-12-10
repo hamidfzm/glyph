@@ -370,6 +370,17 @@ describe("PR description proof check", () => {
     }
   });
 
+  // Only the first line with a label was read, so a later one could say TBD (review of #1132).
+  it("reads every line with a label, not only the first", () => {
+    for (const later of ["Invariants: TBD", "- Invariants: <counterexample>", "Invariants:"]) {
+      const twice = body("T1", PROVEN).replace("Invariants: none touched.", `1. Invariants: none touched.\n${later}`);
+      expect([later, checkPrBody(twice, T0)]).toEqual([
+        later,
+        ['From T1 up, fill the "Invariants:" line below the table (none or nothing, when so).'],
+      ]);
+    }
+  });
+
   it("reads a numbered label line as a bulleted one", () => {
     const numbered = body("T1", PROVEN).replace(BELOW, "1. Invariants: none touched.\n2) Dismissed: none.\n3. Not reached: nothing.");
     expect(checkPrBody(numbered, T0)).toEqual([]);
@@ -398,6 +409,14 @@ describe("PR description proof check", () => {
       const started = performance.now();
       checkPrBody(long, T0);
       expect(performance.now() - started).toBeLessThan(250);
+    }
+    // Nor a line of quotes that never close, in prose or in a proof cell (review of #1132).
+    for (const quotes of ["\u201c".repeat(65_536), '"'.repeat(65_535)]) {
+      for (const long of [body("T1", PROVEN).replace("Saves a rename.", quotes), body("T1", `| Saves | ${quotes} |`)]) {
+        const started = performance.now();
+        checkPrBody(long, T0);
+        expect(performance.now() - started).toBeLessThan(250);
+      }
     }
     // Nor a label line of backticks (review of #1132).
     for (const line of ["`".repeat(65_536), "` ".repeat(32_768)]) {
@@ -440,6 +459,10 @@ describe("PR description proof check, run as a command", () => {
 
   it("exits 0 on a proven description and 1 on one with problems", () => {
     expect(run(SCRIPT, passing)).toMatchObject({ status: 0 });
+    // A body it cannot read fails too (review of #1132).
+    const missing = spawnSync(process.execPath, [SCRIPT, "/no/such/body.md", "--base", "HEAD"], { cwd: import.meta.dirname });
+    expect(missing.status).not.toBe(0);
+    expect(spawnSync(process.execPath, [SCRIPT], { cwd: import.meta.dirname }).status).not.toBe(0);
     const failing = run(SCRIPT, "## Summary\n\nNo verification.\n");
     expect(failing.status).toBe(1);
     expect(failing.stderr).toContain("Declare the tier");

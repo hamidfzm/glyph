@@ -70,7 +70,7 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The proof check looks for a banned word on a label line outside its code spans, unless the line is only a code span | `scripts/check-pr-body.test.mjs` "looks for a banned word on a label line outside its code spans" |
 | The proof check reads a numbered label line as a bulleted one | `scripts/check-pr-body.test.mjs` "reads a numbered label line as a bulleted one" |
 | The proof check refuses a promise such as "will be verified" or "not-yet run" as proof | `scripts/check-pr-body.test.mjs` "refuses a future or hyphenated promise as proof" |
-| The proof check reads a delimiter row and a label line in linear time, so the longest description GitHub accepts cannot stall it | `scripts/check-pr-body.test.mjs` "checks the longest description GitHub accepts in linear time" |
+| The proof check reads delimiter rows, label lines and quotes that never close in linear time, so the longest description GitHub accepts cannot stall it | `scripts/check-pr-body.test.mjs` "checks the longest description GitHub accepts in linear time" |
 | The proof check checks what it is given when run through a symlink, instead of exiting 0 having checked nothing | `scripts/check-pr-body.test.mjs` "checks the description when run through a symlink" |
 | The tier script prints the tier when run through a symlink, instead of exiting 0 having printed nothing | `scripts/risk-tier.test.mjs` "prints the tier when run through a symlink" |
 | The tier audits read a Rust file's shipped code down to its test module, not to its first test-only item | `scripts/risk-tier.test.mjs` "reads a Rust file's shipped code down to its test module, past a test-only item" |
@@ -80,3 +80,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | A stop that comes during a driver start wins, and the start ends what it launched | `src/test/app/startApp.test.ts` "gives way to a stop that comes while it starts" |
 | The proof check never takes an indented code block, by tab or by spaces, as the claims table | `scripts/check-pr-body.test.mjs` "never takes an indented code block as the claims table" |
 | The proof check finds a claims column headed in other words or markup after another table, but not a "Disclaimer" one | `scripts/check-pr-body.test.mjs` "takes the claims table by a column headed Claim, not one whose heading only holds the word" |
+| The proof check reads every line with a label, so a later one cannot say TBD behind a filled first one | `scripts/check-pr-body.test.mjs` "reads every line with a label, not only the first" |

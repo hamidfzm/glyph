@@ -38,7 +38,8 @@ export async function startApp(documents: string[], files: RunFiles, root: strin
   closeSync(taken);
   // Written whole through a rename, so `stop` never reads half a state. A `stop` that came during this start
   // removed the file: the start fails, ending what it launched, rather than bring it back. One landing
-  // between this check and the rename leaves a running app with a true state, which a second `stop` ends.
+  // between this check and the rename leaves a running app with a true state, which a second `stop` ends; a
+  // newer start landing there has its state replaced, and its own next record then fails and ends its app.
   const record = (state: State) => {
     const current = existsSync(files.state) ? parseState(readFileSync(files.state, "utf8")) : {};
     if (current.start !== start) throw new Error("Glyph was stopped while it started.");

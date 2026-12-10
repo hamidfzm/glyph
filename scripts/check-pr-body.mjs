@@ -146,11 +146,34 @@ function visibleText(body) {
   return kept.join("\n");
 }
 
+const CLOSING_QUOTE = { '"': '"', "\u201c": "\u201d" };
+
+/** `line` without its quoted strings, each replaced by a space; a quote that never closes is text. Linear in the line. */
+function withoutQuotes(line) {
+  let kept = "";
+  let at = 0;
+  const unclosed = new Set();
+  for (let open = 0; open < line.length; open++) {
+    const close = CLOSING_QUOTE[line[open]];
+    if (!close || open < at || unclosed.has(close)) continue;
+    const end = line.indexOf(close, open + 1);
+    // No close after this quote means none after a later one either.
+    if (end === -1) {
+      unclosed.add(close);
+      continue;
+    }
+    kept += `${line.slice(at, open)} `;
+    at = end + 1;
+    open = end;
+  }
+  return kept + line.slice(at);
+}
+
 /** `text` without its code spans and the quoted strings on each line, which name things rather than say them. */
 function unquoted(text) {
   return text
     .split("\n")
-    .map((line) => withoutCodeSpans(line).replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, " "))
+    .map((line) => withoutQuotes(withoutCodeSpans(line)))
     .join("\n");
 }
 
@@ -213,6 +236,23 @@ function section(text, name) {
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
 }
 
+/** Whether the text after a label says something: not empty, a placeholder or TBD, once GitHub renders it. */
+function labelFilled(after) {
+  // Without the bold that closes the label: `**Invariants:**` alone says nothing.
+  const said = after.replace(/[*_]/g, "").trim();
+  // A code span shows an entity as typed; outside one, an entity is a symbol.
+  const prose = entitiesShown(withoutCodeSpans(said));
+  // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
+  // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
+  const showsProse = [...prose.matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
+    ([token]) => !token.startsWith("<"),
+  );
+  const shows = showsProse || WORD.test(codeSpanText(said));
+  // A line that is only a code span is read as what it says, as a proof cell is.
+  const verdict = WORD.test(prose) ? prose : said;
+  return Boolean(said) && shows && !PLACEHOLDER.test(prose) && !/\b(tbd|tba|tbc|todo|wip)\b/i.test(verdict);
+}
+
 /** What is wrong with `body` for a diff of tier `computed`; empty when nothing is. */
 export function checkPrBody(body, computed) {
   const text = visibleText(body);
@@ -262,21 +302,9 @@ export function checkPrBody(body, computed) {
     }
   }
   for (const label of BELOW_TABLE) {
-    // The text after the label, without the bold that closes it: `**Invariants:**` alone says nothing.
-    const after = verification.match(new RegExp(`^${LABEL_PREFIX}${label}(?:\\*\\*)?:(.*)$`, "im"))?.[1];
-    const said = after?.replace(/[*_]/g, "").trim();
-    // A code span shows an entity as typed; outside one, an entity is a symbol.
-    const prose = entitiesShown(withoutCodeSpans(said ?? ""));
-    const inCode = codeSpanText(said ?? "");
-    // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
-    // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
-    const showsProse = [...prose.matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
-      ([token]) => !token.startsWith("<"),
-    );
-    const shows = showsProse || WORD.test(inCode);
-    // A line that is only a code span is read as what it says, as a proof cell is.
-    const verdict = WORD.test(prose) ? prose : said ?? "";
-    if (!said || !shows || PLACEHOLDER.test(prose) || /\b(tbd|tba|tbc|todo|wip)\b/i.test(verdict)) {
+    // Every line with the label counts, so a later one cannot say TBD behind a filled first one.
+    const lines = [...verification.matchAll(new RegExp(`^${LABEL_PREFIX}${label}(?:\\*\\*)?:(.*)$`, "gim"))];
+    if (lines.length === 0 || lines.some(([, after]) => !labelFilled(after))) {
       problems.push(`From T1 up, fill the "${label}:" line below the table (none or nothing, when so).`);
     }
   }

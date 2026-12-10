@@ -101,6 +101,22 @@ describe("starting the app for the driver", () => {
     expect(processes.killGroup).toHaveBeenCalledWith(DRIVER, "/tmp/glyph-smoke-run");
   });
 
+  // A newer start that took the state in between keeps it, and only this start's driver is ended (review of #1132).
+  it("leaves a newer start's state alone when it gives way", async () => {
+    let opened = (_session: string) => {};
+    harness.newSession.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (opened = resolve)),
+    );
+    const starting = startApp([], files(), "/repo");
+    await vi.waitFor(() => expect(harness.newSession).toHaveBeenCalled());
+    const newer = { root: "/repo", start: "newer", driver: 9000 };
+    writeFileSync(files().state, JSON.stringify(newer));
+    opened("s1");
+    await expect(starting).rejects.toThrow("stopped while it started");
+    expect(saved()).toEqual(newer);
+    expect(processes.killGroup.mock.calls).toEqual([[DRIVER, "/tmp/glyph-smoke-run"]]);
+  });
+
   // The start's next record brought the state back, so the app it launched ran on with nothing to stop it.
   it("gives way to a stop that comes while it starts", async () => {
     let portChecked = () => {};

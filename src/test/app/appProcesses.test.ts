@@ -148,9 +148,17 @@ describe.skipIf(process.platform !== "linux")("the app's processes", () => {
       env: { ...process.env, XDG_CONFIG_HOME: `${held}x` },
     });
     started.push(neighbor.pid as number);
+    // A shell that only cd'd into the profile carries it in PWD and OLDPWD, which the harness never sets (review of #1132).
+    const shell = spawn("sleep", ["30"], {
+      detached: true,
+      cwd: held,
+      env: { ...process.env, PWD: held, OLDPWD: `${held}/data` },
+    });
+    started.push(shell.pid as number);
     await removeProfile(held, 300);
     expect(await until(() => gone(holder.pid as number))).toBe(true);
     expect(gone(neighbor.pid as number)).toBe(false);
+    expect(gone(shell.pid as number)).toBe(false);
     expect(existsSync(held)).toBe(false);
   });
 
