@@ -355,7 +355,7 @@ describe("PR description proof check", () => {
     expect(checkPrBody(both, T0)).toEqual(['Not proven yet: "Saves". Prove it, or descope it as the rules say.']);
     // Nor a claims column headed in other words or in markup, after another table (review of #1132).
     const note = "| Note | Detail |\n| --- | --- |\n| a | b |\n\n";
-    for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria"]) {
+    for (const header of ["Acceptance criterion", "**Claim**", "`Claim`", "Acceptance criteria", "Claimed behavior"]) {
       const titled = body("T1", "| Saves | TBD |").replace("| Claim | Proof |", `${note}| ${header} | Proof |`);
       expect([header, checkPrBody(titled, T0)]).toEqual([header, ['Not proven yet: "Saves". Prove it, or descope it as the rules say.']]);
     }
@@ -377,7 +377,8 @@ describe("PR description proof check", () => {
   });
 
   it("refuses a future or hyphenated promise as proof", () => {
-    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run"]) {
+    // A no-break space between the words is still a space (review of #1132).
+    for (const proof of ["will be verified", "will be tested after merge", "not-yet run", "Not-yet verified", "will be checked", "will get confirmed", "not been run", "not&nbsp;run", "will&#160;be&#160;verified"]) {
       expect(checkPrBody(body("T1", `| Saves | ${proof} |`), T0)).toEqual([
         'Not proven yet: "Saves". Prove it, or descope it as the rules say.',
       ]);
@@ -396,6 +397,12 @@ describe("PR description proof check", () => {
       const long = `## Verification\n\nTier: T1\n\n| a | b |\n${row}${padding}x\n`;
       const started = performance.now();
       checkPrBody(long, T0);
+      expect(performance.now() - started).toBeLessThan(250);
+    }
+    // Nor a label line of backticks (review of #1132).
+    for (const line of ["`".repeat(65_536), "` ".repeat(32_768)]) {
+      const started = performance.now();
+      checkPrBody(body("T1", PROVEN).replace("Not reached: nothing.", `Not reached: ${line}`), T0);
       expect(performance.now() - started).toBeLessThan(250);
     }
   });

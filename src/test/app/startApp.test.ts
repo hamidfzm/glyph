@@ -25,11 +25,12 @@ const harness = vi.hoisted(() => ({
   waitFor: vi.fn((_what: string, attempt: () => Promise<unknown>) => attempt()),
 }));
 vi.mock("node:child_process", () => launched);
-vi.mock("./appProcesses", () => processes);
+vi.mock("./appProcesses", async (original) => ({ ...(await original<object>()), ...processes }));
 vi.mock("./driverHost", () => host);
 vi.mock("./harness", () => harness);
 vi.mock("./hiddenDisplay", () => ({ hiddenDisplayEnv: (env: object) => env }));
 
+import { environHolds } from "./appProcesses";
 import { startApp } from "./startApp";
 
 const DRIVER = 4242;
@@ -64,6 +65,9 @@ describe("starting the app for the driver", () => {
       session: "s1",
     });
     expect(harness.newSession).toHaveBeenCalledWith(expect.any(String), [path.resolve("notes.md")]);
+    // Its temp folder is in the profile, through a variable removeProfile reads (review of #1132).
+    const { TMPDIR } = launched.spawn.mock.calls[0][2].env;
+    expect(environHolds(`TMPDIR=${TMPDIR}`, "/tmp/glyph-smoke-run")).toBe(true);
     expect(processes.killGroup).not.toHaveBeenCalled();
   });
 

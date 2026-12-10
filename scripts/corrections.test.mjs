@@ -105,13 +105,23 @@ function withoutBlockComments(text) {
   return kept;
 }
 
+/** The lines of the call that names a test on line `at`, up to its body, where its options end. */
+function callHead(lines, at) {
+  const head = [];
+  for (const line of lines.slice(at, at + 6)) {
+    head.push(line);
+    if (/=>|\bfunction\b/.test(line)) break;
+  }
+  return head.join("\n");
+}
+
 /**
  * Whether `text` holds `anchor` on a line that runs: not a comment, nor a test
  * skipped on its line or the one before or after, nor in a file with a skipped block.
  */
 function anchored(text, anchor) {
   if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
-  if (/^\s*(describe|suite)\b[^\n]*\{\s*skip:\s*true\b/m.test(text)) return false;
+  if (/^\s*(describe|suite)\b[^\n]*\{[^}]*\bskip:\s*true\b/m.test(text)) return false;
   const lines = withoutBlockComments(text).split("\n");
   return lines.some(
     (line, at) =>
@@ -121,7 +131,7 @@ function anchored(text, anchor) {
       !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
       !SKIPPED.test(line) &&
       !SKIPPED.test(lines[at - 1] ?? "") &&
-      !SKIPPED.test(lines[at + 1] ?? ""),
+      !SKIPPED.test(callHead(lines, at)),
   );
 }
 
@@ -370,6 +380,10 @@ describe("the detectors", () => {
     // An option after another, or on the line after the name (review of #1132).
     expect(anchored('it("saves a file", { timeout: 5_000, skip: true }, () => {});', "saves a file")).toBe(false);
     expect(anchored('it(\n  "saves a file",\n  { skip: true },\n  () => {});', "saves a file")).toBe(false);
+    // Options across lines, and on a describe after another option (review of #1132).
+    expect(anchored('it("saves a file", {\n  timeout: 1,\n  skip: true,\n}, () => {});', "saves a file")).toBe(false);
+    expect(anchored('describe("io", { timeout: 5_000, skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
+    expect(anchored('it("saves a file", () => {\n  expect(x).toBe(1);\n});\nit("other", { skip: true }, () => {});', "saves a file")).toBe(true);
     expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 

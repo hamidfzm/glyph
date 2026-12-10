@@ -33,8 +33,8 @@ const LOADS =
   /WebviewWindowBuilder|WebviewBuilder|WebviewWindow::builder|WebviewUrl|\.navigate\(|NavigateToString|loadHTMLString|loadFileURL/;
 // Comments a specifier may hide behind.
 const COMMENTS = String.raw`(?:/\*(?:[^*]|\*(?!/))*\*/\s*|//[^\n]*\n\s*)*`;
-// The renderers and sanitizers themselves, or a path inside one, in either quote.
-const LIBRARY = String.raw`["'](?:react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)(?:/[^"'\n]*)?["']`;
+// The renderers and sanitizers themselves, or a path inside one, in any quote.
+const LIBRARY = String.raw`["'\`](?:react-markdown|rehype-sanitize|rehype-stringify|rehype-raw|dompurify)(?:/[^"'\`\n]*)?["'\`]`;
 // Any import or re-export form of one, wrapped or not, but not one of its types alone, and any worker,
 // whose script can render where no import shows it.
 const RENDERS = new RegExp(
@@ -326,6 +326,7 @@ describe("risk tier", () => {
       'const purify = () => import /* c */ ("dompurify");',
       'import DOMPurify from /* the sanitizer */ "dompurify";',
       'import DOMPurify from\n  "dompurify";',
+      "const purify = () => import(`dompurify`);",
       "const worker = new Worker(new URL(\"./render.worker.ts\", import.meta.url));",
     ]) {
       expect([line, RENDERS.test(line)]).toEqual([line, true]);

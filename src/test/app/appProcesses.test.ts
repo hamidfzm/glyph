@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -6,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { expectConsole } from "@/test/consoleGuard";
 import { driverRunning, environHolds, killGroup, removeProfile } from "./appProcesses";
 import { PROFILE_PREFIX } from "./appProfile";
+import { appEnv, appProfile } from "./harness";
 
 const gone = (pid: number) => {
   if (!existsSync(`/proc/${pid}`)) return true;
@@ -46,6 +48,20 @@ describe("a process's link to a profile", () => {
     }
     expect(environHolds(environ(`TMPDIR=${dir}`), dir)).toBe(true);
     expect(environHolds(environ(`TMPDIR=${dir}x`), dir)).toBe(false);
+  });
+
+  // A variable the launch renamed would leave its app running past the profile (review of #1132).
+  it("is through every variable the harness points at its profile", () => {
+    const env = appEnv();
+    const dir = appProfile();
+    profiles.push(dir);
+    const pointing = Object.entries(env).filter(([, value]) => value?.startsWith(dir));
+    expect(pointing.map(([name]) => name).sort()).toEqual([
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
+    ]);
+    for (const [name, value] of pointing) expect(environHolds(`${name}=${value}`, dir)).toBe(true);
   });
 });
 

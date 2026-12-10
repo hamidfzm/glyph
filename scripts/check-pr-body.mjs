@@ -27,8 +27,8 @@ const WORD = /[\p{L}\p{N}]/u;
 const ENTITY = /&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi;
 // A list marker, bulleted or numbered, then bold, around a label still declares it.
 const LABEL_PREFIX = String.raw`(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:\*\*)?`;
-// A header cell naming the claim column in any words or markup, but not a "Disclaimer" column.
-const CLAIM_HEADER = /(^|[^\p{L}])(claims?|criteri(on|a))\b/iu;
+// A header cell naming the claim column in any words or markup ("Claimed behavior"), but not a "Disclaimer" column.
+const CLAIM_HEADER = /(^|[^\p{L}])(claim|criteri)/iu;
 // Four columns of indent, by spaces or a tab, make an indented code block, never a table.
 const INDENTED_CODE = /^(?: {0,3}\t| {4})/;
 
@@ -38,8 +38,9 @@ function isDelimiterRow(line) {
   return cells(line).every((cell) => /^:?-+:?$/.test(cell));
 }
 
-/** `text` with each HTML entity shown as a symbol, which is no word. */
-const entitiesShown = (text) => text.replace(ENTITY, "\u00b7");
+/** `text` with each HTML entity shown as a symbol, which is no word, and a no-break space as a space. */
+const entitiesShown = (text) =>
+  text.replace(ENTITY, (entity) => (/^&(nbsp|#160|#xa0);$/i.test(entity) ? " " : "\u00b7"));
 
 /** The index just past the code span whose opening backticks start at `at`, or -1 when the line never closes it. */
 function codeSpanEnd(line, at) {
@@ -49,6 +50,23 @@ function codeSpanEnd(line, at) {
     if (close[0].length === run.length) return at + run.length + close.index + run.length;
   }
   return -1;
+}
+
+/** The text inside `line`'s code spans, found by the same scan as `withoutCodeSpans`. */
+function codeSpanText(line) {
+  const texts = [];
+  let from = 0;
+  for (let tick = line.indexOf("`"); tick !== -1; tick = line.indexOf("`", from)) {
+    const run = line.slice(tick).match(/^`+/)[0].length;
+    const end = codeSpanEnd(line, tick);
+    if (end === -1) {
+      from = tick + run;
+      continue;
+    }
+    texts.push(line.slice(tick + run, end - run));
+    from = end;
+  }
+  return texts.join(" ");
 }
 
 /** `line` without its code spans, each replaced by a space. */
@@ -249,7 +267,7 @@ export function checkPrBody(body, computed) {
     const said = after?.replace(/[*_]/g, "").trim();
     // A code span shows an entity as typed; outside one, an entity is a symbol.
     const prose = entitiesShown(withoutCodeSpans(said ?? ""));
-    const inCode = [...(said ?? "").matchAll(/(`+)([^`]+)\1/g)].map(([, , text]) => text).join(" ");
+    const inCode = codeSpanText(said ?? "");
     // What GitHub shows: a code span's text, an autolink's address, and no `<tag>`. Read token by token, a
     // tag whole, so nothing is stripped and nothing backtracks (CodeQL on #1130). A lone backtick is no word.
     const showsProse = [...prose.matchAll(/<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>|[\p{L}\p{N}]/giu)].some(
