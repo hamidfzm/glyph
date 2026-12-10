@@ -70,7 +70,7 @@ const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
 const INHERIT = /secrets:\s*["']?inherit\b/;
 
 // `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object holding `skip`, `todo` or `fails: true` all skip.
-const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{[^}]*\b(skip|todo|fails):\s*true\b/;
+const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{[^}]*["']?\b(skip|todo|fails)["']?\s*:\s*(true\b|!0)/;
 
 /**
  * `text` with each block comment blanked, its line breaks kept. A `/*` in a
@@ -386,6 +386,10 @@ describe("the detectors", () => {
     // A todo or expected failure set by options runs nothing either (review of #1132).
     expect(anchored('it("saves a file", { todo: true }, () => {});', "saves a file")).toBe(false);
     expect(anchored('it("saves a file", { fails: true }, () => {});', "saves a file")).toBe(false);
+    // Spaced before the colon, a quoted key, or `!0` for true (review of #1132).
+    for (const options of ["{ skip : true }", '{ "skip": true }', "{ 'todo': true }", "{ skip: !0 }"]) {
+      expect([options, anchored(`it("saves a file", ${options}, () => {});`, "saves a file")]).toEqual([options, false]);
+    }
     expect(anchored('it(\n  "saves a file",\n  { skip: true },\n  () => {});', "saves a file")).toBe(false);
     // Options across lines, and on a describe after another option (review of #1132).
     expect(anchored('it("saves a file", {\n  timeout: 1,\n  skip: true,\n}, () => {});', "saves a file")).toBe(false);
