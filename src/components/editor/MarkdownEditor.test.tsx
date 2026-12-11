@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
 import { i18n } from "@/lib/i18n";
 import { DEFAULT_SETTINGS, type EditorKeymap, type Settings } from "@/lib/settings";
+import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
 import { expectConsole } from "@/test/consoleGuard";
 
 vi.mock("@/contexts/TabsContext", () => ({ useWorkspaceRoot: () => undefined }));
@@ -131,7 +132,8 @@ describe("MarkdownEditor external content sync", () => {
   });
 });
 
-describe("MarkdownEditor keymap presets", () => {
+// The vim and VS Code keymaps are real dynamic imports here.
+describe("MarkdownEditor keymap presets", { timeout: CHUNK_LOAD_TIMEOUT_MS }, () => {
   const editor = (container: HTMLElement) => container.querySelector(".cm-editor");
   // Vim marks its active mode on the scroller.
   const inVimMode = (container: HTMLElement) =>
@@ -143,7 +145,9 @@ describe("MarkdownEditor keymap presets", () => {
     });
     expect(editor(container)).toBeNull();
 
-    await waitFor(() => expect(editor(container)).not.toBeNull());
+    await waitFor(() => expect(editor(container)).not.toBeNull(), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
     expect(inVimMode(container)).toBe(true);
   });
 
@@ -160,14 +164,18 @@ describe("MarkdownEditor keymap presets", () => {
 
   it("rebuilds the editor in the new keymap when the preset changes", async () => {
     const { container, rerender } = render(tree("vim"));
-    await waitFor(() => expect(inVimMode(container)).toBe(true));
+    await waitFor(() => expect(inVimMode(container)).toBe(true), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
 
     rerender(tree("default"));
     expect(inVimMode(container)).toBe(false);
     expect(container.querySelector(".cm-content")?.textContent).toBe("text");
 
     rerender(tree("vim"));
-    await waitFor(() => expect(inVimMode(container)).toBe(true));
+    await waitFor(() => expect(inVimMode(container)).toBe(true), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
   });
 
   it("opens with the default keys and says so when the vim keymap cannot load", async () => {
@@ -265,7 +273,9 @@ describe("MarkdownEditor find and replace", () => {
   // A keymap change rebuilds the EditorView, which drops the panel; the parent
   // still believes search is open, so the panel has to be restored or Find
   // becomes a permanent no-op for that tab.
-  it("restores the panel after a keymap change rebuilds the editor", async () => {
+  it("restores the panel after a keymap change rebuilds the editor", {
+    timeout: CHUNK_LOAD_TIMEOUT_MS,
+  }, async () => {
     const tree = (settings: Settings) =>
       withSettings(
         settings,
@@ -275,7 +285,9 @@ describe("MarkdownEditor find and replace", () => {
     expect(panel(container)).not.toBeNull();
 
     act(() => rerender(tree(settingsWithKeymap("vscode"))));
-    await waitFor(() => expect(panel(container)).not.toBeNull());
+    await waitFor(() => expect(panel(container)).not.toBeNull(), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
   });
 
   it("labels the panel in the active locale", async () => {
