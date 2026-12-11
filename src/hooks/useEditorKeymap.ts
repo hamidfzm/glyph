@@ -19,6 +19,8 @@ const DEFAULT: EditorKeymapState = { extensions: DEFAULT_KEYMAP, unavailable: fa
 
 export function useEditorKeymap(preset: EditorKeymap): EditorKeymapState {
   const [loaded, setLoaded] = useState<LoadedKeymap | null>(null);
+  // Dropped as the preset changes: back on it, an old failure must not show while it retries.
+  if (loaded !== null && loaded.preset !== preset) setLoaded(null);
 
   useEffect(() => {
     if (preset === "default") return;

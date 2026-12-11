@@ -8,16 +8,15 @@ import { loadRobotoVfs } from "./pdfFonts";
 let engine: Promise<typeof pdfMake> | null = null;
 
 export function loadPdfEngine(): Promise<typeof pdfMake> {
-  engine ??= loadRobotoVfs().then(
-    (vfs) => {
+  engine ??= loadRobotoVfs()
+    .then((vfs) => {
       pdfMake.addVirtualFileSystem(vfs);
       return pdfMake;
-    },
-    (error: unknown) => {
+    })
+    .catch((error: unknown) => {
       // Forgotten, so the next export tries again.
       engine = null;
       throw error;
-    },
-  );
+    });
   return engine;
 }

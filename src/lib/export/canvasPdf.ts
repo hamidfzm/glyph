@@ -54,7 +54,6 @@ export async function buildCanvasPdf(
   model: CanvasBoardModel,
   meta: PdfMetadata,
 ): Promise<Uint8Array> {
-  // Before the cards are walked: a font an SVG embeds registers with the loaded engine.
   const engine = await loadPdfEngine();
   const content: Content[] = [];
 

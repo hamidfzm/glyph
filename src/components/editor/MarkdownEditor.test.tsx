@@ -37,18 +37,31 @@ function settingsWithKeymap(keymap: Settings["editor"]["keymap"]): Settings {
   return { ...DEFAULT_SETTINGS, editor: { ...DEFAULT_SETTINGS.editor, spellCheck: false, keymap } };
 }
 
-function wrapper(settings: Settings) {
-  const value: SettingsContextValue = {
+function contextValue(settings: Settings): SettingsContextValue {
+  return {
     settings,
     updateSettings: vi.fn(),
     resetSettings: vi.fn(),
     flushSettings: async () => true,
     loaded: true,
   };
+}
+
+function wrapper(settings: Settings) {
+  const value = contextValue(settings);
   return ({ children }: { children: ReactNode }) => (
     <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
   );
 }
+
+// One provider across rerenders, so a settings change reaches the mounted editor.
+function withSettings(settings: Settings, editor: ReactNode) {
+  return (
+    <SettingsContext.Provider value={contextValue(settings)}>{editor}</SettingsContext.Provider>
+  );
+}
+
+const defaultProps = { content: "text", onChange: vi.fn() };
 
 afterEach(() => {
   buildSpellcheck.mockClear();
@@ -57,33 +70,22 @@ afterEach(() => {
 
 describe("MarkdownEditor spell-check wiring", () => {
   it("builds the spell-check extension for the enabled languages", () => {
-    render(<MarkdownEditor content="helo world" onChange={() => {}} />, {
+    render(<MarkdownEditor {...defaultProps} content="helo world" />, {
       wrapper: wrapper(settingsWith(true, ["en", "fa"])),
     });
     expect(buildSpellcheck).toHaveBeenCalledWith(["en", "fa"], expect.any(Function));
   });
 
   it("does not build the spell-check extension when disabled", () => {
-    render(<MarkdownEditor content="helo world" onChange={() => {}} />, {
+    render(<MarkdownEditor {...defaultProps} content="helo world" />, {
       wrapper: wrapper(settingsWith(false)),
     });
     expect(buildSpellcheck).not.toHaveBeenCalled();
   });
 
   it("reconfigures spell check in place when the setting toggles on", () => {
-    const tree = (settings: Settings) => (
-      <SettingsContext.Provider
-        value={{
-          settings,
-          updateSettings: vi.fn(),
-          resetSettings: vi.fn(),
-          flushSettings: async () => true,
-          loaded: true,
-        }}
-      >
-        <MarkdownEditor content="helo world" onChange={() => {}} />
-      </SettingsContext.Provider>
-    );
+    const tree = (settings: Settings) =>
+      withSettings(settings, <MarkdownEditor {...defaultProps} content="helo world" />);
     const { rerender } = render(tree(settingsWith(false)));
     expect(buildSpellcheck).not.toHaveBeenCalled();
 
@@ -94,19 +96,8 @@ describe("MarkdownEditor spell-check wiring", () => {
   });
 
   it("reconfigures when the enabled language set changes", () => {
-    const tree = (settings: Settings) => (
-      <SettingsContext.Provider
-        value={{
-          settings,
-          updateSettings: vi.fn(),
-          resetSettings: vi.fn(),
-          flushSettings: async () => true,
-          loaded: true,
-        }}
-      >
-        <MarkdownEditor content="helo world" onChange={() => {}} />
-      </SettingsContext.Provider>
-    );
+    const tree = (settings: Settings) =>
+      withSettings(settings, <MarkdownEditor {...defaultProps} content="helo world" />);
     const { rerender } = render(tree(settingsWith(true, ["en"])));
     buildSpellcheck.mockClear();
 
@@ -147,7 +138,7 @@ describe("MarkdownEditor keymap presets", () => {
     container.querySelector(".cm-scroller")?.classList.contains("cm-vimMode");
 
   it("creates the editor once the vim keymap has loaded, already in vim mode", async () => {
-    const { container } = render(<MarkdownEditor content="text" onChange={() => {}} />, {
+    const { container } = render(<MarkdownEditor {...defaultProps} />, {
       wrapper: wrapper(settingsWithKeymap("vim")),
     });
     expect(editor(container)).toBeNull();
@@ -157,28 +148,15 @@ describe("MarkdownEditor keymap presets", () => {
   });
 
   it("creates the editor at once for the default keymap", () => {
-    const { container } = render(<MarkdownEditor content="text" onChange={() => {}} />, {
+    const { container } = render(<MarkdownEditor {...defaultProps} />, {
       wrapper: wrapper(settingsWithKeymap("default")),
     });
     expect(editor(container)).not.toBeNull();
     expect(inVimMode(container)).toBe(false);
   });
 
-  // One provider across rerenders, so a settings change rebuilds the view
-  // instead of remounting the editor.
-  const tree = (keymap: EditorKeymap) => (
-    <SettingsContext.Provider
-      value={{
-        settings: settingsWithKeymap(keymap),
-        updateSettings: vi.fn(),
-        resetSettings: vi.fn(),
-        flushSettings: async () => true,
-        loaded: true,
-      }}
-    >
-      <MarkdownEditor content="text" onChange={() => {}} />
-    </SettingsContext.Provider>
-  );
+  const tree = (keymap: EditorKeymap) =>
+    withSettings(settingsWithKeymap(keymap), <MarkdownEditor {...defaultProps} />);
 
   it("rebuilds the editor in the new keymap when the preset changes", async () => {
     const { container, rerender } = render(tree("vim"));
@@ -197,9 +175,12 @@ describe("MarkdownEditor keymap presets", () => {
     failingKeymaps.add("vim");
     const { container } = render(tree("vim"));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent(
       "The Vim keymap could not load, so the editor is using the default keys.",
     );
+    // Split view prints the live editor pane.
+    expect(notice).toHaveAttribute("data-print-hide", "true");
     expect(editor(container)).not.toBeNull();
     expect(inVimMode(container)).toBe(false);
   });
@@ -225,8 +206,8 @@ describe("MarkdownEditor find and replace", () => {
   function renderEditor(searchOpen: boolean, onSearchClose = vi.fn()) {
     const tree = (open: boolean) => (
       <MarkdownEditor
+        {...defaultProps}
         content="cat cat"
-        onChange={() => {}}
         searchOpen={open}
         onSearchClose={onSearchClose}
       />
@@ -275,19 +256,11 @@ describe("MarkdownEditor find and replace", () => {
   // still believes search is open, so the panel has to be restored or Find
   // becomes a permanent no-op for that tab.
   it("restores the panel after a keymap change rebuilds the editor", async () => {
-    const tree = (settings: Settings) => (
-      <SettingsContext.Provider
-        value={{
-          settings,
-          updateSettings: vi.fn(),
-          resetSettings: vi.fn(),
-          flushSettings: async () => true,
-          loaded: true,
-        }}
-      >
-        <MarkdownEditor content="cat cat" onChange={() => {}} searchOpen onSearchClose={vi.fn()} />
-      </SettingsContext.Provider>
-    );
+    const tree = (settings: Settings) =>
+      withSettings(
+        settings,
+        <MarkdownEditor {...defaultProps} content="cat cat" searchOpen onSearchClose={vi.fn()} />,
+      );
     const { container, rerender } = render(tree(settingsWithKeymap("default")));
     expect(panel(container)).not.toBeNull();
 

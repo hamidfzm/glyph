@@ -15,7 +15,8 @@ import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { RefObject } from "react";
 import { type EditorMenuLabels, editorContextMenu } from "@/lib/editorContextMenu";
 import { formatToolbar } from "@/lib/editorFormatToolbar";
-import { type KeymapExtensions, keymapNoticePanel } from "@/lib/editorKeymap";
+import type { KeymapExtensions } from "@/lib/editorKeymap";
+import { keymapNoticePanel } from "@/lib/editorKeymapNotice";
 import { pasteHtmlExtension } from "@/lib/editorPasteHtml";
 import { glyphEditorTheme, glyphHighlight } from "@/lib/editorTheme";
 import {

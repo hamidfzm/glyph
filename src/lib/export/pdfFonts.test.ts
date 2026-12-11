@@ -1,5 +1,6 @@
 import pdfMake from "pdfmake/build/pdfmake";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { robotoFace } from "@/test/robotoVfs";
 import { loadRobotoVfs } from "./pdfFonts";
 
 // A TrueType header and nothing else.
@@ -19,6 +20,17 @@ describe("loadRobotoVfs", () => {
     const vfs = await loadRobotoVfs();
     expect(Object.keys(vfs).sort()).toEqual(Object.values(pdfMake.fonts.Roboto).sort());
     expect(vfs["Roboto-Regular.ttf"]).toEqual({ data: FONT });
+  });
+
+  it("accepts the Roboto files pdfmake ships", async () => {
+    const face = (url: string) => robotoFace(url.slice(url.lastIndexOf("/") + 1));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => new Response(face(url))),
+    );
+    const vfs = await loadRobotoVfs();
+    for (const [name, file] of Object.entries(vfs))
+      expect(file).toEqual({ data: robotoFace(name) });
   });
 
   it("reads the fonts from the app's own origin, never the network", async () => {
@@ -46,6 +58,14 @@ describe("loadRobotoVfs", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("<!doctype html>")),
+    );
+    await expect(loadRobotoVfs()).rejects.toThrow(/is not a TrueType font/);
+  });
+
+  it("rejects an empty response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array())),
     );
     await expect(loadRobotoVfs()).rejects.toThrow(/is not a TrueType font/);
   });

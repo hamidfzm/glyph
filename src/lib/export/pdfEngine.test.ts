@@ -41,4 +41,16 @@ describe("loadPdfEngine", () => {
     expect(loadRobotoVfs).toHaveBeenCalledTimes(2);
     expect(addVirtualFileSystem).toHaveBeenCalledExactlyOnceWith(VFS);
   });
+
+  it("tries again on the next export after registering the fonts threw", async () => {
+    loadRobotoVfs.mockResolvedValue(VFS);
+    addVirtualFileSystem.mockImplementationOnce(() => {
+      throw new Error("bad font");
+    });
+    const loadPdfEngine = await freshLoader();
+
+    await expect(loadPdfEngine()).rejects.toThrow("bad font");
+    await expect(loadPdfEngine()).resolves.toBeDefined();
+    expect(addVirtualFileSystem).toHaveBeenCalledTimes(2);
+  });
 });

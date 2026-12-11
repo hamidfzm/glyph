@@ -1,6 +1,6 @@
-import vfs from "pdfmake/build/vfs_fonts";
 import { describe, expect, it, vi } from "vitest";
-import { base64ToBytes, bytesToBase64 } from "@/lib/base64";
+import { bytesToBase64 } from "@/lib/base64";
+import { robotoFace } from "@/test/robotoVfs";
 import { buildWoff, type WoffTable } from "@/test/woff";
 import { embeddedFontsReady } from "./embeddedFonts";
 import { loadPdfEngine } from "./pdfEngine";
@@ -145,7 +145,7 @@ async function drawingFonts(mime: string, font: Uint8Array): Promise<string[]> {
 }
 
 describe("svgNode embedded fonts", () => {
-  const robotoItalic = base64ToBytes(vfs["Roboto-Italic.ttf"]);
+  const robotoItalic = robotoFace("Roboto-Italic.ttf");
 
   it("draws SVG text in a WOFF font the SVG embeds", async () => {
     expect(await drawingFonts("font/woff", ttfToWoff(robotoItalic))).toEqual(["Roboto-Italic"]);

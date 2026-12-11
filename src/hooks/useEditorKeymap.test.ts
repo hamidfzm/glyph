@@ -58,6 +58,33 @@ describe("useEditorKeymap", () => {
     expect(result.current).toEqual({ extensions: DEFAULT_KEYMAP, unavailable: true });
   });
 
+  it("shows no earlier failure while a return to the preset tries again", async () => {
+    expectConsole(/The vim keymap failed to load/);
+    const loads = gateLoads();
+    const { result, rerender } = renderHook(({ preset }) => useEditorKeymap(preset), {
+      initialProps: { preset: "vim" as EditorKeymap },
+    });
+    await act(async () => loads.vim.reject(new Error("chunk failed")));
+    rerender({ preset: "default" });
+
+    rerender({ preset: "vim" });
+    expect(result.current).toEqual(loading);
+    await act(async () => loads.vim.resolve(VIM));
+    expect(result.current).toEqual(ready(VIM));
+  });
+
+  it("ignores a failure that lands after the preset changed", async () => {
+    expectConsole(/The vim keymap failed to load/);
+    const loads = gateLoads();
+    const { result, rerender } = renderHook(({ preset }) => useEditorKeymap(preset), {
+      initialProps: { preset: "vim" as EditorKeymap },
+    });
+    rerender({ preset: "vscode" });
+
+    await act(async () => loads.vim.reject(new Error("chunk failed")));
+    expect(result.current).toEqual(loading);
+  });
+
   it("ignores a load that lands after the preset changed", async () => {
     const loads = gateLoads();
     const { result, rerender } = renderHook(({ preset }) => useEditorKeymap(preset), {
