@@ -51,18 +51,23 @@ describe("a process's link to a profile", () => {
   });
 
   // A variable the launch renamed would leave its app running past the profile (review of #1132).
-  it("is through every variable the harness points at its profile", () => {
-    const env = appEnv();
-    const dir = appProfile();
-    profiles.push(dir);
-    const pointing = Object.entries(env).filter(([, value]) => value?.startsWith(dir));
-    expect(pointing.map(([name]) => name).sort()).toEqual([
-      "XDG_CACHE_HOME",
-      "XDG_CONFIG_HOME",
-      "XDG_DATA_HOME",
-    ]);
-    for (const [name, value] of pointing) expect(environHolds(`${name}=${value}`, dir)).toBe(true);
-  });
+  // Linux only, like the harness: elsewhere the profile's paths are not POSIX.
+  it.skipIf(process.platform !== "linux")(
+    "is through every variable the harness points at its profile",
+    () => {
+      const env = appEnv();
+      const dir = appProfile();
+      profiles.push(dir);
+      const pointing = Object.entries(env).filter(([, value]) => value?.startsWith(dir));
+      expect(pointing.map(([name]) => name).sort()).toEqual([
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+      ]);
+      for (const [name, value] of pointing)
+        expect(environHolds(`${name}=${value}`, dir)).toBe(true);
+    },
+  );
 });
 
 describe.skipIf(process.platform !== "linux")("the app's processes", () => {

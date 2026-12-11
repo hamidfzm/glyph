@@ -60,7 +60,8 @@ function missingPaths(file, line) {
   ];
   return [
     ...named.map(([, target]) => target),
-    ...linked.map(([, target]) => path.relative(ROOT, path.join(ROOT, path.dirname(file), target))),
+    // POSIX, so the repo path reads the same on Windows.
+    ...linked.map(([, target]) => path.posix.normalize(path.posix.join(path.posix.dirname(file), target))),
   ].filter((target) => !exists(target) && !ignored(target));
 }
 
