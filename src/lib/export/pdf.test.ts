@@ -14,6 +14,23 @@ describe("buildPdf", () => {
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
   });
 
+  it("draws regular, bold, italic and bold-italic text in the four Roboto faces", async () => {
+    const bytes = await buildPdf(
+      "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
+      { title: "Doc" },
+    );
+    const pdf = new TextDecoder("latin1").decode(bytes);
+    const faces = new Set(
+      Array.from(pdf.matchAll(/\/BaseFont \/[A-Z]{6}\+([\w-]+)/g), (m) => m[1]),
+    );
+    expect([...faces].sort()).toEqual([
+      "Roboto-Italic",
+      "Roboto-Medium",
+      "Roboto-MediumItalic",
+      "Roboto-Regular",
+    ]);
+  });
+
   it("handles lists, tables, code, quotes, and links without throwing", async () => {
     const html =
       "<ol><li>one</li><li>two<ul><li>nested</li></ul></li></ol>" +

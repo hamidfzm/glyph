@@ -80,6 +80,7 @@ describe("risk tier", () => {
     expect(tierOf("scripts/check-pr-body.mjs")).toBe(2);
     expect(tierOf("src/components/markdown/sanitizeSchema.ts")).toBe(2);
     expect(tierOf("src-tauri/sentry.json")).toBe(2);
+    expect(tierOf("src/lib/sentry.ts")).toBe(2);
     expect(tierOf("DONATE.md", "docs/assets/donate/tron-usdt.svg")).toBe(2);
     expect(tierOf(".github/FUNDING.yml")).toBe(2);
   });

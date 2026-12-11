@@ -180,6 +180,7 @@
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "The {{keymap}} keymap could not load, so the editor is using the default keys.",
     "pasteHtml": {
       "label": "Paste HTML as Markdown",
       "description": "When you paste rich text from a browser or another app, convert it to Markdown. Turn this off to paste the plain text instead."

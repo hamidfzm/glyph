@@ -54,6 +54,8 @@ export async function buildCanvasPdf(
   model: CanvasBoardModel,
   meta: PdfMetadata,
 ): Promise<Uint8Array> {
+  // Before the cards are walked: a font an SVG embeds registers with the loaded engine.
+  const engine = await loadPdfEngine();
   const content: Content[] = [];
 
   // Paint order matches the board: groups behind, then edges, then cards.
@@ -109,7 +111,6 @@ export async function buildCanvasPdf(
     defaultStyle: { fontSize: 8.5, lineHeight: 1.25 },
   };
 
-  const engine = await loadPdfEngine();
   const buffer = await engine.createPdf(docDefinition).getBuffer();
   return new Uint8Array(buffer);
 }

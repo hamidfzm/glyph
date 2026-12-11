@@ -59,9 +59,11 @@ export function MarkdownEditor({
   const { t, i18n } = useTranslation("settings");
   const { settings } = useSettings();
   const platform = usePlatform();
+  const keymapPreset = settings.editor.keymap;
   // Null until a vim or VS Code keymap loads: the view waits for it, so the
   // preset handles the very first keystroke.
-  const keymapExtensions = useEditorKeymap(settings.editor.keymap);
+  const { extensions: keymapExtensions, unavailable: keymapUnavailable } =
+    useEditorKeymap(keymapPreset);
 
   // Formatting accelerators are read at keydown time through this ref, so a
   // remap in Settings -> Hotkeys applies without rebuilding the editor.
@@ -74,8 +76,7 @@ export function MarkdownEditor({
     platform,
   };
 
-  // Read once when the toolbar mounts; a locale change remounts the editor
-  // through the same keymap-keyed effect that owns the rest of the extensions.
+  // The toolbar reads these once per view, so a locale change reaches it in the next view built.
   const formatLabelsRef = useRef<EditorMenuLabels>({
     bold: "",
     italic: "",
@@ -153,6 +154,9 @@ export function MarkdownEditor({
         doc: content,
         extensions: buildEditorExtensions({
           keymapExtensions,
+          keymapNotice: keymapUnavailable
+            ? t("editor.keymapUnavailable", { keymap: t(`editor.keymapOptions.${keymapPreset}`) })
+            : undefined,
           workspaceFilesRef,
           workspaceRootRef,
           formatBindingsRef,
@@ -181,7 +185,7 @@ export function MarkdownEditor({
       viewRef.current = null;
       onViewReadyRef.current?.(null);
     };
-  }, [keymapExtensions]);
+  }, [keymapExtensions, keymapUnavailable]);
 
   // Sync content from outside (e.g., file reload) without losing cursor. The
   // annotation keeps the update listener from reporting the text straight back

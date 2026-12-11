@@ -2,27 +2,43 @@ import { useEffect, useState } from "react";
 import { DEFAULT_KEYMAP, type KeymapExtensions, loadEditorKeymap } from "@/lib/editorKeymap";
 import type { EditorKeymap } from "@/lib/settings";
 
-interface LoadedKeymap {
-  preset: EditorKeymap;
-  extensions: KeymapExtensions;
+export interface EditorKeymapState {
+  /** Null while the vim or VS Code keymap loads. */
+  extensions: KeymapExtensions | null;
+  /** The preset could not load, so `extensions` holds the default keymap. */
+  unavailable: boolean;
 }
 
-/** The preset's keymap extensions, or null while the vim or VS Code keymap loads. */
-export function useEditorKeymap(preset: EditorKeymap): KeymapExtensions | null {
+interface LoadedKeymap {
+  preset: EditorKeymap;
+  state: EditorKeymapState;
+}
+
+const LOADING: EditorKeymapState = { extensions: null, unavailable: false };
+const DEFAULT: EditorKeymapState = { extensions: DEFAULT_KEYMAP, unavailable: false };
+
+export function useEditorKeymap(preset: EditorKeymap): EditorKeymapState {
   const [loaded, setLoaded] = useState<LoadedKeymap | null>(null);
 
   useEffect(() => {
     if (preset === "default") return;
     let isCurrent = true;
-    void loadEditorKeymap(preset).then((extensions) => {
-      if (isCurrent) setLoaded({ preset, extensions });
-    });
+    loadEditorKeymap(preset).then(
+      (extensions) => {
+        if (isCurrent) setLoaded({ preset, state: { extensions, unavailable: false } });
+      },
+      (error: unknown) => {
+        console.error(`The ${preset} keymap failed to load:`, error);
+        if (isCurrent)
+          setLoaded({ preset, state: { extensions: DEFAULT_KEYMAP, unavailable: true } });
+      },
+    );
     return () => {
       isCurrent = false;
     };
   }, [preset]);
 
-  if (preset === "default") return DEFAULT_KEYMAP;
-  if (loaded?.preset !== preset) return null;
-  return loaded.extensions;
+  if (preset === "default") return DEFAULT;
+  if (loaded?.preset !== preset) return LOADING;
+  return loaded.state;
 }

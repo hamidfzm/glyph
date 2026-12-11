@@ -1,14 +1,28 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { act, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
 import { i18n } from "@/lib/i18n";
-import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, type EditorKeymap, type Settings } from "@/lib/settings";
+import { expectConsole } from "@/test/consoleGuard";
 
 vi.mock("@/contexts/TabsContext", () => ({ useWorkspaceRoot: () => undefined }));
 
 const { buildSpellcheck } = vi.hoisted(() => ({ buildSpellcheck: vi.fn(() => []) }));
 vi.mock("@/lib/spellcheck/spellcheckExtension", () => ({ buildSpellcheck }));
+
+// Presets listed here fail to load, as a keymap chunk that cannot be read would.
+const { failingKeymaps } = vi.hoisted(() => ({ failingKeymaps: new Set<EditorKeymap>() }));
+vi.mock("@/lib/editorKeymap", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/editorKeymap")>();
+  return {
+    ...actual,
+    loadEditorKeymap: (preset: EditorKeymap) =>
+      failingKeymaps.has(preset)
+        ? Promise.reject(new Error("chunk failed"))
+        : actual.loadEditorKeymap(preset),
+  };
+});
 
 import { MarkdownEditor } from "./MarkdownEditor";
 
@@ -38,6 +52,7 @@ function wrapper(settings: Settings) {
 
 afterEach(() => {
   buildSpellcheck.mockClear();
+  failingKeymaps.clear();
 });
 
 describe("MarkdownEditor spell-check wiring", () => {
@@ -147,6 +162,56 @@ describe("MarkdownEditor keymap presets", () => {
     });
     expect(editor(container)).not.toBeNull();
     expect(inVimMode(container)).toBe(false);
+  });
+
+  // One provider across rerenders, so a settings change rebuilds the view
+  // instead of remounting the editor.
+  const tree = (keymap: EditorKeymap) => (
+    <SettingsContext.Provider
+      value={{
+        settings: settingsWithKeymap(keymap),
+        updateSettings: vi.fn(),
+        resetSettings: vi.fn(),
+        flushSettings: async () => true,
+        loaded: true,
+      }}
+    >
+      <MarkdownEditor content="text" onChange={() => {}} />
+    </SettingsContext.Provider>
+  );
+
+  it("rebuilds the editor in the new keymap when the preset changes", async () => {
+    const { container, rerender } = render(tree("vim"));
+    await waitFor(() => expect(inVimMode(container)).toBe(true));
+
+    rerender(tree("default"));
+    expect(inVimMode(container)).toBe(false);
+    expect(container.querySelector(".cm-content")?.textContent).toBe("text");
+
+    rerender(tree("vim"));
+    await waitFor(() => expect(inVimMode(container)).toBe(true));
+  });
+
+  it("opens with the default keys and says so when the vim keymap cannot load", async () => {
+    expectConsole(/The vim keymap failed to load/);
+    failingKeymaps.add("vim");
+    const { container } = render(tree("vim"));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The Vim keymap could not load, so the editor is using the default keys.",
+    );
+    expect(editor(container)).not.toBeNull();
+    expect(inVimMode(container)).toBe(false);
+  });
+
+  it("drops the notice when the setting moves to a keymap that loads", async () => {
+    expectConsole(/The vim keymap failed to load/);
+    failingKeymaps.add("vim");
+    const { rerender } = render(tree("vim"));
+    await screen.findByRole("status");
+
+    rerender(tree("default"));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

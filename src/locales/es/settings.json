@@ -170,6 +170,7 @@
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "No se pudo cargar el mapa de teclas {{keymap}}, así que el editor usa las teclas predeterminadas.",
     "pasteHtml": {
       "label": "Pegar HTML como Markdown",
       "description": "Al pegar texto enriquecido desde un navegador u otra aplicación, convertirlo a Markdown. Desactiva esta opción para pegar el texto sin formato."

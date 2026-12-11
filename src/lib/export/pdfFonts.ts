@@ -4,9 +4,9 @@ import mediumItalic from "pdfmake/build/fonts/Roboto/Roboto-MediumItalic.ttf?url
 import regular from "pdfmake/build/fonts/Roboto/Roboto-Regular.ttf?url";
 import type { TVirtualFile, TVirtualFileSystem } from "pdfmake/interfaces";
 
-// The files pdfmake's default Roboto family names. They ship as assets of the app
-// rather than as base64 inside the engine chunk, and are read from the app's own
-// origin, so PDF export never goes to the network.
+// pdfmake's default Roboto faces, shipped as app assets and read from its own origin.
+const TRUETYPE = 0x00010000;
+
 const ROBOTO_FILES: Record<string, string> = {
   "Roboto-Regular.ttf": regular,
   "Roboto-Medium.ttf": medium,
@@ -17,7 +17,12 @@ const ROBOTO_FILES: Record<string, string> = {
 async function readFont(url: string): Promise<TVirtualFile> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not read ${url}: ${response.status}`);
-  return { data: new Uint8Array(await response.arrayBuffer()) };
+  const data = new Uint8Array(await response.arrayBuffer());
+  // Checked here, so a bad read fails the load and is retried, not cached as the engine.
+  if (data.length < 4 || new DataView(data.buffer).getUint32(0) !== TRUETYPE) {
+    throw new Error(`${url} is not a TrueType font`);
+  }
+  return { data };
 }
 
 /** The Roboto files as pdfmake's virtual file system. */

@@ -18,32 +18,28 @@ describe("loadEditorKeymap", () => {
     expect(extraKeys.length).toBeGreaterThan(0);
   });
 
-  it("hands a remount the same extensions, so the editor is not rebuilt twice", async () => {
+  it("hands every caller the same extensions, so each editor builds its view once", async () => {
     expect(await loadEditorKeymap("vim")).toBe(await loadEditorKeymap("vim"));
   });
 });
 
 describe("loadEditorKeymap when the keymap chunk cannot load", () => {
   afterEach(() => {
-    vi.doUnmock("@replit/codemirror-vim");
-    vi.doUnmock("./telemetry");
+    vi.doUnmock("./vimKeymap");
     vi.resetModules();
   });
 
-  it("opens with the default keymap, reports the error, and retries on the next load", async () => {
+  it("rejects, and loads the keymap on the next call once the chunk is back", async () => {
     vi.resetModules();
     const failure = new Error("chunk failed");
-    vi.doMock("@replit/codemirror-vim", () => {
+    vi.doMock("./vimKeymap", () => {
       throw failure;
     });
-    const captureException = vi.fn();
-    vi.doMock("./telemetry", () => ({ captureException }));
     const keymap = await import("./editorKeymap");
 
-    expect(await keymap.loadEditorKeymap("vim")).toBe(keymap.DEFAULT_KEYMAP);
-    expect(captureException).toHaveBeenCalledWith(expect.objectContaining({ cause: failure }));
+    await expect(keymap.loadEditorKeymap("vim")).rejects.toMatchObject({ cause: failure });
 
-    vi.doMock("@replit/codemirror-vim", () => ({ vim: () => ["vim"] }));
+    vi.doMock("./vimKeymap", () => ({ vim: () => ["vim"] }));
     expect((await keymap.loadEditorKeymap("vim")).leading).toEqual([["vim"]]);
   });
 });

@@ -1,7 +1,6 @@
 import type { Extension } from "@codemirror/state";
-import type { KeyBinding } from "@codemirror/view";
+import { EditorView, type KeyBinding, showPanel } from "@codemirror/view";
 import type { EditorKeymap } from "./settings";
-import { captureException } from "./telemetry";
 
 export interface KeymapExtensions {
   /** Extensions that must precede the editor's other keymaps. Vim installs its
@@ -17,18 +16,18 @@ export const DEFAULT_KEYMAP: KeymapExtensions = { leading: [], extraKeys: [] };
 // Imported on demand so the default preset keeps both keymaps out of the editor chunk.
 async function importKeymap(preset: EditorKeymap): Promise<KeymapExtensions> {
   if (preset === "vim") {
-    const { vim } = await import("@replit/codemirror-vim");
+    const { vim } = await import("./vimKeymap");
     return { leading: [vim()], extraKeys: [] };
   }
   if (preset === "vscode") {
-    const { vscodeKeymap } = await import("@replit/codemirror-vscode-keymap");
+    const { vscodeKeymap } = await import("./vscodeKeymap");
     return { leading: [], extraKeys: vscodeKeymap };
   }
   return DEFAULT_KEYMAP;
 }
 
-// Cached so a remount gets the same extensions back instead of rebuilding the
-// editor a second time; a failed load is dropped so the next mount retries.
+// Shared, so every editor and every return to a preset get the same extensions
+// and build their view once; a failed load is dropped so the next one retries.
 const loads = new Map<EditorKeymap, Promise<KeymapExtensions>>();
 
 /** Resolve a keymap preset into the CodeMirror pieces the editor needs to add. */
@@ -37,11 +36,31 @@ export function loadEditorKeymap(preset: EditorKeymap): Promise<KeymapExtensions
   if (load === undefined) {
     load = importKeymap(preset).catch((error: unknown) => {
       loads.delete(preset);
-      captureException(error);
-      // A chunk that cannot load must not keep the editor from opening.
-      return DEFAULT_KEYMAP;
+      throw error;
     });
     loads.set(preset, load);
   }
   return load;
+}
+
+// Styled here rather than in editor.css, which loads at startup.
+const noticeTheme = EditorView.baseTheme({
+  ".cm-keymap-notice": {
+    padding: "6px 8px",
+    fontSize: "13px",
+    fontFamily: "var(--glyph-font, system-ui, -apple-system, sans-serif)",
+    color: "var(--color-text-secondary)",
+  },
+});
+
+/** A line across the top of the editor saying the chosen keymap is not in use. */
+export function keymapNoticePanel(text: string): Extension {
+  const panel = showPanel.of(() => {
+    const dom = document.createElement("div");
+    dom.className = "cm-keymap-notice";
+    dom.setAttribute("role", "status");
+    dom.textContent = text;
+    return { dom, top: true };
+  });
+  return [noticeTheme, panel];
 }
