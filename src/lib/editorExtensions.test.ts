@@ -18,7 +18,7 @@ const LABELS = {
 
 // The whole list is mounted so the wiring is exercised in the order the
 // extensions actually resolve; each extension has its own unit test alongside.
-function mount(doc: string) {
+function mount(doc: string, keymapExtensions = DEFAULT_KEYMAP) {
   const onDocChange = vi.fn();
   const onSearchPanelClose = vi.fn();
   const parent = document.createElement("div");
@@ -28,7 +28,7 @@ function mount(doc: string) {
       doc,
       selection: { anchor: 0, head: doc.length },
       extensions: buildEditorExtensions({
-        keymapExtensions: DEFAULT_KEYMAP,
+        keymapExtensions,
         workspaceFilesRef: { current: [] },
         workspaceRootRef: { current: undefined },
         formatBindingsRef: {
@@ -85,6 +85,17 @@ describe("buildEditorExtensions", () => {
       new KeyboardEvent("keydown", { code: "KeyB", ctrlKey: true, bubbles: true }),
     );
     expect(view.state.doc.toString()).toBe("**bold**");
+  });
+
+  // defaultKeymap binds Enter to insertNewlineAndIndent.
+  it("runs a preset's extra keys ahead of the default keymap", () => {
+    const run = vi.fn(() => true);
+    const { view } = mount("text", { leading: [], extraKeys: [{ key: "Enter", run }] });
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }),
+    );
+    expect(run).toHaveBeenCalledOnce();
+    expect(view.state.doc.toString()).toBe("text");
   });
 
   it("converts pasted rich text to markdown", () => {

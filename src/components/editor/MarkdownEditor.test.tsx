@@ -185,6 +185,16 @@ describe("MarkdownEditor keymap presets", () => {
     expect(inVimMode(container)).toBe(false);
   });
 
+  it("names the VS Code keymap when it cannot load", async () => {
+    expectConsole(/The vscode keymap failed to load/);
+    failingKeymaps.add("vscode");
+    render(tree("vscode"));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The VSCode keymap could not load, so the editor is using the default keys.",
+    );
+  });
+
   it("drops the notice when the setting moves to a keymap that loads", async () => {
     expectConsole(/The vim keymap failed to load/);
     failingKeymaps.add("vim");

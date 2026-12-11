@@ -145,7 +145,7 @@ export function MarkdownEditor({
     "replaced $ matches": t("editor.search.replacedMatches"),
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: content is synced via separate effect below to avoid destroying the editor on every keystroke
+  // biome-ignore lint/correctness/useExhaustiveDependencies: content syncs through a separate effect below, so a keystroke never rebuilds the editor; the preset name and t reach a view only when it is built
   useEffect(() => {
     if (!containerRef.current || !keymapExtensions) return;
 

@@ -4,9 +4,9 @@ import mediumItalic from "pdfmake/build/fonts/Roboto/Roboto-MediumItalic.ttf?url
 import regular from "pdfmake/build/fonts/Roboto/Roboto-Regular.ttf?url";
 import type { TVirtualFile, TVirtualFileSystem } from "pdfmake/interfaces";
 
-// pdfmake's default Roboto faces, shipped as app assets and read from its own origin.
 const TRUETYPE = 0x00010000;
 
+// pdfmake's default Roboto faces, shipped as app assets and read from its own origin.
 const ROBOTO_FILES: Record<string, string> = {
   "Roboto-Regular.ttf": regular,
   "Roboto-Medium.ttf": medium,

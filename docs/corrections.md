@@ -89,3 +89,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
 | The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
 | git in a test's temporary repository never acts on the checkout a commit hook is committing | `src/test/setup.test.ts` "leaves git no GIT_ variable" |
+| A lazy chunk a budget names stays lazy: a static import that folds it into another chunk fails the size check | `scripts/check-bundle-size.mjs` "no dist/assets file matches prefix" |
