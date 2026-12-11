@@ -18,7 +18,7 @@ async function readFont(url: string): Promise<TVirtualFile> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not read ${url}: ${response.status}`);
   const data = new Uint8Array(await response.arrayBuffer());
-  // Checked here, so a bad read fails the load and is retried, not cached as the engine.
+  // An empty or non-TrueType body fails the load here, so it is retried, not cached as the engine.
   if (data.length < 4 || new DataView(data.buffer).getUint32(0) !== TRUETYPE) {
     throw new Error(`${url} is not a TrueType font`);
   }

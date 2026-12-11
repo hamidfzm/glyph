@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { embeddedFaces, ROBOTO_FACES } from "@/test/pdfFaces";
 import { buildPdf } from "./pdf";
 
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
@@ -19,16 +20,7 @@ describe("buildPdf", () => {
       "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
       { title: "Doc" },
     );
-    const pdf = new TextDecoder("latin1").decode(bytes);
-    const faces = new Set(
-      Array.from(pdf.matchAll(/\/BaseFont \/[A-Z]{6}\+([\w-]+)/g), (m) => m[1]),
-    );
-    expect([...faces].sort()).toEqual([
-      "Roboto-Italic",
-      "Roboto-Medium",
-      "Roboto-MediumItalic",
-      "Roboto-Regular",
-    ]);
+    expect(embeddedFaces(bytes)).toEqual(ROBOTO_FACES);
   });
 
   it("handles lists, tables, code, quotes, and links without throwing", async () => {

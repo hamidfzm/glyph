@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
+import { embeddedFaces, ROBOTO_FACES } from "@/test/pdfFaces";
 import { buildCanvasPdf } from "./canvasPdf";
 
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
@@ -85,6 +86,30 @@ describe("buildCanvasPdf", () => {
     // The custom page size survives into the produced document.
     const text = new TextDecoder("latin1").decode(bytes);
     expect(text).toContain("/MediaBox [0 0 500 400]");
+  });
+
+  it("draws card text in the four Roboto faces", async () => {
+    const bytes = await buildCanvasPdf(
+      {
+        width: 320,
+        height: 100,
+        cards: [
+          {
+            kind: "card",
+            x: 10,
+            y: 10,
+            width: 300,
+            height: 80,
+            borderColor: "rgb(200, 200, 205)",
+            background: "rgb(255, 255, 255)",
+            html: "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
+          },
+        ],
+        edgesSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100"></svg>',
+      },
+      { title: "board" },
+    );
+    expect(embeddedFaces(bytes)).toEqual(ROBOTO_FACES);
   });
 
   it("renders an empty board (no cards, bare svg) without throwing", async () => {
