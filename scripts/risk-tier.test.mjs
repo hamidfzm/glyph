@@ -437,7 +437,8 @@ describe("risk tier", () => {
   it("finds every command in the app, whatever folder it is in", () => {
     const sources = execFileSync("git", ["ls-files", "-z", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\0")
-      .filter((file) => file.endsWith(".rs"))
+      // A file the index still lists can be gone from disk, as under `git commit -a` after `rm`.
+      .filter((file) => file.endsWith(".rs") && existsSync(path.join(ROOT, file)))
       .map((file) => ({ status: "M", file }));
     const found = commandDoors(sources, read);
     expect(found.map(([file]) => file)).toEqual(expect.arrayContaining(["src-tauri/src/watcher.rs", "src-tauri/src/commands/file.rs"]));
