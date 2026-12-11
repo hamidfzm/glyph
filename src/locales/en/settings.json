@@ -173,7 +173,7 @@
     },
     "keymap": {
       "label": "Keymap",
-      "description": "Keyboard bindings for the markdown editor. Vim adds modal editing; VSCode mirrors common VSCode shortcuts. Takes effect the next time a document enters edit or split mode."
+      "description": "Keyboard bindings for the markdown editor. Vim adds modal editing; VSCode mirrors common VSCode shortcuts."
     },
     "keymapOptions": {
       "default": "Default",

@@ -163,7 +163,7 @@
     "title": "Editor",
     "keymap": {
       "label": "Mapa de teclas",
-      "description": "Combinaciones de teclas para el editor de markdown. Vim añade edición modal; VSCode replica los atajos habituales de VSCode. Surte efecto la próxima vez que un documento entre en modo de edición o dividido."
+      "description": "Combinaciones de teclas para el editor de markdown. Vim añade edición modal; VSCode replica los atajos habituales de VSCode."
     },
     "keymapOptions": {
       "default": "Predeterminado",

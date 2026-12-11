@@ -163,7 +163,7 @@
     "title": "编辑器",
     "keymap": {
       "label": "键位映射",
-      "description": "markdown 编辑器使用的按键方案。Vim 提供模式化编辑；VSCode 沿用常用的 VSCode 快捷键。在文档下次进入编辑或分屏模式时生效。"
+      "description": "markdown 编辑器使用的按键方案。Vim 提供模式化编辑；VSCode 沿用常用的 VSCode 快捷键。"
     },
     "keymapOptions": {
       "default": "默认",

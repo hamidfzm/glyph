@@ -163,7 +163,7 @@
     "title": "Editor",
     "keymap": {
       "label": "Tastenbelegung",
-      "description": "Tastenbelegung für den Markdown-Editor. Vim ergänzt die modale Bearbeitung; VSCode bildet gängige VSCode-Tastenkürzel nach. Wird beim nächsten Wechsel eines Dokuments in den Bearbeitungs- oder geteilten Modus wirksam."
+      "description": "Tastenbelegung für den Markdown-Editor. Vim ergänzt die modale Bearbeitung; VSCode bildet gängige VSCode-Tastenkürzel nach."
     },
     "keymapOptions": {
       "default": "Standard",
