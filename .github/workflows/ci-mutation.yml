@@ -51,7 +51,7 @@ jobs:
         with:
           cache-key: apt-webkit-ubuntu-24.04-${{ runner.arch }}-v1
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-mutants,nextest
       - name: Run targeted mutation tests
