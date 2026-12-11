@@ -51,8 +51,8 @@ describe("a process's link to a profile", () => {
   });
 
   // A variable the launch renamed would leave its app running past the profile (review of #1132).
-  // Linux only, like the harness: elsewhere the profile's paths are not POSIX.
-  it.skipIf(process.platform !== "linux")(
+  // Not on Windows: environHolds matches the POSIX paths of /proc, and the profile's path there is not one.
+  it.skipIf(process.platform === "win32")(
     "is through every variable the harness points at its profile",
     () => {
       const env = appEnv();

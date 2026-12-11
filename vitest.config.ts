@@ -21,6 +21,9 @@ export default defineConfig({
     environment: "happy-dom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // A repository git cannot open or create, so a test that runs git where the setup
+    // file kept a GIT_ variable fails instead of acting on a real checkout.
+    env: { GIT_DIR: path.resolve(__dirname, "package.json", ".git") },
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     reporters: process.env.CI
       ? ["default", ["junit", { outputFile: "junit-frontend.xml" }]]

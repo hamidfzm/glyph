@@ -7,8 +7,8 @@ import { installConsoleGuard } from "@/test/consoleGuard";
 
 installConsoleGuard();
 
-// A commit hook exports GIT_DIR and GIT_INDEX_FILE. Left set, git run in a test's temporary
-// repository acts on the checkout being committed: `git init` turned it bare.
+// A commit hook exports GIT_INDEX_FILE, and GIT_DIR in a linked worktree. Left set, git run in a
+// test's temporary repository acts on the checkout being committed: `git init` turned it bare.
 for (const name of Object.keys(process.env)) {
   if (name.startsWith("GIT_")) delete process.env[name];
 }
