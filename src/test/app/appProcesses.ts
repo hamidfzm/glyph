@@ -34,14 +34,24 @@ function members(group: number): number[] {
   });
 }
 
-/** Whether process `pid` has `dir`, or a path inside it, in its environment. */
+// The variables the harness points into a profile (harness.ts, and TMPDIR in startApp.ts). Any other,
+// such as the PWD of a shell that cd'd into one, links a process the harness never launched.
+const HARNESS_VARIABLES = new Set(["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "TMPDIR"]);
+
+/** Whether `environ`, a NUL-separated environment, points a harness variable at `dir` or a path inside it. */
+export function environHolds(environ: string, dir: string): boolean {
+  return environ.split("\0").some((entry) => {
+    const split = entry.indexOf("=");
+    const value = entry.slice(split + 1);
+    return (
+      HARNESS_VARIABLES.has(entry.slice(0, split)) && (value === dir || value.startsWith(`${dir}/`))
+    );
+  });
+}
+
+/** Whether process `pid` has a harness variable naming `dir`, or a path inside it, in its environment. */
 function runsWith(pid: number, dir: string): boolean {
-  return read(`/proc/${pid}/environ`)
-    .split("\0")
-    .some((entry) => {
-      const value = entry.slice(entry.indexOf("=") + 1);
-      return value === dir || value.startsWith(`${dir}/`);
-    });
+  return environHolds(read(`/proc/${pid}/environ`), dir);
 }
 
 // What `start` launches into the group; xvfb-run is a script, so its name is the second argument.
@@ -90,7 +100,7 @@ export async function killGroup(
 }
 
 /**
- * Remove profile `dir` once no process runs with it in its environment: an app
+ * Remove profile `dir` once no process runs with it in a harness variable: an app
  * that is closing still writes into it. What still runs with it after `timeout`
  * ms is ended first; only this suite's launches carry the throwaway path, and
  * one left running would hold the test runner's output open. Anything but a

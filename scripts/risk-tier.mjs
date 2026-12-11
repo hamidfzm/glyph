@@ -4,7 +4,8 @@
 //
 //   T0  docs and source tests, except the RUBRICS below, a deleted test, a
 //       test of a T2 file, a test the invariants doc or the corrections
-//       ledger cites, and a Markdown test fixture (T1)
+//       ledger cites, a test that names the CSP, and a Markdown test
+//       fixture (T1)
 //   T1  anything a user or contributor reaches
 //   T2  a one-way door: an invariant owner (docs/engineering-invariants.md, as
 //       the base had it or as the change has it), a Tauri command, or a path
@@ -17,9 +18,9 @@
 // the root is the working directory's repository, not this file's.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 
@@ -43,6 +44,8 @@ export const ONE_WAY_DOORS = [
   ["src/lib/plugins/marketplace.ts", "plugin registry entries, shipped ecosystem-wide"],
   ["src/lib/plugins/sandbox/", "plugin sandbox"],
   ["src/components/markdown/sanitizeSchema.ts", "Markdown sanitizer (INV-5)"],
+  ["src/lib/export/pdf.ts", "mounts a document's rendered HTML into the page"],
+  ["src/lib/canvas/exportDoc.ts", "mounts a document's rendered HTML into the page"],
   ["src/lib/telemetry.ts", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/src/telemetry.rs", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/sentry.json", "telemetry: where reports go"],
@@ -51,15 +54,15 @@ export const ONE_WAY_DOORS = [
   [".github/FUNDING.yml", "donation addresses: money sent to a wrong one cannot be recalled"],
 ];
 
-// What every later change must prove, and the tools the agents doing the work
-// may use (a command's or skill's front matter), are decided here: weakening
-// one lowers every later tier.
+// What every later change must prove, the rules the agents doing the work
+// follow, and the tools they may use (a command's or skill's front matter) are
+// decided here: weakening one lowers every later tier.
 export const RUBRICS = [
   "CLAUDE.md",
   "docs/engineering-invariants.md",
   "docs/corrections.md",
   "scripts/corrections.test.mjs",
-  ".claude/rules/verification.md",
+  ".claude/rules/",
   ".claude/commands/",
   ".claude/skills/",
   ".claude/agents/",
@@ -68,7 +71,12 @@ export const RUBRICS = [
 // Source test files only: a workflow, action script or capability named like a
 // test is still a door, and a shared helper or fixture many tests run is code.
 const TEST = /^(src|src-tauri|scripts)\/.*(\.test\.[cm]?[jt]sx?|\.spec\.ts|\/tests\.rs)$/;
-const COMMAND = /#\[(tauri::)?command\b/;
+// `#[command]`, `#[tauri::command]`, its path forms (`#[::tauri::command]`, `# [tauri :: command]`), and one
+// a `cfg_attr` applies.
+const COMMAND = /#\s*\[\s*(?:cfg_attr\s*\([^\]]*?,\s*)?(?:(?:::\s*)?tauri\s*::\s*)?command\b/;
+// A test that names the CSP pins a one-way door (the CSP in the Tauri configs and the web viewer's page), in any
+// case, or through the page helper's names (`cspPage`, `shippedCsp`).
+const CSP = /[Cc]ontent-?[Ss]ecurity-?[Pp]olicy|CONTENT-SECURITY-POLICY|\b(?:csp|CSP)(?![a-z])|\bcsp(?=[A-Z])|Csp(?![a-z])/;
 const DOC = /\.md$|^docs\//;
 const FIXTURE = /(^|\/)fixtures\//;
 
@@ -130,7 +138,7 @@ function testedDoor(test, doors) {
  * `changes` is `[{ status, file }]` with git's one-letter status; `scope` is the
  * mutation-scoped files, which come back as `mutants` when changed.
  */
-export function classify(changes, doors, scope = [], cited = []) {
+export function classify(changes, doors, scope = [], cited = [], pinsCsp = []) {
   const reasons = changes.map(({ status, file }) => {
     if (RUBRICS.some((entry) => covers(entry, file))) {
       return { file, tier: 1, why: "decides what other changes must prove" };
@@ -143,6 +151,7 @@ export function classify(changes, doors, scope = [], cited = []) {
       if (cited.some((pattern) => pattern.test(file))) {
         return { file, tier: 1, why: "a test the invariants or the corrections ledger cite" };
       }
+      if (pinsCsp.includes(file)) return { file, tier: 1, why: "tests the CSP" };
       const tested = testedDoor(file, doors);
       if (tested) return { file, tier: 1, why: `tests a one-way door (${tested[1]})` };
       return { file, tier: 0, why: "test" };
@@ -163,6 +172,11 @@ export function commandDoors(changes, contents) {
   return changes
     .filter(({ file }) => file.endsWith(".rs") && COMMAND.test(contents(file)))
     .map(({ file }) => [file, "a Tauri command (INV-5)"]);
+}
+
+/** The changed source tests that name the CSP, read through `contents`. */
+export function cspTests(changes, contents) {
+  return changes.filter(({ file }) => TEST.test(file) && CSP.test(contents(file))).map(({ file }) => file);
 }
 
 /** `git diff --name-status -z` output as `[{ status, file }]`. */
@@ -205,7 +219,7 @@ export function tierFrom(changes, atFork, now) {
     ...mutationScope(now("src-tauri/.cargo/mutants.toml")),
   ];
   const cited = citedTests(both("docs/engineering-invariants.md"), both("docs/corrections.md"));
-  const result = classify(changes, doors, scope, cited);
+  const result = classify(changes, doors, scope, cited, cspTests(changes, both));
   // Dropping an owner lowers every later change to that file, as editing this script would.
   const kept = new Set(ownersNow.map(([file]) => file));
   const dropped = ownersBefore
@@ -251,4 +265,6 @@ function main(args) {
   console.log("Requirements per tier: .claude/rules/verification.md");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
+// Both real paths, since Node runs a symlink by its target unless told to keep it; a name that is no file (`-`) is never this one.
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

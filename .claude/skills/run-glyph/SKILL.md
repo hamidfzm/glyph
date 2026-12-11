@@ -45,7 +45,7 @@ node src/test/app/drive.ts stop
 - **Work on copies.** Auto Save is on (2 seconds), so typing into `samples/` changes the repo. Copy the document to a scratch folder first, and read the file back from disk to prove a save.
 - **Keys go to the focused element.** Control+k opens the palette from the document view but not from inside the editor, which keeps it. When a shortcut does nothing, use the button a user would click (`button[aria-label="Command palette"]`).
 - **Out of reach:** native menus, OS dialogs (Open, Save As) and window chrome. They go on the proof's Not reached line; launching the app on the user's desktop to check them needs their permission.
-- **Logs:** the driver and the app write to `glyph-drive.log` in a private `glyph-drive-<uid>` folder in the OS temp folder. `stop` ends the session you started, and clears what an interrupted `start` left, which otherwise says "already running"; it refuses a running session another checkout started, since its agent may still be using it. `start` refuses while anything else listens on port 4444, such as `pnpm test:app`.
+- **Logs:** the driver and the app write to `glyph-drive.log` in a private `glyph-drive-<uid>` folder in the OS temp folder. `stop` ends the session you started, and clears what an interrupted `start` left, which otherwise says "already running"; it refuses a running session another checkout started, since its agent may still be using it, and every other command refuses that session too. `start` refuses while anything else listens on port 4444, such as `pnpm test:app`.
 - **Linux only.** macOS has no WebKit WebDriver, and on Windows the window would open on the desktop, so the driver refuses both.
 
 ## Make a check permanent

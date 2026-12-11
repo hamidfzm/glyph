@@ -1,11 +1,13 @@
+// @vitest-environment node
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { expectConsole } from "@/test/consoleGuard";
-import { driverRunning, killGroup, removeProfile } from "./appProcesses";
+import { driverRunning, environHolds, killGroup, removeProfile } from "./appProcesses";
 import { PROFILE_PREFIX } from "./appProfile";
+import { appEnv, appProfile } from "./harness";
 
 const gone = (pid: number) => {
   if (!existsSync(`/proc/${pid}`)) return true;
@@ -32,6 +34,35 @@ afterEach(() => {
     }
   }
   for (const dir of profiles.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("a process's link to a profile", () => {
+  // A shell that only cd'd into the profile was force-killed with it (review of #1130).
+  it("is only through a variable the harness sets, never PWD or OLDPWD", () => {
+    const dir = "/tmp/glyph-smoke-abc";
+    const environ = (...entries: string[]) => ["HOME=/home/u", ...entries].join("\0");
+    expect(environHolds(environ(`PWD=${dir}`, `OLDPWD=${dir}/data`), dir)).toBe(false);
+    expect(environHolds(environ(`SOMETHING=${dir}`), dir)).toBe(false);
+    for (const name of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "TMPDIR"]) {
+      expect(environHolds(environ(`${name}=${dir}/${name.toLowerCase()}`), dir)).toBe(true);
+    }
+    expect(environHolds(environ(`TMPDIR=${dir}`), dir)).toBe(true);
+    expect(environHolds(environ(`TMPDIR=${dir}x`), dir)).toBe(false);
+  });
+
+  // A variable the launch renamed would leave its app running past the profile (review of #1132).
+  it("is through every variable the harness points at its profile", () => {
+    const env = appEnv();
+    const dir = appProfile();
+    profiles.push(dir);
+    const pointing = Object.entries(env).filter(([, value]) => value?.startsWith(dir));
+    expect(pointing.map(([name]) => name).sort()).toEqual([
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
+    ]);
+    for (const [name, value] of pointing) expect(environHolds(`${name}=${value}`, dir)).toBe(true);
+  });
 });
 
 describe.skipIf(process.platform !== "linux")("the app's processes", () => {
@@ -117,9 +148,17 @@ describe.skipIf(process.platform !== "linux")("the app's processes", () => {
       env: { ...process.env, XDG_CONFIG_HOME: `${held}x` },
     });
     started.push(neighbor.pid as number);
+    // A shell that only cd'd into the profile carries it in PWD and OLDPWD, which the harness never sets (review of #1132).
+    const shell = spawn("sleep", ["30"], {
+      detached: true,
+      cwd: held,
+      env: { ...process.env, PWD: held, OLDPWD: `${held}/data` },
+    });
+    started.push(shell.pid as number);
     await removeProfile(held, 300);
     expect(await until(() => gone(holder.pid as number))).toBe(true);
     expect(gone(neighbor.pid as number)).toBe(false);
+    expect(gone(shell.pid as number)).toBe(false);
     expect(existsSync(held)).toBe(false);
   });
 

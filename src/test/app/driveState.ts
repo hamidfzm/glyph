@@ -46,7 +46,12 @@ export function parseState(text: string): State {
   return {
     root: typeof value.root === "string" ? value.root : undefined,
     start: typeof value.start === "string" ? value.start : undefined,
-    driver: Number.isInteger(value.driver) ? (value.driver as number) : undefined,
+    // A group id above 1: stop signals `-driver`, so 1 would reach every process the user owns, 0 the caller's
+    // own group, and a negative one a single process such as init.
+    driver:
+      Number.isInteger(value.driver) && (value.driver as number) > 1
+        ? (value.driver as number)
+        : undefined,
     profile: typeof value.profile === "string" ? value.profile : undefined,
     session: typeof value.session === "string" ? value.session : undefined,
   };
@@ -70,7 +75,23 @@ export function stopRefusal(
   root: string,
   running: (driver: number) => boolean,
 ): string | undefined {
-  const { root: owner, driver } = state;
-  if (!owner || owner === root || driver === undefined || !running(driver)) return undefined;
+  const { root: owner, driver, session } = state;
+  if (!owner || owner === root) return undefined;
+  // With no valid driver, its session, if it has one, may still be in use.
+  if (driver === undefined) {
+    return session
+      ? `Glyph was started from ${owner} and has a session; stop it there, or delete glyph-drive.json in the driver's run folder if nothing runs.`
+      : undefined;
+  }
+  if (!running(driver)) return undefined;
   return `Glyph was started from ${owner} and is still running; stop it there, or end it with \`kill -- -${driver}\`.`;
+}
+
+/**
+ * Why a command other than `start` and `stop`, run from checkout `root`, must
+ * leave the session alone, if it must: another checkout's agent started it.
+ */
+export function sessionRefusal(state: State, root: string): string | undefined {
+  if (!state.root || state.root === root) return undefined;
+  return `Glyph was started from ${state.root}; drive it from there, or \`stop\` it once it is done.`;
 }
