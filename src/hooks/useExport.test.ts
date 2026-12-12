@@ -31,6 +31,7 @@ vi.mock("@/lib/canvas/exportModel", () => ({
 vi.mock("@/lib/export/canvasPdf", () => ({
   buildCanvasPdf: (...args: unknown[]) => buildCanvasPdfMock(...args),
 }));
+vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
 const PRINT: PrintSettings = {
   pageBreakLevel: "none",

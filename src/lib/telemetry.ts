@@ -180,7 +180,7 @@ function reportingAllowed(): boolean {
   return import.meta.env.PROD && SENTRY_DSN.length > 0;
 }
 
-type SentrySdk = typeof import("@sentry/react");
+type SentrySdk = typeof import("@/lib/sentry");
 
 // The SDK is heavy and only useful in production after the user opts in, so it
 // is imported on demand: startup never downloads it, and `captureException`
@@ -196,7 +196,7 @@ let telemetryWanted = false;
 let clientClosed = false;
 
 function loadSdk(): Promise<SentrySdk> {
-  sdkPromise ??= import("@sentry/react").then((mod) => {
+  sdkPromise ??= import("@/lib/sentry").then((mod) => {
     sdk = mod;
     return mod;
   });

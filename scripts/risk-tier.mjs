@@ -47,6 +47,7 @@ export const ONE_WAY_DOORS = [
   ["src/lib/export/pdf.ts", "mounts a document's rendered HTML into the page"],
   ["src/lib/canvas/exportDoc.ts", "mounts a document's rendered HTML into the page"],
   ["src/lib/telemetry.ts", "telemetry: a leaked path cannot be recalled"],
+  ["src/lib/sentry.ts", "telemetry: the SDK calls telemetry makes"],
   ["src-tauri/src/telemetry.rs", "telemetry: a leaked path cannot be recalled"],
   ["src-tauri/sentry.json", "telemetry: where reports go"],
   ["DONATE.md", "donation addresses: money sent to a wrong one cannot be recalled"],

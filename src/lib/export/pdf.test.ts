@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { embeddedFaces, ROBOTO_FACES } from "@/test/pdfFaces";
 import { buildPdf } from "./pdf";
+
+vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
 describe("buildPdf", () => {
   it("produces a PDF byte stream with the %PDF signature", async () => {
@@ -10,6 +13,14 @@ describe("buildPdf", () => {
     expect(bytes.length).toBeGreaterThan(100);
     // "%PDF"
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
+  });
+
+  it("draws regular, bold, italic and bold-italic text in the four Roboto faces", async () => {
+    const bytes = await buildPdf(
+      "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
+      { title: "Doc" },
+    );
+    expect(embeddedFaces(bytes)).toEqual(ROBOTO_FACES);
   });
 
   it("handles lists, tables, code, quotes, and links without throwing", async () => {
@@ -63,7 +74,7 @@ describe("buildPdf raster fallback", () => {
       .mockRejectedValueOnce(new Error("unsupported svg"))
       .mockResolvedValue(new ArrayBuffer(8));
     const createPdf = vi.fn(() => ({ getBuffer }));
-    vi.doMock("./pdfEngine", () => ({ pdfEngine: () => ({ createPdf }) }));
+    vi.doMock("./pdfEngine", () => ({ loadPdfEngine: async () => ({ createPdf }) }));
     const rasterizeSvgsInHtml = vi.fn(async () => "<p>rasterized</p>");
     vi.doMock("./rasterize", () => ({ rasterizeSvgsInHtml }));
 
@@ -75,9 +86,25 @@ describe("buildPdf raster fallback", () => {
     expect(bytes).toBeInstanceOf(Uint8Array);
   });
 
+  it("fails without the raster retry when the fonts cannot be read", async () => {
+    vi.doMock("./pdfEngine", () => ({
+      loadPdfEngine: async () => {
+        throw new Error("fonts unreadable");
+      },
+    }));
+    const rasterizeSvgsInHtml = vi.fn(async (h: string) => h);
+    vi.doMock("./rasterize", () => ({ rasterizeSvgsInHtml }));
+
+    const { buildPdf: build } = await import("./pdf");
+    await expect(build("<svg><rect/></svg>", { title: "Doc" })).rejects.toThrow("fonts unreadable");
+    expect(rasterizeSvgsInHtml).not.toHaveBeenCalled();
+  });
+
   it("propagates the error when the raster retry also fails", async () => {
     const getBuffer = vi.fn().mockRejectedValue(new Error("engine down"));
-    vi.doMock("./pdfEngine", () => ({ pdfEngine: () => ({ createPdf: () => ({ getBuffer }) }) }));
+    vi.doMock("./pdfEngine", () => ({
+      loadPdfEngine: async () => ({ createPdf: () => ({ getBuffer }) }),
+    }));
     vi.doMock("./rasterize", () => ({ rasterizeSvgsInHtml: vi.fn(async (h: string) => h) }));
 
     const { buildPdf: build } = await import("./pdf");

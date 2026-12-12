@@ -21,7 +21,12 @@ pnpm build && pnpm size:check
 - **Unbudgeted assets**: any other asset (chunk, stylesheet, font) above
   `unbudgetedChunkGzipLimit` fails the check. A new heavyweight dependency must
   get a stable chunk name (via `manualChunks` in `vite.config.ts` or its
-  natural file name) and an explicit budget before it can merge.
+  natural file name) and an explicit budget before it can merge. Use
+  `manualChunks` only for a self-contained package like D2: a package that
+  shares dependencies with other chunks drags them into the named chunk, and
+  every chunk that needs them, startup included, then imports it statically.
+  Name such a chunk by lazy-importing a local module that re-exports it, as
+  `src/lib/sentry.ts` does.
 
 Budgets are gzip bytes (gzip is what matters for install/transfer size; raw
 sizes are recorded in the CI step summary for parse-cost context). Each budget
@@ -36,7 +41,11 @@ optional loads on first use:
 
 - Editor (CodeMirror), notebook, canvas, graph view, and the settings modals
   are `lazy()` components (`lazyEditor`, `lazyNotebook`, `lazyCanvas`,
-  `lazyGraph`, `lazySettings`, `lazyWorkspaceSettings`).
+  `lazyGraph`, `lazySettings`, `lazyWorkspaceSettings`). The vim and VS Code
+  keymaps load on top of the editor only when selected
+  (`src/lib/editorKeymap.ts`), as the budgeted `vimKeymap-*` and
+  `vscodeKeymap-*` chunks: a static import that pulls one back into the editor
+  removes its chunk and fails the check.
 - The AI chat panel (`lazyAIChatPanel`) loads on first open, and the AI
   providers, the assistant's tool loop and the code that runs its tool calls
   load on the first question (`useAIChat`). The plugin marketplace rides in the settings chunk as its
@@ -50,10 +59,15 @@ optional loads on first use:
   compound words need is a marketplace plugin, so it is not in the app.
 - The Sentry SDK loads only after the production telemetry opt-in
   (`src/lib/telemetry.ts`); error reporting before that is a no-op by design.
+  It loads through `src/lib/sentry.ts`, which re-exports only the calls
+  telemetry makes, so the integrations it never enables (Session Replay,
+  Feedback) tree-shake out of the `sentry-*` chunk.
 - The export pipeline (`src/lib/export/*`) is reached only through dynamic
   imports in `useExport`, `usePrint`, `useCliExport`, `useExportSite`, and the
   plugin exporter runner, which keeps docx/epub/pdfmake/html2canvas out of
-  startup entirely.
+  startup entirely. pdfmake's Roboto faces ship as `Roboto-*.ttf` assets, read
+  from the app's own origin on the first PDF export (`src/lib/export/pdfFonts.ts`),
+  not as base64 inside the `pdfEngine-*` chunk.
 
 When adding a feature, put its heavy dependencies behind one of these seams
 (or a new `lazy()` wrapper following the same pattern). If startup legitimately

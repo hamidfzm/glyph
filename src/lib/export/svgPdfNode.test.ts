@@ -1,10 +1,12 @@
-import vfs from "pdfmake/build/vfs_fonts";
-import { describe, expect, it } from "vitest";
-import { base64ToBytes, bytesToBase64 } from "@/lib/base64";
+import { describe, expect, it, vi } from "vitest";
+import { bytesToBase64 } from "@/lib/base64";
+import { robotoFace } from "@/test/robotoVfs";
 import { buildWoff, type WoffTable } from "@/test/woff";
 import { embeddedFontsReady } from "./embeddedFonts";
-import { pdfEngine } from "./pdfEngine";
+import { loadPdfEngine } from "./pdfEngine";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
+
+vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
 function svgEl(markup: string): Element {
   const div = document.createElement("div");
@@ -132,9 +134,7 @@ async function drawingFonts(mime: string, font: Uint8Array): Promise<string[]> {
   try {
     const node = svgNode(svg);
     await embeddedFontsReady();
-    const buffer = await pdfEngine()
-      .createPdf({ content: [node] })
-      .getBuffer();
+    const buffer = await (await loadPdfEngine()).createPdf({ content: [node] }).getBuffer();
     const pdf = new TextDecoder("latin1").decode(buffer);
     return [
       ...new Set(Array.from(pdf.matchAll(/\/BaseFont \/[A-Z]{6}\+([\w-]+)/g), (match) => match[1])),
@@ -145,7 +145,7 @@ async function drawingFonts(mime: string, font: Uint8Array): Promise<string[]> {
 }
 
 describe("svgNode embedded fonts", () => {
-  const robotoItalic = base64ToBytes(vfs["Roboto-Italic.ttf"]);
+  const robotoItalic = robotoFace("Roboto-Italic.ttf");
 
   it("draws SVG text in a WOFF font the SVG embeds", async () => {
     expect(await drawingFonts("font/woff", ttfToWoff(robotoItalic))).toEqual(["Roboto-Italic"]);

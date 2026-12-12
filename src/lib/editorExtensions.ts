@@ -15,7 +15,8 @@ import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { RefObject } from "react";
 import { type EditorMenuLabels, editorContextMenu } from "@/lib/editorContextMenu";
 import { formatToolbar } from "@/lib/editorFormatToolbar";
-import { editorKeymapExtensions } from "@/lib/editorKeymap";
+import type { KeymapExtensions } from "@/lib/editorKeymap";
+import { keymapNoticePanel } from "@/lib/editorKeymapNotice";
 import { pasteHtmlExtension } from "@/lib/editorPasteHtml";
 import { glyphEditorTheme, glyphHighlight } from "@/lib/editorTheme";
 import {
@@ -23,7 +24,6 @@ import {
   formatBindingsExtension,
   wrapSelectionExtension,
 } from "@/lib/editorWrapSelection";
-import type { EditorKeymap } from "@/lib/settings";
 import { wikilinkCompletionSource } from "@/lib/wikilinkCompletion";
 
 /**
@@ -35,7 +35,9 @@ import { wikilinkCompletionSource } from "@/lib/wikilinkCompletion";
 export const externalContentSync = Annotation.define<boolean>();
 
 interface EditorExtensionOptions {
-  keymapPreset: EditorKeymap;
+  keymapExtensions: KeymapExtensions;
+  /** Says the chosen keymap could not load and the default one is in use. */
+  keymapNotice?: string;
   /** Live values the extensions read at event time, so a settings change
    *  applies without tearing the editor down. */
   workspaceFilesRef: RefObject<readonly string[]>;
@@ -57,7 +59,8 @@ interface EditorExtensionOptions {
 /** The full extension list for a markdown editor instance, in the order the
  *  keymaps have to resolve. */
 export function buildEditorExtensions({
-  keymapPreset,
+  keymapExtensions,
+  keymapNotice,
   workspaceFilesRef,
   workspaceRootRef,
   formatBindingsRef,
@@ -70,7 +73,7 @@ export function buildEditorExtensions({
   onDocChange,
   onSearchPanelClose,
 }: EditorExtensionOptions): Extension[] {
-  const { leading, extraKeys } = editorKeymapExtensions(keymapPreset);
+  const { leading, extraKeys } = keymapExtensions;
   return [
     // Vim (when selected) installs first so its modal handler wins.
     ...leading,
@@ -134,5 +137,6 @@ export function buildEditorExtensions({
       }
     }),
     glyphEditorTheme,
+    keymapNotice === undefined ? [] : keymapNoticePanel(keymapNotice),
   ];
 }

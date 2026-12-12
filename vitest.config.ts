@@ -21,6 +21,12 @@ export default defineConfig({
     environment: "happy-dom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Paths git can neither open nor create, so a test that runs git where the setup file
+    // kept a hook's GIT_DIR or GIT_INDEX_FILE fails instead of acting on a real checkout.
+    env: {
+      GIT_DIR: path.resolve(__dirname, "package.json", ".git"),
+      GIT_INDEX_FILE: path.resolve(__dirname, "package.json", "index"),
+    },
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     reporters: process.env.CI
       ? ["default", ["junit", { outputFile: "junit-frontend.xml" }]]

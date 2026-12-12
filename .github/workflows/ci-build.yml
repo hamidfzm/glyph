@@ -163,6 +163,10 @@ jobs:
           grep -q "<h1" /tmp/doc-smoke.html
           xvfb-run --auto-servernum ./src-tauri/target/release/glyph export "$PWD/samples/Index.md" --format pdf --out /tmp/doc-smoke.pdf
           test "$(stat -c%s /tmp/doc-smoke.pdf)" -gt 5000
+          # Roboto is read from the app's own font assets under this CSP; the
+          # sample's text and headings draw in its regular and bold faces.
+          grep -aq "+Roboto-Regular" /tmp/doc-smoke.pdf
+          grep -aq "+Roboto-Medium" /tmp/doc-smoke.pdf
           # A wrong input kind is a usage error, not a silent empty export.
           if xvfb-run --auto-servernum ./src-tauri/target/release/glyph export "$PWD/samples" --format pdf --out /tmp/nope.pdf; then
             echo "expected a usage error for a folder given to --format pdf" >&2

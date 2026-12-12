@@ -163,13 +163,14 @@
     "title": "Editor",
     "keymap": {
       "label": "Mapa de teclas",
-      "description": "Combinaciones de teclas para el editor de markdown. Vim añade edición modal; VSCode replica los atajos habituales de VSCode. Surte efecto la próxima vez que un documento entre en modo de edición o dividido."
+      "description": "Combinaciones de teclas para el editor de markdown. Vim añade edición modal; VSCode replica los atajos habituales de VSCode."
     },
     "keymapOptions": {
       "default": "Predeterminado",
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "No se pudo cargar el mapa de teclas {{keymap}}, así que el editor usa las teclas predeterminadas.",
     "pasteHtml": {
       "label": "Pegar HTML como Markdown",
       "description": "Al pegar texto enriquecido desde un navegador u otra aplicación, convertirlo a Markdown. Desactiva esta opción para pegar el texto sin formato."

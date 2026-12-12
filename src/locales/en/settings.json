@@ -173,13 +173,14 @@
     },
     "keymap": {
       "label": "Keymap",
-      "description": "Keyboard bindings for the markdown editor. Vim adds modal editing; VSCode mirrors common VSCode shortcuts. Takes effect the next time a document enters edit or split mode."
+      "description": "Keyboard bindings for the markdown editor. Vim adds modal editing; VSCode mirrors common VSCode shortcuts."
     },
     "keymapOptions": {
       "default": "Default",
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "The {{keymap}} keymap could not load, so the editor is using the default keys.",
     "pasteHtml": {
       "label": "Paste HTML as Markdown",
       "description": "When you paste rich text from a browser or another app, convert it to Markdown. Turn this off to paste the plain text instead."
