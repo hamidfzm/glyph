@@ -1,3 +1,4 @@
+import type { EditorView } from "@codemirror/view";
 import { render, screen, waitFor } from "@testing-library/react";
 import { act, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -129,6 +130,19 @@ describe("MarkdownEditor external content sync", () => {
 
     expect(doc(container)).toBe("second");
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports an edit made in the editor", () => {
+    const onChange = vi.fn();
+    const onViewReady = vi.fn();
+    render(<MarkdownEditor content="first" onChange={onChange} onViewReady={onViewReady} />, {
+      wrapper: wrapper(settingsWith(false)),
+    });
+    const view: EditorView = onViewReady.mock.calls[0][0];
+
+    act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: " edit" } }));
+
+    expect(onChange).toHaveBeenCalledWith("first edit");
   });
 });
 
