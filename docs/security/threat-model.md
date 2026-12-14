@@ -252,7 +252,8 @@ feature:
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
-- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above),
+- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above;
+  `media-src` on Linux does not, see the next item),
   `data:`/`blob:` for exports and diagram rendering, and `https:`/`http:`
   because documents legitimately embed remote images and media; a remote fetch
   exposes the viewer's IP to the embedded host, same as any markdown viewer.
@@ -268,6 +269,20 @@ feature:
   before it is put in the document, as the page renders already did. That pass keeps the
   `<foreignObject>` node labels by naming it an HTML integration point, as Mermaid's own pass
   does, and sanitizes the label HTML inside like any other.
+- On Linux, WebKitGTK plays `asset://` audio and video through Tauri's
+  GStreamer plugin, which reads the file itself: the asset scope never sees
+  the request, so a document's or a compromised renderer's `<video>` would
+  play any file the user can read, and its load or error would show whether
+  a path exists. The plugin ships in the .deb and .rpm, and so in the AUR,
+  Snap and Docker builds made from the .deb (not the AppImage, PPA or
+  Flatpak), and a dev build loads it from the CLI's tools directory.
+  `tauri.linux.conf.json` leaves the asset sources out of `media-src`, so
+  local audio and video do not play on Linux, as before Tauri 2.13.
+  `scripts/linux-config.test.mjs` fails if they come back, or if the Linux
+  policy drifts from the shared one in any other directive. A desktop dev
+  build runs with no CSP at all: its windows load the Vite server's pages,
+  and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
+  build should not open an untrusted document.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the
@@ -465,10 +480,11 @@ but fix the method, path and headers.
   gated Rust commands. The plugin lives in `capabilities/mobile.json`, gated
   to Android and iOS, where it reads the sandboxed `content://` URIs the Rust
   commands cannot open (`src/lib/documentContent.ts`), as `fs:default` plus
-  `fs:allow-read-text-file`. In tauri-plugin-fs 2.6.0 the `default` set is
+  `fs:allow-read-text-file`. In tauri-plugin-fs 2.8.0 the `default` set is
   `create-app-specific-dirs` (`mkdir`, scoped to the app-specific directories
   themselves), `read-app-specific-dirs-recursive` (`read_dir`, `read_file`,
-  `read_text_file`, `read_text_file_lines` and `exists` under the
+  `read_text_file`, `read_text_file_lines`, `read_text_file_lines_next` and
+  `exists` under the
   `scope-app-recursive` scope: `$APPCONFIG/**`, `$APPDATA/**` and the other
   app-specific directories) and `deny-default` (the webview's own cookie,
   cache and storage paths under `$APPLOCALDATA` are denied on Windows and

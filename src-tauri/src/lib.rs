@@ -1078,9 +1078,19 @@ mod tests {
     fn csp_keeps_every_surface_the_app_depends_on() {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let linux: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         let sec = &conf["app"]["security"];
+        let sources = |csp: &serde_json::Value, key: &str, directive: &str| -> Vec<String> {
+            csp[directive]
+                .as_str()
+                .unwrap_or_else(|| panic!("{key} is missing {directive}"))
+                .split_whitespace()
+                .map(str::to_string)
+                .collect()
+        };
         for key in ["csp", "devCsp"] {
-            let csp = sec[key].as_str().unwrap();
+            let csp = &sec[key];
             for (directive, source) in [
                 ("script-src", "'wasm-unsafe-eval'"),
                 ("script-src", "'unsafe-eval'"),
@@ -1097,22 +1107,17 @@ mod tests {
                 ("style-src", "'unsafe-inline'"),
                 ("font-src", "data:"),
             ] {
-                let value = csp
-                    .split(';')
-                    .find(|d| d.trim_start().starts_with(directive))
-                    .unwrap_or_else(|| panic!("{key} is missing {directive}"));
                 assert!(
-                    value.contains(source),
+                    sources(csp, key, directive).iter().any(|s| s == source),
                     "{key}: {directive} must keep {source}"
                 );
             }
+            assert_eq!(sources(csp, key, "object-src"), ["'none'"], "{key}");
+            assert_eq!(sources(csp, key, "frame-src"), ["'none'"], "{key}");
+            let linux_media = sources(&linux["app"]["security"][key], key, "media-src");
             assert!(
-                csp.contains("object-src 'none'"),
-                "{key} must keep object-src 'none'"
-            );
-            assert!(
-                csp.contains("frame-src 'none'"),
-                "{key} must keep frame-src 'none'"
+                linux_media.iter().any(|s| s == "https:"),
+                "{key}: Linux media-src must keep https:"
             );
         }
         let allow = sec["assetProtocol"]["scope"]["allow"].as_array().unwrap();
