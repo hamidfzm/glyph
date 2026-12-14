@@ -88,5 +88,6 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
 | The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
-| Linux plays no `asset://` media, whose GStreamer plugin reads files past the asset scope, and its CSP differs from the shared one in `media-src` alone | `scripts/linux-config.test.mjs` "loads no media over the asset protocol" |
-| Linux builds only the bundles Glyph publishes, so a CLI that widens `"all"` (2.13 added pacman) changes nothing | `scripts/linux-config.test.mjs` "builds only the packages Glyph publishes" |
+| Linux plays no `asset://` media, whose GStreamer plugin reads files past the asset scope, and its CSP differs from the shared one in `media-src` alone | `scripts/tauri-config.test.mjs` "loads no media over the asset protocol" |
+| Linux builds only the bundles Glyph publishes, so a CLI that widens `"all"` (2.13 added pacman) changes nothing | `scripts/tauri-config.test.mjs` "builds only the packages Glyph publishes" |
+| A Tauri platform config names no `$schema`: an editor checks each file alone, and a platform patch has no `identifier`, which the schema requires | `scripts/tauri-config.test.mjs` "carry no $schema" |

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -39,6 +39,16 @@ const LINUX_CONFIG = "src-tauri/tauri.linux.conf.json";
 const shared = readJson("src-tauri/tauri.conf.json");
 const linux = mergePatch(shared, existsSync(resolve(LINUX_CONFIG)) ? readJson(LINUX_CONFIG) : {});
 const isAssetSource = (source) => source.startsWith("asset:") || source.includes("asset.localhost");
+
+describe("the platform configs", () => {
+  // An editor checks a file against its $schema alone, and a platform file is
+  // a patch: it lacks `identifier`, which the config schema requires.
+  it("carry no $schema", () => {
+    const names = readdirSync(resolve("src-tauri")).filter((name) => /^tauri\.\w+\.conf\.json$/.test(name));
+    expect(names).toContain("tauri.linux.conf.json");
+    expect(names.filter((name) => "$schema" in readJson(`src-tauri/${name}`))).toEqual([]);
+  });
+});
 
 describe("the Linux bundle", () => {
   // "all" grows with the CLI (2.13 added pacman), and every Linux bundle but

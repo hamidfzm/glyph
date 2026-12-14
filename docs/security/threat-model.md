@@ -278,7 +278,7 @@ feature:
   Flatpak), and a dev build loads it from the CLI's tools directory.
   `tauri.linux.conf.json` leaves the asset sources out of `media-src`, so
   local audio and video do not play on Linux, as before Tauri 2.13.
-  `scripts/linux-config.test.mjs` fails if they come back, or if the Linux
+  `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
   policy drifts from the shared one in any other directive. A desktop dev
   build runs with no CSP at all: its windows load the Vite server's pages,
   and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
