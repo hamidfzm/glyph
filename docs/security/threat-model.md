@@ -269,15 +269,23 @@ feature:
   before it is put in the document, as the page renders already did. That pass keeps the
   `<foreignObject>` node labels by naming it an HTML integration point, as Mermaid's own pass
   does, and sanitizes the label HTML inside like any other.
-- On Linux, WebKitGTK plays `asset://` audio and video through Tauri's
-  GStreamer plugin, which reads the file itself: the asset scope never sees
-  the request, so a document's or a compromised renderer's `<video>` would
-  play any file the user can read, and its load or error would show whether
-  a path exists. The plugin ships in the .deb and .rpm, and so in the AUR,
-  Snap and Docker builds made from the .deb (not the AppImage, PPA or
-  Flatpak), and a dev build loads it from the CLI's tools directory.
-  `tauri.linux.conf.json` leaves the asset sources out of `media-src`, so
-  local audio and video do not play on Linux, as before Tauri 2.13.
+- On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
+  video by reading the file itself: the asset scope never sees the request,
+  so any `asset://` URI that reaches GStreamer reads a file the user can
+  read, and its load or error shows whether a path exists. The plugin ships
+  in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
+  the .deb (not the AppImage, PPA or Flatpak). The CSP does not cover every
+  way there: remote media that `media-src` allows can name one, as a
+  QuickTime reference movie's redirect does, and so do HLS and DASH
+  playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
+  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `run()` undoes the two
+  environment changes Tauri's build makes for the plugin (`GST_PLUGIN_PATH`
+  and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`) before the first webview starts,
+  and no web process loads it; `web_processes_inherit_no_tauri_media_plugin`
+  in `src-tauri/src/lib.rs` fails if either survives the build. A dev build
+  run by the CLI keeps the plugin on the `GST_PLUGIN_PATH` the CLI sets.
+  `tauri.linux.conf.json` also leaves the asset sources out of `media-src`,
+  so local audio and video do not play on Linux, as before Tauri 2.13.
   `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
   policy drifts from the shared one in any other directive. A desktop dev
   build runs with no CSP at all: its windows load the Vite server's pages,

@@ -192,6 +192,36 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         )))
 }
 
+/// Tauri's build puts its GStreamer plugin on `GST_PLUGIN_PATH` and `asset` on
+/// WebKit's GStreamer protocol allowlist. The plugin reads any file an
+/// `asset://` URI names, unchecked by the asset scope, and remote media leads
+/// GStreamer there past the CSP: a QuickTime reference movie redirects to one.
+/// Glyph plays no local media on Linux, so `run` puts both back before the
+/// first webview starts (docs/security/threat-model.md).
+#[cfg(target_os = "linux")]
+struct MediaEnv([(&'static str, Option<std::ffi::OsString>); 2]);
+
+#[cfg(target_os = "linux")]
+impl MediaEnv {
+    fn save() -> Self {
+        Self(
+            ["GST_PLUGIN_PATH", "WEBKIT_GST_ALLOWED_URI_PROTOCOLS"]
+                .map(|name| (name, std::env::var_os(name))),
+        )
+    }
+
+    /// Other threads exist by now. Removing a variable or replacing one that is
+    /// set never makes glibc reallocate the environment under a thread reading it.
+    fn restore(self) {
+        for (name, value) in self.0 {
+            match value {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Read once, here: `std::env::args()` panics on an argument that is not
@@ -293,6 +323,8 @@ pub fn run() {
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
 
+    #[cfg(target_os = "linux")]
+    let media_env = MediaEnv::save();
     let app = manage_state(builder)
         .setup(move |app| setup_app(app, &args))
         .on_window_event(handle_window_event)
@@ -450,6 +482,9 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Glyph");
+    // `run` creates the windows, and each web process inherits the environment.
+    #[cfg(target_os = "linux")]
+    media_env.restore();
 
     app.run(|_app_handle, _event| {
         #[cfg(target_os = "macos")]
@@ -1066,6 +1101,67 @@ mod tests {
             !perms.iter().any(|p| p.contains("write")),
             "mobile capability must not gain fs write access"
         );
+    }
+
+    // In a child process: changing this one's environment would race the other
+    // tests reading it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn web_processes_inherit_no_tauri_media_plugin() {
+        // A debug build takes the plugin from the CLI's cache, which Tauri finds
+        // through XDG_CACHE_HOME.
+        let cache = tempfile::tempdir().unwrap();
+        fs::create_dir_all(
+            cache
+                .path()
+                .join("tauri/gstreamer-1.0")
+                .join(std::env::consts::ARCH),
+        )
+        .unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "tests::media_env_restored_after_build",
+                "--exact",
+                "--ignored",
+            ])
+            .env("XDG_CACHE_HOME", cache.path())
+            .env("GST_PLUGIN_PATH", "/opt/user-plugins")
+            .env_remove("WEBKIT_GST_ALLOWED_URI_PROTOCOLS")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&child.stdout);
+        assert!(child.status.success(), "{stdout}");
+        assert!(stdout.contains("1 passed"), "{stdout}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "web_processes_inherit_no_tauri_media_plugin runs it in a child process"]
+    fn media_env_restored_after_build() {
+        let plugin_dir = PathBuf::from(std::env::var_os("XDG_CACHE_HOME").unwrap())
+            .join("tauri/gstreamer-1.0")
+            .join(std::env::consts::ARCH);
+        let saved = MediaEnv::save();
+        let app = manage_state(tauri::test::mock_builder())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app should build");
+        // What a web process would inherit without the restore.
+        assert_eq!(
+            std::env::var_os("GST_PLUGIN_PATH"),
+            std::env::join_paths([plugin_dir.as_os_str(), "/opt/user-plugins".as_ref()]).ok()
+        );
+        assert_eq!(
+            std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"),
+            Some("asset".into())
+        );
+
+        saved.restore();
+        assert_eq!(
+            std::env::var_os("GST_PLUGIN_PATH"),
+            Some("/opt/user-plugins".into())
+        );
+        assert_eq!(std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"), None);
+        drop(app);
     }
 
     // Each (directive, source) pair backs a shipped surface: WASM for
