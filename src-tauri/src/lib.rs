@@ -196,8 +196,8 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
 /// WebKit's GStreamer protocol allowlist. The plugin reads any file an
 /// `asset://` URI names, unchecked by the asset scope, and remote media leads
 /// GStreamer there past the CSP: a QuickTime reference movie redirects to one.
-/// Glyph plays no local media on Linux, so `run` puts both back before the
-/// first webview starts (docs/security/threat-model.md).
+/// Glyph plays no local media on Linux, so `build_app` puts both back before
+/// the first webview starts (docs/security/threat-model.md).
 #[cfg(target_os = "linux")]
 struct MediaEnv([(&'static str, Option<std::ffi::OsString>); 2]);
 
@@ -210,8 +210,10 @@ impl MediaEnv {
         )
     }
 
-    /// Other threads exist by now. Removing a variable or replacing one that is
-    /// set never makes glibc reallocate the environment under a thread reading it.
+    /// Other threads run by now (GTK's, the clipboard's, zbus). With glibc,
+    /// replacing a set variable swaps one pointer, and removing one shifts only
+    /// the entries added after it, which are Tauri's own: a C `getenv` running
+    /// meanwhile reads no freed memory and misses no other variable.
     fn restore(self) {
         for (name, value) in self.0 {
             match value {
@@ -220,6 +222,21 @@ impl MediaEnv {
             }
         }
     }
+}
+
+/// The one place the app is built, generic over the runtime so a test can build
+/// it on a mock app. `App::run` creates the windows, and each web process
+/// inherits the environment as it is then.
+fn build_app<R: tauri::Runtime>(
+    builder: tauri::Builder<R>,
+    context: tauri::Context<R>,
+) -> tauri::Result<tauri::App<R>> {
+    #[cfg(target_os = "linux")]
+    let media_env = MediaEnv::save();
+    let app = builder.build(context);
+    #[cfg(target_os = "linux")]
+    media_env.restore();
+    app
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -323,9 +340,7 @@ pub fn run() {
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
 
-    #[cfg(target_os = "linux")]
-    let media_env = MediaEnv::save();
-    let app = manage_state(builder)
+    let builder = manage_state(builder)
         .setup(move |app| setup_app(app, &args))
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
@@ -479,12 +494,8 @@ pub fn run() {
             workspace::commands::workspace_set_plugin_settings,
             #[cfg(desktop)]
             telemetry::set_error_reporting,
-        ])
-        .build(tauri::generate_context!())
-        .expect("error while building Glyph");
-    // `run` creates the windows, and each web process inherits the environment.
-    #[cfg(target_os = "linux")]
-    media_env.restore();
+        ]);
+    let app = build_app(builder, tauri::generate_context!()).expect("error while building Glyph");
 
     app.run(|_app_handle, _event| {
         #[cfg(target_os = "macos")]
@@ -1124,6 +1135,7 @@ mod tests {
                 "--exact",
                 "--ignored",
             ])
+            .env("GLYPH_MEDIA_ENV_CHILD", "1")
             .env("XDG_CACHE_HOME", cache.path())
             .env("GST_PLUGIN_PATH", "/opt/user-plugins")
             .env_remove("WEBKIT_GST_ALLOWED_URI_PROTOCOLS")
@@ -1138,14 +1150,27 @@ mod tests {
     #[test]
     #[ignore = "web_processes_inherit_no_tauri_media_plugin runs it in a child process"]
     fn media_env_restored_after_build() {
+        // Run directly, it would change the environment the other tests read.
+        if std::env::var_os("GLYPH_MEDIA_ENV_CHILD").is_none() {
+            return;
+        }
         let plugin_dir = PathBuf::from(std::env::var_os("XDG_CACHE_HOME").unwrap())
             .join("tauri/gstreamer-1.0")
             .join(std::env::consts::ARCH);
-        let saved = MediaEnv::save();
-        let app = manage_state(tauri::test::mock_builder())
-            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        let context = || tauri::test::mock_context(tauri::test::noop_assets());
+
+        let app = build_app(manage_state(tauri::test::mock_builder()), context())
             .expect("mock app should build");
-        // What a web process would inherit without the restore.
+        assert_eq!(
+            std::env::var_os("GST_PLUGIN_PATH"),
+            Some("/opt/user-plugins".into())
+        );
+        assert_eq!(std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"), None);
+
+        // What a web process would inherit from a plain build.
+        let plain = tauri::test::mock_builder()
+            .build(context())
+            .expect("mock app should build");
         assert_eq!(
             std::env::var_os("GST_PLUGIN_PATH"),
             std::env::join_paths([plugin_dir.as_os_str(), "/opt/user-plugins".as_ref()]).ok()
@@ -1154,14 +1179,7 @@ mod tests {
             std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"),
             Some("asset".into())
         );
-
-        saved.restore();
-        assert_eq!(
-            std::env::var_os("GST_PLUGIN_PATH"),
-            Some("/opt/user-plugins".into())
-        );
-        assert_eq!(std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"), None);
-        drop(app);
+        drop((app, plain));
     }
 
     // Each (directive, source) pair backs a shipped surface: WASM for

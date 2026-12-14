@@ -278,12 +278,15 @@ feature:
   way there: remote media that `media-src` allows can name one, as a
   QuickTime reference movie's redirect does, and so do HLS and DASH
   playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
-  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `run()` undoes the two
-  environment changes Tauri's build makes for the plugin (`GST_PLUGIN_PATH`
-  and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`) before the first webview starts,
-  and no web process loads it; `web_processes_inherit_no_tauri_media_plugin`
-  in `src-tauri/src/lib.rs` fails if either survives the build. A dev build
-  run by the CLI keeps the plugin on the `GST_PLUGIN_PATH` the CLI sets.
+  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `build_app`, the one place
+  the app is built, undoes the two environment changes Tauri's build makes
+  for the plugin (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`)
+  before the first webview starts, and no web process loads it;
+  `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs`
+  fails if either survives `build_app`. A dev build run by the CLI keeps the
+  plugin on the `GST_PLUGIN_PATH` the CLI sets, and an AppImage that bundled
+  GStreamer would carry it on its own plugin path, which
+  `scripts/tauri-config.test.mjs` keeps from shipping.
   `tauri.linux.conf.json` also leaves the asset sources out of `media-src`,
   so local audio and video do not play on Linux, as before Tauri 2.13.
   `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux

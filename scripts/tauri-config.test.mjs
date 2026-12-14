@@ -56,11 +56,18 @@ describe("the Linux bundle", () => {
   it("builds only the packages Glyph publishes", () => {
     expect(linux.bundle.targets).toEqual(["deb", "rpm", "appimage"]);
   });
+
+  // A bundled GStreamer would put the plugin on the AppImage's own plugin path,
+  // which the startup does not undo (`build_app` in src-tauri/src/lib.rs).
+  it("bundles no GStreamer into the AppImage", () => {
+    expect(linux.bundle.linux?.appimage?.bundleMediaFramework ?? false).toBe(false);
+  });
 });
 
 describe.each(["csp", "devCsp"])("the Linux %s", (key) => {
-  // WebKitGTK plays asset:// media through Tauri's GStreamer plugin, which
-  // reads the file itself: the asset scope that guards images does not apply.
+  // A second layer: the startup keeps Tauri's GStreamer plugin, which reads
+  // asset:// files past the asset scope, out of the web processes, and this
+  // keeps a document from asking for one at all.
   it("loads no media over the asset protocol", () => {
     expect(directives(linux.app.security[key])["media-src"].filter(isAssetSource)).toEqual([]);
   });
