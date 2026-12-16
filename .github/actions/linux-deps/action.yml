@@ -40,6 +40,12 @@ runs:
         # installs from it.
         sudo rm -f /etc/apt/sources.list.d/microsoft*
         sudo apt-get update
+        # The 22.04 image's LLVM 14 brings libunwind-14-dev, which breaks the
+        # libunwind-dev that GStreamer's headers depend on. Nothing here
+        # builds against it.
+        if dpkg-query -W -f='${Status}' libunwind-14-dev 2> /dev/null | grep -q 'ok installed'; then
+          sudo apt-get remove -y libunwind-14-dev
+        fi
         # Without the recommends, which are the GStreamer plugin, PipeWire and
         # Sysprof trees: the build links none of them, the app smoke plays no
         # media, and the AppImage does not bundle a media framework. GStreamer's
