@@ -40,15 +40,17 @@ runs:
         # installs from it.
         sudo rm -f /etc/apt/sources.list.d/microsoft*
         sudo apt-get update
-        # Without the recommends, which are the GStreamer, PipeWire and
+        # Without the recommends, which are the GStreamer plugin, PipeWire and
         # Sysprof trees: the build links none of them, the app smoke plays no
-        # media, and the AppImage does not bundle a media framework.
+        # media, and the AppImage does not bundle a media framework. GStreamer's
+        # core headers are the exception: build.rs compiles the media guard
+        # (src-tauri/linux/media-guard.c) against them.
         read -ra extra <<< "$EXTRA_PACKAGES"
         sudo apt-get -o Dir::Cache::archives="$HOME/apt-cache" \
           -o Binary::apt::APT::Keep-Downloaded-Packages=true \
           -o Acquire::Retries=3 \
           install -y --no-install-recommends \
-          libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf "${extra[@]}"
+          libwebkit2gtk-4.1-dev libgstreamer1.0-dev libappindicator3-dev librsvg2-dev patchelf "${extra[@]}"
         # Drop the .debs a newer version replaced, so the cache does not grow
         # week over week.
         sudo apt-get -o Dir::Cache::archives="$HOME/apt-cache" autoclean

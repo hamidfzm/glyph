@@ -37,6 +37,18 @@ pub fn setup_app(
     #[cfg(not(desktop))]
     let _ = env_args;
 
+    // tauri.conf.json's window, which Tauri leaves to this hook
+    // (`create: false`) so it gets the media guard like every other window.
+    let main = app
+        .config()
+        .app
+        .windows
+        .first()
+        .cloned()
+        .ok_or("tauri.conf.json declares no window")?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?;
+    crate::media_guard::guard(app.handle(), builder).build()?;
+
     for (file, auto_save) in STORES {
         let mut builder = app.store_builder(file);
         if !auto_save {
@@ -67,8 +79,8 @@ pub fn setup_app(
         let _ = menu::apply_menu_state(&menu_refs, &menu::MenuStateFlags::default());
         app.manage(menu::MenuRegistry::with_main(menu_refs));
 
-        // The window from tauri.conf.json already exists here; spawned
-        // windows are watched where they are built.
+        // The window from tauri.conf.json, built above; spawned windows are
+        // watched where they are built.
         if let Some(main) = app.get_webview_window("main") {
             windows_runtime::watch_drag_source(&main);
         }

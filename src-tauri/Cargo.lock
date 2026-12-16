@@ -1584,6 +1584,7 @@ checksum = "0cc23270f6e1808e30a928bdc84dea0b9b4136a8bc82338574f23baf47bbd280"
 name = "glyph"
 version = "0.29.0"
 dependencies = [
+ "cc",
  "dirs 6.0.0",
  "futures-util",
  "git2",
@@ -1595,6 +1596,7 @@ dependencies = [
  "keyring",
  "notify",
  "percent-encoding",
+ "pkg-config",
  "raw-window-handle",
  "regex",
  "same-file",
