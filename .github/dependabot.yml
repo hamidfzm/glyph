@@ -5,6 +5,10 @@ version: 2
 # Tauri bump must land together. This cross-ecosystem group opens one PR
 # (branch `dependabot/tauri-…`) from the two entries tagged with it below; the
 # regular npm and cargo entries ignore the same names so nothing is bumped twice.
+# One case it cannot cover: a Tauri that moves to a newer gtk does not resolve
+# until src-tauri/Cargo.toml's own `gtk` follows, so the PR carries the npm
+# side alone and every Build job fails that check. Move `gtk` on that branch
+# and update the tauri crates there by hand (#1138).
 multi-ecosystem-groups:
   tauri:
     schedule:

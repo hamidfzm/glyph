@@ -5,8 +5,10 @@ const conf = JSON.parse(
   readFileSync(new URL("../../../src-tauri/tauri.conf.json", import.meta.url), "utf-8"),
 );
 
-/** The production CSP as shipped in tauri.conf.json. */
-export const shippedCsp: string = conf.app.security.csp;
+/** The production CSP as shipped in tauri.conf.json, written as a header. */
+export const shippedCsp: string = Object.entries(conf.app.security.csp as Record<string, string>)
+  .map(([directive, sources]) => `${directive} ${sources}`)
+  .join("; ");
 
 // Synthetic origins; page.route intercepts before DNS so nothing is fetched.
 export const ORIGIN = "http://glyph-csp-smoke.test";
