@@ -84,9 +84,12 @@ tauri-plugin-single-instance = "2"
 
 # The drop handler asks GTK whether the drag it is about to honour began in
 # this process (see src/windows/drag_source.rs). Already in the tree through
-# Tauri, at the version Tauri builds against.
+# Tauri, at the version Tauri builds against. Move it with Tauri: gtk-sys
+# declares `links = "gtk-3"` and Cargo allows one package per `links` value,
+# so a Tauri on a newer gtk cannot resolve until this follows (see the `tauri`
+# group in .github/dependabot.yml).
 [target."cfg(target_os = \"linux\")".dependencies]
-gtk = "0.18"
+gtk = "0.19"
 
 # `TerminateProcess` for the GUI exit path (see `exit_without_teardown` in
 # src/lib.rs). Already in the tree at this version with this feature enabled.

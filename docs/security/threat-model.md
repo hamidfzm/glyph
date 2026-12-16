@@ -252,7 +252,8 @@ feature:
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
-- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above),
+- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above;
+  `media-src` on Linux does not, see the next item),
   `data:`/`blob:` for exports and diagram rendering, and `https:`/`http:`
   because documents legitimately embed remote images and media; a remote fetch
   exposes the viewer's IP to the embedded host, same as any markdown viewer.
@@ -268,20 +269,46 @@ feature:
   before it is put in the document, as the page renders already did. That pass keeps the
   `<foreignObject>` node labels by naming it an HTML integration point, as Mermaid's own pass
   does, and sanitizes the label HTML inside like any other.
-- On Linux, `media-src` judges only the first URL of a video or audio
-  element. GStreamer plays media in the web process and follows a remote
-  file's own redirects without asking WebKit (a QuickTime reference movie, a
-  segment of an HLS playlist), so a remote file could point it at a local one
-  and a canvas could read its frames. Every window loads the media guard
-  (`src-tauri/linux/media-guard.c`, a WebKit extension found through
-  `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source
-  handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`,
-  `data`, `appsrc`) at a rank above every plugin's, and refuses to start: a
-  redirect to `file://`, `fd://`, a camera or any other local source plays
-  nothing. A Linux build cannot compile without it. A package that leaves it
-  out runs unguarded, with only a line on standard error at launch, which
-  `scripts/media-guard.test.mjs`, the CI build's bundle check and the
-  built-app smoke test (every web process maps the guard) keep from happening.
+- On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
+  video by reading the file itself: the asset scope never sees the request,
+  so any `asset://` URI that reaches GStreamer reads a file the user can
+  read, and its load or error shows whether a path exists. The plugin ships
+  in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
+  the .deb (not the AppImage, PPA or Flatpak). The CSP does not cover every
+  way there: remote media that `media-src` allows can name one, as a
+  QuickTime reference movie's redirect does, and so do HLS and DASH
+  playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
+  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `build_app`, the one place
+  the app is built, undoes the two environment changes Tauri's build makes
+  for the plugin (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`)
+  before the first webview starts, and no web process loads it;
+  `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs`
+  fails if either survives `build_app`. A dev build run by the CLI keeps the
+  plugin on the `GST_PLUGIN_PATH` the CLI sets, and an AppImage that bundled
+  GStreamer would carry it on its own plugin path, which
+  `scripts/tauri-config.test.mjs` keeps from shipping.
+  `tauri.linux.conf.json` also leaves the asset sources out of `media-src`,
+  so local audio and video do not play on Linux, as before Tauri 2.13.
+  `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
+  policy drifts from the shared one in any other directive. A desktop dev
+  build runs with no CSP at all: its windows load the Vite server's pages,
+  and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
+  build should not open an untrusted document.
+- The same redirects reach every other local source GStreamer has. `media-src`
+  judges only the first URL of a video or audio element, and GStreamer, which
+  plays media in the web process, follows a remote file's own redirects without
+  asking WebKit (a QuickTime reference movie, a segment of an HLS playlist), so
+  a remote file could point it at `file://` and a canvas could read the frames.
+  Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit
+  extension found through `src-tauri/src/media_guard.rs`), which claims every
+  scheme a GStreamer source handles except those WebKit hands GStreamer itself
+  (`http`, `https`, `blob`, `data`, `appsrc`) at a rank above every plugin's,
+  and refuses to start: a redirect to `file://`, `fd://`, a camera or any other
+  local source plays nothing. A Linux build cannot compile without it. A
+  package that leaves it out runs unguarded, with only a line on standard error
+  at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check
+  and the built-app smoke test (every web process maps the guard) keep from
+  happening.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the
@@ -479,10 +506,11 @@ but fix the method, path and headers.
   gated Rust commands. The plugin lives in `capabilities/mobile.json`, gated
   to Android and iOS, where it reads the sandboxed `content://` URIs the Rust
   commands cannot open (`src/lib/documentContent.ts`), as `fs:default` plus
-  `fs:allow-read-text-file`. In tauri-plugin-fs 2.6.0 the `default` set is
+  `fs:allow-read-text-file`. In tauri-plugin-fs 2.8.0 the `default` set is
   `create-app-specific-dirs` (`mkdir`, scoped to the app-specific directories
   themselves), `read-app-specific-dirs-recursive` (`read_dir`, `read_file`,
-  `read_text_file`, `read_text_file_lines` and `exists` under the
+  `read_text_file`, `read_text_file_lines`, `read_text_file_lines_next` and
+  `exists` under the
   `scope-app-recursive` scope: `$APPCONFIG/**`, `$APPDATA/**` and the other
   app-specific directories) and `deny-default` (the webview's own cookie,
   cache and storage paths under `$APPLOCALDATA` are denied on Windows and
