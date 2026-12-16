@@ -9,6 +9,9 @@
 //! context's first web process, so every webview Glyph builds names it, the
 //! main window included (`setup_app` builds that one instead of Tauri).
 
+#[cfg(target_os = "linux")]
+use std::path::{Path, PathBuf};
+
 use tauri::{Manager, Runtime, WebviewWindowBuilder};
 
 /// Adds the guard's directory to a window about to be built.
@@ -17,10 +20,20 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     app: &impl Manager<R>,
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    // Where tauri.linux.conf.json bundles it (build.rs reads the path there).
-    let Ok(resources) = app.path().resource_dir() else {
+    match extensions_dir(app.path().resource_dir().ok()) {
+        Some(dir) => builder.extensions_path(dir),
+        None => builder,
+    }
+}
+
+/// The guard's directory under the resource directory, where
+/// tauri.linux.conf.json bundles it (build.rs reads the path there). A missing
+/// guard only warns, so media keeps playing.
+#[cfg(target_os = "linux")]
+fn extensions_dir(resources: Option<PathBuf>) -> Option<PathBuf> {
+    let Some(resources) = resources else {
         eprintln!("No resource directory, so media runs without the media guard");
-        return builder;
+        return None;
     };
     let extension = resources.join(env!("GLYPH_MEDIA_GUARD"));
     if !extension.is_file() {
@@ -29,10 +42,7 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
             extension.display()
         );
     }
-    match extension.parent() {
-        Some(dir) => builder.extensions_path(dir),
-        None => builder,
-    }
+    extension.parent().map(Path::to_path_buf)
 }
 
 /// Only WebKitGTK follows such redirects.
@@ -46,8 +56,36 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
+    use super::{extensions_dir, guard};
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
+    use std::fs;
     use std::ptr::{null, null_mut};
+    use tauri::WebviewWindowBuilder;
+
+    #[test]
+    fn names_the_bundled_directory_with_or_without_the_guard() {
+        let resources = tempfile::tempdir().unwrap();
+        let bundled = resources.path().join(env!("GLYPH_MEDIA_GUARD"));
+        let dir = bundled.parent().unwrap();
+        assert_eq!(
+            extensions_dir(Some(resources.path().into())).as_deref(),
+            Some(dir)
+        );
+        fs::create_dir_all(dir).unwrap();
+        fs::write(&bundled, b"").unwrap();
+        assert_eq!(
+            extensions_dir(Some(resources.path().into())).as_deref(),
+            Some(dir)
+        );
+        assert_eq!(extensions_dir(None), None);
+    }
+
+    #[test]
+    fn a_window_builds_with_the_guard() {
+        let app = tauri::test::mock_app();
+        let builder = WebviewWindowBuilder::new(&app, "main", Default::default());
+        assert!(guard(&app, builder).build().is_ok());
+    }
 
     extern "C" {
         fn dlopen(file: *const c_char, mode: c_int) -> *mut c_void;
@@ -72,8 +110,6 @@ mod tests {
         make_from_uri:
             unsafe extern "C" fn(c_int, *const c_char, *const c_char, *mut c_void) -> Element,
         get_factory: unsafe extern "C" fn(Element) -> *mut c_void,
-        factory_find: unsafe extern "C" fn(*const c_char) -> *mut c_void,
-        uri_protocols: unsafe extern "C" fn(*mut c_void) -> *const *const c_char,
         object_get_name: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
         set_state: unsafe extern "C" fn(Element, c_int) -> c_int,
         object_unref: unsafe extern "C" fn(*mut c_void),
@@ -102,8 +138,6 @@ mod tests {
                 gst_init: symbol(handle, "gst_init"),
                 make_from_uri: symbol(handle, "gst_element_make_from_uri"),
                 get_factory: symbol(handle, "gst_element_get_factory"),
-                factory_find: symbol(handle, "gst_element_factory_find"),
-                uri_protocols: symbol(handle, "gst_element_factory_get_uri_protocols"),
                 object_get_name: symbol(handle, "gst_object_get_name"),
                 set_state: symbol(handle, "gst_element_set_state"),
                 object_unref: symbol(handle, "gst_object_unref"),
@@ -138,22 +172,6 @@ mod tests {
                 Some((name, started))
             }
         }
-
-        fn claimed_schemes(&self, factory: &str) -> Vec<String> {
-            let factory = CString::new(factory).unwrap();
-            let mut schemes = Vec::new();
-            unsafe {
-                let factory = (self.factory_find)(factory.as_ptr());
-                assert!(!factory.is_null());
-                let mut scheme = (self.uri_protocols)(factory);
-                while !(*scheme).is_null() {
-                    schemes.push(CStr::from_ptr(*scheme).to_string_lossy().into_owned());
-                    scheme = scheme.add(1);
-                }
-                (self.object_unref)(factory);
-            }
-            schemes
-        }
     }
 
     /// GStreamer and the guard stay registered for the rest of the test
@@ -162,9 +180,18 @@ mod tests {
     fn local_uris_reach_only_the_guard_which_refuses_to_start() {
         let guard = load();
         unsafe { (guard.gst_init)(null_mut(), null_mut()) };
+        let source = |uri| guard.source_for(uri).map(|(name, _)| name);
         // libgstreamer's own core plugin: what a file:// redirect opened.
-        let before = guard.source_for("file:///etc/hostname");
-        assert_eq!(before.map(|(name, _)| name).as_deref(), Some("filesrc"));
+        assert_eq!(source("file:///etc/hostname").as_deref(), Some("filesrc"));
+        // WebKit hands GStreamer these itself, so they keep their sources.
+        let webkit = [
+            "http://127.0.0.1:1/x",
+            "https://127.0.0.1:1/x",
+            "blob:http://x/y",
+            "data:,x",
+            "appsrc://",
+        ];
+        let before = webkit.map(&source);
 
         unsafe { (guard.initialize)(null_mut()) };
 
@@ -172,12 +199,6 @@ mod tests {
             let refused = Some(("glyphuriguard".to_string(), GST_STATE_CHANGE_FAILURE));
             assert_eq!(guard.source_for(uri), refused, "{uri}");
         }
-        let claimed = guard.claimed_schemes("glyphuriguard");
-        for webkit in ["http", "https", "blob", "data", "appsrc"] {
-            assert!(
-                !claimed.iter().any(|s| s == webkit),
-                "claims {webkit}: {claimed:?}"
-            );
-        }
+        assert_eq!(webkit.map(&source), before);
     }
 }
