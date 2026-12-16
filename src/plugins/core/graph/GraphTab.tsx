@@ -21,6 +21,8 @@ export function GraphTab({ store, t, i18n, onOpenFile, onThemeChange, zoomTarget
   // `t` answers in the language of the moment, so a switch only has to render again.
   useLanguageVersion(i18n);
 
+  if (!graph) return null;
+
   // Keyed by workspace: the view's hooks seed from `persistKey` once, so another
   // workspace gets a view of its own rather than a new key under the old one.
   return (

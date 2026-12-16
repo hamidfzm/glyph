@@ -33,8 +33,15 @@ function setup() {
       }),
     },
   };
-  const start = () => createGraphStore(ctx as unknown as Parameters<typeof createGraphStore>[0]);
-  return { ctx, fire, start };
+  const startUnwatched = () =>
+    createGraphStore(ctx as unknown as Parameters<typeof createGraphStore>[0]);
+  /** The store with a graph tab in front: something subscribed. */
+  const start = () => {
+    const store = startUnwatched();
+    store.subscribe(() => {});
+    return store;
+  };
+  return { ctx, fire, start, startUnwatched };
 }
 
 afterEach(() => {
@@ -47,12 +54,57 @@ describe("createGraphStore", () => {
     const store = start();
 
     expect(ctx.vault.graph).toHaveBeenCalledOnce();
-    expect(store.get()).toEqual({ root: ROOT, graph: { nodes: [], edges: [] } });
+    expect(store.get()).toEqual({ root: ROOT, graph: null });
     await flushMicrotasks();
     expect(store.get()).toEqual({ root: ROOT, graph });
   });
 
-  it("stays empty without a workspace, asking the vault nothing", async () => {
+  it("asks the vault for nothing until something subscribes", async () => {
+    const { ctx, fire, startUnwatched } = setup();
+    const store = startUnwatched();
+    fire.vaultChange();
+    fire.workspaceChange();
+    expect(ctx.vault.graph).not.toHaveBeenCalled();
+
+    const listener = vi.fn();
+    store.subscribe(listener);
+    await flushMicrotasks();
+    expect(ctx.vault.graph).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.get()).toEqual({ root: ROOT, graph });
+  });
+
+  it("keeps its graph for the next subscriber, and asks again only after a change", async () => {
+    const { ctx, fire, startUnwatched } = setup();
+    const store = startUnwatched();
+    const unsubscribe = store.subscribe(() => {});
+    await flushMicrotasks();
+    unsubscribe();
+
+    store.subscribe(() => {})();
+    expect(ctx.vault.graph).toHaveBeenCalledOnce();
+
+    ctx.vault.graph.mockResolvedValue(otherGraph);
+    fire.vaultChange();
+    expect(ctx.vault.graph).toHaveBeenCalledOnce();
+    store.subscribe(() => {});
+    expect(store.get().graph).toBe(graph);
+    await flushMicrotasks();
+    expect(store.get().graph).toBe(otherGraph);
+  });
+
+  it("lets go of it for another workspace even while nothing is subscribed", async () => {
+    const { ctx, fire, startUnwatched } = setup();
+    const store = startUnwatched();
+    store.subscribe(() => {})();
+    await flushMicrotasks();
+
+    ctx.workspace.getRoot.mockReturnValue(OTHER_ROOT);
+    fire.workspaceChange();
+    expect(store.get()).toEqual({ root: OTHER_ROOT, graph: null });
+  });
+
+  it("is empty without a workspace, asking the vault nothing", async () => {
     const { ctx, start } = setup();
     ctx.workspace.getRoot.mockReturnValue(null);
     const store = start();
@@ -78,7 +130,7 @@ describe("createGraphStore", () => {
     expect(store.get()).toEqual({ root: ROOT, graph: otherGraph });
   });
 
-  it("empties the graph when another workspace opens, until its own arrives", async () => {
+  it("lets go of the graph when another workspace opens, until its own arrives", async () => {
     const { ctx, fire, start } = setup();
     const store = start();
     await flushMicrotasks();
@@ -87,7 +139,7 @@ describe("createGraphStore", () => {
     ctx.workspace.getRoot.mockReturnValue(OTHER_ROOT);
     ctx.vault.graph.mockReturnValue(pending.promise);
     fire.workspaceChange();
-    expect(store.get()).toEqual({ root: OTHER_ROOT, graph: { nodes: [], edges: [] } });
+    expect(store.get()).toEqual({ root: OTHER_ROOT, graph: null });
 
     pending.resolve(otherGraph);
     await flushMicrotasks();
@@ -103,7 +155,7 @@ describe("createGraphStore", () => {
     ctx.workspace.getRoot.mockReturnValue(ROOT);
     ctx.vault.graph.mockReturnValue(deferred<WorkspaceGraph>().promise);
     fire.workspaceChange();
-    expect(store.get().graph).toBe(empty);
+    expect(store.get().graph).toBeNull();
 
     ctx.workspace.getRoot.mockReturnValue(null);
     fire.workspaceChange();
@@ -149,7 +201,7 @@ describe("createGraphStore", () => {
     expect(store.get().graph).toBe(graph);
   });
 
-  it("logs a failed first query and stays empty", async () => {
+  it("logs a failed first query and shows nothing to graph", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { ctx, start } = setup();
     const failure = new Error("index unavailable");
@@ -177,8 +229,8 @@ describe("createGraphStore", () => {
   });
 
   it("notifies subscribers until they unsubscribe", async () => {
-    const { fire, start } = setup();
-    const store = start();
+    const { fire, startUnwatched } = setup();
+    const store = startUnwatched();
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);
 

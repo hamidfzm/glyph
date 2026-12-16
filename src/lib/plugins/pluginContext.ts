@@ -118,11 +118,14 @@ function checkedSidebarPanel(panel: SidebarPanelContribution): SidebarPanelContr
   return panel;
 }
 
-/** The tab bar calls `title` and the tab mounts the view, so both are checked here. */
+/** The tab bar calls `title` and draws `icon`, and the tab mounts the view, so each is checked here. */
 function checkedTabView(view: TabViewContribution): TabViewContribution {
-  const { id, title, mount } = view ?? {};
+  const { id, title, mount, icon } = view ?? {};
   if (typeof id !== "string" || typeof title !== "function" || typeof mount !== "function") {
     throw new Error("a tab view needs an id, a title function, and a mount function");
+  }
+  if (icon !== undefined && typeof icon !== "string") {
+    throw new Error("a tab view's icon is SVG markup in a string");
   }
   return view;
 }

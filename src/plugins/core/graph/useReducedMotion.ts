@@ -1,6 +1,3 @@
-// The same rule as the app's useReducedMotion, which a core plugin cannot
-// import: it carries the media-query subscription that hook borrows.
-
 import { useSyncExternalStore } from "react";
 import { prefersReducedMotion, REDUCED_MOTION_QUERY } from "./reducedMotion";
 

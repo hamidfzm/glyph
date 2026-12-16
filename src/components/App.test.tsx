@@ -411,7 +411,9 @@ describe("App", () => {
   /** Open the graph once the first note is up: until then the action bar is the empty strip's. */
   async function openGraph() {
     await screen.findByRole("button", { name: "a.md" });
-    fireEvent.click(await screen.findByRole("button", { name: "Open Graph" }));
+    const button = await screen.findByRole("button", { name: "Open Graph" });
+    // The graph's first answer lands a few microtasks after its tab mounts.
+    await act(async () => button.click());
   }
 
   // The real graph core plugin, through the real plugin host and tab strip.

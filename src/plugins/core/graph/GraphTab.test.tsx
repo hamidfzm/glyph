@@ -47,6 +47,7 @@ async function storeWith(graph: WorkspaceGraph, root: string | null = ROOT) {
     },
   };
   const store = createGraphStore(ctx as unknown as Parameters<typeof createGraphStore>[0]);
+  store.subscribe(() => {});
   await flushMicrotasks();
   return { store, ctx, fire };
 }
@@ -80,6 +81,15 @@ describe("GraphTab", () => {
     const { store } = await storeWith(SOLO);
     render(<GraphTab {...defaultProps} store={store} />);
     expect(screen.getByRole("img", { name: "Workspace graph" })).toBeInTheDocument();
+  });
+
+  it("shows neither the graph nor the empty state before the first answer", async () => {
+    const { store, ctx, fire } = await storeWith(SOLO);
+    ctx.workspace.getRoot.mockReturnValue("/elsewhere");
+    ctx.vault.graph.mockReturnValue(new Promise(() => {}));
+    fire.workspaceChange();
+    const { container } = render(<GraphTab {...defaultProps} store={store} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("shows the empty state without a workspace", async () => {

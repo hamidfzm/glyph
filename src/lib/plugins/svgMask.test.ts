@@ -11,6 +11,13 @@ describe("svgMaskUrl", () => {
     expect(decodeURIComponent(encoded)).toBe(svg);
   });
 
+  it("drops half of a character pair instead of throwing while the app renders", () => {
+    const [high, low] = [String.fromCharCode(0xd83d), String.fromCharCode(0xde00)];
+    expect(svgMaskUrl(`<svg>${high}</svg>`)).toBe(svgMaskUrl("<svg></svg>"));
+    expect(svgMaskUrl(`${low}<svg/>`)).toBe(svgMaskUrl("<svg/>"));
+    expect(decodeURIComponent(svgMaskUrl(high + low))).toContain(high + low);
+  });
+
   it("leaves nothing that could close the url() or the quotes around it", () => {
     const hostile = '"); background: url(https://evil.example/x) ("\\\n<svg/>';
     const encoded = svgMaskUrl(hostile).slice('url("'.length, -'")'.length);

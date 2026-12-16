@@ -126,6 +126,15 @@ describe("buildPluginContext tab views", () => {
     expect(into.tabViews.list()).toEqual([]);
   });
 
+  it("refuses a tab view whose icon is not markup", () => {
+    const into = registries();
+    const ctx = context(new DisposerBag(), into);
+    expect(() => ctx.ui.registerTabView({ ...board, icon: 7 as unknown as string })).toThrow(
+      "a tab view's icon is SVG markup in a string",
+    );
+    expect(into.tabViews.list()).toEqual([]);
+  });
+
   it("opens the tab of its own view through the app, by plugin and view id", () => {
     const open = vi.fn();
     setPluginTabOpener(open);

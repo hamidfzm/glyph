@@ -284,7 +284,8 @@ export interface SidebarPanelEntry extends SidebarPanelContribution {
  * 0.30.0: a view that opens in a tab of its own, beside the document tabs. The
  * tab belongs to the open workspace: it is restored with the workspace's
  * session, joins back and forward history, and closes with the workspace or
- * when the view is removed.
+ * when the view is removed. Closing the window does not wait for its cleanup,
+ * so a view saves what it edits as it goes.
  */
 export interface TabViewContribution extends MountContribution {
   /** The tab's label, read whenever the tab bar draws. */
@@ -410,8 +411,8 @@ export interface UiRegistryApi {
   /**
    * 0.30.0: register a view that opens in a tab; see
    * {@link TabViewContribution}. Throws without an id, a title function, and a
-   * mount function. Not available to sandboxed plugins; see
-   * {@link addStatusBarItem}.
+   * mount function, or for an icon that is not a string. Not available to
+   * sandboxed plugins; see {@link addStatusBarItem}.
    */
   registerTabView(view: TabViewContribution): Disposer;
   /**

@@ -122,6 +122,14 @@ describe("dropPluginViews", () => {
     });
   });
 
+  it("makes one entry of two visits with only the gone view between them", () => {
+    const h = build(note("/a.md"), view("p/graph"), note("/a.md"), note("/b.md"));
+    const dropped = dropPluginViews(stepBack(h, 0)!, keep());
+    expect(dropped.entries.map((e) => e.path)).toEqual(["/a.md", "/b.md"]);
+    expect(dropped.index).toBe(0);
+    expect(stepBack(dropped, 0)).toBeNull();
+  });
+
   it("empties a history that held nothing else", () => {
     expect(dropPluginViews(build(view("p/graph")), keep())).toEqual(emptyHistory());
   });

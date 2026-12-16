@@ -77,18 +77,23 @@ export function stepForward(history: NavigationHistory, leftAt: number): Navigat
 }
 
 /** Forget the plugin tabs whose view is gone (its plugin was turned off):
- *  nothing can reopen them, so Back would stop on them for good. The cursor
- *  stays on the nearest entry that is left. */
+ *  nothing can reopen them, so Back would stop on them for good. Two visits to
+ *  one place with only such a view between them become one. The cursor stays on
+ *  the nearest entry that is left. */
 export function dropPluginViews(
   history: NavigationHistory,
   hasView: (view: string) => boolean,
 ): NavigationHistory {
-  const isKept = (entry: NavigationEntry) => entry.kind !== "plugin" || hasView(entry.view);
-  const entries = history.entries.filter(isKept);
+  const entries: NavigationEntry[] = [];
+  let index = 0;
+  for (const [at, entry] of history.entries.entries()) {
+    if (entry.kind === "plugin" && !hasView(entry.view)) continue;
+    const previous = entries.at(-1);
+    if (!previous || !sameLocation(previous, entry)) entries.push(entry);
+    if (at <= history.index) index = entries.length - 1;
+  }
   if (entries.length === history.entries.length) return history;
-  if (entries.length === 0) return emptyHistory();
-  const keptUpToCursor = history.entries.slice(0, history.index + 1).filter(isKept).length;
-  return { entries, index: Math.max(keptUpToCursor - 1, 0) };
+  return entries.length === 0 ? emptyHistory() : { entries, index };
 }
 
 /** Follow a rename or move: every file entry at or under `oldPath` now lives

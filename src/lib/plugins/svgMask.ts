@@ -4,5 +4,7 @@
  * as an image runs no script and fetches nothing.
  */
 export function svgMaskUrl(svg: string): string {
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  // encodeURIComponent throws on a lone surrogate, which would take the window down mid-render.
+  const wellFormed = svg.replace(/\p{Surrogate}/gu, "");
+  return `url("data:image/svg+xml,${encodeURIComponent(wellFormed)}")`;
 }

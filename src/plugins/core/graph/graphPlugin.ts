@@ -29,6 +29,8 @@ const plugin: PluginModule = {
     const t = (key: string, values?: Record<string, unknown>) =>
       ctx.i18n.t(`${NAMESPACE}:${key}`, values);
     const store = createGraphStore(ctx);
+    // Nothing pruned the view memory while the plugin was off, and its workspace may have closed.
+    pruneGraphViews(new Set());
     const zoomTarget: ZoomTarget = { current: null };
 
     // Registered once: the title is read whenever the tab bar draws, so it

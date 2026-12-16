@@ -1,6 +1,3 @@
-// The app's useElementSize rule, which a core plugin cannot import, except that
-// it follows the element: the graph's container can mount after the view does.
-
 import { useEffect, useState } from "react";
 
 export interface ElementSize {

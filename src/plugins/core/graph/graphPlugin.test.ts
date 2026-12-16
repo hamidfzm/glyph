@@ -91,11 +91,14 @@ const registerCleanup = (cleanup: Disposer) => {
   cleanups.push(cleanup);
 };
 
-/** Open the tab the way the host does: the view mounts into an element of the host's. */
-function mountTab(view: TabViewContribution): HTMLElement {
+/** Open the tab the way the host does, into an element of the host's, and wait for its graph. */
+async function mountTab(view: TabViewContribution): Promise<HTMLElement> {
   const el = document.createElement("div");
   document.body.append(el);
-  act(() => view.mount(el, registerCleanup));
+  await act(async () => {
+    view.mount(el, registerCleanup);
+    await flushMicrotasks();
+  });
   return el;
 }
 
@@ -195,7 +198,7 @@ describe("Graph core plugin", () => {
 
   it("renders the graph into the tab and removes it once cleaned up", async () => {
     const { view } = await activate();
-    const el = mountTab(view);
+    const el = await mountTab(view);
     expect(within(el).getByRole("img", { name: "glyph.core.graph:label" })).toBeInTheDocument();
     expect(within(el).getByRole("button", { name: "glyph.core.graph:resetView" })).toHaveAttribute(
       "title",
@@ -209,7 +212,7 @@ describe("Graph core plugin", () => {
 
   it("shows the empty state until the index has notes, then draws them", async () => {
     const { ctx, fire, view } = await activate(graphOf([]));
-    const el = mountTab(view);
+    const el = await mountTab(view);
     expect(within(el).getByText("glyph.core.graph:emptyState")).toBeInTheDocument();
 
     ctx.vault.graph.mockResolvedValue(SOLO);
@@ -222,7 +225,9 @@ describe("Graph core plugin", () => {
 
   it("opens the note pressed twice in the graph", async () => {
     const { ctx, view } = await activate();
-    const canvas = within(mountTab(view)).getByRole("img", { name: "glyph.core.graph:label" });
+    const canvas = within(await mountTab(view)).getByRole("img", {
+      name: "glyph.core.graph:label",
+    });
 
     press(canvas, CENTRE);
     expect(ctx.navigation.openFile).not.toHaveBeenCalled();
@@ -233,7 +238,7 @@ describe("Graph core plugin", () => {
   it("zooms the mounted graph from the tab's zoom commands", async () => {
     const drawnScale = stubCanvas();
     const { view } = await activate();
-    const el = mountTab(view);
+    const el = await mountTab(view);
     const reset = within(el).getByRole("button", { name: "glyph.core.graph:resetView" });
     const fitted = drawnScale();
 
@@ -257,7 +262,7 @@ describe("Graph core plugin", () => {
       view.zoom?.reset();
     }).not.toThrow();
 
-    mountTab(view);
+    await mountTab(view);
     const fitted = drawnScale();
     runCleanups();
     view.zoom?.in();
@@ -304,7 +309,7 @@ describe("Graph core plugin", () => {
 
   it("redraws a mounted graph in the new language", async () => {
     const { ctx, fire, view } = await activate();
-    const el = mountTab(view);
+    const el = await mountTab(view);
     ctx.i18n.t.mockImplementation((key, values) => `fa ${translate(key, values)}`);
     act(() => fire.languageChange());
     expect(within(el).getByRole("img", { name: "fa glyph.core.graph:label" })).toBeInTheDocument();
@@ -325,17 +330,23 @@ describe("Graph core plugin", () => {
     expect(loadGraphView(OTHER_ROOT)).toBeUndefined();
   });
 
+  it("starts without the view memory an earlier run left behind", async () => {
+    saveGraphView(ROOT, { autoFit: false });
+    await activate();
+    expect(loadGraphView(ROOT)).toBeUndefined();
+  });
+
   it("comes back to the camera when the tab reopens, until the workspace changes", async () => {
     const { ctx, fire, view } = await activate();
     const resetIn = (el: HTMLElement) =>
       within(el).getByRole("button", { name: "glyph.core.graph:resetView" });
-    mountTab(view);
+    await mountTab(view);
     // One frame of layout, so there is a shape for the camera to be kept against.
     act(() => raf.frame());
     act(() => view.zoom?.in());
     runCleanups();
 
-    expect(resetIn(mountTab(view))).toBeEnabled();
+    expect(resetIn(await mountTab(view))).toBeEnabled();
     runCleanups();
 
     ctx.workspace.getRoot.mockReturnValue(OTHER_ROOT);
@@ -343,6 +354,6 @@ describe("Graph core plugin", () => {
     ctx.workspace.getRoot.mockReturnValue(ROOT);
     fire.workspaceChange();
     await flushMicrotasks();
-    expect(resetIn(mountTab(view))).toBeDisabled();
+    expect(resetIn(await mountTab(view))).toBeDisabled();
   });
 });
