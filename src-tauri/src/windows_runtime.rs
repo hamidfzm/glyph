@@ -189,16 +189,16 @@ fn spawn_window<R: Runtime>(app: &AppHandle<R>, registry: &WindowRegistry, pendi
     tauri::async_runtime::spawn(async move {
         let payload = serde_json::to_string(&pending).unwrap_or_else(|_| "null".to_string());
         let script = format!("window.__GLYPH_OPEN__={payload};window.__GLYPH_PRIMARY__=false;");
-        #[allow(unused_mut)]
         // Hidden like the main window (tauri.conf.json visible: false): the
         // frontend's useWindowReveal shows it after the first themed paint,
         // instead of flashing a white native window while the webview loads.
-        let mut builder =
-            WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
-                .title("Glyph")
-                .inner_size(960.0, 720.0)
-                .visible(false)
-                .initialization_script(&script);
+        let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+            .title("Glyph")
+            .inner_size(960.0, 720.0)
+            .visible(false)
+            .initialization_script(&script);
+        #[allow(unused_mut)]
+        let mut builder = crate::media_guard::guard(&app, builder);
         // Windows cannot share one native menu across windows (a Win32 HMENU
         // attaches to a single window), so each spawned window gets its own
         // menu instance instead of inheriting the app-wide one. Its state and

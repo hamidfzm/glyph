@@ -294,6 +294,21 @@ feature:
   build runs with no CSP at all: its windows load the Vite server's pages,
   and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
   build should not open an untrusted document.
+- The same redirects reach every other local source GStreamer has. `media-src`
+  judges only the first URL of a video or audio element, and GStreamer, which
+  plays media in the web process, follows a remote file's own redirects without
+  asking WebKit (a QuickTime reference movie, a segment of an HLS playlist), so
+  a remote file could point it at `file://` and a canvas could read the frames.
+  Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit
+  extension found through `src-tauri/src/media_guard.rs`), which claims every
+  scheme a GStreamer source handles except those WebKit hands GStreamer itself
+  (`http`, `https`, `blob`, `data`, `appsrc`) at a rank above every plugin's,
+  and refuses to start: a redirect to `file://`, `fd://`, a camera or any other
+  local source plays nothing. A Linux build cannot compile without it. A
+  package that leaves it out runs unguarded, with only a line on standard error
+  at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check
+  and the built-app smoke test (every web process maps the guard) keep from
+  happening.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the

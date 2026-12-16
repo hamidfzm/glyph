@@ -93,3 +93,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | A Tauri platform config names no `$schema`: an editor checks each file alone, and a platform patch has no `identifier`, which the schema requires | `scripts/tauri-config.test.mjs` "carry no $schema" |
 | On Linux no web process inherits the GStreamer plugin Tauri adds: it reads any `asset://` file, and remote media reaches it past the CSP | `src-tauri/src/lib.rs` "web_processes_inherit_no_tauri_media_plugin" |
 | The AppImage bundles no GStreamer, whose plugin path would carry Tauri's plugin past the startup's restore | `scripts/tauri-config.test.mjs` "bundles no GStreamer into the AppImage" |
+| Every Linux package carries the media guard that keeps WebKit's media off local files | `scripts/media-guard.test.mjs` "Linux media guard" |

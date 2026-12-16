@@ -110,6 +110,22 @@ jobs:
       - name: The .rpm carries the MIME package
         if: matrix.platform == 'ubuntu-22.04'
         run: rpm -qlp src-tauri/target/release/bundle/rpm/*.rpm | grep -qx /usr/share/mime/packages/glyph.xml
+      # Without it the app still runs, and media in a document can open local
+      # files again (src-tauri/src/media_guard.rs). The AppImage is bundled on
+      # pushes to main only.
+      - name: Linux bundles carry the media guard
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          product=$(jq -r .productName src-tauri/tauri.conf.json)
+          resource=$(jq -r '.bundle.resources[] | select(endswith(".so"))' src-tauri/tauri.linux.conf.json)
+          guard="usr/lib/$product/$resource"
+          deb=$(mktemp -d)
+          dpkg-deb -x src-tauri/target/release/bundle/deb/*.deb "$deb"
+          test -f "$deb/$guard"
+          rpm -qlp src-tauri/target/release/bundle/rpm/*.rpm | grep -qx "/$guard"
+          for appdir in src-tauri/target/release/bundle/appimage/*.AppDir; do
+            [ ! -e "$appdir" ] || test -f "$appdir/$guard"
+          done
       # Starts `glyph mcp` the way an MCP client does, on every platform and
       # with no xvfb: the server must answer without a display, and on Windows
       # the release binary is a GUI-subsystem program talking over pipes. A

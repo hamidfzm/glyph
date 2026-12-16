@@ -37,6 +37,9 @@ modules:
       - ar -x glyph.deb
       - tar -xf data.tar.*
       - install -Dm755 usr/bin/glyph /app/bin/glyph
+      # The media guard, the WebKit extension that keeps media off local
+      # files. The app looks for it in ../lib/Glyph from its binary.
+      - install -Dm644 usr/lib/Glyph/webkit-extensions/libglyph_media_guard.so /app/lib/Glyph/webkit-extensions/libglyph_media_guard.so
       - install -Dm644 com.hamidfzm.glyph.desktop /app/share/applications/com.hamidfzm.glyph.desktop
       - install -Dm644 com.hamidfzm.glyph.metainfo.xml /app/share/metainfo/com.hamidfzm.glyph.metainfo.xml
       # Re-home every Tauri-generated PNG icon under the Flatpak app-id,

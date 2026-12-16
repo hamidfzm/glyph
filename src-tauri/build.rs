@@ -7,7 +7,91 @@ fn main() {
     emit_app_names();
     emit_sentry_dsn();
     ensure_preview_handler_staging();
+    build_media_guard();
     tauri_build::build();
+}
+
+/// Linux: compiles `linux/media-guard.c`, the WebKit web extension that keeps
+/// GStreamer in the web process off local URIs (see `src/media_guard.rs`), to
+/// the path `tauri.linux.conf.json` bundles it from. The app finds it by the
+/// path it is bundled at, `GLYPH_MEDIA_GUARD`, and the tests load the build
+/// itself, `GLYPH_MEDIA_GUARD_BUILT`. Without GStreamer's headers a Linux build
+/// fails here instead of shipping without the guard.
+fn build_media_guard() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        return;
+    }
+    let source = "linux/media-guard.c";
+    println!("cargo:rerun-if-changed={source}");
+    // What picks the compiler and finds GStreamer, which `cargo_metadata(false)`
+    // below keeps cc and pkg-config from declaring.
+    for variable in ["CC", "CFLAGS", "PKG_CONFIG_PATH"] {
+        println!("cargo:rerun-if-env-changed={variable}");
+    }
+    let conf = read_json("tauri.linux.conf.json");
+    let (staged, bundled) = conf["bundle"]["resources"]
+        .as_object()
+        .and_then(|resources| {
+            resources.iter().find_map(|(from, to)| {
+                let to = to.as_str()?;
+                to.ends_with(".so").then_some((from, to))
+            })
+        })
+        .expect("tauri.linux.conf.json must bundle the media guard's .so");
+    let gstreamer = pkg_config::Config::new()
+        .cargo_metadata(false)
+        .probe("gstreamer-1.0")
+        .unwrap_or_else(|e| {
+            panic!("the media guard needs GStreamer's headers (libgstreamer1.0-dev): {e}")
+        });
+
+    let built = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by cargo"))
+        .join("libglyph_media_guard.so");
+    let mut command = cc::Build::new()
+        .cargo_metadata(false)
+        .pic(true)
+        .get_compiler()
+        .to_command();
+    command.args(["-shared", "-fvisibility=hidden", "-Wall", "-Wextra", "-o"]);
+    command.arg(&built).arg(source);
+    command.args(
+        gstreamer
+            .include_paths
+            .iter()
+            .map(|dir| format!("-I{}", dir.display())),
+    );
+    command.args(
+        gstreamer
+            .link_paths
+            .iter()
+            .map(|dir| format!("-L{}", dir.display())),
+    );
+    command.args(gstreamer.libs.iter().map(|lib| format!("-l{lib}")));
+    let output = command
+        .output()
+        .unwrap_or_else(|e| panic!("could not run the C compiler for {source}: {e}"));
+    for line in String::from_utf8_lossy(&output.stderr).lines() {
+        println!("cargo:warning={line}");
+    }
+    assert!(output.status.success(), "compiling {source} failed");
+
+    // tauri-build reruns this script whenever a bundled resource changes, so an
+    // unchanged build is left alone. A changed one is written whole under a
+    // temporary name, so a build running beside this one never bundles half.
+    let staged = PathBuf::from(staged);
+    let bytes = fs::read(&built).expect("the compiler wrote the media guard");
+    if fs::read(&staged).ok().as_ref() != Some(&bytes) {
+        let partial = staged.with_extension(format!("so.{}", std::process::id()));
+        fs::create_dir_all(staged.parent().expect("a staged file has a parent"))
+            .and_then(|()| fs::write(&partial, &bytes))
+            .and_then(|()| fs::rename(&partial, &staged))
+            .unwrap_or_else(|e| panic!("could not stage {}: {e}", staged.display()));
+    }
+    println!("cargo:rustc-env=GLYPH_MEDIA_GUARD={bundled}");
+    println!(
+        "cargo:rustc-env=GLYPH_MEDIA_GUARD_BUILT={}",
+        built.display()
+    );
 }
 
 /// `tauri.windows.conf.json` installs `dist-preview/` (the Explorer preview
