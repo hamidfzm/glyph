@@ -1,6 +1,7 @@
 # Run from Actions → this workflow on the Dependabot `tauri` group branch.
 # That group (see .github/dependabot.yml) already bumps the npm and Rust sides
-# of Tauri in one PR, so the PR builds as opened. This workflow adds the two
+# of Tauri in one PR, so the PR builds as opened (except when Tauri moves gtk,
+# which .github/dependabot.yml covers; this workflow cannot). It adds the two
 # things Dependabot cannot produce:
 #   1. `pnpm sync:tauri-npm` re-aligns @tauri-apps/plugin-* npm packages with
 #      their matching Rust tauri-plugin-* crate versions, for a week where a
@@ -10,7 +11,7 @@
 #      so there is no crate version to pin them to.
 #   2. `cargo check` invokes `tauri-build`, which regenerates the schemas under
 #      `src-tauri/gen/schemas/` (acl-manifests, capabilities, desktop-schema,
-#      macOS-schema). Only capabilities.json and desktop-schema.json are
+#      linux-schema). Only capabilities.json and desktop-schema.json are
 #      tracked; they drift whenever any tauri/tauri-plugin-* version changes.
 #
 # Any changes from either step are committed and pushed back to the branch in a
