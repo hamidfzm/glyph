@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
-import { useOpenGraph, useTabsContext } from "@/contexts/TabsContext";
+import { useTabsContext } from "@/contexts/TabsContext";
 import type { AppModals } from "@/hooks/useAppModals";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
@@ -31,7 +31,6 @@ export function useMenuHandlers({
 }: UseMenuHandlersOptions): MenuEventHandlers {
   const { settings, updateSettings } = useSettings();
   const sidebar = useSidebarLayoutContext();
-  const openGraphAction = useOpenGraph();
   const {
     activeFile,
     activeTabId,
@@ -76,7 +75,6 @@ export function useMenuHandlers({
       openFile: openFileDialog,
       openFolder: () => openFolder(),
       newWorkspace: createWorkspace,
-      openGraph: openGraphAction,
       save: handleSave,
       toggleAutoSave: handleToggleAutoSave,
       closeTab: closeActiveTab,
@@ -113,7 +111,6 @@ export function useMenuHandlers({
       openFileDialog,
       openFolder,
       createWorkspace,
-      openGraphAction,
       handleSave,
       handleToggleAutoSave,
       closeActiveTab,

@@ -22,7 +22,6 @@ import { useWorkspaceSession, type WorkspaceSessionApi } from "@/hooks/useWorksp
 import { useWorkspaceTree } from "@/hooks/useWorkspaceTree";
 import { useWriteQueue } from "@/hooks/useWriteQueue";
 import { isCliExportProcess } from "@/lib/cliExport";
-import { pruneGraphViews } from "@/lib/graphViewStore";
 import { basename, isPathInside, movedPath } from "@/lib/paths";
 import { closeOverlays } from "@/lib/plugins/overlays";
 import { EDITOR_MODE, type EditorMode } from "@/lib/settings";
@@ -46,6 +45,8 @@ interface UseTabsOptions {
   confirmRelink: (request: RelinkRequest) => Promise<boolean>;
   // Session restore waits for plugins to register their file types.
   pluginsReady?: boolean;
+  // The plugin tab views registered right now, by `contributionKey`.
+  tabViews?: ReadonlySet<string>;
   // Called to surface a workspace notice (see #262): a refusal (a folder nested
   // inside another Glyph workspace) or a `persistent` warning (a folder opened
   // despite sitting inside a parent git repo). The provider surfaces it as a
@@ -158,7 +159,7 @@ export function useTabs(options: UseTabsOptions) {
 
   const getDefaultEditorMode = useCallback(() => optionsRef.current.defaultEditorMode, []);
 
-  const { openFile, newDocument, openGraph, openFileDialog } = useOpenDocument({
+  const { openFile, newDocument, openPluginTab, openFileDialog } = useOpenDocument({
     stateRef,
     setState,
     workspaceRef,
@@ -380,19 +381,21 @@ export function useTabs(options: UseTabsOptions) {
     initializing,
     getScrollPosition,
     openFile,
-    openGraph,
+    openPluginTab,
     activateTabByPath,
   });
   sessionRef.current = { captureSession, restoreSession };
 
-  const { navigateBack, navigateForward, repointHistory } = useNavigationHistory({
-    activeTab,
-    initializing,
-    workspaceRoot: workspace?.root ?? null,
-    openFile,
-    openGraph,
-    getScrollPosition,
-  });
+  const { navigateBack, navigateForward, repointHistory, forgetPluginViews } = useNavigationHistory(
+    {
+      activeTab,
+      initializing,
+      workspaceRoot: workspace?.root ?? null,
+      openFile,
+      openPluginTab,
+      getScrollPosition,
+    },
+  );
   repointHistoryRef.current = repointHistory;
 
   const refreshWorkspace = useCallback(
@@ -414,17 +417,18 @@ export function useTabs(options: UseTabsOptions) {
     refreshWorkspace,
   });
 
-  // Reconciled after the commit, not at the close call sites: a close runs while
-  // the graph is still mounted and its animation loop is still writing
-  // positions, so a clear issued there would be undone by the next frame. This
-  // covers every removal path, including a workspace switch.
+  // A plugin tab cannot outlive its view: its plugin was turned off, or a
+  // restored session names one that is gone. History forgets the view too, or
+  // Back would keep landing on a tab that closes at once. Waits for the
+  // startup load, so a tab restored before its plugin activates is kept.
+  const { tabViews, pluginsReady = true } = options;
   useEffect(() => {
-    const roots = new Set<string>();
-    for (const tab of tabs) {
-      if (tab.kind === "graph") roots.add(tab.root);
-    }
-    pruneGraphViews(roots);
-  }, [tabs]);
+    if (!pluginsReady || !tabViews) return;
+    forgetPluginViews((view) => tabViews.has(view));
+    const orphaned = tabs.filter((tab) => tab.kind === "plugin" && !tabViews.has(tab.view));
+    const orphanedIds = new Set(orphaned.map((tab) => tab.id));
+    setState((prev) => removeTabs(prev, orphanedIds));
+  }, [tabs, tabViews, pluginsReady, forgetPluginViews, setState]);
 
   return {
     tabs,
@@ -440,7 +444,7 @@ export function useTabs(options: UseTabsOptions) {
     newDocument,
     openFolder,
     createWorkspace,
-    openGraph,
+    openPluginTab,
     closeWorkspace,
     toggleExpand,
     createNote,

@@ -58,6 +58,12 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
     settingsKey: "dictionaryEn",
     load: () => import("@/plugins/core/dictionary-en/dictionaryEnPlugin"),
   },
+  {
+    id: "glyph.core.graph",
+    settingsKey: "graph",
+    permissions: ["workspace:read"],
+    load: () => import("@/plugins/core/graph/graphPlugin"),
+  },
 ];
 
 /** The host entry for a core plugin: bundled, so there is no folder or source text. */

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileTab, GraphTab, Tab } from "@/lib/tabs";
+import type { FileTab, PluginTab, Tab } from "@/lib/tabs";
 import type { ContextMenuActionItem } from "./contextMenuItems";
 import { isMobilePlatform } from "./platform";
 import { buildTabMenuItems } from "./tabMenuItems";
@@ -16,8 +16,13 @@ const fileTab = (i: number, virtual = false): FileTab =>
     file: { path: virtual ? `Untitled-${i}` : `/p/file${i}.md`, virtual },
   }) as FileTab;
 
-const graphTab = (i: number): GraphTab =>
-  ({ id: `tab-${i}`, kind: "graph", root: "/p", file: null }) as GraphTab;
+const pluginTab = (i: number): PluginTab => ({
+  id: `tab-${i}`,
+  kind: "plugin",
+  view: "notes/board",
+  root: "/p",
+  file: null,
+});
 
 const tabs = (count: number): Tab[] => Array.from({ length: count }, (_, i) => fileTab(i));
 
@@ -121,9 +126,9 @@ describe("buildTabMenuItems", () => {
     expect(items).toEqual(["tabBar.contextMenu.close"]);
   });
 
-  it("hides the path items for a graph tab, which has no single file", () => {
+  it("hides the path items for a plugin tab, which has no single file", () => {
     const items = labels(
-      buildTabMenuItems([fileTab(0), graphTab(1)], "tab-1", vi.fn(), vi.fn(), t),
+      buildTabMenuItems([fileTab(0), pluginTab(1)], "tab-1", vi.fn(), vi.fn(), t),
     );
     expect(items).not.toContain("fileTree.copyAbsolutePath");
     expect(items).not.toContain("fileTree.reveal");

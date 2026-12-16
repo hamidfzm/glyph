@@ -7,6 +7,7 @@ import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsC
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { VaultSnapshot } from "@/lib/vault";
 import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
+import { preloadCorePlugins } from "@/test/preloadCorePlugins";
 import { fileScan, vaultSnapshot } from "@/test/tabsHarness";
 
 vi.mock("./editor/lazyEditor", () => ({
@@ -56,6 +57,8 @@ const IDLE_EXPORTERS: ExportHandlers = {
   exportPdf: vi.fn(),
   exporting: null,
 };
+
+preloadCorePlugins("graph");
 
 interface MenuListeners {
   [event: string]: ((event: { payload: unknown }) => void) | undefined;
@@ -403,6 +406,73 @@ describe("App", () => {
 
     expect(await screen.findByRole("button", { name: "Backlinks" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
+  });
+
+  /** Open the graph once the first note is up: until then the action bar is the empty strip's. */
+  async function openGraph() {
+    await screen.findByRole("button", { name: "a.md" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open Graph" }));
+  }
+
+  // The real graph core plugin, through the real plugin host and tab strip.
+  it("opens the workspace graph in a tab of its own from the action bar", async () => {
+    mockWorkspaceLaunch({ snapshot: vaultSnapshot([]) });
+    const { wrapper } = withProviders();
+    render(<App />, { wrapper });
+    await openGraph();
+
+    const tab = await screen.findByRole("button", { name: "Graph: workspace" });
+    expect(tab.closest(".tab-item")).toHaveAttribute("data-active", "true");
+    expect(
+      await screen.findByText("No notes to graph yet. Add markdown files to this workspace."),
+    ).toBeInTheDocument();
+
+    // A second press goes back to the one graph tab instead of opening another.
+    fireEvent.click(screen.getByRole("button", { name: "Open Graph" }));
+    expect(screen.getAllByRole("button", { name: "Graph: workspace" })).toHaveLength(1);
+  });
+
+  it("closes the graph tab and takes its button away when the plugin is switched off", async () => {
+    mockWorkspaceLaunch({ snapshot: vaultSnapshot([]) });
+    const live = { settings: DEFAULT_SETTINGS };
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <SettingsContext.Provider value={{ ...withProviders().value, settings: live.settings }}>
+        {children}
+      </SettingsContext.Provider>
+    );
+    const { rerender, container } = render(<App />, { wrapper });
+    await openGraph();
+    expect(await screen.findByRole("button", { name: "Graph: workspace" })).toBeInTheDocument();
+
+    live.settings = {
+      ...DEFAULT_SETTINGS,
+      corePlugins: { ...DEFAULT_SETTINGS.corePlugins, graph: false },
+    };
+    rerender(<App />);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Graph: workspace" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Open Graph" })).not.toBeInTheDocument();
+    // The note that was open beside it is in front again.
+    expect(container.querySelector('[data-tab-kind="file"]')).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+  });
+
+  it("offers no graph while its core plugin is switched off", async () => {
+    mockWorkspaceLaunch();
+    const { wrapper } = withProviders({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        corePlugins: { ...DEFAULT_SETTINGS.corePlugins, graph: false },
+      },
+    });
+    render(<App />, { wrapper });
+
+    expect(await screen.findByRole("button", { name: "Backlinks" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open Graph" })).not.toBeInTheDocument();
   });
 
   it("forwards menu-close-tab, menu-find, and menu-toggle-edit to AppShell handlers", async () => {

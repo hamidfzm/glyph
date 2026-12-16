@@ -25,6 +25,7 @@ import type {
   SiteThemeContribution,
   StatusBarItemContribution,
   StyleContribution,
+  TabViewEntry,
   WorkspaceSettingsPanelEntry,
 } from "./types";
 import { createWorkspaceApi } from "./workspaceApi";
@@ -65,6 +66,8 @@ export interface PluginHost {
   readonly sidebarPanels: Registry<SidebarPanelEntry>;
   /** File lists plugins show in place of the file tree; the newest wins. */
   readonly fileTreeFilters: Registry<FileTreeFilter>;
+  /** Views plugins open in a tab of their own. */
+  readonly tabViews: Registry<TabViewEntry>;
   /** Per-plugin settings UIs, shown under each row in the Settings Plugins tab. */
   readonly settingsPanels: Registry<SettingsPanelContribution>;
   /** Tabs plugins add to Workspace Settings. */
@@ -132,6 +135,7 @@ export function createPluginHost(
   const fencedRenderers = createRegistry<FencedRendererContribution>();
   const sidebarPanels = createRegistry<SidebarPanelEntry>();
   const fileTreeFilters = createRegistry<FileTreeFilter>();
+  const tabViews = createRegistry<TabViewEntry>();
   const settingsPanels = createRegistry<SettingsPanelContribution>();
   const workspaceSettingsPanels = createRegistry<WorkspaceSettingsPanelEntry>();
   const styles = createRegistry<StyleContribution>();
@@ -147,6 +151,7 @@ export function createPluginHost(
     fencedRenderers,
     sidebarPanels,
     fileTreeFilters,
+    tabViews,
     settingsPanels,
     workspaceSettingsPanels,
     styles,
@@ -300,6 +305,7 @@ export function createPluginHost(
     fencedRenderers,
     sidebarPanels,
     fileTreeFilters,
+    tabViews,
     settingsPanels,
     workspaceSettingsPanels,
     styles,

@@ -51,6 +51,11 @@ describe("useAppCommands plugin command presence", () => {
     expect(paletteWith(command(), false)?.shortcut).toBeUndefined();
   });
 
+  it("carries a plugin command's icon, when it has one to draw", () => {
+    expect(paletteWith(command({ icon: "<svg/>" }), false)?.iconSvg).toBe("<svg/>");
+    expect(paletteWith(command(), false)?.iconSvg).toBeUndefined();
+  });
+
   it("offers a workspace command only while a workspace is open", () => {
     const today = command({ when: "workspace" });
     expect(paletteWith(today, false)).toBeUndefined();

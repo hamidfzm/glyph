@@ -1,12 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PluginsContext } from "@/contexts/PluginsContext";
 import {
   SidebarLayoutContext,
   type SidebarLayoutContextValue,
 } from "@/contexts/SidebarLayoutContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
-import { activeFileOf, type FileTab, type GraphTab, type Tab } from "@/lib/tabs";
+import { createRegistry } from "@/lib/plugins/registry";
+import type { CommandEntry, TabViewEntry } from "@/lib/plugins/types";
+import { activeFileOf, type FileTab, type PluginTab, type Tab } from "@/lib/tabs";
+import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { TabBar } from "./TabBar";
@@ -26,11 +30,23 @@ const makeFileTab = (i: number): FileTab => ({
   },
 });
 
-const makeGraphTab = (i: number, root: string): GraphTab => ({
+const makePluginTab = (i: number): PluginTab => ({
   id: `tab-${i}`,
-  kind: "graph",
-  root,
+  kind: "plugin",
+  view: "notes/board",
+  root: "/Users/me/notes",
   file: null,
+});
+
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>';
+
+const boardView = (overrides: Partial<TabViewEntry> = {}): TabViewEntry => ({
+  pluginId: "notes",
+  id: "board",
+  title: () => "Board: notes",
+  icon: ICON,
+  mount: () => {},
+  ...overrides,
 });
 
 const makeTabs = (count: number): Tab[] => Array.from({ length: count }, (_, i) => makeFileTab(i));
@@ -47,6 +63,8 @@ interface RenderOpts {
   tocEntries?: TabsContextValue["tocEntries"];
   openFileDialog?: TabsContextValue["openFileDialog"];
   sidebar?: Partial<SidebarLayoutContextValue>;
+  tabViews?: TabViewEntry[];
+  commands?: CommandEntry[];
 }
 
 function buildContext(opts: RenderOpts): TabsContextValue {
@@ -72,42 +90,62 @@ function buildContext(opts: RenderOpts): TabsContextValue {
 function Wrapper({
   value,
   sidebar,
+  plugins,
   children,
 }: {
   value: TabsContextValue;
   sidebar: SidebarLayoutContextValue;
+  plugins: ReturnType<typeof pluginsContextValue>;
   children: ReactNode;
 }) {
   return (
-    <TabsContext.Provider value={value}>
-      <SidebarLayoutContext.Provider value={sidebar}>{children}</SidebarLayoutContext.Provider>
-    </TabsContext.Provider>
+    <PluginsContext.Provider value={plugins}>
+      <TabsContext.Provider value={value}>
+        <SidebarLayoutContext.Provider value={sidebar}>{children}</SidebarLayoutContext.Provider>
+      </TabsContext.Provider>
+    </PluginsContext.Provider>
   );
 }
 
 function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null = null) {
   const value = buildContext(opts);
   const sidebar = sidebarLayoutValue(opts.sidebar);
+  const tabViews = createRegistry<TabViewEntry>();
+  for (const view of opts.tabViews ?? []) tabViews.register(view);
+  const commands = createRegistry<CommandEntry>();
+  for (const command of opts.commands ?? []) commands.register(command);
+  const plugins = pluginsContextValue({ tabViews, commands });
   return {
     ...render(
-      <Wrapper value={value} sidebar={sidebar}>
+      <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
         <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
       </Wrapper>,
     ),
     value,
     sidebar,
+    plugins,
+    tabViews,
   };
 }
 
 describe("TabBar", () => {
   it("keeps the action buttons but shows no tabs when nothing is open", () => {
+    const openBoard: CommandEntry = {
+      pluginId: "notes",
+      id: "open",
+      title: "Open Board",
+      run: () => {},
+      icon: ICON,
+      actionBar: true,
+    };
     const { container } = renderTabBar({
       tabs: [],
       workspace: { root: "/vault", expanded: new Set(), nodes: new Map() },
+      commands: [openBoard],
     });
     expect(container.querySelectorAll(".tab-item")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Command palette" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open graph" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Board" })).toBeTruthy();
   });
 
   it("shows the AI chat toggle only when a callback is provided", () => {
@@ -131,12 +169,16 @@ describe("TabBar", () => {
 
   it("relabels a tab when its file is renamed under it", () => {
     const tab = makeFileTab(0);
-    const { rerender, value } = renderTabBar({ tabs: [tab], activeTabId: "tab-0" });
+    const { rerender, value, plugins } = renderTabBar({ tabs: [tab], activeTabId: "tab-0" });
     expect(screen.getByRole("button", { name: "file0.md" })).toBeInTheDocument();
 
     const renamed: FileTab = { ...tab, file: { ...tab.file, path: "/path/to/trip.md" } };
     rerender(
-      <Wrapper value={{ ...value, tabs: [renamed] }} sidebar={sidebarLayoutValue()}>
+      <Wrapper
+        value={{ ...value, tabs: [renamed] }}
+        sidebar={sidebarLayoutValue()}
+        plugins={plugins}
+      >
         <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
       </Wrapper>,
     );
@@ -226,9 +268,22 @@ describe("TabBar", () => {
     expect(screen.getByText("Untitled")).toBeInTheDocument();
   });
 
-  it("labels a root-only graph tab with its raw path", () => {
-    renderTabBar({ tabs: [makeGraphTab(0, "/")], activeTabId: "tab-0" });
-    expect(screen.getByText("Graph: /")).toBeInTheDocument();
+  it("labels a plugin tab Untitled while its view is not registered", () => {
+    renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0" });
+    expect(screen.getByRole("button", { name: "Untitled" })).toBeInTheDocument();
+    expect(document.querySelector("[data-plugin-icon]")).toBeNull();
+  });
+
+  it("labels a plugin tab by its view id when the view's title throws", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const view = boardView({
+      title: () => {
+        throw new Error("no strings yet");
+      },
+    });
+    renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0", tabViews: [view] });
+    expect(screen.getByRole("button", { name: "board" })).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("hides the mode toggle when no tab id is active", () => {
@@ -237,20 +292,49 @@ describe("TabBar", () => {
     expect(screen.queryByLabelText("View mode")).not.toBeInTheDocument();
   });
 
-  it("renders graph tabs with a Graph label and graph kind marker", () => {
+  it("renders a plugin tab with its view's title, icon, and kind marker", () => {
     renderTabBar({
-      tabs: [makeGraphTab(0, "/Users/me/notes")],
+      tabs: [makePluginTab(0)],
       activeTabId: "tab-0",
+      tabViews: [boardView()],
     });
-    expect(screen.getByText("Graph: notes")).toBeInTheDocument();
-    const tabEl = screen.getByText("Graph: notes").closest(".tab-item");
-    expect(tabEl?.getAttribute("data-tab-kind")).toBe("graph");
+    const activate = screen.getByRole("button", { name: "Board: notes" });
+    const tabEl = activate.closest(".tab-item");
+    expect(tabEl?.getAttribute("data-tab-kind")).toBe("plugin");
+    expect(tabEl?.getAttribute("title")).toBe("/Users/me/notes");
+    expect(activate.querySelector("[data-plugin-icon]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Close Board: notes" })).toBeInTheDocument();
   });
 
-  it("hides the mode toggle when a graph tab is active", () => {
+  it("shows a plugin tab without an icon when its view has none", () => {
     renderTabBar({
-      tabs: [makeGraphTab(0, "/Users/me/notes")],
+      tabs: [makePluginTab(0)],
       activeTabId: "tab-0",
+      tabViews: [boardView({ icon: undefined })],
+    });
+    const activate = screen.getByRole("button", { name: "Board: notes" });
+    expect(activate.querySelector("[data-plugin-icon]")).toBeNull();
+  });
+
+  it("shows no icon on a file tab", () => {
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", tabViews: [boardView()] });
+    expect(document.querySelector("[data-plugin-icon]")).toBeNull();
+  });
+
+  it("names a plugin tab once its view registers", () => {
+    const { tabViews } = renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0" });
+    expect(screen.queryByRole("button", { name: "Board: notes" })).toBeNull();
+    act(() => {
+      tabViews.register(boardView());
+    });
+    expect(screen.getByRole("button", { name: "Board: notes" })).toBeInTheDocument();
+  });
+
+  it("hides the mode toggle when a plugin tab is active", () => {
+    renderTabBar({
+      tabs: [makePluginTab(0)],
+      activeTabId: "tab-0",
+      tabViews: [boardView()],
     });
     expect(screen.queryByLabelText("View mode")).not.toBeInTheDocument();
   });
@@ -284,14 +368,6 @@ describe("TabBar", () => {
   it("keeps the Split button for markdown files", () => {
     renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
     expect(screen.getByLabelText("Split mode")).toBeInTheDocument();
-  });
-
-  it("hides mode toggle when the active tab is a graph tab", () => {
-    renderTabBar({
-      tabs: [makeGraphTab(0, "/Users/me/notes")],
-      activeTabId: "tab-0",
-    });
-    expect(screen.queryByLabelText("View mode")).not.toBeInTheDocument();
   });
 
   describe("context menu", () => {
@@ -358,12 +434,19 @@ describe("TabBar", () => {
     });
 
     it("drops the menu when the right-clicked tab disappears under it", () => {
-      const { rerender, value } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+      const { rerender, value, plugins } = renderTabBar({
+        tabs: makeTabs(2),
+        activeTabId: "tab-0",
+      });
       rightClick("file1.md");
       expect(screen.getByRole("menu")).toBeInTheDocument();
 
       rerender(
-        <Wrapper value={{ ...value, tabs: [makeFileTab(0)] }} sidebar={sidebarLayoutValue()}>
+        <Wrapper
+          value={{ ...value, tabs: [makeFileTab(0)] }}
+          sidebar={sidebarLayoutValue()}
+          plugins={plugins}
+        >
           <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
         </Wrapper>,
       );

@@ -7,8 +7,8 @@ export interface NativeMenuFlags {
   hasTab: boolean;
   hasFile: boolean;
   hasContent: boolean;
-  /** A folder workspace is active (folder or graph tab), so workspace-wide
-   *  views like Open Graph make sense. */
+  /** A folder workspace is open, so workspace-wide commands (search, the
+   *  plugin commands that ask for one) make sense. */
   hasWorkspace: boolean;
   aiConfigured: boolean;
   ttsAvailable: boolean;

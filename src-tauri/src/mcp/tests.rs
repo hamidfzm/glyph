@@ -475,6 +475,7 @@ fn vault_context_reports_what_is_open_while_the_app_runs() {
     h.open.tabs = vec![OpenTab {
         kind: "file".to_string(),
         path: h.path("Index.md"),
+        view: None,
     }];
 
     let context = h.ok("vault_context", json!(null));

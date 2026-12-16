@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SNAPSHOT } from "@/lib/vault";
 import { installed } from "@/test/fixtures/pluginHost";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
-import { type PluginAppState, setPluginAppState } from "./appState";
+import { notifyPluginThemeChange, type PluginAppState, setPluginAppState } from "./appState";
 import { DisposerBag } from "./disposer";
 import { setPluginFileOpener } from "./navigationApi";
 import { overlays } from "./overlays";
 import { buildPluginContext, type ContextRegistries } from "./pluginContext";
 import { createRegistry } from "./registry";
+import { setPluginTabOpener } from "./tabViews";
 
 const IDLE: PluginAppState = {
   workspaceRoot: null,
@@ -24,6 +25,7 @@ function registries(): ContextRegistries {
     fencedRenderers: createRegistry(),
     sidebarPanels: createRegistry(),
     fileTreeFilters: createRegistry(),
+    tabViews: createRegistry(),
     settingsPanels: createRegistry(),
     workspaceSettingsPanels: createRegistry(),
     styles: createRegistry(),
@@ -53,6 +55,105 @@ function context(
 beforeEach(() => {
   setPluginAppState(IDLE);
   setPluginFileOpener(null);
+  setPluginTabOpener(null);
+});
+
+describe("buildPluginContext commands", () => {
+  it("stamps a command with its plugin and keeps where it should appear", () => {
+    const into = registries();
+    const run = vi.fn();
+    context(new DisposerBag(), into).commands.register({
+      id: "open",
+      title: "Open Board",
+      run,
+      icon: "<svg/>",
+      shortcut: "CmdOrCtrl+B",
+      when: "workspace",
+      menu: "view",
+      actionBar: true,
+    });
+    expect(into.commands.list()).toEqual([
+      {
+        pluginId: "com.x.demo",
+        id: "open",
+        title: "Open Board",
+        run,
+        icon: "<svg/>",
+        shortcut: "CmdOrCtrl+B",
+        when: "workspace",
+        menu: "view",
+        actionBar: true,
+      },
+    ]);
+  });
+});
+
+describe("buildPluginContext tab views", () => {
+  const board = { id: "board", title: () => "Board", mount: () => {} };
+
+  it("stamps a tab view with the plugin that added it", () => {
+    const into = registries();
+    context(new DisposerBag(), into).ui.registerTabView(board);
+    expect(into.tabViews.list()).toEqual([{ ...board, pluginId: "com.x.demo" }]);
+  });
+
+  it("removes a tab view when disposed, and any left at unload", () => {
+    const into = registries();
+    const bag = new DisposerBag();
+    const ctx = context(bag, into);
+    const dispose = ctx.ui.registerTabView(board);
+    ctx.ui.registerTabView({ ...board, id: "graph" });
+
+    dispose();
+    expect(into.tabViews.list().map((view) => view.id)).toEqual(["graph"]);
+    expect(bag.size).toBe(1);
+
+    bag.dispose();
+    expect(into.tabViews.list()).toEqual([]);
+  });
+
+  it.each([
+    ["no id", { ...board, id: undefined }],
+    ["a title that is not a function", { ...board, title: "Board" }],
+    ["no mount function", { ...board, mount: undefined }],
+    ["nothing at all", undefined],
+  ])("refuses a tab view with %s", (_name, view) => {
+    const into = registries();
+    const ctx = context(new DisposerBag(), into);
+    expect(() => ctx.ui.registerTabView(view as never)).toThrow(
+      "a tab view needs an id, a title function, and a mount function",
+    );
+    expect(into.tabViews.list()).toEqual([]);
+  });
+
+  it("opens the tab of its own view through the app, by plugin and view id", () => {
+    const open = vi.fn();
+    setPluginTabOpener(open);
+    const ctx = context(new DisposerBag());
+    ctx.ui.registerTabView(board);
+    ctx.ui.openTab("board");
+    expect(open).toHaveBeenCalledExactlyOnceWith("com.x.demo/board");
+  });
+
+  it("refuses to open a tab for a view the plugin never registered", () => {
+    const open = vi.fn();
+    setPluginTabOpener(open);
+    const into = registries();
+    // Another plugin's view under the same id is not this plugin's to open.
+    into.tabViews.register({ ...board, pluginId: "com.other" });
+    const ctx = context(new DisposerBag(), into);
+    expect(() => ctx.ui.openTab("board")).toThrow("no tab view is registered as board");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("stops opening a view's tab once the view is disposed", () => {
+    const open = vi.fn();
+    setPluginTabOpener(open);
+    const ctx = context(new DisposerBag());
+    ctx.ui.registerTabView(board)();
+    expect(() => ctx.ui.openTab("board")).toThrow("no tab view is registered as board");
+    expect(open).not.toHaveBeenCalled();
+  });
 });
 
 describe("buildPluginContext i18n", () => {
@@ -255,6 +356,19 @@ describe("buildPluginContext app state", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it("tells a plugin when the app's colors change, until it stops listening", () => {
+    const ctx = context(new DisposerBag());
+    const listener = vi.fn();
+    const stop = ctx.ui.onThemeChange(listener);
+
+    notifyPluginThemeChange();
+    expect(listener).toHaveBeenCalledOnce();
+
+    stop();
+    notifyPluginThemeChange();
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("stops every app state listener when the plugin unloads", () => {
     const bag = new DisposerBag();
     const ctx = context(bag);
@@ -262,8 +376,10 @@ describe("buildPluginContext app state", () => {
     ctx.documents.onActiveChange(listener);
     ctx.workspace.onChange(listener);
     ctx.vault.onChange(listener);
+    ctx.ui.onThemeChange(listener);
 
     bag.dispose();
+    notifyPluginThemeChange();
     setPluginAppState({
       workspaceRoot: "/other",
       activeDocument: { path: "/other/a.md", text: "" },

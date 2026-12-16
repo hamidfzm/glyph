@@ -1,27 +1,35 @@
 import { useTranslation } from "react-i18next";
-import { useOpenGraph, useTabsContext } from "@/contexts/TabsContext";
-import { actionBarItems } from "@/lib/actionBarItems";
+import { CommandPaletteIcon } from "@/components/icons/CommandPaletteIcon";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
+import { usePluginsOptional } from "@/contexts/PluginsContext";
+import { useTabsContext } from "@/contexts/TabsContext";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
+import { actionBarCommands, pluginBindingId } from "@/lib/plugins/commandBindings";
 import { ActionBarButton } from "./ActionBarButton";
 
 interface TabBarActionsProps {
   onOpenPalette: () => void;
 }
 
+// Shown on every platform: mobile has neither the shortcut nor the native menu,
+// and on desktop the buttons are what tells a user the features exist at all.
 export function TabBarActions({ onOpenPalette }: TabBarActionsProps) {
   const { t } = useTranslation("common");
   const { workspace } = useTabsContext();
-  const openGraph = useOpenGraph();
-  const items = actionBarItems({
-    openPalette: onOpenPalette,
-    openGraph,
-    hasWorkspace: workspace !== null,
-  });
+  const commands = useRegistryEntries(usePluginsOptional()?.commands);
 
   return (
     <div className="mode-toggle">
-      {items.map(({ id, labelKey, Icon, run }) => (
-        <ActionBarButton key={id} onClick={run} label={t(labelKey)}>
-          <Icon />
+      <ActionBarButton onClick={onOpenPalette} label={t("tabBar.commandPalette")}>
+        <CommandPaletteIcon />
+      </ActionBarButton>
+      {actionBarCommands(commands, workspace !== null).map((command) => (
+        <ActionBarButton
+          key={pluginBindingId(command)}
+          onClick={() => void command.run()}
+          label={command.title}
+        >
+          <PluginIcon svg={command.icon} />
         </ActionBarButton>
       ))}
     </div>
