@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
 
 interface ErrorReportingBannerProps {
   onEnable: () => void;
@@ -20,11 +21,7 @@ export function ErrorReportingBanner({ onEnable, onDecline }: ErrorReportingBann
       className="flex items-center gap-3 px-4 py-2 border-b border-[var(--color-border)] border-s-4 border-s-[var(--color-accent)] bg-[var(--color-banner-bg)] text-sm text-[var(--color-text-primary)] select-none shrink-0"
     >
       <span>{t("errorReportingBanner.message")}</span>
-      <button
-        type="button"
-        className="ms-auto cursor-pointer rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]"
-        onClick={onEnable}
-      >
+      <button type="button" className={`ms-auto ${BANNER_PRIMARY_BUTTON_CLASS}`} onClick={onEnable}>
         {t("errorReportingBanner.enable")}
       </button>
       <button
@@ -40,7 +37,7 @@ export function ErrorReportingBanner({ onEnable, onDecline }: ErrorReportingBann
         onClick={onDecline}
         aria-label={t("errorReportingBanner.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

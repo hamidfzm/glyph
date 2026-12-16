@@ -24,8 +24,10 @@ describe("FilteredFileList", () => {
 
   it("marks the open document in the list", () => {
     render(<FilteredFileList {...defaultProps} activeFilePath="/ws/Index.md" />);
-    expect(screen.getByText("Index.md").className).toContain("bg-[var(--color-accent)]");
-    expect(screen.getByText("Notes/Plan.md").className).not.toContain("bg-[var(--color-accent)]");
+    expect(screen.getByText("Index.md").className).toContain("bg-[var(--glyph-accent-soft)]");
+    expect(screen.getByText("Notes/Plan.md").className).not.toContain(
+      "bg-[var(--glyph-accent-soft)]",
+    );
   });
 
   it("opens a file on click", () => {

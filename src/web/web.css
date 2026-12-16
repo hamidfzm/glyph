@@ -26,7 +26,7 @@ body > header > button {
 body > header > [role="status"] {
   flex: 1 1 10rem;
   margin-inline-start: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--glyph-text-md);
   color: var(--color-text-secondary);
 }
 
@@ -43,14 +43,14 @@ body > main:not(#preview) {
 }
 
 body > main:not(#preview) > h1 {
-  font-size: 1.25rem;
+  font-size: var(--glyph-text-lg);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
 body > main:not(#preview) > p {
   max-width: 28rem;
-  font-size: 0.875rem;
+  font-size: var(--glyph-text-md);
   color: var(--color-text-secondary);
 }
 

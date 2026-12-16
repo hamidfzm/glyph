@@ -72,7 +72,9 @@ describe("what the outline leads to", () => {
     render(<OutlinedDocument content={CONTENT} />);
     expect(observed).toEqual(headings());
     act(() => intersect(headings()[5]));
-    const highlighted = rows().map((row) => row.className.includes("bg-[var(--color-accent)]"));
+    const highlighted = rows().map((row) =>
+      row.className.includes("bg-[var(--glyph-accent-soft)]"),
+    );
     expect(highlighted).toEqual([false, false, false, false, false, true]);
   });
 

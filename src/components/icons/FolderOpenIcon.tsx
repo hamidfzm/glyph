@@ -1,19 +1,10 @@
-export function FolderOpenIcon({ className = "" }: { className?: string }) {
+import { IconBase } from "./IconBase";
+
+export function FolderOpenIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={`inline-block ${className}`}
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M1.5 5V4a1 1 0 0 1 1-1h2.5l1.5 1.5h5a1 1 0 0 1 1 1V6" />
-      <path d="M1.5 6h11l-1.2 5a1 1 0 0 1-1 .8H2.7a1 1 0 0 1-1-.8L1.5 6Z" />
-    </svg>
+    <IconBase className={className}>
+      <path d="M3 17V7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V11" />
+      <path d="M3 17l2.5-5a2 2 0 0 1 1.8-1H20a1 1 0 0 1 .9 1.4l-2.4 5.5a2 2 0 0 1-1.8 1.1H5a2 2 0 0 1-2-2z" />
+    </IconBase>
   );
 }

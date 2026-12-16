@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
 import { CheckIcon } from "@/components/icons/CheckIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { WarningIcon } from "@/components/icons/WarningIcon";
 import type { ExportNoticeContent } from "@/hooks/useExportNotice";
 import { type ExportNoticeTone, exportNoticeTone } from "@/lib/exportNoticeTone";
@@ -58,7 +58,7 @@ export function ExportNotice({ notice, onDismiss }: ExportNoticeProps) {
         onClick={onDismiss}
         aria-label={t("exportNotice.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

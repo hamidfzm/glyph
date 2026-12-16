@@ -46,7 +46,7 @@
 /* Region header inside the group's top-left corner. */
 .glyph-canvas-node-group-label {
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   font-weight: 600;
   color: var(--color-text-secondary);
   white-space: nowrap;
@@ -145,7 +145,7 @@
 /* Edge labels knock out the line and grid behind them with a halo in the
    stage colour (paint-order draws the stroke underneath the fill). */
 .glyph-canvas-edge-label {
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   fill: var(--color-text-secondary);
   stroke: var(--color-surface);
   stroke-width: 4px;
@@ -176,7 +176,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 15px;
+  font-size: var(--glyph-text-md);
   cursor: pointer;
 }
 
@@ -187,7 +187,7 @@
 .glyph-canvas-zoom-level {
   min-width: 44px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -205,7 +205,7 @@
 }
 
 .glyph-canvas-error code {
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-tertiary);
 }
 
@@ -308,7 +308,7 @@
   border-radius: 6px;
   background: var(--color-surface);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   text-align: center;
   outline: none;
 }
@@ -366,7 +366,7 @@
   border-radius: 6px;
   background: var(--color-alert-caution);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   cursor: pointer;
 }
 

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import type { OpenOverlay } from "@/lib/plugins/overlays";
 import { PluginMountSlot } from "./PluginMountSlot";
@@ -46,9 +46,9 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
         onClick={overlay.close}
         aria-label={t("lightbox.close")}
         title={t("lightbox.close")}
-        className="absolute top-3 end-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] opacity-50 hover:bg-[var(--color-surface-secondary)] hover:opacity-100 focus-visible:opacity-100"
+        className="absolute top-3 end-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] opacity-50 hover:bg-[var(--glyph-hover)] hover:opacity-100 focus-visible:opacity-100"
       >
-        <ModalCloseIcon />
+        <CloseIcon />
       </button>
     </div>,
     document.body,

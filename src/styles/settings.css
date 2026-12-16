@@ -15,11 +15,11 @@
   to { opacity: 1; }
 }
 
-/* Settings Modal, isolated from dynamic glyph CSS variables.
+/* Settings Modal.
    Background and box-shadow come from the material rules in motion.css. */
 .settings-modal {
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius);
+  border-radius: var(--glyph-radius-lg);
   width: 640px;
   max-width: 90vw;
   height: 520px;
@@ -27,9 +27,9 @@
   display: flex;
   flex-direction: column;
   animation: settings-slide-up 0.15s ease-out;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   line-height: 1.5;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: var(--glyph-font);
   /* Native apps don't let you select chrome text; keep the modal unselectable. */
   user-select: none;
 }
@@ -56,7 +56,7 @@
 }
 
 .settings-header h2 {
-  font-size: 14px;
+  font-size: var(--glyph-text-md);
   font-weight: 600;
   margin: 0;
 }
@@ -73,7 +73,7 @@
 }
 
 .settings-close:hover {
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-hover);
   color: var(--color-text-primary);
 }
 
@@ -102,7 +102,7 @@
   border: none;
   cursor: pointer;
   padding: 7px 12px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   text-align: start;
   color: var(--color-text-secondary);
   font-weight: 500;
@@ -112,12 +112,12 @@
 
 .settings-tab:hover {
   color: var(--color-text-primary);
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-hover);
 }
 
 .settings-tab[data-active="true"] {
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: var(--glyph-accent-soft);
 }
 
 /* Settings Body — native macOS overlay scrollbar */
@@ -138,7 +138,7 @@
 }
 
 .settings-section-title {
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -156,13 +156,13 @@
 }
 
 .settings-label {
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   color: var(--color-text-primary);
   flex-shrink: 0;
 }
 
 .settings-description {
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   color: var(--color-text-tertiary);
   margin-top: 2px;
 }
@@ -205,7 +205,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-primary);
   cursor: pointer;
   font-family: inherit;
@@ -222,7 +222,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-primary);
   width: 180px;
   font-family: inherit;
@@ -251,9 +251,8 @@
   appearance: none;
   width: 120px;
   height: 4px;
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-track);
   border-radius: 2px;
-  outline: none;
 }
 
 .settings-range input[type="range"]::-webkit-slider-thumb {
@@ -269,7 +268,7 @@
 }
 
 .settings-range-value {
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   color: var(--color-text-secondary);
   min-width: 32px;
   text-align: end;
@@ -294,7 +293,7 @@
 .settings-toggle-track {
   position: absolute;
   inset: 0;
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-track);
   border: 0.5px solid rgba(0, 0, 0, 0.1);
   border-radius: 9px;
   cursor: pointer;
@@ -302,8 +301,14 @@
 }
 
 .settings-toggle input:checked + .settings-toggle-track {
-  background: var(--color-accent);
+  background: var(--glyph-accent-fill);
   border-color: transparent;
+}
+
+/* The input itself is invisible, so its track carries the ring. */
+.settings-toggle input:focus-visible + .settings-toggle-track {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .settings-toggle-thumb {
@@ -344,7 +349,7 @@
   border: none;
   cursor: pointer;
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   color: var(--color-text-secondary);
   border-radius: calc(var(--glyph-radius-sm) - 2px);
   font-weight: 500;
@@ -357,7 +362,7 @@
 }
 
 .settings-segmented button[data-active="true"] {
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   color: var(--color-text-primary);
   box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
 }
@@ -378,14 +383,14 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   color: var(--color-text-secondary);
   cursor: pointer;
   font-family: inherit;
 }
 
 .settings-reset-btn:hover {
-  background: var(--color-surface-secondary);
+  background: var(--glyph-hover);
   color: var(--color-text-primary);
 }
 
@@ -397,18 +402,18 @@
   margin-bottom: 14px;
 }
 :is(.settings-sync, .settings-workspace) .settings-field-label {
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   font-weight: 500;
   color: var(--color-text-primary);
 }
 :is(.settings-sync, .settings-workspace) .settings-field-hint {
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   color: var(--color-text-secondary);
   font-weight: normal;
 }
 :is(.settings-sync, .settings-workspace) .settings-section-description {
   margin: 0 0 16px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
 }
 :is(.settings-sync, .settings-workspace) .settings-empty,
@@ -416,12 +421,12 @@
   padding: 24px 0;
   text-align: center;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
 }
 :is(.settings-sync, .settings-workspace) .settings-error {
   margin: 8px 0 0;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-error);
   background: var(--color-error-bg);
   border-radius: var(--glyph-radius-sm);
@@ -446,7 +451,7 @@
   border: 0;
   padding: 6px 14px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -454,8 +459,8 @@
   border-inline-start: 1px solid var(--color-border);
 }
 .settings-sync .settings-segmented-option[data-active="true"] {
-  background: var(--color-accent);
-  color: white;
+  background: var(--glyph-accent-fill);
+  color: var(--glyph-on-accent);
 }
 .settings-primary-btn,
 .settings-secondary-btn,
@@ -465,14 +470,14 @@
   border-radius: var(--glyph-radius-sm);
   padding: 6px 14px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   cursor: pointer;
   background: var(--color-surface);
   color: var(--color-text-primary);
 }
 .settings-primary-btn {
-  background: var(--color-accent);
-  color: white;
+  background: var(--glyph-accent-fill);
+  color: var(--glyph-on-accent);
   border-color: transparent;
 }
 .settings-primary-btn:disabled,
@@ -495,7 +500,7 @@
 .settings-secret-error {
   margin-top: 8px;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-error);
   background: var(--color-error-bg);
   border-radius: var(--glyph-radius-sm);
@@ -505,7 +510,7 @@
   padding: 12px;
   background: var(--color-surface-secondary);
   border-radius: var(--glyph-radius-sm);
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   display: flex;
   flex-direction: column;
@@ -527,7 +532,7 @@
   border: 1px solid var(--color-warning, #b45309);
   border-radius: var(--glyph-radius-sm);
   color: var(--color-warning, #b45309);
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
 }
 
 /* The settings repo's notices: the first-connect question, conflicts, and
@@ -538,7 +543,7 @@
   background: var(--color-surface-secondary);
   border: 1px solid var(--color-warning, #b45309);
   border-radius: var(--glyph-radius-sm);
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   color: var(--color-text-primary);
 }
 .settings-sync-list {
@@ -565,7 +570,7 @@
   border-radius: var(--glyph-radius-sm);
 }
 .status-sync-indicator:hover {
-  background: var(--color-surface);
+  background: var(--glyph-hover);
 }
 .status-sync-indicator[data-tone="off"] {
   color: var(--color-text-tertiary, var(--color-text-secondary));

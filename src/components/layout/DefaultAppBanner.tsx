@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
 import type { DefaultAppOutcome } from "@/lib/defaultApp";
 
 interface DefaultAppBannerProps {
@@ -45,7 +46,7 @@ export function DefaultAppBanner({
         <>
           <button
             type="button"
-            className="cursor-pointer rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-default disabled:opacity-60"
+            className={BANNER_PRIMARY_BUTTON_CLASS}
             onClick={onSetDefault}
             disabled={busy}
           >
@@ -73,7 +74,7 @@ export function DefaultAppBanner({
         onClick={asking ? onNotNow : onDismissOutcome}
         aria-label={t("defaultAppBanner.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

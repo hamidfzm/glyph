@@ -1,13 +1,12 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "New note" — file-tree context menu / toolbar icon.
-export function NewNoteIcon({ className }: { className?: string }) {
+export function NewNoteIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M3 1.5h4L11 5v3.5" />
-      <path d="M7 1.5V5h3.5" />
-      <path d="M3 1.5a1 1 0 0 0-1 1V11a1 1 0 0 0 1 1h3" />
-      <path d="M10.5 9.5v4M8.5 11.5h4" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+      <path d="M12 11.5v5" />
+      <path d="M9.5 14h5" />
+    </IconBase>
   );
 }

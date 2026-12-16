@@ -43,14 +43,14 @@ tap, opening a file) play the same exit spring before unmounting.
 
 ## Materials
 
-Floating chrome (command palette, modals, sidebar drawer, status bar) sits on
+Floating chrome (command palette, modals, sidebar drawer) sits on
 a translucent layer: `--glyph-material-bg` / `--glyph-material-edge` (theme
 colors in `app.css`) and `--glyph-material-blur` / `--glyph-sidebar-filter`
 (platform vars in `platform.css`), applied in `motion.css`. The inset top
 highlight is the light catching the material's edge. Blur is spent only where
 content actually passes behind the surface: overlays always blur, the docked
 sidebar blurs per platform via `--glyph-sidebar-filter` (macOS vibrancy,
-`none` elsewhere), and the docked status bar takes the tint without a filter.
+`none` elsewhere), and the docked status bar shares the sidebar's solid ground.
 `prefers-reduced-transparency` swaps every material for the solid surface
 color; tune a platform's treatment via the vars rather than per component.
 

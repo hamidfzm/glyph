@@ -19,7 +19,7 @@ export interface Command {
   subtitle?: string;
   section: CommandSection;
   /** Optional leading icon component from `src/components/icons/`. */
-  icon?: ComponentType<{ className?: string }>;
+  icon?: ComponentType;
   /** Optional keyboard shortcut hint shown on the right edge of the row. */
   shortcut?: string;
   /** Absolute file path, for Files rows; what metadata filters match against. */
