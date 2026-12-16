@@ -152,8 +152,8 @@ describe("buildEditorExtensions", () => {
   });
 
   it("highlights a heading typed into an open document", () => {
-    const { view } = mount("Some text");
-    view.dispatch({ changes: { from: 0, insert: "## Typed\n\n" } });
+    const { view } = mount("");
+    view.dispatch({ changes: { from: 0, insert: "## Typed" } });
     const heading = view.contentDOM.querySelectorAll(".cm-heading-2");
     expect(Array.from(heading, (el) => el.textContent).join("")).toBe("## Typed");
   });

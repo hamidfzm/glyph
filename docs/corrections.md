@@ -88,4 +88,5 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
 | The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
-| An editor package that keeps ids or state other packages look up (`@lezer/common`, `@codemirror/state` and the like) installs as a single copy, counted in a CRLF checkout too | `scripts/lockfile-singletons.test.mjs` "as a single copy" |
+| An editor package that keeps ids or state other packages look up (`@lezer/common`, `@codemirror/state` and the like) installs as a single copy | `scripts/lockfile-singletons.test.mjs` "as a single copy" |
+| The lockfile check counts a copy from any source (registry, tarball, git, `file:`), in a CRLF checkout too | `scripts/lockfile-singletons.test.mjs` "from any source and in a CRLF checkout" |
