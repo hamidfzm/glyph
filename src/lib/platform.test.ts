@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { currentPlatform, isMac, isMobile, isMobilePlatform, modKey } from "./platform";
+import {
+  currentPlatform,
+  isMac,
+  isMobile,
+  isMobilePlatform,
+  modKey,
+  trashContext,
+} from "./platform";
 
 describe("currentPlatform", () => {
   beforeEach(() => {
@@ -109,5 +116,19 @@ describe("modKey", () => {
 
   it("returns Ctrl for unknown", () => {
     expect(modKey("unknown")).toBe("Ctrl");
+  });
+});
+
+describe("trashContext", () => {
+  it("names the Recycle Bin on Windows and the mobile case, where nothing is trashed", () => {
+    expect(trashContext("windows")).toBe("windows");
+    expect(trashContext("android")).toBe("mobile");
+    expect(trashContext("ios")).toBe("mobile");
+  });
+
+  it("leaves the Trash wording to the other platforms", () => {
+    expect(trashContext("macos")).toBeUndefined();
+    expect(trashContext("linux")).toBeUndefined();
+    expect(trashContext("unknown")).toBeUndefined();
   });
 });
