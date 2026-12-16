@@ -1,0 +1,15 @@
+{
+  "app": {
+    "security": {
+      "csp": {
+        "media-src": "'self' https: http:"
+      },
+      "devCsp": {
+        "media-src": "'self' https: http:"
+      }
+    }
+  },
+  "bundle": {
+    "targets": ["deb", "rpm", "appimage"]
+  }
+}

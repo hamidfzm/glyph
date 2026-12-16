@@ -192,6 +192,53 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         )))
 }
 
+/// Tauri's build puts its GStreamer plugin on `GST_PLUGIN_PATH` and `asset` on
+/// WebKit's GStreamer protocol allowlist. The plugin reads any file an
+/// `asset://` URI names, unchecked by the asset scope, and remote media leads
+/// GStreamer there past the CSP: a QuickTime reference movie redirects to one.
+/// Glyph plays no local media on Linux, so `build_app` puts both back before
+/// the first webview starts (docs/security/threat-model.md).
+#[cfg(target_os = "linux")]
+struct MediaEnv([(&'static str, Option<std::ffi::OsString>); 2]);
+
+#[cfg(target_os = "linux")]
+impl MediaEnv {
+    fn save() -> Self {
+        Self(
+            ["GST_PLUGIN_PATH", "WEBKIT_GST_ALLOWED_URI_PROTOCOLS"]
+                .map(|name| (name, std::env::var_os(name))),
+        )
+    }
+
+    /// Other threads run by now (GTK's, the clipboard's, zbus). With glibc,
+    /// replacing a set variable swaps one pointer, and removing one shifts only
+    /// the entries added after it, which are Tauri's own: a C `getenv` running
+    /// meanwhile reads no freed memory and misses no other variable.
+    fn restore(self) {
+        for (name, value) in self.0 {
+            match value {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+}
+
+/// The one place the app is built, generic over the runtime so a test can build
+/// it on a mock app. `App::run` creates the windows, and each web process
+/// inherits the environment as it is then.
+fn build_app<R: tauri::Runtime>(
+    builder: tauri::Builder<R>,
+    context: tauri::Context<R>,
+) -> tauri::Result<tauri::App<R>> {
+    #[cfg(target_os = "linux")]
+    let media_env = MediaEnv::save();
+    let app = builder.build(context);
+    #[cfg(target_os = "linux")]
+    media_env.restore();
+    app
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Read once, here: `std::env::args()` panics on an argument that is not
@@ -293,7 +340,7 @@ pub fn run() {
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
 
-    let app = manage_state(builder)
+    let builder = manage_state(builder)
         .setup(move |app| setup_app(app, &args))
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
@@ -447,9 +494,8 @@ pub fn run() {
             workspace::commands::workspace_set_plugin_settings,
             #[cfg(desktop)]
             telemetry::set_error_reporting,
-        ])
-        .build(tauri::generate_context!())
-        .expect("error while building Glyph");
+        ]);
+    let app = build_app(builder, tauri::generate_context!()).expect("error while building Glyph");
 
     app.run(|_app_handle, _event| {
         #[cfg(target_os = "macos")]
@@ -918,12 +964,6 @@ mod tests {
             .is_some());
     }
 
-    // Each (directive, source) pair backs a shipped surface: WASM for
-    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval for
-    // the D2 blob worker's `new Function` ELK loader (WebKit enforces the page
-    // CSP inside blob workers, so without it D2 never renders there), remote
-    // schemes for document-embedded images/media, https for AI providers and
-    // the marketplace, inline styles for theme injection.
     // Spawned secondary windows for a second folder are labelled `w1`, `w2`, …
     // (windows::WindowRegistry::next_label). The capability files must apply to
     // them as well as `main`, or a spawned window gets zero permissions once it
@@ -1074,13 +1114,98 @@ mod tests {
         );
     }
 
+    // In a child process: changing this one's environment would race the other
+    // tests reading it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn web_processes_inherit_no_tauri_media_plugin() {
+        // A debug build takes the plugin from the CLI's cache, which Tauri finds
+        // through XDG_CACHE_HOME.
+        let cache = tempfile::tempdir().unwrap();
+        fs::create_dir_all(
+            cache
+                .path()
+                .join("tauri/gstreamer-1.0")
+                .join(std::env::consts::ARCH),
+        )
+        .unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "tests::media_env_restored_after_build",
+                "--exact",
+                "--ignored",
+            ])
+            .env("GLYPH_MEDIA_ENV_CHILD", "1")
+            .env("XDG_CACHE_HOME", cache.path())
+            .env("GST_PLUGIN_PATH", "/opt/user-plugins")
+            .env_remove("WEBKIT_GST_ALLOWED_URI_PROTOCOLS")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&child.stdout);
+        assert!(child.status.success(), "{stdout}");
+        assert!(stdout.contains("1 passed"), "{stdout}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "web_processes_inherit_no_tauri_media_plugin runs it in a child process"]
+    fn media_env_restored_after_build() {
+        // Run directly, it would change the environment the other tests read.
+        if std::env::var_os("GLYPH_MEDIA_ENV_CHILD").is_none() {
+            return;
+        }
+        let plugin_dir = PathBuf::from(std::env::var_os("XDG_CACHE_HOME").unwrap())
+            .join("tauri/gstreamer-1.0")
+            .join(std::env::consts::ARCH);
+        let context = || tauri::test::mock_context(tauri::test::noop_assets());
+
+        let app = build_app(manage_state(tauri::test::mock_builder()), context())
+            .expect("mock app should build");
+        assert_eq!(
+            std::env::var_os("GST_PLUGIN_PATH"),
+            Some("/opt/user-plugins".into())
+        );
+        assert_eq!(std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"), None);
+
+        // What a web process would inherit from a plain build.
+        let plain = tauri::test::mock_builder()
+            .build(context())
+            .expect("mock app should build");
+        assert_eq!(
+            std::env::var_os("GST_PLUGIN_PATH"),
+            std::env::join_paths([plugin_dir.as_os_str(), "/opt/user-plugins".as_ref()]).ok()
+        );
+        assert_eq!(
+            std::env::var_os("WEBKIT_GST_ALLOWED_URI_PROTOCOLS"),
+            Some("asset".into())
+        );
+        drop((app, plain));
+    }
+
+    // Each (directive, source) pair backs a shipped surface: WASM for
+    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval for
+    // the D2 blob worker's `new Function` ELK loader (WebKit enforces the page
+    // CSP inside blob workers, so without it D2 never renders there), remote
+    // schemes for document-embedded images/media, https for AI providers and
+    // the marketplace, inline styles for theme injection. Linux replaces
+    // `media-src` without the asset sources, so its remote media is checked too.
     #[test]
     fn csp_keeps_every_surface_the_app_depends_on() {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let linux: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         let sec = &conf["app"]["security"];
+        let sources = |csp: &serde_json::Value, key: &str, directive: &str| -> Vec<String> {
+            csp[directive]
+                .as_str()
+                .unwrap_or_else(|| panic!("{key} is missing {directive}"))
+                .split_whitespace()
+                .map(str::to_string)
+                .collect()
+        };
         for key in ["csp", "devCsp"] {
-            let csp = sec[key].as_str().unwrap();
+            let csp = &sec[key];
             for (directive, source) in [
                 ("script-src", "'wasm-unsafe-eval'"),
                 ("script-src", "'unsafe-eval'"),
@@ -1097,22 +1222,17 @@ mod tests {
                 ("style-src", "'unsafe-inline'"),
                 ("font-src", "data:"),
             ] {
-                let value = csp
-                    .split(';')
-                    .find(|d| d.trim_start().starts_with(directive))
-                    .unwrap_or_else(|| panic!("{key} is missing {directive}"));
                 assert!(
-                    value.contains(source),
+                    sources(csp, key, directive).iter().any(|s| s == source),
                     "{key}: {directive} must keep {source}"
                 );
             }
+            assert_eq!(sources(csp, key, "object-src"), ["'none'"], "{key}");
+            assert_eq!(sources(csp, key, "frame-src"), ["'none'"], "{key}");
+            let linux_media = sources(&linux["app"]["security"][key], key, "media-src");
             assert!(
-                csp.contains("object-src 'none'"),
-                "{key} must keep object-src 'none'"
-            );
-            assert!(
-                csp.contains("frame-src 'none'"),
-                "{key} must keep frame-src 'none'"
+                linux_media.iter().any(|s| s == "https:"),
+                "{key}: Linux media-src must keep https:"
             );
         }
         let allow = sec["assetProtocol"]["scope"]["allow"].as_array().unwrap();
