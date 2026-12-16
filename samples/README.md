@@ -342,7 +342,8 @@ Inline SVG can also embed raster or vector icons through `<image>`. A workspace-
 ## Video and Audio
 
 Media plays inline through raw HTML. Relative paths resolve against this file's
-folder, the same way images do, and stay inside the opened workspace:
+folder, the same way images do, and stay inside the opened workspace. On Linux
+only remote media plays: local video and audio files are blocked for security.
 
 <video src="./assets/demo.mp4" poster="./assets/demo-poster.png" width="320"></video>
 
