@@ -4,27 +4,60 @@ import { describe, expect, it } from "vitest";
 
 // A second copy numbers its props, tags or facets apart, with no install warning (GLYPH-H).
 const SINGLETONS = [
+  "@codemirror/autocomplete",
+  "@codemirror/commands",
   "@codemirror/language",
+  "@codemirror/search",
   "@codemirror/state",
   "@codemirror/view",
   "@lezer/common",
   "@lezer/highlight",
 ];
 
-const lockfile = readFileSync(path.join(import.meta.dirname, "..", "pnpm-lock.yaml"), "utf8");
-// The overrides section above it keys version ranges, not resolved versions.
-const packages = lockfile.slice(lockfile.indexOf("\npackages:\n"));
-
-const resolved = new Map();
-for (const [, name, version] of packages.matchAll(/^ {2}'?(@?[^@'\s]+)@(\d[^(':]*)/gm)) {
-  if (!resolved.has(name)) resolved.set(name, new Set());
-  resolved.get(name).add(version);
+// Each snapshot key is one installed copy: its version, plus its peers when they differ.
+function installedCopies(lockfile) {
+  const text = lockfile.replaceAll("\r\n", "\n");
+  const snapshots = text.slice(text.indexOf("\nsnapshots:\n"));
+  const copies = new Map();
+  for (const [, name, key] of snapshots.matchAll(/^ {2}'?(@?[^@'\s]+)@(\d[^':]*)/gm)) {
+    if (!copies.has(name)) copies.set(name, []);
+    copies.get(name).push(key);
+  }
+  return copies;
 }
 
+const lockfile = readFileSync(path.join(import.meta.dirname, "..", "pnpm-lock.yaml"), "utf8");
+
 describe("pnpm-lock.yaml", () => {
-  it.each(SINGLETONS)("resolves %s to a single version", (name) => {
-    const versions = [...(resolved.get(name) ?? [])];
-    const hint = `${name} resolves to ${versions.join(", ")}; run pnpm update ${name}`;
-    expect(versions, hint).toHaveLength(1);
+  it.each(SINGLETONS)("installs %s as a single copy", (name) => {
+    const copies = installedCopies(lockfile).get(name) ?? [];
+    const hint = `${name} installs as ${copies.join(", ")}; run pnpm update ${name}`;
+    expect(copies, hint).toHaveLength(1);
+  });
+
+  it("counts each installed copy, in a CRLF checkout too", () => {
+    const split = [
+      "packages:",
+      "",
+      "  '@lezer/common@1.5.3':",
+      "    resolution: {integrity: sha512-a}",
+      "",
+      "snapshots:",
+      "",
+      "  '@lezer/common@1.5.3': {}",
+      "",
+      "  '@lezer/common@1.5.7': {}",
+      "",
+      "  '@codemirror/view@6.44.2(@lezer/common@1.5.7)': {}",
+      "",
+      "  '@codemirror/view@6.44.2(@lezer/common@1.5.3)': {}",
+      "",
+      "  style-mod@4.1.5: {}",
+      "",
+    ].join("\r\n");
+    const copies = installedCopies(split);
+    expect(copies.get("@lezer/common")).toEqual(["1.5.3", "1.5.7"]);
+    expect(copies.get("@codemirror/view")).toHaveLength(2);
+    expect(copies.get("style-mod")).toEqual(["4.1.5"]);
   });
 });

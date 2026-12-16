@@ -151,6 +151,13 @@ describe("buildEditorExtensions", () => {
     expect(styled(".cm-strong")).toBe("**bold**");
   });
 
+  it("highlights a heading typed into an open document", () => {
+    const { view } = mount("Some text");
+    view.dispatch({ changes: { from: 0, insert: "## Typed\n\n" } });
+    const heading = view.contentDOM.querySelectorAll(".cm-heading-2");
+    expect(Array.from(heading, (el) => el.textContent).join("")).toBe("## Typed");
+  });
+
   it("opens the editor menu on right-click", () => {
     const { view } = mount("bold");
     view.contentDOM.dispatchEvent(
