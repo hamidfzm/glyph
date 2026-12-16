@@ -119,7 +119,9 @@ jobs:
           product=$(jq -r .productName src-tauri/tauri.conf.json)
           resource=$(jq -r '.bundle.resources[] | select(endswith(".so"))' src-tauri/tauri.linux.conf.json)
           guard="usr/lib/$product/$resource"
-          dpkg-deb -c src-tauri/target/release/bundle/deb/*.deb | grep -q " \./$guard$"
+          deb=$(mktemp -d)
+          dpkg-deb -x src-tauri/target/release/bundle/deb/*.deb "$deb"
+          test -f "$deb/$guard"
           rpm -qlp src-tauri/target/release/bundle/rpm/*.rpm | grep -qx "/$guard"
           for appdir in src-tauri/target/release/bundle/appimage/*.AppDir; do
             [ ! -e "$appdir" ] || test -f "$appdir/$guard"
