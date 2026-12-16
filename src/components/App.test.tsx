@@ -408,9 +408,11 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
-  /** Open the graph once the first note is up: until then the action bar is the empty strip's. */
+  /** Open the graph once the first note's tab is up: it replaces the empty strip's action bar. */
   async function openGraph() {
-    await screen.findByRole("button", { name: "a.md" });
+    await waitFor(() =>
+      expect(document.querySelector('[data-tab-kind="file"]')).toBeInTheDocument(),
+    );
     const button = await screen.findByRole("button", { name: "Open Graph" });
     // The graph's first answer lands a few microtasks after its tab mounts.
     await act(async () => button.click());
@@ -452,8 +454,9 @@ describe("App", () => {
     };
     rerender(<App />);
 
+    // By kind, not name: the tab has no name for the moment between its view leaving and its close.
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Graph: workspace" })).not.toBeInTheDocument(),
+      expect(container.querySelector('[data-tab-kind="plugin"]')).not.toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Open Graph" })).not.toBeInTheDocument();
     // The note that was open beside it is in front again.

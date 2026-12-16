@@ -373,6 +373,46 @@ describe("useTabs plugin tabs and their views", () => {
     expect(result.current.tabs).toHaveLength(0);
   });
 
+  it("restores a session without the tab of a view that is off, and saves it that way", async () => {
+    const all = await openWorkspaceWith({ tabViews: new Set([BOARD]), pluginsReady: true });
+    await act(async () => {
+      await all.result.current.openFile("/p/ws/note.md");
+    });
+    act(() => all.result.current.openPluginTab(BOARD));
+    await waitFor(async () => {
+      const session = await getWorkspaceSession("/p/ws");
+      expect(session?.tabs.map((tab) => tab.kind)).toEqual(["file", "plugin"]);
+    });
+    all.unmount();
+
+    const { result } = renderHook(() =>
+      useTabs(
+        defaultOptions({
+          openTabs: [{ kind: "folder", path: "/p/ws" }],
+          activeTabPath: "/p/ws",
+          tabViews: new Set<string>(),
+        }),
+      ),
+    );
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+    await waitFor(() => expect(viewsOf(result.current.tabs)).toEqual(["(file)"]));
+    expect(result.current.activeFile?.path).toBe("/p/ws/note.md");
+    await waitFor(async () => {
+      const session = await getWorkspaceSession("/p/ws");
+      expect(session?.tabs).toEqual([{ kind: "file", path: "/p/ws/note.md" }]);
+    });
+  });
+
+  it("closes the tab when the window moves to another workspace", async () => {
+    const { result } = await openWorkspaceWith({ tabViews: new Set([BOARD]), pluginsReady: true });
+    act(() => result.current.openPluginTab(BOARD));
+    await act(async () => {
+      await result.current.openFolder("/p/other");
+    });
+    expect(result.current.workspace?.root).toBe("/p/other");
+    expect(viewsOf(result.current.tabs)).not.toContain(BOARD);
+  });
+
   it("closes the tab when its view goes away, and moves to a neighbour", async () => {
     const hook = await openWorkspaceWith({ tabViews: new Set([BOARD]), pluginsReady: true });
     await act(async () => {
