@@ -128,7 +128,7 @@
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "tailwindcss": "^4",
     "typescript": "^5.7",
     "vite": "^7",
