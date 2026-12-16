@@ -88,4 +88,4 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
 | The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
-| Every Linux package carries the media guard that keeps WebKit's media off local files | `scripts/media-guard.test.mjs` |
+| Every Linux package carries the media guard that keeps WebKit's media off local files | `scripts/media-guard.test.mjs` "Linux media guard" |

@@ -275,12 +275,13 @@ feature:
   and a canvas could read its frames. Every window loads the media guard
   (`src-tauri/linux/media-guard.c`, a WebKit extension found through
   `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source
-  handles except the network ones (`http`, `https`, `blob`, `data`, `appsrc`)
-  at a rank above every plugin's, and refuses to start: a redirect to
-  `file://`, `fd://`, a camera or any other local source plays nothing. A
-  Linux build cannot compile without it; a package that leaves it out runs
-  unguarded with a warning at launch, which `scripts/media-guard.test.mjs` and
-  the CI build's bundle check keep from happening.
+  handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`,
+  `data`, `appsrc`) at a rank above every plugin's, and refuses to start: a
+  redirect to `file://`, `fd://`, a camera or any other local source plays
+  nothing. A Linux build cannot compile without it. A package that leaves it
+  out runs unguarded, with only a line on standard error at launch, which
+  `scripts/media-guard.test.mjs`, the CI build's bundle check and the
+  built-app smoke test (every web process maps the guard) keep from happening.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the

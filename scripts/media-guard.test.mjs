@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 // unpack the .deb whole. The recipes below pick files out of the .deb by path,
 // so each has to name the guard's, or that channel ships without it.
 
-const read = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
+// A Windows checkout may have the recipes with CRLF line ends.
+const read = (file) =>
+  readFileSync(path.join(import.meta.dirname, "..", file), "utf8").replaceAll("\r\n", "\n");
 
 const { productName } = JSON.parse(read("src-tauri/tauri.conf.json"));
 const resources = Object.values(JSON.parse(read("src-tauri/tauri.linux.conf.json")).bundle.resources);

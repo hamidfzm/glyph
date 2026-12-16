@@ -24,6 +24,11 @@ fn build_media_guard() {
     }
     let source = "linux/media-guard.c";
     println!("cargo:rerun-if-changed={source}");
+    // What picks the compiler and finds GStreamer, which `cargo_metadata(false)`
+    // below keeps cc and pkg-config from declaring.
+    for variable in ["CC", "CFLAGS", "PKG_CONFIG_PATH"] {
+        println!("cargo:rerun-if-env-changed={variable}");
+    }
     let conf = read_json("tauri.linux.conf.json");
     let (staged, bundled) = conf["bundle"]["resources"]
         .as_object()
@@ -71,14 +76,18 @@ fn build_media_guard() {
     }
     assert!(output.status.success(), "compiling {source} failed");
 
-    // Copied whole under a temporary name, so a build running beside this one
-    // never bundles half a file.
+    // tauri-build reruns this script whenever a bundled resource changes, so an
+    // unchanged build is left alone. A changed one is written whole under a
+    // temporary name, so a build running beside this one never bundles half.
     let staged = PathBuf::from(staged);
-    let partial = staged.with_extension(format!("so.{}", std::process::id()));
-    fs::create_dir_all(staged.parent().expect("a staged file has a parent"))
-        .and_then(|()| fs::copy(&built, &partial))
-        .and_then(|_| fs::rename(&partial, &staged))
-        .unwrap_or_else(|e| panic!("could not stage {}: {e}", staged.display()));
+    let bytes = fs::read(&built).expect("the compiler wrote the media guard");
+    if fs::read(&staged).ok().as_ref() != Some(&bytes) {
+        let partial = staged.with_extension(format!("so.{}", std::process::id()));
+        fs::create_dir_all(staged.parent().expect("a staged file has a parent"))
+            .and_then(|()| fs::write(&partial, &bytes))
+            .and_then(|()| fs::rename(&partial, &staged))
+            .unwrap_or_else(|e| panic!("could not stage {}: {e}", staged.display()));
+    }
     println!("cargo:rustc-env=GLYPH_MEDIA_GUARD={bundled}");
     println!(
         "cargo:rustc-env=GLYPH_MEDIA_GUARD_BUILT={}",

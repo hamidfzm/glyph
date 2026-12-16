@@ -1,14 +1,14 @@
 /*
  * The WebKit web extension that keeps GStreamer in Glyph's web processes off
- * everything but the network.
+ * local URIs.
  *
  * A remote file can switch a media element to another URI inside GStreamer: a
  * QuickTime reference movie names one, and playbin follows it before WebKit
  * checks it, to any scheme a GStreamer source handles (file://, fd://,
  * v4l2://, ...). A legacy hlsdemux playlist can name such a URI as a segment.
- * WebKit itself plays media only from the schemes below, so every other scheme
- * a plugin's source claims is claimed here first, by an element that outranks
- * every plugin and refuses to start.
+ * WebKit itself hands GStreamer media only on the schemes below, so every other
+ * scheme a plugin's source claims is claimed here first, by an element that
+ * outranks every plugin and refuses to start.
  *
  * WebKit loads this file into each web process of a context whose
  * web-extensions directory holds it (see src/media_guard.rs), before the
@@ -19,7 +19,7 @@
 /* The schemes WebKit plays media from (GStreamerCommon.cpp's
  * isProtocolAllowed, without file), and appsrc, which WebKit's own pipelines
  * build. */
-static const gchar *const network_schemes[] = {
+static const gchar *const webkit_schemes[] = {
   "http", "https", "blob", "data", "appsrc", NULL
 };
 
@@ -47,8 +47,8 @@ glyph_uri_guard_change_state (GstElement * element, GstStateChange transition)
 {
   if (transition == GST_STATE_CHANGE_NULL_TO_READY) {
     GST_ELEMENT_ERROR (element, RESOURCE, NOT_AUTHORIZED,
-        ("Media plays only from the network"),
-        ("refused %s", ((GlyphUriGuard *) element)->uri));
+        ("Media plays only from the schemes WebKit hands GStreamer"),
+        ("refused %s", GST_STR_NULL (((GlyphUriGuard *) element)->uri)));
     return GST_STATE_CHANGE_FAILURE;
   }
   return GST_ELEMENT_CLASS (glyph_uri_guard_parent_class)->change_state
@@ -70,7 +70,7 @@ glyph_uri_guard_class_init (GlyphUriGuardClass * klass)
   G_OBJECT_CLASS (klass)->finalize = glyph_uri_guard_finalize;
   element_class->change_state = glyph_uri_guard_change_state;
   gst_element_class_set_static_metadata (element_class, "Glyph URI guard",
-      "Source", "Refuses every URI that is not a network one", "Glyph");
+      "Source", "Refuses every URI WebKit does not hand GStreamer", "Glyph");
 }
 
 static void
@@ -126,15 +126,15 @@ glyph_uri_guard_handler_init (gpointer iface, gpointer data)
 }
 
 static gboolean
-is_network_scheme (const gchar * scheme)
+is_webkit_scheme (const gchar * scheme)
 {
-  for (const gchar * const *s = network_schemes; *s; s++)
+  for (const gchar * const *s = webkit_schemes; *s; s++)
     if (g_ascii_strcasecmp (scheme, *s) == 0)
       return TRUE;
   return FALSE;
 }
 
-/* Every scheme a plugin's source claims, other than the network ones. The
+/* Every scheme a plugin's source claims, other than WebKit's. The
  * registry lists them without loading any plugin. Sources registered without
  * a plugin file are WebKit's own (webkitwebsrc and the like), so they are
  * left alone. */
@@ -157,7 +157,7 @@ collect_guarded_schemes (void)
     for (; protocols && *protocols; protocols++) {
       gchar *scheme = g_ascii_strdown (*protocols, -1);
 
-      if (is_network_scheme (scheme)
+      if (is_webkit_scheme (scheme)
           || g_ptr_array_find_with_equal_func (schemes, scheme, g_str_equal,
               NULL))
         g_free (scheme);

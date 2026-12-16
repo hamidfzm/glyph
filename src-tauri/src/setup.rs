@@ -1,5 +1,6 @@
-//! One-time application setup: the native menu, CLI-argument routing, and the
-//! grants seeded from the persisted settings store. Split out of `run()` in
+//! One-time application setup: the main window (built here so it gets the
+//! Linux media guard), the native menu, CLI-argument routing, and the grants
+//! seeded from the persisted settings store. Split out of `run()` in
 //! lib.rs, which is otherwise plugin registration and the command table.
 //!
 //! Every line here drives the Tauri runtime (`App`, `AppHandle`), so it cannot

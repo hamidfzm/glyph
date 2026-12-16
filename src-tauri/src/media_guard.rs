@@ -1,8 +1,9 @@
 //! The Linux media guard: `linux/media-guard.c`, a WebKit web extension that
-//! leaves GStreamer in Glyph's web processes no source for a URI outside the
-//! network. Without it a remote file a document embeds as media can switch
-//! GStreamer to a local URI (a QuickTime reference movie's redirect, an HLS
-//! segment), which it opens without WebKit or the CSP seeing it.
+//! leaves GStreamer in Glyph's web processes a source only for the schemes
+//! WebKit hands it itself, none for a local URI. Without it a remote file a
+//! document embeds as media can switch GStreamer to a local URI (a QuickTime
+//! reference movie's redirect, an HLS segment), which it opens without WebKit
+//! or the CSP seeing it.
 //!
 //! WebKit reads a context's web-extensions directory when it starts the
 //! context's first web process, so every webview Glyph builds names it, the
@@ -172,10 +173,10 @@ mod tests {
             assert_eq!(guard.source_for(uri), refused, "{uri}");
         }
         let claimed = guard.claimed_schemes("glyphuriguard");
-        for network in ["http", "https", "blob", "data", "appsrc"] {
+        for webkit in ["http", "https", "blob", "data", "appsrc"] {
             assert!(
-                !claimed.iter().any(|s| s == network),
-                "claims {network}: {claimed:?}"
+                !claimed.iter().any(|s| s == webkit),
+                "claims {webkit}: {claimed:?}"
             );
         }
     }
