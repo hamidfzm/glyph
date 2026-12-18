@@ -22,7 +22,7 @@ The ground is deliberately cool and near-neutral, so the accent is the only pigm
 
 Every text color reaches the 4.5:1 AA threshold on all three surfaces, and white reaches it on the accent fill. `src/styles/contrast.test.ts` fails when a value stops doing so.
 
-The accent and its fill are separate because one value cannot do both jobs in dark: the accent is light enough to read as text (7.45:1 on the page), which leaves white on it at 2.26:1. So white text always sits on `--glyph-accent-fill`, never on `--color-accent`. A color scheme sets only the accent, and its fill follows that (`ColorSchemeStyle.tsx`). So does a stylesheet a plugin adds through `ctx.ui.addStyles`, when a rule on `:root`, `html` or `.dark` sets `--color-accent` (`ownAccentFill.ts`); a theme written any other way sets `--glyph-accent-fill` itself.
+The accent and its fill are separate because one value cannot do both jobs in dark: the accent is light enough to read as text (7.45:1 on the page), which leaves white on it at 2.26:1. So white text always sits on `--glyph-accent-fill`, never on `--color-accent`. A color scheme sets only the accent, and its fill follows that (`ColorSchemeStyle.tsx`). So does a stylesheet a plugin adds through `ctx.ui.addStyles`, when a rule on `:root` or `.dark` sets `--color-accent` (`ownAccentFill.ts`); a theme written any other way sets `--glyph-accent-fill` itself.
 
 ## Type
 

@@ -4,8 +4,9 @@
 export const OWN_ACCENT_FILL =
   ":root.dark{--glyph-accent-fill:var(--color-accent);--glyph-accent-fill-hover:var(--color-accent-hover)}";
 
-// Where a theme sets its palette. A widget recoloring its own subtree is not a theme.
-const THEME_SELECTORS = new Set([":root", "html", ".dark", ":root.dark", "html.dark"]);
+// Where a theme sets its palette. A widget recoloring its own subtree is not a
+// theme, and neither is a bare `html` rule, which loses to the app's `:root`.
+const THEME_SELECTORS = new Set([":root", ".dark", ":root.dark", "html.dark"]);
 
 /** `css` without its comments. Scanned, not matched, so an unclosed comment costs linear time. */
 function withoutComments(css: string): string {
