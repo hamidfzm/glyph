@@ -142,6 +142,22 @@ describe("buildEditorExtensions", () => {
     expect(onSearchPanelClose).toHaveBeenCalled();
   });
 
+  it("highlights markdown syntax", () => {
+    // GLYPH-H: a second @lezer/common copy crashed the highlighter on any heading.
+    const { view } = mount("# Title\n\nSome **bold** text");
+    const styled = (selector: string) =>
+      Array.from(view.contentDOM.querySelectorAll(selector), (el) => el.textContent).join("");
+    expect(styled(".cm-heading-1")).toBe("# Title");
+    expect(styled(".cm-strong")).toBe("**bold**");
+  });
+
+  it("highlights a heading typed into an open document", () => {
+    const { view } = mount("");
+    view.dispatch({ changes: { from: 0, insert: "## Typed" } });
+    const heading = view.contentDOM.querySelectorAll(".cm-heading-2");
+    expect(Array.from(heading, (el) => el.textContent).join("")).toBe("## Typed");
+  });
+
   it("opens the editor menu on right-click", () => {
     const { view } = mount("bold");
     view.contentDOM.dispatchEvent(
