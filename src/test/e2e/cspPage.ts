@@ -24,6 +24,8 @@ interface CspProbeOptions {
   bodyHtml?: string;
   /** The title prefix the probe reports with (e.g. "D2_"). */
   titlePrefix: string;
+  /** The page's origin, for a probe that needs a secure context (a loopback host). */
+  origin?: string;
 }
 
 // The probe script is served as a separate file: the CSP under test has no
@@ -46,7 +48,8 @@ ${opts.bodyHtml ?? ""}
     "/run.js": { contentType: "text/javascript", body: opts.runJs },
     ...opts.files,
   };
-  for (const origin of [ORIGIN, REMOTE]) {
+  const pageOrigin = opts.origin ?? ORIGIN;
+  for (const origin of [pageOrigin, REMOTE]) {
     await page.route(`${origin}/**`, (route) => {
       const url = new URL(route.request().url());
       const file = files[url.pathname];
@@ -56,7 +59,7 @@ ${opts.bodyHtml ?? ""}
       return route.fulfill({ contentType: "text/html", body: html });
     });
   }
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${pageOrigin}/`);
   await page.waitForFunction((prefix) => document.title.startsWith(prefix), opts.titlePrefix);
   return page.title();
 }

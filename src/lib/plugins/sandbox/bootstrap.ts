@@ -2,10 +2,13 @@
 // everything reaches the host through the protocol messages, and network
 // access is fenced to the plugin's declared `network:<host>` permissions by
 // replacing the worker's own fetch. Every other way to reach the network or a
-// fresh, unfenced scope (XHR, WebSocket, EventSource, WebTransport, nested
-// workers, importScripts) is removed outright. In production builds the page
-// CSP also blocks remote dynamic import inside the worker, so the fetch fence
-// is not the only wall.
+// fresh, unfenced scope (XHR, WebSocket, WebSocketStream, EventSource,
+// WebTransport, nested workers, importScripts) is removed outright. In
+// production builds the page CSP also blocks remote dynamic import inside the
+// worker, so the fetch fence is not the only wall. A blob worker has the app's
+// origin, so what that origin shares between its pages and workers
+// (BroadcastChannel, Web Locks, IndexedDB and the other origin storage,
+// service worker registration) is removed as well.
 //
 // Kept as a template string rather than a bundled file so the loader can spawn
 // it from a blob URL without any build-time coordination.
@@ -72,18 +75,24 @@ function isNetworkAllowed(permissions, url) {
   });
 }
 
-// Pin a global to \`value\`, non-writable and non-configurable, so plugin code
-// can neither delete the pin nor swap the original back in. Workers expose
-// these as own properties of the global; the prototype walk covers an engine
-// that puts them on WorkerGlobalScope.prototype instead. A pin that does not
-// take throws, which fails activation rather than leaving a hole.
-function lockGlobal(name, value) {
-  for (let obj = globalThis; obj; obj = Object.getPrototypeOf(obj)) {
-    if (obj === globalThis || Object.prototype.hasOwnProperty.call(obj, name)) {
+// Pin \`name\` on \`root\` to \`value\`, non-writable and non-configurable, so
+// plugin code can neither delete the pin nor swap the original back in. The
+// walk pins every prototype that carries the name too: a getter left there
+// could still be called on the object. A pin that does not take throws, which
+// fails activation rather than leaving a hole.
+function lockProperty(root, name, value) {
+  for (let obj = root; obj; obj = Object.getPrototypeOf(obj)) {
+    if (obj === root || Object.prototype.hasOwnProperty.call(obj, name)) {
       Object.defineProperty(obj, name, { value, writable: false, configurable: false });
     }
   }
-  if (globalThis[name] !== value) throw new Error("could not fence " + name);
+  if (root[name] !== value) throw new Error("could not fence " + name);
+}
+
+// Workers expose these as own properties of the global; the walk covers an
+// engine that puts them on WorkerGlobalScope.prototype instead.
+function lockGlobal(name, value) {
+  lockProperty(globalThis, name, value);
 }
 
 // The brand-checked \`url\` getter of the real Request, looked up along the
@@ -126,6 +135,7 @@ function installNetworkFence(permissions) {
   for (const name of [
     "XMLHttpRequest",
     "WebSocket",
+    "WebSocketStream",
     "EventSource",
     "WebTransport",
     "Worker",
@@ -134,6 +144,24 @@ function installNetworkFence(permissions) {
     "caches",
   ]) {
     lockGlobal(name, undefined);
+  }
+}
+
+// Each of these is shared with every page and plugin of the app's origin,
+// and the host sees none of what crosses it.
+function removeSameOriginApis() {
+  for (const name of [
+    "BroadcastChannel",
+    "indexedDB",
+    "webkitRequestFileSystem",
+    "webkitRequestFileSystemSync",
+    "webkitResolveLocalFileSystemURL",
+    "webkitResolveLocalFileSystemSyncURL",
+  ]) {
+    lockGlobal(name, undefined);
+  }
+  for (const name of ["locks", "serviceWorker", "storage", "storageBuckets"]) {
+    lockProperty(globalThis.navigator, name, undefined);
   }
 }
 
@@ -305,6 +333,7 @@ onmessage = async (event) => {
   try {
     if (msg.type === "init") {
       installNetworkFence(msg.permissions);
+      removeSameOriginApis();
       const url = "data:text/javascript;base64," +
         btoa(String.fromCharCode(...new TextEncoder().encode(msg.source)));
       const module = await importModule(url);
