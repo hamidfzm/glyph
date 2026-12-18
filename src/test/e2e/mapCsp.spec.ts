@@ -129,9 +129,10 @@ async function openProbe(page: Page, csp: string, bodyHtml = BODY) {
     return route.fulfill({ contentType: "image/png", body: TILE });
   });
   page.on("request", (request) => {
-    const url = request.url();
-    const isOurs = url.startsWith(ORIGIN) || url.startsWith(TILE_HOST) || url.startsWith("data:");
-    if (!isOurs) elsewhere.push(url);
+    const url = new URL(request.url());
+    // By origin, not prefix: `https://tile.openstreetmap.org.example` begins like the tile host.
+    const isOurs = url.protocol === "data:" || url.origin === ORIGIN || url.origin === TILE_HOST;
+    if (!isOurs) elsewhere.push(url.href);
   });
   await runCspProbe(page, {
     csp,

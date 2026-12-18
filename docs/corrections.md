@@ -88,6 +88,8 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The driver reads a group id of 1 or below as none, so `stop` never signals every process the user owns | `src/test/app/driveState.test.ts` "reads a driver group of 1 or below as none" |
 | The proof check reads every claims table in the section, not only the first | `scripts/check-pr-body.test.mjs` "reads every claims table in the section" |
 | The proof check takes the highest tier any line declares, so a quoted line cannot shadow a later one, and refuses any line declaring less than the diff | `scripts/check-pr-body.test.mjs` "takes the highest tier any line declares" |
+| An editor package that keeps ids or state other packages look up (`@lezer/common`, `@codemirror/state` and the like) installs as a single copy | `scripts/lockfile-singletons.test.mjs` "as a single copy" |
+| The lockfile check counts a copy from any source (registry, tarball, git, `file:`), in a CRLF checkout too | `scripts/lockfile-singletons.test.mjs` "from any source and in a CRLF checkout" |
 | Linux plays no `asset://` media, whose GStreamer plugin reads files past the asset scope, and its CSP differs from the shared one in `media-src` alone | `scripts/tauri-config.test.mjs` "loads no media over the asset protocol" |
 | Linux builds only the bundles Glyph publishes, so a CLI that widens `"all"` (2.13 added pacman) changes nothing | `scripts/tauri-config.test.mjs` "builds only the packages Glyph publishes" |
 | A Tauri platform config names no `$schema`: an editor checks each file alone, and a platform patch has no `identifier`, which the schema requires | `scripts/tauri-config.test.mjs` "carry no $schema" |
@@ -95,3 +97,5 @@ Every correction that could recur becomes a check that fails on the mistake ([ve
 | The AppImage bundles no GStreamer, whose plugin path would carry Tauri's plugin past the startup's restore | `scripts/tauri-config.test.mjs` "bundles no GStreamer into the AppImage" |
 | git in a test's temporary repository never acts on the checkout a commit hook is committing | `src/test/setup.test.ts` "leaves git no GIT_ variable" |
 | Every script that guards its entry point compares the real paths of the command line's script and its own module, after checking the script exists, so run through a symlink it does its work instead of exiting 0 having done nothing; imported where the command line names no file, it throws nothing | `scripts/corrections.test.mjs` "guard their entry point by real paths" |
+| A lazy chunk a budget names stays lazy: a static import that folds it into another chunk fails the size check | `scripts/check-bundle-size.mjs` "no dist/assets file matches prefix" |
+| PDF export reads its bundled fonts from the app's own origin, so the CSP keeps `connect-src 'self'` | `src-tauri/src/lib.rs` "csp_keeps_every_surface_the_app_depends_on" |
