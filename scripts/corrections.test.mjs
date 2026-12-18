@@ -73,35 +73,52 @@ const INHERIT = /secrets:\s*["']?inherit\b/;
 // `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object holding `skip`, `todo` or `fails: true` all skip.
 const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{[^}]*["']?\b(skip|todo|fails)["']?\s*:\s*(true\b|!0)/;
 
+// What a slash follows where it opens a regex literal, not a division. A heuristic: it misses one after `=>` or
+// `return`, which reads on as code.
+const VALUE_START = /^$|[(,=:[!&|?{;+\-*%~^]/;
+
 /**
  * `text` with each block comment blanked, its line breaks kept. A `/*` in a
  * string, such as the glob `"src/*"`, or one that never closes opens none, and a line comment is left
- * for the line checks; a string other than a template ends with its line.
+ * for the line checks; a string other than a template ends with its line. `asCode` drops line comments too, and
+ * reads a slash after a VALUE_START character as opening a regex literal, whose `/*` or `//`, as in `/\/*$/`,
+ * opens nothing.
  */
-function withoutBlockComments(text) {
+function withoutBlockComments(text, { asCode = false } = {}) {
   let kept = "";
   let quote = "";
+  let inClass = false;
+  let last = "";
   for (let at = 0; at < text.length; at++) {
     const char = text[at];
     const pair = text.slice(at, at + 2);
     if (quote) {
       kept += char;
       if (char === "\\") kept += text[++at] ?? "";
-      else if (char === quote || (char === "\n" && quote !== "`")) quote = "";
+      else if (char === "\n" && quote !== "`") quote = "";
+      else if (quote === "/" && (char === "[" || char === "]")) inClass = char === "[";
+      else if (char === quote && !inClass) quote = "";
     } else if (pair === "//") {
       const close = text.indexOf("\n", at);
       const end = close === -1 ? text.length : close;
-      kept += text.slice(at, end);
+      if (!asCode) kept += text.slice(at, end);
       at = end - 1;
+      continue;
     } else if (pair === "/*" && text.includes("*/", at + 2)) {
       // One that never closes is no comment, such as a shell glob `feat/*`.
       const end = text.indexOf("*/", at + 2) + 2;
       kept += text.slice(at, end).replace(/[^\n]/g, " ");
       at = end - 1;
+      continue;
     } else {
-      if (char === '"' || char === "'" || char === "`") quote = char;
+      if (char === '"' || char === "'" || char === "`" || (asCode && char === "/" && VALUE_START.test(last))) {
+        quote = char;
+        inClass = false;
+      }
       kept += char;
     }
+    // The last character of code a slash follows; the comment branches `continue` past this.
+    if (/\S/.test(char)) last = char;
   }
   return kept;
 }
@@ -136,6 +153,64 @@ function anchored(text, anchor) {
       !(SKIPPED.test(raw[at - 1] ?? "") && !/[;}]\s*$/.test(raw[at - 1])) &&
       !SKIPPED.test(callHead(raw, at)),
   );
+}
+
+// Node runs a script by its real path, so through a symlink (macOS's temp folder sits behind one) a guard
+// on another path can miss, and the script exits 0 having done nothing.
+const ARGV = /\bprocess\s*\.\s*argv\s*(?:(?:\?\.)?\s*\[\s*["']?1["']?\s*\]|\??\.\s*at\(\s*1\s*\))/;
+// The whole of `argv`, not a slice or an element of it.
+const ARGV_ALL = /\bprocess\s*\.\s*argv\b(?!\s*(?:\??\.|\[))/;
+// `argv` imported from node:process is the process's; any other bare `argv` is the script's own variable.
+const ARGV_IMPORT = /\bimport\s*\{[^}]*\bargv\b[^}]*\}\s*from\s*["'](?:node:)?process["']/;
+// The script's path as Node was given it, also through a bracket or a destructuring.
+const SCRIPT_PATH = new RegExp(
+  [
+    ARGV.source,
+    `\\[\\s*["']argv["']\\s*\\]\\s*\\[\\s*["']?1["']?\\s*\\]`,
+    `(?:\\[\\s*(?:[\\w$]+\\s*)?,\\s*[\\w$]+[^\\]]*\\]|\\{[^}]*\\b1\\s*:[^}]*\\})\\s*=\\s*(?:${ARGV_ALL.source})`,
+  ].join("|"),
+);
+// The script's path as an argument, where TypeScript may add `!` or `as string`.
+const SCRIPT_ARG = `\\s*(?:${ARGV.source})(?:\\s*!|\\s+as\\s+string)?\\s*`;
+const EXISTS = new RegExp(`existsSync\\(${SCRIPT_ARG}\\)`);
+// What the guard does with it: tests it is there (though not where it is compared, as in `self === argv[1] &&`),
+// finds that it exists, and makes it real.
+const GUARDED_READS = new RegExp(
+  `realpathSync(?:\\.native)?\\(${SCRIPT_ARG}\\)|${EXISTS.source}|(?<![=!]=\\s*)(?:${ARGV.source})\\s*&&`,
+  "g",
+);
+// The module's path, from `fileURLToPath` on any namespace or `import.meta.filename`; MODULE adds its URL.
+const MODULE_PATH = /(?:[\w$]+\s*\.\s*)?fileURLToPath\(\s*import\.meta\.url\s*\)|import\.meta\.filename\b/;
+const MODULE = new RegExp(`${MODULE_PATH.source}|import\\.meta\\.url\\b`);
+const REAL_MODULE = new RegExp(`realpathSync(?:\\.native)?\\(\\s*(?:${MODULE_PATH.source})\\s*\\)`, "g");
+// The module's folder, or a path relative to it, which a guarded script may still take from its plain location.
+const MODULE_FOLDER = new RegExp(
+  `dirname\\(\\s*(?:${MODULE_PATH.source})\\s*\\)|new URL\\(\\s*(?<q>["'\`])[^"'\`]*\\k<q>\\s*,\\s*import\\.meta\\.url\\s*\\)`,
+  "g",
+);
+// The module's path compared as it is, bare or in parentheses that are not a call's, or looked for in `argv`.
+const PLAIN_MODULE = new RegExp(
+  [
+    `[!=]==?[\\s(]*(?:${MODULE.source})`,
+    `(?<![\\w$.]\\s*)\\(\\s*(?:${MODULE.source})\\s*\\)\\s*[!=]==?`,
+    `(?:${MODULE.source})\\s*[!=]==?`,
+    `\\bargv\\s*\\??\\.\\s*(?:includes|indexOf)\\(\\s*(?:${MODULE.source})`,
+  ].join("|"),
+);
+
+/**
+ * Whether `text` guards its entry point on a plain path. The real-path guard tests the script's path, finds that it
+ * exists and makes it real, and compares it with the module's path made real; past that, a guarded script reads the
+ * script's path nowhere else and takes only its folder from its own location.
+ */
+function plainEntryGuard(text) {
+  // Read as code: comments of both kinds dropped, and a regex literal's `/*` or `//` read as no comment.
+  let code = withoutBlockComments(text.replaceAll("\r\n", "\n"), { asCode: true }).replace(/\s+/g, " ");
+  if (ARGV_IMPORT.test(code)) code = code.replace(/(?<![\w$]|\.\s*)\bargv\b/g, "process.argv");
+  if (PLAIN_MODULE.test(code)) return true;
+  if (!SCRIPT_PATH.test(code)) return false;
+  const rest = code.replace(GUARDED_READS, "").replace(REAL_MODULE, "").replace(MODULE_FOLDER, "");
+  return SCRIPT_PATH.test(rest) || MODULE.test(rest) || !EXISTS.test(code) || !code.match(REAL_MODULE);
 }
 
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
@@ -195,6 +270,19 @@ describe("tests", () => {
         SNAPSHOT.test(read(file)),
     );
     expect(snapshots).toEqual([]);
+  });
+});
+
+describe("scripts", () => {
+  // The proof check and the tier script each had a plain guard fixed (review of #1130), and this check found two
+  // older scripts still on theirs.
+  it("guard their entry point by real paths, never plain ones", () => {
+    // This file names the plain forms to test the detector.
+    const code = listed(".").filter((file) => /\.[cm]?[jt]sx?$/.test(file) && file !== "scripts/corrections.test.mjs");
+    expect(
+      code.filter((file) => plainEntryGuard(read(file))),
+      "guard the entry point as scripts/risk-tier.mjs does, read process.argv[1] nowhere else, and take nothing but the folder from import.meta.url",
+    ).toEqual([]);
   });
 });
 
@@ -361,6 +449,9 @@ describe("the detectors", () => {
     expect(anchored('x(); /* old:\n  it("saves a file")\n*/\nit("loads", () => {});', "saves a file")).toBe(false);
     expect(anchored('it("loads", () => {}); /* gone */\nit("saves a file", () => {});', "saves a file")).toBe(true);
     expect(anchored('const glob = "src/**/*.ts";\nit("saves a file", () => {});\nconst x = "*/";', "saves a file")).toBe(true);
+    // A slash that ends a regex, or a JSX tag, opens nothing that could hide a comment after it.
+    expect(anchored('const f = (x) => /\\d+/.test(x); /* old:\nit("saves a file")\n*/', "saves a file")).toBe(false);
+    expect(anchored('render(<Saver file={f} />); /* old:\nit("saves a file", () => {});\n*/', "saves a file")).toBe(false);
   });
 
   it("read an anchor after a // with no space before it as gone", () => {
@@ -413,6 +504,93 @@ describe("the detectors", () => {
     ]);
     expect(missingPaths("CLAUDE.md", "[gates]: docs/no-such-gates.md")).toEqual(["docs/no-such-gates.md"]);
     expect(missingPaths(".claude/rules/x.md", "[rule](../../CLAUDE.md) and `scripts/risk-tier.mjs`")).toEqual([]);
+  });
+
+  it("catch an entry guard on any path but the real ones", () => {
+    const real =
+      "const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;\n" +
+      "if (entry === realpathSync(fileURLToPath(import.meta.url))) main();\n";
+    expect(plainEntryGuard(real)).toBe(false);
+    // Wrapped as Biome wraps it in an indented or longer line, with CRLF line ends.
+    expect(plainEntryGuard(real.replace("entry = ", "entry =\n  ").replaceAll("\n", "\r\n"))).toBe(false);
+    // The same guard in other shapes, beside the module's folder taken from its plain location.
+    const self = "const self = realpathSync(fileURLToPath(import.meta.url));\n";
+    for (const guard of [
+      `${self}if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === self) main();`,
+      real.replace("entry === realpathSync(fileURLToPath(import.meta.url))", "realpathSync(fileURLToPath(import.meta.url)) === entry"),
+      real.replace("realpathSync(fileURLToPath(import.meta.url))", "realpathSync(import.meta.filename)"),
+      real.replace("realpathSync(fileURLToPath(import.meta.url))", "realpathSync(url.fileURLToPath(import.meta.url))"),
+      real.replaceAll("realpathSync(", "realpathSync.native("),
+      real.replace("existsSync(process.argv[1])", "existsSync(process.argv[1] as string)").replace("realpathSync(process.argv[1])", "realpathSync(process.argv[1]!)"),
+      `const HERE = path.dirname(fileURLToPath(import.meta.url));\n${real}`,
+      `const root = fileURLToPath(new URL("..", import.meta.url));\n${real}`,
+      `const u = "https://example.com//x"; // a link\n${real}`,
+      // A regex literal holding `/*` or `//` opens no comment.
+      `const trim = (p) => p.replace(/\\/*$/, "");\n${real}/** The end. */`,
+      'main(process.argv.slice(2), new URL("./x.json", import.meta.url));',
+      // A destructured slice reads the user's arguments, not the script's path, as does a script's own `argv`.
+      "const [, output] = process.argv.slice(2);\nconst [binary, vault] = process.argv.slice(2);\nmain(output, binary, vault);",
+      "function main(argv) {\n  const [command, file] = argv;\n  return run(command, file, argv[1]);\n}\nmain(process.argv.slice(2));",
+      // Where `argv` is imported, another object's `argv` and a name that only ends in it are still not the script's path.
+      'import { argv } from "node:process";\nconst cli = parse(argv.slice(2));\nmain(cli.argv[1]);',
+      'import { argv } from "node:process";\nconst $argv = argv.slice(2);\nmain($argv[1]);',
+    ]) {
+      expect([guard, plainEntryGuard(guard)]).toEqual([guard, false]);
+    }
+    for (const guard of [
+      "if (import.meta.url === pathToFileURL(process.argv[1]).href) main();",
+      "if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();",
+      "if (fileURLToPath(import.meta.url) === process.argv[1]) main();",
+      "if (import.meta.filename === path.resolve(process.argv.at(1))) main();",
+      "const own = pathToFileURL(process.argv[ 1 ]).href;\nif (import.meta.url === own) main();",
+      // A real script path compared with the module's plain one, which keeps a link's path under --preserve-symlinks-main.
+      real.replace("entry === realpathSync(fileURLToPath(import.meta.url))", "entry === fileURLToPath(import.meta.url)"),
+      `${self}${real.replace("entry === realpathSync(fileURLToPath(import.meta.url))", "entry === (fileURLToPath(import.meta.url))")}`,
+      `${self}if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();`,
+      "const own = fileURLToPath(import.meta.url);\nif (realpathSync(process.argv[1]) === own) main();",
+      // A plain alias of the module beside a real one, and the script's path compared as it is.
+      `const ROOT = path.dirname(realpathSync(fileURLToPath(import.meta.url)));\nconst own = fileURLToPath(import.meta.url);\n${real.replace("entry === realpathSync(fileURLToPath(import.meta.url))", "entry === own")}`,
+      `${self}if (process.argv[1] === self) main();`,
+      `${self}if (process.argv[1] && existsSync(process.argv[1]) && process.argv[1] === self) main();`,
+      `${self}if (self === process.argv[1] && existsSync(process.argv[1])) main();`,
+      // A real script path compared with one built from the module's folder, the module's own path never made real.
+      'const HERE = path.dirname(fileURLToPath(import.meta.url));\nif (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === path.join(HERE, "x.mjs")) main();',
+      // The module's path compared with the script's, however that was read.
+      "const [script] = process.argv.slice(1);\nif (import.meta.filename === script) main();",
+      "const [script] = process.argv.slice(1);\nif (script === (import.meta.filename)) main();",
+      "const [script] = process.argv.slice(1);\nif ((import.meta.filename) === script) main();",
+      "if (process.argv.includes(fileURLToPath(import.meta.url))) main();",
+      "if (process.argv.indexOf(fileURLToPath(import.meta.url)) !== -1) main();",
+      `${self}${real.replace("entry === realpathSync(fileURLToPath(import.meta.url))", "pathToFileURL(entry).href === import.meta.url")}`,
+      // A `//` or `/*` in a string or a regex literal is no comment, so it hides nothing after it.
+      'const u = "file:///x"; if (fileURLToPath(import.meta.url) === process.argv[1]) main();',
+      "if (`file:///${process.argv[1]}` === import.meta.url) main();",
+      'const trim = (p) => p.replace(/\\/*$/, "");\nif (import.meta.url === pathToFileURL(process.argv[1]).href) main();\n/** The end. */',
+      "const re = /a\\/\\//; if (fileURLToPath(import.meta.url) === process.argv[1]) main();",
+      "const re = /[/]\\/\\//; if (import.meta.url === pathToFileURL(process.argv[1]).href) main();",
+      // Made real without finding it exists, so importing the script with a name that is no file (`-`) throws.
+      `${self}if (process.argv[1] && realpathSync(process.argv[1]) === self) main();`,
+      // The script's path read some other way.
+      `import { argv } from "node:process";\n${self}if (argv[1] === self) main();`,
+      `import { argv } from "node:process";\n${self}function isMain() {\n  return argv[1] === self;\n}\nif (isMain()) main();`,
+      `import { argv } from "process";\n${self}if (argv[1] === self) main();`,
+      `${self}if (process.argv?.[1] === self) main();`,
+      `${self}if (process.argv.at(1) === self) main();`,
+      `${self}if (process.argv?.at(1) === self) main();`,
+      `${self}if (process.argv["1"] === self) main();`,
+      `${self}if (process["argv"][1] === self) main();`,
+      `const [, script] = process.argv;\n${self}if (script === self) main();`,
+      `const [node, script] = process.argv;\n${self}if (node && script === self) main();`,
+      `const { 1: script } = process.argv;\n${self}if (script === self) main();`,
+      `import { argv } from "node:process";\nconst [, script] = argv;\n${self}if (script === self) main();`,
+      // A plain guard beside a real one.
+      `${real}if (import.meta.url === pathToFileURL(process.argv[1]).href) other();`,
+    ]) {
+      expect([guard, plainEntryGuard(guard)]).toEqual([guard, true]);
+    }
+    // A comment that names the plain form guards nothing.
+    expect(plainEntryGuard("// was: import.meta.url === pathToFileURL(process.argv[1]).href\nmain();")).toBe(false);
+    expect(plainEntryGuard("/* process.argv[1] */ main(process.argv.slice(2));")).toBe(false);
   });
 });
 

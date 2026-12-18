@@ -8,7 +8,7 @@ import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import type { PdfMetadata } from "./pdf";
-import { pdfEngine } from "./pdfEngine";
+import { loadPdfEngine } from "./pdfEngine";
 import { cssColorToHex, LINK_COLOR } from "./pdfInline";
 
 /** Mirrors the on-screen card content padding (canvas.css: 10px 14px). */
@@ -54,6 +54,7 @@ export async function buildCanvasPdf(
   model: CanvasBoardModel,
   meta: PdfMetadata,
 ): Promise<Uint8Array> {
+  const engine = await loadPdfEngine();
   const content: Content[] = [];
 
   // Paint order matches the board: groups behind, then edges, then cards.
@@ -109,6 +110,6 @@ export async function buildCanvasPdf(
     defaultStyle: { fontSize: 8.5, lineHeight: 1.25 },
   };
 
-  const buffer = await pdfEngine().createPdf(docDefinition).getBuffer();
+  const buffer = await engine.createPdf(docDefinition).getBuffer();
   return new Uint8Array(buffer);
 }
