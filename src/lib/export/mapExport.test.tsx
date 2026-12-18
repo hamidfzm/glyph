@@ -2,6 +2,7 @@
 // Maps through the real plugin, host and export paths, sanitizer included (the
 // real DOMPurify needs jsdom: under happy-dom it drops the <svg>).
 import { cleanup, render, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeBlockComponent } from "@/components/markdown/CodeBlockComponent";
 import { PluginsContext, type PluginsContextValue } from "@/contexts/PluginsContext";
@@ -14,6 +15,8 @@ import { swapDiagramsLight } from "./lightDiagrams";
 import { type PrepareOptions, prepareContent } from "./prepareContent";
 import { inlineStaticRenders } from "./site/staticInline";
 
+vi.mock("html2canvas", () => ({ default: vi.fn() }));
+
 preloadCorePlugins("maps");
 
 const SOURCE = '{"type":"LineString","coordinates":[[0,0],[10,10]]}';
@@ -22,7 +25,7 @@ const PAPER_ACCENT = "#2f4fe0";
 let host: PluginHost;
 
 /** Put a map on screen with the basemap on, the case with most to leave out. */
-async function showMap(code = SOURCE) {
+async function showMap(code = SOURCE, around: (map: ReactNode) => ReactNode = (map) => map) {
   const settings = {
     load: async () => ({ basemap: true }),
     save: vi.fn(),
@@ -33,9 +36,11 @@ async function showMap(code = SOURCE) {
   await host.load(coreInstalledPlugin(maps), maps.load);
   const { container } = render(
     <PluginsContext.Provider value={host as unknown as PluginsContextValue}>
-      <CodeBlockComponent>
-        <code className="language-geojson">{code}</code>
-      </CodeBlockComponent>
+      {around(
+        <CodeBlockComponent>
+          <code className="language-geojson">{code}</code>
+        </CodeBlockComponent>,
+      )}
     </PluginsContext.Provider>,
     { container: mountDocumentBody() },
   );
@@ -85,7 +90,7 @@ describe("a map in an export", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("is a still drawing in its own colors on the printed page, and live again after", async () => {
+  it("is swapped for a still drawing in its own colors for a print from the dark theme, and live again after", async () => {
     const body = await showMap();
     const restore = await swapDiagramsLight(document);
     const slot = body.querySelector<HTMLElement>("[data-fenced-language] > div");
@@ -96,6 +101,36 @@ describe("a map in an export", () => {
     restore();
     expect(slot?.style.display).toBe("");
     expect(body.querySelectorAll(".glyph-map-still")).toHaveLength(1);
+  });
+
+  it("is a still drawing, with no control or tile, inside a list the PDF captures as an image", async () => {
+    const { default: html2canvas } = await import("html2canvas");
+    const capture = vi.mocked(html2canvas).mockResolvedValue({
+      width: 2,
+      height: 2,
+      toDataURL: () => "data:image/png;base64,LIST",
+    } as HTMLCanvasElement);
+    // Right-to-left text beside the map is what makes the PDF capture the list.
+    const body = await showMap(SOURCE, (map) => (
+      <ul>
+        <li>
+          {"\u0646\u0642\u0634\u0647"}
+          {map}
+        </li>
+      </ul>
+    ));
+    const doc = await exported({ pdf: true });
+    expect(doc.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,LIST");
+
+    const [, options] = capture.mock.lastCall as [
+      HTMLElement,
+      { ignoreElements: (el: Element) => boolean },
+    ];
+    const ignored = (selector: string) =>
+      options.ignoreElements(body.querySelector(selector) as Element);
+    expect(ignored(".glyph-map-live")).toBe(true);
+    expect(ignored(".glyph-map-note")).toBe(true);
+    expect(ignored(".glyph-map-still")).toBe(false);
   });
 
   it("is a still drawing on an exported website, and its source when broken", async () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { GlyphPluginContext } from "@/lib/plugins/types";
 import plugin from "./mapsPlugin";
@@ -43,6 +44,14 @@ describe("Maps core plugin", () => {
     const ctx = await activate();
     const { renderStatic } = ctx.markdown.registerFencedRenderer.mock.calls[0][2];
     await expect(renderStatic("broken")).rejects.toThrow();
+  });
+
+  it("prints the still drawing in place of the live map, in any theme", () => {
+    // Vitest does not process CSS, so the print rules are read as text.
+    const css = readFileSync("src/plugins/core/maps/maps.css", "utf8").replace(/\s+/g, " ");
+    const print = css.slice(css.indexOf("@media print"));
+    expect(print).toContain(".glyph-map-live, .glyph-map-note { display: none; }");
+    expect(print).toContain(".glyph-map-live + .glyph-map-still { display: block; }");
   });
 
   it("ships every string in all five locales", async () => {

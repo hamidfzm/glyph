@@ -158,6 +158,41 @@ describe("createMapRenderer", () => {
     expect(note(el)).toBe("en basemapHint");
   });
 
+  it("keeps one tile layer however often the basemap is switched", async () => {
+    const { el, basemap, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    for (const on of [true, true, false, true]) basemap.set(on);
+    expect(el.querySelectorAll(".leaflet-tile-pane .leaflet-layer")).toHaveLength(1);
+  });
+
+  it("reads the basemap as it is when the map is drawn, not when it was asked for", async () => {
+    let finishLoading: (leaflet: Leaflet) => void = () => {};
+    const loading = new Promise<Leaflet>((resolve) => {
+      finishLoading = resolve;
+    });
+    const { el, basemap, mount } = setup(() => loading);
+    mount(AREA);
+    basemap.set(true);
+    finishLoading(await import("leaflet"));
+    await settled(el);
+    fireResize();
+    expect(tiles(el).length).toBeGreaterThan(0);
+  });
+
+  it("draws nothing a feature's properties say", async () => {
+    const { el, mount } = setup();
+    const properties = { name: '<img src="x" onerror="alert(1)">', title: "Secret plan" };
+    mount(JSON.stringify({ type: "Feature", properties, geometry: JSON.parse(POINT) }));
+    await settled(el);
+    fireResize();
+    expect(el.querySelector(".glyph-map-live path")).not.toBeNull();
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.innerHTML).not.toContain("Secret plan");
+    expect(el.innerHTML).not.toContain("onerror");
+  });
+
   it("waits for a size before fitting the view, and keeps the view on later ones", async () => {
     size = { width: 0, height: 0 };
     const { el, mount } = setup();
@@ -235,6 +270,45 @@ describe("createMapRenderer", () => {
     unmount();
     await new Promise((resolve) => setTimeout(resolve));
     expect(el.childElementCount).toBe(0);
+  });
+
+  it("draws only the newer source when an older load finishes after a remount", async () => {
+    let finishFirst: (leaflet: Leaflet) => void = () => {};
+    const first = new Promise<Leaflet>((resolve) => {
+      finishFirst = resolve;
+    });
+    const loadLeaflet = vi
+      .fn<() => Promise<Leaflet>>()
+      .mockReturnValueOnce(first)
+      .mockImplementation(() => import("leaflet"));
+    const { el, mount } = setup(loadLeaflet);
+    mount(POINT);
+    await waitFor(() => expect(loadLeaflet).toHaveBeenCalledTimes(1));
+    unmount();
+    mount(LINE);
+    await settled(el);
+    finishFirst(await import("leaflet"));
+    await new Promise((resolve) => setTimeout(resolve));
+    fireResize();
+    expect(el.querySelectorAll(".glyph-map")).toHaveLength(1);
+    expect(el.querySelectorAll(".glyph-map-live path")).toHaveLength(1);
+    expect(el.querySelector(".glyph-map-live .glyph-map-line")).not.toBeNull();
+  });
+
+  it("goes from a map to its source and back as the source is edited", async () => {
+    const { el, mount } = setup();
+    mount(POINT);
+    await settled(el);
+    unmount();
+    mount(POINT.slice(0, -1));
+    await settled(el);
+    expect(el.querySelector(".glyph-map")).toBeNull();
+    expect(el.querySelector("pre code")?.textContent).toBe(POINT.slice(0, -1));
+    unmount();
+    mount(POINT);
+    await settled(el);
+    expect(el.querySelector("pre")).toBeNull();
+    expect(el.querySelectorAll(".glyph-map")).toHaveLength(1);
   });
 
   it("draws the new source in place of the old one on a remount", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasCodeBlock, loadHighlight } from "./lazyHighlight";
+import { HIGHLIGHT_OPTIONS, hasCodeBlock, loadHighlight } from "./lazyHighlight";
 
 describe("hasCodeBlock", () => {
   it("returns true for triple-backtick fences", () => {
@@ -16,6 +16,12 @@ describe("hasCodeBlock", () => {
 
   it("returns false for empty input", () => {
     expect(hasCodeBlock("")).toBe(false);
+  });
+});
+
+describe("HIGHLIGHT_OPTIONS", () => {
+  it("leaves alone every language a renderer draws instead of showing as code", () => {
+    expect(HIGHLIGHT_OPTIONS.plainText).toEqual(["mermaid", "csv", "tsv", "geojson", "topojson"]);
   });
 });
 

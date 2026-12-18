@@ -257,8 +257,10 @@ and places behind the shapes, turn on the OpenStreetMap background under
 openstreetmap.org for the area a map shows. Exports and print always draw the
 shapes alone, except Word documents, which leave maps out as they do diagrams.
 
-Invalid data falls back to the raw code block. Maps are a core plugin: switch it
-off and both kinds of block show their source, without loading the map code.
+Only the shapes are drawn: properties such as the names above are not shown.
+Invalid data falls back to the raw code block, and so does a map of more than
+250,000 points. Maps are a core plugin: switch it off and both kinds of block
+show their source, without loading the map code.
 
 ## CSV / TSV Tables
 

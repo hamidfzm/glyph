@@ -18,6 +18,18 @@
   display: none;
 }
 
+/* Paper cannot run the live map either, so print swaps the two itself. */
+@media print {
+  .glyph-map-live,
+  .glyph-map-note {
+    display: none;
+  }
+
+  .glyph-map-live + .glyph-map-still {
+    display: block;
+  }
+}
+
 .glyph-map-live {
   height: 400px;
   border-radius: var(--glyph-radius);

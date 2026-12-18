@@ -12,9 +12,10 @@ const MAX_SCALE = 256 * 2 ** MAX_START_ZOOM;
 // Where the Web Mercator square ends.
 const MERCATOR_LATITUDE = 85.0511287798;
 
-// Paper cannot read the app's custom properties, so print, PDF and the website
-// get the light palette from docs/brand.md. In the app's own page, and in HTML
-// and EPUB exports, maps.css overrides these with the theme's colors.
+// A PDF, an exported website and a print from the dark theme cannot use the
+// app's custom properties, so they get the light palette from docs/brand.md.
+// Where maps.css applies (the app's page, a print from the light theme, HTML
+// and EPUB exports), it overrides these with the theme's colors.
 const GROUND = "#f5f5f7";
 const ACCENT = "#2f4fe0";
 

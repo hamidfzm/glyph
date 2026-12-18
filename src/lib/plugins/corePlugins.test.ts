@@ -4,7 +4,22 @@ import { DEFAULT_SETTINGS } from "@/lib/settings";
 import plugins from "@/locales/en/plugins.json";
 import { PLUGIN_API_VERSION, satisfiesApiVersion } from "./apiVersion";
 import { CORE_PLUGINS, coreInstalledPlugin } from "./corePlugins";
+import { isFencedRendererMount } from "./fencedRenderers";
 import { createPluginHost } from "./host";
+
+// Leaflet's stylesheet, held back until a test lets it through.
+const leafletStyles = vi.hoisted(() => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release, asked: false };
+});
+vi.mock("leaflet/dist/leaflet.css?inline", async () => {
+  leafletStyles.asked = true;
+  await leafletStyles.held;
+  return { default: ".leaflet-pane {}" };
+});
 
 describe("CORE_PLUGINS", () => {
   it("uses the id prefix the backend reserves, one entry per setting", () => {
@@ -35,6 +50,24 @@ describe("CORE_PLUGINS", () => {
     expect(host.styles.list()).toEqual([]);
   });
 
+  it("leaves no Leaflet stylesheet behind when maps is turned off while Leaflet loads", async () => {
+    const host = createPluginHost(vi.fn());
+    const maps = CORE_PLUGINS.find((core) => core.id === "glyph.core.maps");
+    if (!maps) throw new Error("maps core plugin missing");
+    await host.load(coreInstalledPlugin(maps), maps.load);
+    const [geojson] = host.fencedRenderers.list();
+    if (!geojson || !isFencedRendererMount(geojson.render)) throw new Error("no map renderer");
+    expect(host.styles.list()).toHaveLength(1);
+
+    const el = document.createElement("div");
+    geojson.render.mount(el, { code: '{"type":"Point","coordinates":[0,0]}' }, () => {});
+    await vi.waitFor(() => expect(leafletStyles.asked).toBe(true));
+    host.unload(maps.id);
+    leafletStyles.release();
+    await vi.waitFor(() => expect(el.getAttribute("aria-busy")).toBe("false"));
+    expect(host.styles.list()).toEqual([]);
+  });
+
   it("hands a core plugin the permissions the list grants it, and no others", () => {
     const granted = (id: string) => {
       const core = CORE_PLUGINS.find((entry) => entry.id === id);
@@ -44,7 +77,6 @@ describe("CORE_PLUGINS", () => {
     expect(granted("glyph.core.tags")).toEqual(["workspace:read"]);
     expect(granted("glyph.core.backlinks")).toEqual(["workspace:read"]);
     expect(granted("glyph.core.daily-notes")).toEqual(["workspace:read", "workspace:write"]);
-    expect(granted("glyph.core.maps")).toEqual(["network:tile.openstreetmap.org"]);
     expect(granted("glyph.core.d2")).toBeUndefined();
   });
 

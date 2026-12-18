@@ -298,11 +298,18 @@ feature:
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
   document's map shows, so `tile.openstreetmap.org` learns it along with the
-  viewer's IP. With the basemap off a map makes no request, and exports and
-  print never hold or fetch a tile. The choice applies at once in the window
-  it is made in; another open window keeps its own until it restarts. Nothing
-  a map's source says becomes markup: only its numbers are drawn, and its
-  properties are ignored.
+  viewer's IP. With the basemap off a map makes no request. An exported or
+  printed document holds the shapes alone, never a tile, a control or the tile
+  server's address: the live map is marked `data-export-ignore`, which every
+  export pass and the PDF's image captures leave out, and the plugin's print
+  styles hide it. Drawing a document for an export still draws the live map
+  first, in the command-line export's hidden window too, so with the basemap
+  on that render requests tiles as any other does. The choice applies at once
+  in the window it is made in; another open window keeps its own until it
+  restarts. Nothing a map's source says becomes markup: only its numbers are
+  drawn, and its properties are ignored. A source naming more than 250,000
+  positions is shown as text instead, counted for TopoJSON before its arcs
+  are expanded, where a few kilobytes can name millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the

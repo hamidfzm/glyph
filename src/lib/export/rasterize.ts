@@ -22,10 +22,17 @@ interface Raster {
   width: number;
 }
 
+// What only works in the app (a live map and its controls) and so is left out
+// of exports; prepareContent strips the same from the clone it walks.
+const APP_ONLY = "[data-export-ignore]";
+
 // html2canvas inlines every cloned SVG node's live computed style, dark paint
 // included: restore the authored style, then resolve the paint in the clone.
 function repaintSvgs(doc: Document, live: Element, clone: Element): void {
-  const liveNodes = live.querySelectorAll("svg, svg *");
+  // The clone holds no app-only part, so its nodes pair with the rest.
+  const liveNodes = Array.from(live.querySelectorAll("svg, svg *")).filter(
+    (node) => node.closest(APP_ONLY) === null,
+  );
   const nodes = Array.from(clone.querySelectorAll<SVGElement>("svg, svg *"));
   nodes.forEach((node, i) => {
     const authored = liveNodes[i].getAttribute("style");
@@ -57,6 +64,7 @@ export async function rasterizeElement(el: HTMLElement, width: string): Promise<
     // Clone only the head and the element's own line: html2canvas otherwise
     // copies the whole document, styles and all, for every capture.
     ignoreElements: (node) => {
+      if (node.matches(APP_ONLY)) return true;
       const isOnPath = node.contains(el) || el.contains(node);
       return !isOnPath && node.closest("head") === null;
     },

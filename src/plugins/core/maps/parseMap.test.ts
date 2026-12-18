@@ -1,5 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { parseMap } from "./parseMap";
+import { feature } from "topojson-client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_POSITIONS, parseMap } from "./parseMap";
+
+// The real converter, watched: an oversized topology must never reach it.
+vi.mock("topojson-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("topojson-client")>();
+  return { ...actual, feature: vi.fn(actual.feature) };
+});
+
+beforeEach(() => {
+  vi.mocked(feature).mockClear();
+});
 
 const parse = (source: unknown) => parseMap(JSON.stringify(source));
 
@@ -65,6 +76,7 @@ describe("parseMap", () => {
         ],
       ],
     });
+    expect(feature).toHaveBeenCalledTimes(2);
     expect(shapes).toEqual([
       {
         kind: "area",
@@ -114,6 +126,33 @@ describe("parseMap", () => {
       { type: "Feature", geometry: { type: "Point", coordinates: [0, 120] } },
     ];
     await expect(parse({ type: "FeatureCollection", features })).rejects.toThrow();
+  });
+
+  it("draws a line right at the size limit, and refuses one position more", async () => {
+    const line = (length: number) => ({
+      type: "LineString",
+      coordinates: Array.from({ length }, (_, i) => [i / length, 0]),
+    });
+    expect(await parse(line(MAX_POSITIONS))).toHaveLength(1);
+    await expect(parse(line(MAX_POSITIONS + 1))).rejects.toThrow("too many positions");
+  });
+
+  it("refuses a small topology that repeats one arc into millions of positions", async () => {
+    const arc = Array.from({ length: 2000 }, (_, i) => [i / 2000, 0]);
+    const mentions = Array.from({ length: 2000 }, () => 0);
+    const topology = {
+      type: "Topology",
+      objects: {
+        // Forwards, backwards, and nested in a collection.
+        line: { type: "LineString", arcs: mentions },
+        back: { type: "MultiLineString", arcs: [[-1], [-1]] },
+        nested: { type: "GeometryCollection", geometries: [{ type: "LineString", arcs: [0] }] },
+      },
+      arcs: [arc],
+    };
+    expect(JSON.stringify(topology).length).toBeLessThan(50_000);
+    await expect(parse(topology)).rejects.toThrow("too many positions");
+    expect(feature).not.toHaveBeenCalled();
   });
 
   it("refuses nesting deeper than the stack instead of crashing", async () => {

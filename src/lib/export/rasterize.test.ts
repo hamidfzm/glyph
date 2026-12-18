@@ -64,6 +64,31 @@ describe("rasterizeElement", () => {
     }
   });
 
+  it("leaves out what only works in the app, and pairs the SVGs that remain", async () => {
+    html2canvas.mockResolvedValue({ width: 2, height: 2, toDataURL: () => "" });
+    const live = document.createElement("ul");
+    live.innerHTML =
+      '<li><div data-export-ignore=""><svg style="stroke: red"><path></path></svg></div>' +
+      '<svg style="stroke: rgb(9, 9, 9)"></svg></li>';
+    document.body.append(live);
+    const clone = document.createElement("ul");
+    clone.innerHTML = '<li><svg style="stroke: rgb(238, 238, 238)"></svg></li>';
+    document.body.append(clone);
+    try {
+      await rasterizeElement(live, PAGE_MEASURE);
+      const { ignoreElements, onclone } = lastOptions();
+      expect(ignoreElements(live.querySelector("[data-export-ignore]") as Element)).toBe(true);
+      expect(ignoreElements(live.querySelector("li > svg") as Element)).toBe(false);
+
+      onclone(document, clone);
+      expect(clone.querySelector("svg")?.style.stroke).toBe("rgb(9, 9, 9)");
+    } finally {
+      live.remove();
+      clone.remove();
+      document.documentElement.style.removeProperty("--glyph-font-size");
+    }
+  });
+
   it("lays out the clone light, at the page's size, keeping authored SVG paint", async () => {
     html2canvas.mockResolvedValue({ width: 2, height: 2, toDataURL: () => "" });
     const live = document.createElement("p");

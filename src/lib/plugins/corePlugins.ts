@@ -33,8 +33,6 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
   {
     id: "glyph.core.maps",
     settingsKey: "maps",
-    // Used only once the user turns the basemap on.
-    permissions: ["network:tile.openstreetmap.org"],
     load: () => import("@/plugins/core/maps/mapsPlugin"),
   },
   {

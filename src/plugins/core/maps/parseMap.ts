@@ -12,6 +12,9 @@ export type MapShape =
 // TopoJSON rounds its coordinates, which can land a pole a hair past 90.
 const MAX_LATITUDE = 90.000001;
 const MAX_LONGITUDE = 360;
+// A map past this is drawn too slowly to use, and a small TopoJSON source can
+// name one: each mention of an arc repeats every position in it.
+export const MAX_POSITIONS = 250_000;
 
 type Json = Record<string, unknown>;
 
@@ -85,24 +88,57 @@ function shapesOf(value: unknown): MapShape[] {
   }
 }
 
+function size(shape: MapShape): number {
+  if (shape.kind === "point") return 1;
+  if (shape.kind === "line") return shape.path.length;
+  return shape.rings.reduce((sum, ring) => sum + ring.length, 0);
+}
+
+function refuseOversized(positions: number): void {
+  if (positions > MAX_POSITIONS) throw new Error("too many positions to draw");
+}
+
+/** How many positions the arcs `reference` names hold, mentions of one arc counted each time. */
+function arcPositions(arcs: unknown[], reference: unknown): number {
+  if (Array.isArray(reference)) {
+    return reference.reduce<number>((sum, part) => sum + arcPositions(arcs, part), 0);
+  }
+  // A negative index is the arc `~index`, walked backwards.
+  const index = Number(reference);
+  return list(arcs[index < 0 ? ~index : index]).length;
+}
+
+function geometryPositions(arcs: unknown[], geometry: unknown): number {
+  const { arcs: reference = [], geometries = [] } = record(geometry);
+  return list(geometries).reduce<number>(
+    (sum, part) => sum + geometryPositions(arcs, part),
+    arcPositions(arcs, reference),
+  );
+}
+
 async function topologyShapes(source: Json): Promise<MapShape[]> {
+  // Counted before the converter builds them.
+  const arcs = list(source.arcs);
+  const objects = Object.values(record(source.objects));
+  refuseOversized(objects.reduce<number>((sum, part) => sum + geometryPositions(arcs, part), 0));
   const { feature } = await import("topojson-client");
   // The converter's types describe a valid topology. It throws on a broken
   // one, and shapesOf checks whatever it returns.
   const topology = source as unknown as Parameters<typeof feature>[0];
-  return Object.values(record(topology.objects)).flatMap((object) =>
+  return objects.flatMap((object) =>
     shapesOf(feature(topology, object as Parameters<typeof feature>[1])),
   );
 }
 
 /**
  * The shapes in a GeoJSON or TopoJSON source. Throws when any part of it is
- * invalid, so a map never leaves a shape out without saying so, and when it
- * holds nothing to draw.
+ * invalid, so a map never leaves a shape out without saying so, when it holds
+ * nothing to draw, and when it holds more than `MAX_POSITIONS`.
  */
 export async function parseMap(code: string): Promise<MapShape[]> {
   const source = record(JSON.parse(code));
   const shapes = source.type === "Topology" ? await topologyShapes(source) : shapesOf(source);
   if (shapes.length === 0) throw new Error("nothing to draw");
+  refuseOversized(shapes.reduce((sum, shape) => sum + size(shape), 0));
   return shapes;
 }
