@@ -5,6 +5,7 @@
 //! open workspace. New entries get collision-safe default names; the frontend
 //! then lets the user rename them inline, and confirms before deleting.
 
+use serde::Serialize;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -381,22 +382,70 @@ pub async fn move_path(
     relocate(&root, source, &target, dry_run, &grants, &store)
 }
 
-/// Permanently delete a note or folder. The frontend always confirms first.
-/// Folders are removed recursively. Validated to stay inside `root`.
+/// What `delete_path` did with the entry.
+#[derive(Debug, Serialize)]
+#[serde(tag = "outcome", rename_all = "camelCase")]
+pub enum Deleted {
+    /// The entry left the workspace: it is in the system Trash, or erased when
+    /// `permanent` was set.
+    Gone,
+    /// The Trash would not take the entry (a network drive, a sandbox with no
+    /// Trash folder), so nothing changed. Erasing it is the user's call, made
+    /// by asking again with `permanent`.
+    TrashRefused { reason: String },
+}
+
+/// Delete a note or folder by moving it to the system Trash (the Recycle Bin on
+/// Windows), so a mistaken delete can be undone from there. `permanent` erases
+/// it instead, folders recursively; mobile has no Trash and always erases. The
+/// frontend always confirms first. Validated to stay inside `root`.
 #[tauri::command]
-pub fn delete_path(
+pub async fn delete_path(
     path: String,
     root: String,
+    permanent: Option<bool>,
     grants: State<'_, GrantRegistry>,
-) -> Result<(), String> {
+) -> Result<Deleted, String> {
     let root = grants.ensure_workspace(&root)?;
-    let target = Path::new(&path);
-    ensure_entry_inside_root(&grants, target, &root)?;
+    let target = PathBuf::from(path);
+    ensure_entry_inside_root(&grants, &target, &root)?;
+    // The Trash call blocks (on Windows it runs a shell file operation), so it
+    // stays off the runtime's own threads.
+    let permanent = permanent.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || delete_entry(&target, permanent, move_to_trash))
+        .await
+        .map_err(|e| format!("Failed to delete: {e}"))?
+}
+
+fn delete_entry(
+    target: &Path,
+    permanent: bool,
+    to_trash: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<Deleted, String> {
+    if permanent {
+        erase(target)?;
+    } else if let Err(reason) = to_trash(target) {
+        return Ok(Deleted::TrashRefused { reason });
+    }
+    Ok(Deleted::Gone)
+}
+
+fn erase(target: &Path) -> Result<(), String> {
     if target.is_dir() {
         fs::remove_dir_all(target).map_err(|e| format!("Failed to delete folder: {e}"))
     } else {
         fs::remove_file(target).map_err(|e| format!("Failed to delete: {e}"))
     }
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn move_to_trash(target: &Path) -> Result<(), String> {
+    trash::delete(target).map_err(|e| e.to_string())
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn move_to_trash(target: &Path) -> Result<(), String> {
+    erase(target)
 }
 
 #[cfg(test)]
@@ -472,9 +521,18 @@ mod tests {
             .map(|done| done.new_path)
     }
 
+    // Erases rather than trashing, so the guard tests below never put a
+    // fixture in the real Trash. The trash step itself is driven through
+    // `delete_entry` with a stand-in.
     fn delete_path(path: String, root: String) -> Result<(), String> {
         let app = app_with_root(&root);
-        super::delete_path(path, root, app.state::<GrantRegistry>())
+        block_on(super::delete_path(
+            path,
+            root,
+            Some(true),
+            app.state::<GrantRegistry>(),
+        ))
+        .map(|_| ())
     }
 
     #[test]
@@ -1905,6 +1963,105 @@ mod tests {
         let _ = fs::remove_dir_all(&outside);
     }
 
+    // The default call (no `permanent`) is the one that reaches the Trash, so
+    // it must be refused by the grant check before anything is moved.
+    #[test]
+    fn trashing_outside_root_is_refused_before_the_trash_is_asked() {
+        let root = unique_tmp("trash_guard_root");
+        let outside = unique_tmp("trash_guard_outside");
+        let victim = outside.join("victim.md");
+        fs::write(&victim, "x").unwrap();
+        let root_s = root.to_string_lossy().to_string();
+        let app = app_with_root(&root_s);
+
+        let result = block_on(super::delete_path(
+            victim.to_string_lossy().to_string(),
+            root_s,
+            None,
+            app.state::<GrantRegistry>(),
+        ));
+
+        assert!(result.is_err());
+        assert!(victim.exists(), "guarded file must survive");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[test]
+    fn delete_hands_the_entry_to_the_trash() {
+        let dir = unique_tmp("delete_to_trash");
+        let note = dir.join("note.md");
+        fs::write(&note, "x").unwrap();
+        let mut asked = None;
+
+        let outcome = delete_entry(&note, false, |target| {
+            asked = Some(target.to_path_buf());
+            fs::remove_file(target).map_err(|e| e.to_string())
+        });
+
+        assert!(matches!(outcome, Ok(Deleted::Gone)));
+        assert_eq!(asked.as_deref(), Some(note.as_path()));
+        assert!(!note.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_keeps_the_entry_when_the_trash_refuses_it() {
+        let dir = unique_tmp("delete_trash_refused");
+        let folder = dir.join("Folder");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("inner.md"), "x").unwrap();
+
+        let outcome = delete_entry(
+            &folder,
+            false,
+            |_| Err("no Trash on this drive".to_string()),
+        );
+
+        assert!(matches!(
+            outcome,
+            Ok(Deleted::TrashRefused { reason }) if reason == "no Trash on this drive"
+        ));
+        assert!(
+            folder.join("inner.md").is_file(),
+            "nothing is erased unasked"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn permanent_delete_erases_without_asking_the_trash() {
+        let dir = unique_tmp("delete_permanent");
+        let folder = dir.join("Folder");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("inner.md"), "x").unwrap();
+        let note = dir.join("note.md");
+        fs::write(&note, "x").unwrap();
+        let never = |_: &Path| -> Result<(), String> { panic!("the Trash was asked") };
+
+        assert!(matches!(
+            delete_entry(&folder, true, never),
+            Ok(Deleted::Gone)
+        ));
+        assert!(matches!(
+            delete_entry(&note, true, never),
+            Ok(Deleted::Gone)
+        ));
+
+        assert!(!folder.exists() && !note.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn permanent_delete_of_a_missing_entry_reports_the_failure() {
+        let dir = unique_tmp("delete_missing");
+
+        let outcome = delete_entry(&dir.join("gone.md"), true, |_| Ok(()));
+
+        assert!(outcome.unwrap_err().starts_with("Failed to delete"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     // An async command's IPC marshalling is generated at its attribute line and
     // only runs for a real IPC message, so rename and move go through one here.
     #[test]
@@ -1924,7 +2081,8 @@ mod tests {
         let app = mock_builder()
             .invoke_handler(tauri::generate_handler![
                 super::rename_path,
-                super::move_path
+                super::move_path,
+                super::delete_path
             ])
             .build(mock_context(noop_assets()))
             .expect("mock app builds");
@@ -1987,6 +2145,25 @@ mod tests {
             dir.join("sub").join("note.md")
         );
         assert!(dir.join("sub").join("note.md").is_file());
+
+        // An ungranted root is refused before the Trash is asked (`permanent`
+        // left out is the Trash path); the erase leaves the Trash alone.
+        let moved_note = dir
+            .join("sub")
+            .join("note.md")
+            .to_string_lossy()
+            .to_string();
+        assert!(refused(
+            "delete_path",
+            json!({ "path": moved_note, "root": outside_root })
+        ));
+        assert!(dir.join("sub").join("note.md").is_file());
+        let erased = call(
+            "delete_path",
+            json!({ "path": moved_note, "root": root, "permanent": true }),
+        );
+        assert_eq!(erased["outcome"], "gone");
+        assert!(!dir.join("sub").join("note.md").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

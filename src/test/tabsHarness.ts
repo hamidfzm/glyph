@@ -135,6 +135,11 @@ export function renamesTo(newPath: string): Invoker {
   return async () => relinked(newPath);
 }
 
+/** A `delete_path` the Trash took. */
+export async function trashed() {
+  return { outcome: "gone" };
+}
+
 /** Whether `command` ran for real rather than as a dry run. */
 export const applied = (command: string) =>
   vi
