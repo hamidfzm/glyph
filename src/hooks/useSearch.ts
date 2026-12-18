@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { scrollBehavior } from "@/lib/reducedMotion";
 
 interface UseSearchOptions {
@@ -40,10 +41,11 @@ function highlightMatches(container: HTMLElement, query: string): SplitText[] {
     acceptNode(node) {
       const parent = node.parentElement;
       // An HTML <mark> inside SVG text would hide the label it splits, so a
-      // diagram a plugin draws is left alone.
+      // diagram a plugin draws is left alone, as are its controls, which are no
+      // text of the document's.
       if (
         parent?.closest(
-          "mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg",
+          `mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg, ${APP_ONLY_PART}`,
         )
       ) {
         return NodeFilter.FILTER_REJECT;

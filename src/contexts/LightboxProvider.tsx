@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { Lightbox } from "@/components/markdown/Lightbox";
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import type { LightboxItem } from "@/lib/lightbox";
 import { LightboxContext, type LightboxContextValue } from "./LightboxContext";
 
@@ -22,7 +23,10 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((img: HTMLImageElement) => {
     const scope = img.closest(".markdown-body") ?? document;
-    const imgs = Array.from(scope.querySelectorAll("img"));
+    // A live map's tiles are none of the document's images.
+    const imgs = Array.from(scope.querySelectorAll("img")).filter(
+      (el) => el.closest(APP_ONLY_PART) === null,
+    );
     const index = imgs.indexOf(img);
     if (index < 0) return;
     // `el.src` is the webview-resolved URL (markdown images have no srcset).

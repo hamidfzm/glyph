@@ -53,6 +53,9 @@ optional loads on first use:
 - Syntax highlighting and the gemoji table load when a document first needs
   them (`lazyHighlight`, `lazyGemoji`), and so does KaTeX, through the math
   core plugin's lazy rehype contribution (`src/plugins/core/math/`).
+- Maps load their engine and its stylesheet when a document first shows a
+  valid map, and the TopoJSON converter when one is written as TopoJSON, through
+  the maps core plugin (`src/plugins/core/maps/`).
 - Spell check loads with the editor, and a language's dictionary text on its
   first check: for English, the `dictionary-en-*` chunk behind the English
   dictionary core plugin's `load`. The Hunspell engine that German's

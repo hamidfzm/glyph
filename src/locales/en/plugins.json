@@ -55,6 +55,10 @@
       "name": "Math (KaTeX)",
       "description": "Render $inline$ and $$block$$ math with KaTeX."
     },
+    "maps": {
+      "name": "Maps",
+      "description": "Render GeoJSON and TopoJSON code blocks as maps. They draw offline unless you turn on the OpenStreetMap background."
+    },
     "tags": {
       "name": "Tags",
       "description": "Browse the workspace's tags in the files sidebar and filter the file list by one."

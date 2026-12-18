@@ -55,6 +55,10 @@
       "name": "Mathematik (KaTeX)",
       "description": "Stellt $inline$- und $$block$$-Formeln mit KaTeX dar."
     },
+    "maps": {
+      "name": "Karten",
+      "description": "Stellt GeoJSON- und TopoJSON-Codeblöcke als Karten dar. Sie werden offline gezeichnet, solange der OpenStreetMap-Hintergrund nicht eingeschaltet ist."
+    },
     "tags": {
       "name": "Tags",
       "description": "Zeigt die Tags des Arbeitsbereichs in der Dateien-Seitenleiste und filtert die Dateiliste nach einem Tag."
