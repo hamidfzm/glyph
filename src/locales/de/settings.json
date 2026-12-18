@@ -163,13 +163,14 @@
     "title": "Editor",
     "keymap": {
       "label": "Tastenbelegung",
-      "description": "Tastenbelegung für den Markdown-Editor. Vim ergänzt die modale Bearbeitung; VSCode bildet gängige VSCode-Tastenkürzel nach. Wird beim nächsten Wechsel eines Dokuments in den Bearbeitungs- oder geteilten Modus wirksam."
+      "description": "Tastenbelegung für den Markdown-Editor. Vim ergänzt die modale Bearbeitung; VSCode bildet gängige VSCode-Tastenkürzel nach."
     },
     "keymapOptions": {
       "default": "Standard",
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "Die Tastenbelegung {{keymap}} konnte nicht geladen werden. Der Editor verwendet die Standardbelegung.",
     "pasteHtml": {
       "label": "HTML als Markdown einfügen",
       "description": "Formatierten Text aus einem Browser oder einer anderen App beim Einfügen in Markdown umwandeln. Ausschalten, um stattdessen den reinen Text einzufügen."

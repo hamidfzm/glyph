@@ -163,13 +163,14 @@
     "title": "编辑器",
     "keymap": {
       "label": "键位映射",
-      "description": "markdown 编辑器使用的按键方案。Vim 提供模式化编辑；VSCode 沿用常用的 VSCode 快捷键。在文档下次进入编辑或分屏模式时生效。"
+      "description": "markdown 编辑器使用的按键方案。Vim 提供模式化编辑；VSCode 沿用常用的 VSCode 快捷键。"
     },
     "keymapOptions": {
       "default": "默认",
       "vim": "Vim",
       "vscode": "VSCode"
     },
+    "keymapUnavailable": "无法加载 {{keymap}} 键位映射，编辑器正在使用默认键位。",
     "pasteHtml": {
       "label": "以 Markdown 形式粘贴 HTML",
       "description": "从浏览器或其他应用粘贴富文本时，将其转换为 Markdown。关闭后改为粘贴纯文本。"
