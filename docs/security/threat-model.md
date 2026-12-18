@@ -301,7 +301,8 @@ feature:
   viewer's IP. With the basemap off a map makes no request. An exported or
   printed document holds the shapes alone (a Word document holds no map at
   all, as it holds no diagram), never a tile, a control or the tile server's
-  address: the live map is marked `data-export-ignore`, which every
+  address, and the in-app image lightbox does not count a tile among the
+  document's images: the live map is marked `data-export-ignore`, which every
   export pass and the PDF's image captures leave out, and the plugin's print
   styles hide it. Drawing a document for an export still draws the live map
   first, in the command-line export's hidden window too, so with the basemap

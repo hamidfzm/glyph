@@ -65,6 +65,17 @@ describe("LightboxProvider", () => {
     expect(screen.getByText("2 / 2")).toBeInTheDocument();
   });
 
+  it("leaves out an image of an app-only part, such as a live map's tiles", () => {
+    const { container } = renderDoc();
+    const tiles = document.createElement("div");
+    tiles.setAttribute("data-export-ignore", "");
+    tiles.innerHTML = '<img src="https://tile.openstreetmap.org/1/0/0.png" alt="">';
+    container.querySelector(".markdown-body")?.prepend(tiles);
+
+    fireEvent.click(screen.getByAltText("first"));
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+  });
+
   it("falls back to the whole document when no image sits in a markdown-body", () => {
     render(
       <LightboxProvider>

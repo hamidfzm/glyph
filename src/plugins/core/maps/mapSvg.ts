@@ -12,10 +12,11 @@ const MAX_SCALE = 256 * 2 ** MAX_START_ZOOM;
 // Where the Web Mercator square ends.
 const MERCATOR_LATITUDE = 85.0511287798;
 
-// A PDF, an exported website and a print from the dark theme cannot use the
-// app's custom properties, so they get the light palette from docs/brand.md.
-// Where maps.css applies (the app's page, a print from the light theme, HTML
-// and EPUB exports), it overrides these with the theme's colors.
+// The light palette from docs/brand.md, for the still render a PDF, an exported
+// website and a print from the dark theme get: it stands outside `.glyph-map`,
+// so maps.css leaves it alone. Inside a map block (the app's page, a print
+// from the light theme, HTML and EPUB exports) maps.css puts the theme's
+// colors over these.
 const GROUND = "#f5f5f7";
 const ACCENT = "#2f4fe0";
 

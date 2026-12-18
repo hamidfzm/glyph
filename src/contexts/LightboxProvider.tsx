@@ -22,7 +22,11 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((img: HTMLImageElement) => {
     const scope = img.closest(".markdown-body") ?? document;
-    const imgs = Array.from(scope.querySelectorAll("img"));
+    // An image of a part that only works in the app (a live map's tiles) is
+    // none of the document's.
+    const imgs = Array.from(scope.querySelectorAll("img")).filter(
+      (el) => el.closest("[data-export-ignore]") === null,
+    );
     const index = imgs.indexOf(img);
     if (index < 0) return;
     // `el.src` is the webview-resolved URL (markdown images have no srcset).

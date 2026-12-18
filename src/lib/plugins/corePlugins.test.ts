@@ -68,6 +68,38 @@ describe("CORE_PLUGINS", () => {
     expect(host.styles.list()).toEqual([]);
   });
 
+  it("keeps maps hearing another window after it is loaded again, as a settings sync reloads it", async () => {
+    const backend = { load: async () => ({ basemap: true }), save: vi.fn() };
+    const host = createPluginHost(vi.fn(), undefined, undefined, backend);
+    const maps = CORE_PLUGINS.find((core) => core.id === "glyph.core.maps");
+    if (!maps) throw new Error("maps core plugin missing");
+    await host.load(coreInstalledPlugin(maps), maps.load);
+    await host.load(coreInstalledPlugin(maps), maps.load);
+
+    const el = document.createElement("div");
+    // In the page: a click changes a checkbox only there.
+    document.body.append(el);
+    host.settingsPanels.list()[0].mount(el, () => {});
+    const checkbox = el.querySelector("input") as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    const otherWindow = new BroadcastChannel("glyph.core.maps:basemap");
+    try {
+      otherWindow.postMessage(false);
+      await vi.waitFor(() => expect(checkbox.checked).toBe(false));
+      // Telling the other windows must not fail on a closed channel either.
+      checkbox.click();
+      checkbox.click();
+      expect(backend.save.mock.calls).toEqual([
+        [maps.id, "basemap", true],
+        [maps.id, "basemap", false],
+      ]);
+    } finally {
+      otherWindow.close();
+      host.unload(maps.id);
+      el.remove();
+    }
+  });
+
   it("hands a core plugin the permissions the list grants it, and no others", () => {
     const granted = (id: string) => {
       const core = CORE_PLUGINS.find((entry) => entry.id === id);

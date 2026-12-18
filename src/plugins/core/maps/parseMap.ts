@@ -73,7 +73,10 @@ function shapesOf(value: unknown): MapShape[] {
       // Null is how GeoJSON says a feature has no place.
       return geometry === null ? [] : shapesOf(geometry);
     case "GeometryCollection":
-      return list(geometries).flatMap(shapesOf);
+      // A null is a TopoJSON geometry with no place, as the converter hands it on.
+      return list(geometries)
+        .filter((geometry) => geometry !== null)
+        .flatMap(shapesOf);
     case "Point":
       return [point(coordinates)];
     case "MultiPoint":

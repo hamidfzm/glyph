@@ -64,6 +64,17 @@ describe("parseMap", () => {
     expect(await parse(topology)).toEqual([POINT_SHAPE]);
   });
 
+  it("skips a no-place geometry however deep in a topology's collections", async () => {
+    const collection = (geometries: unknown[]) => ({ type: "GeometryCollection", geometries });
+    const place = { type: "Point", coordinates: [10, 20] };
+    const topology = {
+      type: "Topology",
+      arcs: [],
+      objects: { all: collection([collection([{ type: null }, place])]) },
+    };
+    expect(await parse(topology)).toEqual([POINT_SHAPE]);
+  });
+
   it("drops the altitude", async () => {
     expect(await parse({ type: "Point", coordinates: [10, 20, 300] })).toEqual([POINT_SHAPE]);
   });

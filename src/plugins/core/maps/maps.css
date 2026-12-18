@@ -45,8 +45,9 @@
   font: inherit;
 }
 
-/* The drawing carries literal colors for where this sheet does not reach (a
-   PDF, an exported website). Wherever it does, shapes follow the theme. */
+/* Inside a map block, shapes follow the theme. The still render made for a PDF,
+   a print from the dark theme and an exported website stands outside
+   `.glyph-map`, so there the drawing keeps its own light colors. */
 .glyph-map .glyph-map-ground {
   fill: var(--color-surface-secondary);
 }
@@ -91,6 +92,13 @@
 /* OpenStreetMap serves one light style; this turns it dark and keeps its hues. */
 .dark .glyph-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+/* The controls and the note are the app's, not text of the document's to copy. */
+.glyph-map-note,
+.glyph-map-live .leaflet-control {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .glyph-map-note {

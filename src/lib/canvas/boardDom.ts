@@ -6,10 +6,12 @@
 export const BOARD_PADDING = 48;
 
 const CHROME_SELECTOR =
-  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, [data-export-ignore]";
+  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, [data-fenced-language] [data-export-ignore]";
 
 /** Remove what must never appear in an export: editor chrome, and the parts of
- *  a card's markdown that only work in the app. */
+ *  a plugin's block that only work in the app (a live map, which leaves its
+ *  still drawing). A media file's print name stays: unlike the document
+ *  exports, these write no name of their own in its place. */
 export function removeChrome(clone: Element): void {
   for (const el of clone.querySelectorAll(CHROME_SELECTOR)) el.remove();
 }

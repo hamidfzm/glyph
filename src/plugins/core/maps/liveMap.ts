@@ -1,4 +1,4 @@
-import type { LatLngTuple, Path, TileLayer } from "leaflet";
+import type { Control, LatLngTuple, Path, TileLayer } from "leaflet";
 import type { Leaflet } from "./loadLeaflet";
 import { MAX_START_ZOOM } from "./mapSvg";
 import type { MapShape, Position } from "./parseMap";
@@ -57,7 +57,7 @@ export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShap
     inertia: false,
   });
   const drawing = leaflet.featureGroup(shapes.map((shape) => toLayer(leaflet, shape))).addTo(map);
-  let zoomControl = leaflet.control.zoom();
+  let zoomControl: Control.Zoom | null = null;
   let tiles: TileLayer | null = null;
 
   // Leaflet cannot fit a view into a box with no size, which a map in a hidden
@@ -85,7 +85,7 @@ export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShap
       tiles = on ? leaflet.tileLayer(TILE_URL, { maxZoom: MAX_ZOOM }).addTo(map) : null;
     },
     setZoomTitles(titles) {
-      zoomControl.remove();
+      zoomControl?.remove();
       zoomControl = leaflet.control.zoom(titles).addTo(map);
     },
     remove() {

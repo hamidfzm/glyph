@@ -259,8 +259,8 @@ shapes alone, except Word documents, which leave maps out as they do diagrams.
 
 Only the shapes are drawn: properties such as the names above are not shown.
 Invalid data falls back to the raw code block, and so does a map of more than
-100,000 points or 10,000 shapes. Maps are a core plugin: switch it off and both kinds of block
-show their source, without loading the map code.
+100,000 points or 10,000 shapes. Maps are a core plugin: switch it off and
+both kinds of block show their source, without loading the map code.
 
 ## CSV / TSV Tables
 

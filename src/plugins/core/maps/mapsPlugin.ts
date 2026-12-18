@@ -18,8 +18,10 @@ import styles from "./maps.css?inline";
 import { parseMap } from "./parseMap";
 import { createSettingsPanel } from "./settingsPanel";
 
-// A window has one plugin host, so one setting is open at a time.
-let basemap: BasemapSetting | null = null;
+// The settings still open, oldest first. A reload activates the new instance
+// before it deactivates the old one, so a deactivation closes the oldest: with
+// only the newest kept, the old instance would close its successor's channel.
+const open: BasemapSetting[] = [];
 
 const plugin: PluginModule = {
   activate(ctx) {
@@ -27,11 +29,11 @@ const plugin: PluginModule = {
       ctx.registerTranslations(locale, MAPS_NAMESPACE, resources);
     }
     ctx.ui.addStyles(styles);
-    const setting = createBasemapSetting(ctx.settings);
-    basemap = setting;
+    const basemap = createBasemapSetting(ctx.settings);
+    open.push(basemap);
     const renderer = createMapRenderer(
       ctx.i18n,
-      setting,
+      basemap,
       createLeafletLoader((css) => ctx.ui.addStyles(css)),
     );
     const renderStatic = async (code: string) => {
@@ -42,11 +44,10 @@ const plugin: PluginModule = {
     for (const language of ["geojson", "topojson"]) {
       ctx.markdown.registerFencedRenderer(language, renderer, { renderStatic });
     }
-    ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, setting));
+    ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, basemap));
   },
   deactivate() {
-    basemap?.close();
-    basemap = null;
+    open.shift()?.close();
   },
 };
 

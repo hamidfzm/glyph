@@ -38,8 +38,10 @@ describe("Maps core plugin", () => {
     const markup = await renderStatic(POINT);
     expect(markup).toContain('aria-label="glyph.core.maps:label"');
     expect(markup).toContain("<circle");
-    // Their own colors: paper has no theme to read them from.
+    // Their own colors, and outside the map block whose styles would put the
+    // theme's, dark ones included, over them.
     expect(markup).toContain('stroke="#2f4fe0"');
+    expect(markup).not.toMatch(/class="glyph-map(?:-live)?"/);
   });
 
   it("fails the still map for a broken source, so the host keeps the source", async () => {
