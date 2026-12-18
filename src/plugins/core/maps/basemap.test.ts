@@ -55,30 +55,33 @@ describe("createBasemapSetting", () => {
     // The window that made the change stored it; the other stores nothing.
     expect(here.values.basemap).toBe(false);
     expect(there.values.basemap).toBe(true);
-
-    here.basemap.set(true);
-    await vi.waitFor(() => expect(seen).toEqual([false, true]));
   });
 
-  it("reads anything but true from another window as off", async () => {
-    const { basemap } = openWindow(true);
+  it("never turns on from what another window, or a plugin's worker, says", async () => {
+    const here = openWindow(false);
+    const there = openWindow(false);
+    const witness = openWindow(true);
     const other = new BroadcastChannel("glyph.core.maps:basemap");
     try {
-      other.postMessage("true");
-      await vi.waitFor(() => expect(basemap.isOn()).toBe(false));
+      here.basemap.set(true);
+      for (const said of [true, "true", 1, { on: true }, null]) other.postMessage(said);
+      // Posted last, on the same channel: once it lands, all the rest have.
+      other.postMessage(false);
+      await vi.waitFor(() => expect(witness.basemap.isOn()).toBe(false));
+      expect(there.basemap.isOn()).toBe(false);
     } finally {
       other.close();
     }
   });
 
   it("hears nothing more once closed", async () => {
-    const here = openWindow(false);
-    const there = openWindow(false);
-    const last = openWindow(false);
+    const here = openWindow(true);
+    const there = openWindow(true);
+    const last = openWindow(true);
     there.basemap.close();
-    here.basemap.set(true);
-    await vi.waitFor(() => expect(last.basemap.isOn()).toBe(true));
-    expect(there.basemap.isOn()).toBe(false);
+    here.basemap.set(false);
+    await vi.waitFor(() => expect(last.basemap.isOn()).toBe(false));
+    expect(there.basemap.isOn()).toBe(true);
   });
 
   it("still works in a webview whose windows cannot talk", () => {

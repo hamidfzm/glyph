@@ -165,7 +165,7 @@ describe("createMapRenderer", () => {
     const here = setup();
     const there = setup();
     here.basemap.set(true);
-    await vi.waitFor(() => expect(there.basemap.isOn()).toBe(true));
+    there.basemap.set(true);
     there.mount(AREA);
     await settled(there.el);
     fireResize();

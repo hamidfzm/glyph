@@ -36,6 +36,18 @@ function settingsValue(maps: boolean): SettingsContextValue {
 type PluginHostTranslations = GlyphPluginContext["registerTranslations"];
 
 const POINT = '{"type":"Point","coordinates":[13.4,52.5]}';
+const TOPOLOGY = JSON.stringify({
+  type: "Topology",
+  objects: { region: { type: "Polygon", arcs: [[0]] } },
+  arcs: [
+    [
+      [8, 49],
+      [9, 49],
+      [9, 50],
+      [8, 49],
+    ],
+  ],
+});
 const SWITCH = /Show an OpenStreetMap background/;
 
 let fireResize: () => void;
@@ -67,7 +79,7 @@ async function openDocument(stored: Record<string, unknown>) {
         <code className="language-geojson">{POINT}</code>
       </CodeBlockComponent>
       <CodeBlockComponent>
-        <code className="language-topojson">{POINT}</code>
+        <code className="language-topojson">{TOPOLOGY}</code>
       </CodeBlockComponent>
     </>,
     { wrapper },
@@ -126,7 +138,12 @@ describe("maps core plugin in a document", () => {
   it("draws every map without a tile when nothing is stored, the switch off", async () => {
     const { container } = await openDocument({});
     expect(tilesPerMap(container)).toEqual([0, 0]);
-    expect(container.querySelectorAll(".glyph-map-live path")).toHaveLength(2);
+    const drawn = Array.from(container.querySelectorAll(".glyph-map-live path"), (path) =>
+      path.getAttribute("class"),
+    );
+    // The point of the geojson block, then the area of the topojson one.
+    expect(drawn).toHaveLength(2);
+    expect(container.querySelectorAll(".glyph-map-still path.glyph-map-area")).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: SWITCH })).not.toBeChecked();
   });
 

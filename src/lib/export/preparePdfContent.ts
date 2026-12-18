@@ -18,7 +18,7 @@ async function rasterImage(live: HTMLElement, clone: Element, width: string): Pr
   return img;
 }
 
-// For PDF export: swap each plugin block (Mermaid, D2) in the clone for its
+// For PDF export: swap each plugin block (Mermaid, D2, maps) in the clone for its
 // light static render (the walker embeds SVG natively; see htmlToPdf), and
 // rasterize block math (marked `data-math-display`) to a PNG <img> (vector
 // math is #256). Diagrams re-render light so they don't sit as a dark box on the white

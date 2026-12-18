@@ -49,6 +49,8 @@ export function createMapRenderer(
         still.append(drawing);
         const note = document.createElement("div");
         note.className = "glyph-map-note";
+        // In the app's language, whatever the document's direction.
+        note.dir = "auto";
         note.setAttribute("data-export-ignore", "");
         figure.append(live, still, note);
         el.replaceChildren(figure);

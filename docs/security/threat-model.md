@@ -299,18 +299,21 @@ feature:
   and only a stored `true` counts as on). A tile request names the area a
   document's map shows, so `tile.openstreetmap.org` learns it along with the
   viewer's IP. With the basemap off a map makes no request. An exported or
-  printed document holds the shapes alone, never a tile, a control or the tile
-  server's address: the live map is marked `data-export-ignore`, which every
+  printed document holds the shapes alone (a Word document holds no map at
+  all, as it holds no diagram), never a tile, a control or the tile server's
+  address: the live map is marked `data-export-ignore`, which every
   export pass and the PDF's image captures leave out, and the plugin's print
   styles hide it. Drawing a document for an export still draws the live map
   first, in the command-line export's hidden window too, so with the basemap
   on that render requests tiles as any other does. The choice applies at once
-  in the window it is made in, which tells the app's other windows over a
-  `BroadcastChannel`, so turning the basemap off stops their requests too. A
-  webview without that channel (WebKit older than Safari 15.4) keeps its window's
-  copy until the window restarts. The channel carries one boolean between
-  pages of the app's own origin, and a window that hears `true` loads tiles
-  without storing anything. Nothing a map's source says becomes markup: only
+  in the window it is made in. Turning the basemap off is also told to the
+  app's other windows over a `BroadcastChannel`, which stops their requests
+  too; turning it on is not, and reaches another window when it restarts. A
+  window acts on nothing but "off" from that channel: a sandboxed plugin's
+  worker shares the app's origin and can post there, so what the channel
+  says can stop tile requests and never start them. A webview without the
+  channel (WebKit older than Safari 15.4) keeps each window's copy until the
+  window restarts. Nothing a map's source says becomes markup: only
   its numbers are drawn, and its properties are ignored. A source naming more
   than 100,000 positions or 10,000 shapes is shown as text instead, counted
   for TopoJSON before its arcs are expanded, where a few kilobytes can name

@@ -56,9 +56,11 @@ describe("Maps core plugin", () => {
     const checkbox = el.querySelector("input") as HTMLInputElement;
     const other = new BroadcastChannel("glyph.core.maps:basemap");
     try {
-      other.postMessage(true);
-      await vi.waitFor(() => expect(checkbox.checked).toBe(true));
+      checkbox.click();
+      other.postMessage(false);
+      await vi.waitFor(() => expect(checkbox.checked).toBe(false));
 
+      checkbox.click();
       plugin.deactivate?.();
       other.postMessage(false);
       // The message has nowhere to land; give it the time the first one took.

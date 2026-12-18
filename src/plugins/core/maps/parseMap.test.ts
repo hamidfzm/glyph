@@ -55,6 +55,15 @@ describe("parseMap", () => {
     expect(await parse({ type: "FeatureCollection", features })).toEqual([POINT_SHAPE]);
   });
 
+  it("skips a topology's geometry that says it has no place", async () => {
+    const topology = {
+      type: "Topology",
+      arcs: [],
+      objects: { nowhere: { type: null }, place: { type: "Point", coordinates: [10, 20] } },
+    };
+    expect(await parse(topology)).toEqual([POINT_SHAPE]);
+  });
+
   it("drops the altitude", async () => {
     expect(await parse({ type: "Point", coordinates: [10, 20, 300] })).toEqual([POINT_SHAPE]);
   });
@@ -116,6 +125,14 @@ describe("parseMap", () => {
     [
       "a topology with an object that is nothing",
       '{"type":"Topology","arcs":[],"objects":{"a":null}}',
+    ],
+    [
+      "a topology with a geometry of a type it misspells",
+      '{"type":"Topology","arcs":[[[0,0],[1,1]]],"objects":{"good":{"type":"LineString","arcs":[0]},"bad":{"type":"LineStrng","arcs":[0]}}}',
+    ],
+    [
+      "a topology with a misspelt type inside a collection",
+      '{"type":"Topology","arcs":[[[0,0],[1,1]]],"objects":{"all":{"type":"GeometryCollection","geometries":[{"type":"LineString","arcs":[0]},{"type":"Pont","coordinates":[0,0]}]}}}',
     ],
     [
       "a topology naming an arc by a word",

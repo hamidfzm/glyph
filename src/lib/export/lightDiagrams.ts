@@ -1,5 +1,5 @@
 // Diagram plugins (Mermaid, D2) bake the app theme's colors into the rendered
-// SVG, so printing a dark-mode document puts dark boxes with dark labels on
+// SVG, and a map's live view cannot go on paper at all, so printing a dark-mode document puts dark boxes with dark labels on
 // white paper, and no print stylesheet can override the baked `fill` values.
 // Swap every live plugin block for its light static render before printing;
 // the returned callback restores the originals afterwards.

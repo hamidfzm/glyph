@@ -112,8 +112,23 @@ function arcPositions(arcs: unknown[], reference: unknown): number {
   return list(arcs[index < 0 ? ~index : index]).length;
 }
 
+// The converter turns a type it does not know into a shape with no place,
+// which would leave it out of the map without a word.
+const TOPOLOGY_TYPES: unknown[] = [
+  "Point",
+  "MultiPoint",
+  "LineString",
+  "MultiLineString",
+  "Polygon",
+  "MultiPolygon",
+  "GeometryCollection",
+  // TopoJSON's own way to say a geometry has no place.
+  null,
+];
+
 function geometryPositions(arcs: unknown[], geometry: unknown): number {
-  const { arcs: reference = [], geometries = [] } = record(geometry);
+  const { type, arcs: reference = [], geometries = [] } = record(geometry);
+  if (!TOPOLOGY_TYPES.includes(type)) throw new Error(`unknown TopoJSON type: ${String(type)}`);
   return list(geometries).reduce<number>(
     (sum, part) => sum + geometryPositions(arcs, part),
     arcPositions(arcs, reference),
@@ -121,7 +136,7 @@ function geometryPositions(arcs: unknown[], geometry: unknown): number {
 }
 
 async function topologyShapes(source: Json): Promise<MapShape[]> {
-  // Counted before the converter builds them.
+  // Checked and counted before the converter builds them.
   const arcs = list(source.arcs);
   const objects = Object.values(record(source.objects));
   refuseOversized(objects.reduce<number>((sum, part) => sum + geometryPositions(arcs, part), 0));

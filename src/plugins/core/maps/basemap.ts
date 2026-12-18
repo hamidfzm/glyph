@@ -1,8 +1,10 @@
 import type { Disposer, PluginSettingsApi } from "@/lib/plugins/types";
 
 const KEY = "basemap";
-// Each window of the app holds its own copy of a plugin's settings, so a change
-// is told to the others too: turning the basemap off stops their requests.
+// Each window of the app holds its own copy of a plugin's settings, so turning
+// the basemap off is told to the others too, which stops their requests. Only
+// "off" travels: a plugin's worker shares the app's origin and can post here,
+// and what it says must never start a request the user did not ask for.
 const CHANNEL = "glyph.core.maps:basemap";
 
 /**
@@ -28,14 +30,18 @@ export function createBasemapSetting(settings: PluginSettingsApi): BasemapSettin
   };
   // Older WebKit has no such channel; a window there keeps its copy until it restarts.
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
-  if (channel) channel.onmessage = (event) => apply(event.data === true);
+  if (channel) {
+    channel.onmessage = (event) => {
+      if (event.data === false) apply(false);
+    };
+  }
 
   return {
     isOn: () => isOn,
     set(on) {
       settings.set(KEY, on);
       apply(on);
-      channel?.postMessage(on);
+      if (!on) channel?.postMessage(false);
     },
     onChange(listener) {
       listeners.add(listener);
