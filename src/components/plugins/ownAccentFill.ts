@@ -7,12 +7,29 @@ export const OWN_ACCENT_FILL =
 // Where a theme sets its palette. A widget recoloring its own subtree is not a theme.
 const THEME_SELECTORS = new Set([":root", "html", ".dark", ":root.dark", "html.dark"]);
 
+/** `css` without its comments. Scanned, not matched, so an unclosed comment costs linear time. */
+function withoutComments(css: string): string {
+  let kept = "";
+  let from = 0;
+  for (;;) {
+    const open = css.indexOf("/*", from);
+    if (open < 0) return kept + css.slice(from);
+    kept += css.slice(from, open);
+    const close = css.indexOf("*/", open + 2);
+    if (close < 0) return kept;
+    from = close + 2;
+  }
+}
+
 /** Whether a plugin stylesheet sets the accent for the whole app. Split, not matched, so a long sheet costs linear time. */
 export function setsAccent(css: string): boolean {
-  for (const rule of css.split("}")) {
+  for (const rule of withoutComments(css).split("}")) {
     const brace = rule.lastIndexOf("{");
     if (brace < 0 || !/--color-accent\s*:/.test(rule.slice(brace + 1))) continue;
-    const selectors = rule.slice(rule.lastIndexOf("{", brace - 1) + 1, brace).split(",");
+    // The selectors start after an enclosing at-rule's brace, or after a statement such as `@import`.
+    const outerBrace = rule.lastIndexOf("{", brace - 1);
+    const statementEnd = rule.lastIndexOf(";", brace - 1);
+    const selectors = rule.slice(Math.max(outerBrace, statementEnd) + 1, brace).split(",");
     if (selectors.some((selector) => THEME_SELECTORS.has(selector.trim()))) return true;
   }
   return false;
