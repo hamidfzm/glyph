@@ -264,6 +264,36 @@ describe("createMapRenderer", () => {
     expect(tiles(el)).toHaveLength(0);
   });
 
+  it("comes back live at once when its source is edited, without waiting to be seen again", async () => {
+    const { el, mount } = setup();
+    mount(POINT);
+    await settled(el);
+    isInView = false;
+    unmount();
+    mount(LINE);
+    await settled(el);
+    fireResize();
+    expect(isLive(el)).toBe(true);
+    expect(el.querySelector(".glyph-map-live .glyph-map-line")).not.toBeNull();
+    expect(viewObservers.size).toBe(0);
+  });
+
+  it("asks for no tile when the basemap went off before the reader reached it", async () => {
+    isInView = false;
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    expect(isLive(el)).toBe(false);
+    basemap.set(false);
+
+    scrollIntoView();
+    fireResize();
+    expect(isLive(el)).toBe(true);
+    expect(tiles(el)).toHaveLength(0);
+    expect(note(el)).toBe("en basemapHint");
+  });
+
   it("never goes live when the block goes away before the reader reaches it", async () => {
     isInView = false;
     const { el, basemap, mount } = setup();
@@ -280,6 +310,8 @@ describe("createMapRenderer", () => {
     for (const callback of watching) callback([{ isIntersecting: true }]);
     expect(el.querySelector("[class*=leaflet]")).toBeNull();
     expect(tiles(el)).toHaveLength(0);
+    basemap.set(false);
+    expect(note(el)).toBe("en attribution");
   });
 
   it("takes focus on a click without scrolling the document to the map", async () => {

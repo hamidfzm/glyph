@@ -37,8 +37,8 @@ export function captureResizeObserver() {
   };
 }
 
-/** Replaces IntersectionObserver with one that reports every target in view. */
-export function stubEverythingInView() {
+/** Replaces IntersectionObserver with one that reports every target in view, or none. */
+export function stubViewport(isInView: boolean) {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -47,7 +47,7 @@ export function stubEverythingInView() {
       observe() {
         this.isObserving = true;
         queueMicrotask(() => {
-          if (this.isObserving) this.callback([{ isIntersecting: true }]);
+          if (this.isObserving) this.callback([{ isIntersecting: isInView }]);
         });
       }
       disconnect() {

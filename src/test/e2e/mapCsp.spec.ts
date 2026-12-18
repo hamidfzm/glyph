@@ -27,6 +27,14 @@ const LINE = JSON.stringify({
   ],
 });
 
+const FAR_LINE = JSON.stringify({
+  type: "LineString",
+  coordinates: [
+    [139.6, 35.6],
+    [139.9, 35.8],
+  ],
+});
+
 // The plugin's renderer, wired the way its entry wires it, behind the host
 // pieces a page without the app has to stand in for.
 const PROBE_ID = "virtual:map-probe";
@@ -135,8 +143,8 @@ async function openProbe(page: Page, csp: string, bodyHtml = BODY) {
   return { tileRequests, elsewhere };
 }
 
-const mountMap = (page: Page) =>
-  page.evaluate((code) => (window as never as { mapProbe: MapProbe }).mapProbe.mount(code), LINE);
+const mountMap = (page: Page, source = LINE) =>
+  page.evaluate((code) => (window as never as { mapProbe: MapProbe }).mapProbe.mount(code), source);
 
 /** Open the probe page under `csp` with one map mounted in view. */
 async function openMap(page: Page, csp: string) {
@@ -202,43 +210,77 @@ test("print shows the still drawing in place of the live map, tiles and all", as
   await expect(page.locator(".glyph-map-still svg path")).toBeVisible();
 });
 
-test("a map below the fold shows its drawing and requests no tile until scrolled to", async ({
-  page,
-}) => {
-  const { tileRequests } = await openProbe(page, shippedCsp, SCROLLER);
-  await page.evaluate(() => {
-    const above = document.createElement("div");
-    above.style.height = "2000px";
-    document.querySelector(".markdown-body")?.append(above);
+for (const [scroller, bodyHtml] of [
+  ["the window", BODY],
+  ["a container", SCROLLER],
+]) {
+  test(`a map below the fold of ${scroller} shows its drawing and requests no tile until scrolled to`, async ({
+    page,
+  }) => {
+    const { tileRequests, elsewhere } = await openProbe(page, shippedCsp, bodyHtml);
+    await probe(page, (map) => map.setBasemap(true));
+    // One map in view, live with its tiles, then one of another area far below it.
+    await mountMap(page);
+    await expect(page.locator("img.leaflet-tile-loaded").first()).toBeAttached();
+    const requested = tileRequests.length;
+    await page.evaluate(() => {
+      const between = document.createElement("div");
+      between.style.height = "2000px";
+      document.querySelector(".markdown-body")?.append(between);
+    });
+    await mountMap(page, FAR_LINE);
+    const below = page.locator(".glyph-map").nth(1);
+
+    // An export waits for this, and gets it with the map still out of view.
+    await expect(page.locator('[aria-busy="false"] .glyph-map-still path')).toHaveCount(2);
+    // Long enough for the routed tiles of the tests above to have loaded.
+    await page.waitForTimeout(1500);
+    expect(tileRequests).toHaveLength(requested);
+    expect(await below.locator("[class*=leaflet]").count()).toBe(0);
+    await expect(below.locator(".glyph-map-live")).toBeHidden();
+    expect(await below.locator(".glyph-map-still").boundingBox()).toMatchObject({
+      width: 700,
+      height: 400,
+    });
+    // Paper gets the drawing as it gets any map's, at its own proportions.
+    await page.emulateMedia({ media: "print" });
+    const printed = await below.locator(".glyph-map-still").boundingBox();
+    expect(printed?.height).toBeCloseTo((700 * 400) / 720, 0);
+    await expect(below.locator(".glyph-map-note")).toBeHidden();
+    await page.emulateMedia({ media: null });
+    const figure = await below.boundingBox();
+
+    await below.scrollIntoViewIfNeeded();
+    await expect(below.locator("img.leaflet-tile-loaded").first()).toBeAttached();
+    expect(tileRequests.length).toBeGreaterThan(requested);
+    expect(elsewhere).toEqual([]);
+    await expect(below.locator(".glyph-map-still")).toBeHidden();
+    // The live map took the drawing's place without moving what is below it.
+    expect((await below.boundingBox())?.height).toBe(figure?.height);
+
+    // Scrolled away from, it stays live.
+    await page.locator(".glyph-map").first().scrollIntoViewIfNeeded();
+    await expect(below.locator("img.leaflet-tile-loaded").first()).toBeAttached();
   });
-  await probe(page, (map) => map.setBasemap(true));
+}
+
+test("a map in a hidden pane goes live, fitted, once the pane shows", async ({ page }) => {
+  await openProbe(page, shippedCsp);
+  const showPane = (shown: boolean) =>
+    page.evaluate(
+      (display) => {
+        (document.querySelector(".markdown-body") as HTMLElement).style.display = display;
+      },
+      shown ? "" : "none",
+    );
+  await showPane(false);
   await mountMap(page);
-
-  // An export waits for this, and gets it with the map still out of view.
   await expect(page.locator('[aria-busy="false"] .glyph-map-still path')).toBeAttached();
-  // Long enough for the routed tiles of the tests above to have loaded.
-  await page.waitForTimeout(1500);
-  expect(tileRequests).toEqual([]);
+  await page.waitForTimeout(500);
   expect(await page.locator("[class*=leaflet]").count()).toBe(0);
-  await expect(page.locator(".glyph-map-live")).toBeHidden();
-  expect(await page.locator(".glyph-map-still").boundingBox()).toMatchObject({
-    width: 700,
-    height: 400,
-  });
-  // Paper gets the drawing as it gets any map's, at its own proportions.
-  await page.emulateMedia({ media: "print" });
-  const printed = await page.locator(".glyph-map-still").boundingBox();
-  expect(printed?.height).toBeCloseTo((700 * 400) / 720, 0);
-  await page.emulateMedia({ media: null });
-  const figure = await page.locator(".glyph-map").boundingBox();
 
-  await page.locator(".glyph-map").scrollIntoViewIfNeeded();
-  await expect(page.locator("img.leaflet-tile-loaded").first()).toBeAttached();
-  expect(tileRequests.length).toBeGreaterThan(0);
-  await expect(page.locator(".glyph-map-still")).toBeHidden();
-  expect(await inMap(page, ".glyph-map-live path")).toBe(true);
-  // The live map took the drawing's place without moving what is below it.
-  expect((await page.locator(".glyph-map").boundingBox())?.height).toBe(figure?.height);
+  await showPane(true);
+  await expect.poll(() => inMap(page, ".glyph-map-live path")).toBe(true);
 });
 
 // Calibration: prove this harness enforces img-src on the map's tiles. If this

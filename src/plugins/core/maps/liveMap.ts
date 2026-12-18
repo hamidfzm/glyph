@@ -70,8 +70,8 @@ export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShap
   let zoomControl: Control.Zoom | null = null;
   let tiles: TileLayer | null = null;
 
-  // Leaflet cannot fit a view into a box with no size, which a map in a hidden
-  // pane has, so the first fit waits for one.
+  // Leaflet cannot fit a view into a box with no size, which the map has until
+  // it is shown, so the first fit waits for one.
   let isFitted = false;
   const resizeObserver = new ResizeObserver(() => {
     if (el.clientWidth === 0 || el.clientHeight === 0) return;

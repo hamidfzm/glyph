@@ -1,5 +1,5 @@
 // Turns a ```geojson or ```topojson source into the flat list of shapes both
-// the live map and the exported drawing are made from.
+// the live map and the still drawing are made from.
 
 /** Longitude, then latitude, in degrees, as GeoJSON orders them. */
 export type Position = [lng: number, lat: number];
