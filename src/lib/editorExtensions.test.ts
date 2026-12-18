@@ -3,6 +3,7 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildEditorExtensions, externalContentSync } from "./editorExtensions";
+import { DEFAULT_KEYMAP } from "./editorKeymap";
 
 const LABELS = {
   bold: "Bold",
@@ -17,7 +18,7 @@ const LABELS = {
 
 // The whole list is mounted so the wiring is exercised in the order the
 // extensions actually resolve; each extension has its own unit test alongside.
-function mount(doc: string) {
+function mount(doc: string, keymapExtensions = DEFAULT_KEYMAP) {
   const onDocChange = vi.fn();
   const onSearchPanelClose = vi.fn();
   const parent = document.createElement("div");
@@ -27,7 +28,7 @@ function mount(doc: string) {
       doc,
       selection: { anchor: 0, head: doc.length },
       extensions: buildEditorExtensions({
-        keymapPreset: "default",
+        keymapExtensions,
         workspaceFilesRef: { current: [] },
         workspaceRootRef: { current: undefined },
         formatBindingsRef: {
@@ -86,6 +87,17 @@ describe("buildEditorExtensions", () => {
     expect(view.state.doc.toString()).toBe("**bold**");
   });
 
+  // defaultKeymap binds Enter to insertNewlineAndIndent.
+  it("runs a preset's extra keys ahead of the default keymap", () => {
+    const run = vi.fn(() => true);
+    const { view } = mount("text", { leading: [], extraKeys: [{ key: "Enter", run }] });
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }),
+    );
+    expect(run).toHaveBeenCalledOnce();
+    expect(view.state.doc.toString()).toBe("text");
+  });
+
   it("converts pasted rich text to markdown", () => {
     const { view } = mount("");
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -140,6 +152,22 @@ describe("buildEditorExtensions", () => {
       .querySelector<HTMLButtonElement>(".cm-panel.cm-search button[name=close]")
       ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(onSearchPanelClose).toHaveBeenCalled();
+  });
+
+  it("highlights markdown syntax", () => {
+    // GLYPH-H: a second @lezer/common copy crashed the highlighter on any heading.
+    const { view } = mount("# Title\n\nSome **bold** text");
+    const styled = (selector: string) =>
+      Array.from(view.contentDOM.querySelectorAll(selector), (el) => el.textContent).join("");
+    expect(styled(".cm-heading-1")).toBe("# Title");
+    expect(styled(".cm-strong")).toBe("**bold**");
+  });
+
+  it("highlights a heading typed into an open document", () => {
+    const { view } = mount("");
+    view.dispatch({ changes: { from: 0, insert: "## Typed" } });
+    const heading = view.contentDOM.querySelectorAll(".cm-heading-2");
+    expect(Array.from(heading, (el) => el.textContent).join("")).toBe("## Typed");
   });
 
   it("opens the editor menu on right-click", () => {
