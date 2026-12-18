@@ -225,6 +225,11 @@ test("a map below the fold shows its drawing and requests no tile until scrolled
     width: 700,
     height: 400,
   });
+  // Paper gets the drawing as it gets any map's, at its own proportions.
+  await page.emulateMedia({ media: "print" });
+  const printed = await page.locator(".glyph-map-still").boundingBox();
+  expect(printed?.height).toBeCloseTo((700 * 400) / 720, 0);
+  await page.emulateMedia({ media: null });
   const figure = await page.locator(".glyph-map").boundingBox();
 
   await page.locator(".glyph-map").scrollIntoViewIfNeeded();
