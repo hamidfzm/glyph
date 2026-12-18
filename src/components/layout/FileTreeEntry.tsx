@@ -5,6 +5,7 @@ import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
 import { ImageIcon } from "@/components/icons/ImageIcon";
 import { InlineRenameInput } from "@/components/layout/InlineRenameInput";
+import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
 import type { FileTreeDragMove } from "@/hooks/useFileTreeDragMove";
 import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isImageFile } from "@/lib/imageExtensions";
@@ -77,9 +78,9 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
           data-tree-path={entry.path}
           data-tree-drop-dir={entry.path}
           data-drop-target={isDropTarget || undefined}
-          className={`w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)] flex items-center gap-1.5 ${
+          className={`w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${ROW_CLASS} flex items-center gap-1.5 ${
             isDropTarget
-              ? "bg-[var(--color-surface-tertiary)] ring-1 ring-inset ring-[var(--color-accent)]"
+              ? "bg-[var(--glyph-hover)] ring-1 ring-inset ring-[var(--color-accent)]"
               : ""
           }`}
           style={indentStyle}
@@ -115,14 +116,12 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         data-tree-path={entry.path}
         data-tree-drop-dir={parentDir(entry.path, entry.path)}
         className={`w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors flex items-center gap-1.5 ${
-          isActive
-            ? "bg-[var(--color-accent)] text-white font-medium"
-            : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)]"
+          isActive ? SELECTED_ROW_CLASS : ROW_CLASS
         }`}
         style={indentStyle}
         title={entry.path}
       >
-        <span className="w-[10px]" aria-hidden="true" />
+        <span className="w-3 shrink-0" aria-hidden="true" />
         {isCanvasFile(entry.name) ? (
           <CanvasIcon className={isActive ? "opacity-90" : "opacity-60"} />
         ) : isImageFile(entry.name) ? (

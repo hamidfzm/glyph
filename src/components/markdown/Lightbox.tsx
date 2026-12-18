@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useDragPan } from "@/hooks/useDragPan";
 import { useLightboxKeys } from "@/hooks/useLightboxKeys";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
@@ -190,7 +190,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
         aria-label={t("lightbox.close")}
         title={t("lightbox.close")}
       >
-        <ModalCloseIcon />
+        <CloseIcon />
       </button>
 
       {hasMultiple && (

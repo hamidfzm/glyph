@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Trans, useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
 import type { AvailableUpdate } from "@/lib/updateCheck";
 
 interface UpdateBannerProps {
@@ -37,7 +38,7 @@ export function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
       </span>
       <button
         type="button"
-        className="ms-auto cursor-pointer rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]"
+        className={`ms-auto ${BANNER_PRIMARY_BUTTON_CLASS}`}
         onClick={() => void openUrl(update.url)}
       >
         {t("updateBanner.download")}
@@ -48,7 +49,7 @@ export function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
         onClick={onDismiss}
         aria-label={t("updateBanner.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

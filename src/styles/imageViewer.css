@@ -87,7 +87,7 @@
 .image-viewer-zoom-level {
   min-width: 48px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
   user-select: none;

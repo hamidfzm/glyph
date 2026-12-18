@@ -21,7 +21,7 @@
    flush with the popover padding, and no 70vh scroll tail (the box sizes to
    its content). */
 .markdown-preview-body {
-  font-size: 0.8125rem;
+  font-size: var(--glyph-text-base);
   line-height: 1.55;
   padding-bottom: 0;
 }
