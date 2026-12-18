@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GlyphPluginContext } from "@/lib/plugins/types";
 import plugin from "./mapsPlugin";
 
@@ -20,6 +20,8 @@ async function activate() {
   await plugin.activate(ctx as unknown as GlyphPluginContext);
   return ctx;
 }
+
+afterEach(() => plugin.deactivate?.());
 
 describe("Maps core plugin", () => {
   it("renders geojson and topojson blocks, with a switch in its settings", async () => {
@@ -44,6 +46,27 @@ describe("Maps core plugin", () => {
     const ctx = await activate();
     const { renderStatic } = ctx.markdown.registerFencedRenderer.mock.calls[0][2];
     await expect(renderStatic("broken")).rejects.toThrow();
+  });
+
+  it("stops hearing from other windows once it is turned off", async () => {
+    const ctx = await activate();
+    const panel = ctx.ui.addSettingsPanel.mock.calls[0][0];
+    const el = document.createElement("div");
+    panel.mount(el, () => {});
+    const checkbox = el.querySelector("input") as HTMLInputElement;
+    const other = new BroadcastChannel("glyph.core.maps:basemap");
+    try {
+      other.postMessage(true);
+      await vi.waitFor(() => expect(checkbox.checked).toBe(true));
+
+      plugin.deactivate?.();
+      other.postMessage(false);
+      // The message has nowhere to land; give it the time the first one took.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(checkbox.checked).toBe(true);
+    } finally {
+      other.close();
+    }
   });
 
   it("prints the still drawing in place of the live map, in any theme", () => {

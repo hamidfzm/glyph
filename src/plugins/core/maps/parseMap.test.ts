@@ -1,6 +1,6 @@
 import { feature } from "topojson-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_POSITIONS, parseMap } from "./parseMap";
+import { MAX_POSITIONS, MAX_SHAPES, parseMap } from "./parseMap";
 
 // The real converter, watched: an oversized topology must never reach it.
 vi.mock("topojson-client", async (importOriginal) => {
@@ -112,6 +112,23 @@ describe("parseMap", () => {
     ["a ring of two positions", '{"type":"Polygon","coordinates":[[[0,0],[1,1]]]}'],
     ["a polygon without a ring", '{"type":"Polygon","coordinates":[]}'],
     ["a topology without objects", '{"type":"Topology","arcs":[]}'],
+    ["a topology without arcs", '{"type":"Topology","objects":{}}'],
+    [
+      "a topology with an object that is nothing",
+      '{"type":"Topology","arcs":[],"objects":{"a":null}}',
+    ],
+    [
+      "a topology naming an arc by a word",
+      '{"type":"Topology","arcs":[[[0,0],[1,1]]],"objects":{"a":{"type":"LineString","arcs":["first"]}}}',
+    ],
+    [
+      "a topology naming half an arc",
+      '{"type":"Topology","arcs":[[[0,0],[1,1]]],"objects":{"a":{"type":"LineString","arcs":[0.5]}}}',
+    ],
+    [
+      "a topology whose transform is not numbers",
+      '{"type":"Topology","transform":{"scale":["a","b"],"translate":[0,0]},"arcs":[[[0,0],[1,1]]],"objects":{"a":{"type":"LineString","arcs":[0]}}}',
+    ],
     [
       "a topology naming an arc it lacks",
       '{"type":"Topology","arcs":[],"objects":{"a":{"type":"LineString","arcs":[7]}}}',
@@ -126,6 +143,25 @@ describe("parseMap", () => {
       { type: "Feature", geometry: { type: "Point", coordinates: [0, 120] } },
     ];
     await expect(parse({ type: "FeatureCollection", features })).rejects.toThrow();
+  });
+
+  it.each([
+    ["longitude", [360, 0], [360.1, 0]],
+    ["latitude", [0, 90], [0, 90.1]],
+    ["a western longitude", [-360, 0], [-360.1, 0]],
+    ["a southern latitude", [0, -90], [0, -90.1]],
+  ])("reads %s up to the edge of the range, and refuses it past the edge", async (_, at, past) => {
+    expect(await parse({ type: "Point", coordinates: at })).toEqual([{ kind: "point", at }]);
+    await expect(parse({ type: "Point", coordinates: past })).rejects.toThrow();
+  });
+
+  it("draws as many points as the shape limit, and refuses one more", async () => {
+    const points = (length: number) => ({
+      type: "MultiPoint",
+      coordinates: Array.from({ length }, (_, i) => [i / length, 0]),
+    });
+    expect(await parse(points(MAX_SHAPES))).toHaveLength(MAX_SHAPES);
+    await expect(parse(points(MAX_SHAPES + 1))).rejects.toThrow("too many shapes");
   });
 
   it("draws a line right at the size limit, and refuses one position more", async () => {

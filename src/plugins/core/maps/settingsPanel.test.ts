@@ -1,8 +1,10 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Disposer } from "@/lib/plugins/types";
-import { createBasemapSetting } from "./basemap";
+import { type BasemapSetting, createBasemapSetting } from "./basemap";
 import { createSettingsPanel } from "./settingsPanel";
+
+const opened: BasemapSetting[] = [];
 
 function mountPanel(stored: boolean) {
   const save = vi.fn();
@@ -31,13 +33,15 @@ function mountPanel(stored: boolean) {
     language = next;
     for (const listener of listeners) listener();
   };
-  return { save, setLanguage, listeners, cleanups };
+  opened.push(basemap);
+  return { save, setLanguage, listeners, cleanups, basemap };
 }
 
 const checkbox = (name: string) => screen.getByRole("checkbox", { name });
 const EN = "en glyph.core.maps:basemapSetting";
 
 afterEach(() => {
+  for (const basemap of opened.splice(0)) basemap.close();
   document.body.innerHTML = "";
 });
 
@@ -53,6 +57,15 @@ describe("the Maps settings panel", () => {
 
   it("opens switched on when the basemap is on", () => {
     mountPanel(true);
+    expect(checkbox(EN)).toBeChecked();
+  });
+
+  it("shows a change made elsewhere, such as in another window, until it is unmounted", () => {
+    const { basemap, cleanups } = mountPanel(false);
+    basemap.set(true);
+    expect(checkbox(EN)).toBeChecked();
+    for (const cleanup of cleanups) cleanup();
+    basemap.set(false);
     expect(checkbox(EN)).toBeChecked();
   });
 

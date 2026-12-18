@@ -76,8 +76,8 @@ async function openDocument(stored: Record<string, unknown>) {
     expect(view.container.querySelectorAll('[aria-busy="false"] .glyph-map')).toHaveLength(2),
   );
   fireResize();
-  const turnPluginOff = () => {
-    value = settingsValue(false);
+  const turnPlugin = (on: boolean) => {
+    value = settingsValue(on);
     core.rerender();
     view.rerender(
       <CodeBlockComponent>
@@ -85,7 +85,7 @@ async function openDocument(stored: Record<string, unknown>) {
       </CodeBlockComponent>,
     );
   };
-  return { host, save, turnPluginOff, container: view.container };
+  return { host, save, turnPlugin, container: view.container };
 }
 
 /** How many tiles each map on screen holds. */
@@ -148,12 +148,19 @@ describe("maps core plugin in a document", () => {
     expect(screen.getByRole("checkbox", { name: SWITCH })).toBeChecked();
   });
 
-  it("shows the source, with no tile left, once the plugin is turned off", async () => {
-    const { container, host, turnPluginOff } = await openDocument({ basemap: true });
+  it("shows the source, with no tile left, once the plugin is turned off, and the map again once it is back on", async () => {
+    const { container, host, turnPlugin } = await openDocument({ basemap: true });
 
-    act(() => turnPluginOff());
+    act(() => turnPlugin(false));
     expect(host.listLoaded()).toEqual([]);
     expect(container.querySelector(".glyph-map, img")).toBeNull();
     expect(container.querySelector("pre code")?.textContent).toBe(POINT);
+
+    act(() => turnPlugin(true));
+    await waitFor(() =>
+      expect(container.querySelectorAll('[aria-busy="false"] .glyph-map')).toHaveLength(1),
+    );
+    fireResize();
+    expect(tilesPerMap(container)[0]).toBeGreaterThan(0);
   });
 });

@@ -85,6 +85,15 @@ function textBlockCandidates<T extends Element>(root: Element): T[] {
   );
 }
 
+// The text a block exports: what works only in the app (a live map's note, in
+// the app's language) is stripped from the export, so it decides nothing here.
+function exportedText(el: Element): string {
+  if (el.querySelector("[data-export-ignore]") === null) return el.textContent;
+  const copy = el.cloneNode(true) as Element;
+  for (const appOnly of Array.from(copy.querySelectorAll("[data-export-ignore]"))) appOnly.remove();
+  return copy.textContent;
+}
+
 type BlockPair = [live: HTMLElement, clone: Element];
 
 // Pair each block to capture with its clone. Call it right after cloning,
@@ -98,7 +107,7 @@ export function undrawableBlocks(liveBody: Element, clone: Element): BlockPair[]
     // paragraph by its table). A candidate is a descendant, so it has a parent.
     if (el.parentElement!.closest(TEXT_BLOCK_SELECTOR)) return;
     const hasMath = el.querySelector("[data-math-source]") !== null;
-    if (!containsRtlText(el.textContent) && !hasMath) return;
+    if (!containsRtlText(exportedText(el)) && !hasMath) return;
     pairs.push([el, cloned[i]]);
   });
   return pairs;

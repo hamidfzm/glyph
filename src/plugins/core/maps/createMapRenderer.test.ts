@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Disposer } from "@/lib/plugins/types";
-import { createBasemapSetting } from "./basemap";
+import { type BasemapSetting, createBasemapSetting } from "./basemap";
 import { createMapRenderer } from "./createMapRenderer";
 import type { Leaflet } from "./loadLeaflet";
 
@@ -30,6 +30,7 @@ const AREA = JSON.stringify({
 let language: string;
 let languageListeners: Set<() => void>;
 let cleanups: Disposer[];
+const opened: BasemapSetting[] = [];
 let resizeObservers: Set<() => void>;
 let size: { width: number; height: number };
 
@@ -49,6 +50,7 @@ function setup(loadLeaflet: () => Promise<Leaflet> = () => import("leaflet")) {
       values[key] = value;
     },
   });
+  opened.push(basemap);
   const renderer = createMapRenderer(i18n, basemap, loadLeaflet);
   const el = document.createElement("div");
   document.body.append(el);
@@ -96,6 +98,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unmount();
+  for (const basemap of opened.splice(0)) basemap.close();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -156,6 +159,57 @@ describe("createMapRenderer", () => {
     fireEvent.click(zoomIn);
     expect(tiles(el)).toHaveLength(0);
     expect(note(el)).toBe("en basemapHint");
+  });
+
+  it("drops the tiles when the basemap is turned off in another window", async () => {
+    const here = setup();
+    const there = setup();
+    here.basemap.set(true);
+    await vi.waitFor(() => expect(there.basemap.isOn()).toBe(true));
+    there.mount(AREA);
+    await settled(there.el);
+    fireResize();
+    expect(tiles(there.el).length).toBeGreaterThan(0);
+
+    here.basemap.set(false);
+    await vi.waitFor(() => expect(tiles(there.el)).toHaveLength(0));
+    expect(note(there.el)).toBe("en basemapHint");
+  });
+
+  it("cancels the tiles still loading when the block goes away", async () => {
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    const loading = tiles(el);
+    expect(loading.length).toBeGreaterThan(0);
+    unmount();
+    for (const tile of loading) expect(tile.src).toMatch(/^data:/);
+  });
+
+  it("takes focus on a click without scrolling the document to the map", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    const live = el.querySelector(".glyph-map-live") as HTMLElement;
+    fireEvent.mouseDown(live);
+    expect(focus).toHaveBeenCalled();
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
+    expect(focus.mock.contexts).toContain(live);
+  });
+
+  it("keeps the webview's own menu away from a right-click on its buttons", async () => {
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    for (const selector of [".leaflet-control-zoom-in", ".glyph-map-live"]) {
+      const target = el.querySelector(selector) as HTMLElement;
+      // fireEvent returns false when the default was prevented.
+      expect(fireEvent.contextMenu(target), selector).toBe(false);
+    }
   });
 
   it("keeps one tile layer however often the basemap is switched", async () => {
@@ -262,6 +316,16 @@ describe("createMapRenderer", () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(el.childElementCount).toBe(0);
     expect(el.hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("loads no map code for a block that went away before its source was read", async () => {
+    const loadLeaflet = vi.fn(() => import("leaflet"));
+    const { el, mount } = setup(loadLeaflet);
+    mount(POINT);
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(loadLeaflet).not.toHaveBeenCalled();
+    expect(el.childElementCount).toBe(0);
   });
 
   it("leaves a block that went away alone when its source turns out broken", async () => {

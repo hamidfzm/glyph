@@ -305,11 +305,16 @@ feature:
   styles hide it. Drawing a document for an export still draws the live map
   first, in the command-line export's hidden window too, so with the basemap
   on that render requests tiles as any other does. The choice applies at once
-  in the window it is made in; another open window keeps its own until it
-  restarts. Nothing a map's source says becomes markup: only its numbers are
-  drawn, and its properties are ignored. A source naming more than 250,000
-  positions is shown as text instead, counted for TopoJSON before its arcs
-  are expanded, where a few kilobytes can name millions.
+  in the window it is made in, which tells the app's other windows over a
+  `BroadcastChannel`, so turning the basemap off stops their requests too. A
+  webview without that channel (WebKit older than Safari 15.4) keeps its window's
+  copy until the window restarts. The channel carries one boolean between
+  pages of the app's own origin, and a window that hears `true` loads tiles
+  without storing anything. Nothing a map's source says becomes markup: only
+  its numbers are drawn, and its properties are ignored. A source naming more
+  than 100,000 positions or 10,000 shapes is shown as text instead, counted
+  for TopoJSON before its arcs are expanded, where a few kilobytes can name
+  millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the

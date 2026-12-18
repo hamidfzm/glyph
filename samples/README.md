@@ -259,7 +259,7 @@ shapes alone, except Word documents, which leave maps out as they do diagrams.
 
 Only the shapes are drawn: properties such as the names above are not shown.
 Invalid data falls back to the raw code block, and so does a map of more than
-250,000 points. Maps are a core plugin: switch it off and both kinds of block
+100,000 points or 10,000 shapes. Maps are a core plugin: switch it off and both kinds of block
 show their source, without loading the map code.
 
 ## CSV / TSV Tables
@@ -505,7 +505,7 @@ With the `samples/` folder open, press `Cmd/Ctrl+Shift+T` (or File → Open Toda
 
 ### Export as a website
 
-With the `samples/` folder open, `File → Export → Website…` turns this whole workspace into a static site: every note becomes a linked HTML page (the root `index.md`, or else this README, becomes `index.html`), wikilinks and relative links navigate between pages, images are copied alongside, Mermaid and D2 diagrams render as inline SVG (while their core plugins are on), and a navigation sidebar ties it together. This folder's [`.glyph/site.json`](.glyph/site.json) shows the optional site metadata (editable in-app via File > Workspace Settings…): a site title for every page's browser tab and social tags, a shared description, a robots.txt directive, and a theme (GitHub-style by default, with a site header on every page; plugins can add more); a `favicon`, `socialImage`, and `baseUrl` can join it for link previews. The same export runs headless from the terminal for CI publishing:
+With the `samples/` folder open, `File → Export → Website…` turns this whole workspace into a static site: every note becomes a linked HTML page (the root `index.md`, or else this README, becomes `index.html`), wikilinks and relative links navigate between pages, images are copied alongside, Mermaid and D2 diagrams and maps render as inline SVG (while their core plugins are on), and a navigation sidebar ties it together. This folder's [`.glyph/site.json`](.glyph/site.json) shows the optional site metadata (editable in-app via File > Workspace Settings…): a site title for every page's browser tab and social tags, a shared description, a robots.txt directive, and a theme (GitHub-style by default, with a site header on every page; plugins can add more); a `favicon`, `socialImage`, and `baseUrl` can join it for link previews. The same export runs headless from the terminal for CI publishing:
 
 ```bash
 glyph export samples/ --format site --out ./site

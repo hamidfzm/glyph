@@ -45,8 +45,8 @@
   font: inherit;
 }
 
-/* Both the live map and the drawing carry their own colors for paper; on
-   screen they follow the theme. */
+/* The drawing carries literal colors for where this sheet does not reach (a
+   PDF, an exported website). Wherever it does, shapes follow the theme. */
 .glyph-map .glyph-map-ground {
   fill: var(--color-surface-secondary);
 }

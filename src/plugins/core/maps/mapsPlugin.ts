@@ -5,7 +5,7 @@
 // offline unless the user turns the OpenStreetMap basemap on.
 
 import type { PluginModule } from "@/lib/plugins/types";
-import { createBasemapSetting } from "./basemap";
+import { type BasemapSetting, createBasemapSetting } from "./basemap";
 import { createMapRenderer, MAPS_NAMESPACE } from "./createMapRenderer";
 import { createLeafletLoader } from "./loadLeaflet";
 import de from "./locales/de.json";
@@ -18,16 +18,20 @@ import styles from "./maps.css?inline";
 import { parseMap } from "./parseMap";
 import { createSettingsPanel } from "./settingsPanel";
 
+// A window has one plugin host, so one setting is open at a time.
+let basemap: BasemapSetting | null = null;
+
 const plugin: PluginModule = {
   activate(ctx) {
     for (const [locale, resources] of Object.entries({ en, de, es, fa, zh })) {
       ctx.registerTranslations(locale, MAPS_NAMESPACE, resources);
     }
     ctx.ui.addStyles(styles);
-    const basemap = createBasemapSetting(ctx.settings);
+    const setting = createBasemapSetting(ctx.settings);
+    basemap = setting;
     const renderer = createMapRenderer(
       ctx.i18n,
-      basemap,
+      setting,
       createLeafletLoader((css) => ctx.ui.addStyles(css)),
     );
     const renderStatic = async (code: string) => {
@@ -38,7 +42,11 @@ const plugin: PluginModule = {
     for (const language of ["geojson", "topojson"]) {
       ctx.markdown.registerFencedRenderer(language, renderer, { renderStatic });
     }
-    ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, basemap));
+    ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, setting));
+  },
+  deactivate() {
+    basemap?.close();
+    basemap = null;
   },
 };
 

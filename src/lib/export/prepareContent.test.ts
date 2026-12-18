@@ -374,6 +374,14 @@ describe("prepareContent", () => {
     expect(result?.html).not.toContain("<ul>");
   });
 
+  it("keeps a list as text when its only RTL text is app-only, such as a map's note", async () => {
+    rasterizeElementMock.mockClear();
+    setBody('<ul><li>English item <div data-export-ignore="">نقشه بدون پس‌زمینه</div></li></ul>');
+    const result = await prepareContent({ entries: ENTRIES, includeToc: false, pdf: true });
+    expect(rasterizeElementMock).not.toHaveBeenCalled();
+    expect(result?.html).toContain("<ul><li>English item </li></ul>");
+  });
+
   it("keeps RTL code blocks as text (never rasterized)", async () => {
     rasterizeElementMock.mockClear();
     setBody("<pre>msg = 'سلام'</pre>");

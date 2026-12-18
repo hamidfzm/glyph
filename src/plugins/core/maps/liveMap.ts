@@ -39,6 +39,13 @@ function toLayer(leaflet: Leaflet, shape: MapShape): Path {
 
 /** Draws `shapes` into `el` as a map the reader can pan and zoom. */
 export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShape[]): LiveMap {
+  // Leaflet focuses the map on every click and puts only the window's scroll
+  // back. The document scrolls inside the window, so a click on a map half in
+  // view would jump it under the pointer.
+  el.focus = () => HTMLElement.prototype.focus.call(el, { preventScroll: true });
+  // Leaflet keeps a right-click on its buttons from reaching the app, which is
+  // what would have kept the webview's own menu away.
+  el.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
   const map = leaflet.map(el, {
     attributionControl: false,
     zoomControl: false,

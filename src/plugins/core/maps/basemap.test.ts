@@ -1,38 +1,92 @@
-import { describe, expect, it, vi } from "vitest";
-import { createBasemapSetting } from "./basemap";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type BasemapSetting, createBasemapSetting } from "./basemap";
 
-function settingsWith(stored: unknown) {
+const opened: BasemapSetting[] = [];
+
+/** A window's copy of the setting, over what that window stored. */
+function openWindow(stored?: unknown) {
   const values: Record<string, unknown> = { basemap: stored };
-  return {
-    values,
+  const basemap = createBasemapSetting({
     get: <T>(key: string) => values[key] as T | undefined,
     set: (key: string, value: unknown) => {
       values[key] = value;
     },
-  };
+  });
+  opened.push(basemap);
+  return { basemap, values };
 }
+
+afterEach(() => {
+  for (const basemap of opened.splice(0)) basemap.close();
+  vi.unstubAllGlobals();
+});
 
 describe("createBasemapSetting", () => {
   it.each([undefined, null, false, "true", 1, {}])("is off when %j is stored", (stored) => {
-    expect(createBasemapSetting(settingsWith(stored)).isOn()).toBe(false);
+    expect(openWindow(stored).basemap.isOn()).toBe(false);
   });
 
   it("stores a change and tells its listeners once it reads back", () => {
-    const settings = settingsWith(undefined);
-    const basemap = createBasemapSetting(settings);
+    const { basemap, values } = openWindow();
     const seen: boolean[] = [];
     basemap.onChange(() => seen.push(basemap.isOn()));
     basemap.set(true);
     basemap.set(false);
     expect(seen).toEqual([true, false]);
-    expect(settings.values.basemap).toBe(false);
+    expect(values.basemap).toBe(false);
   });
 
   it("stops telling a listener that was removed", () => {
-    const basemap = createBasemapSetting(settingsWith(undefined));
+    const { basemap } = openWindow();
     const listener = vi.fn();
     basemap.onChange(listener)();
     basemap.set(true);
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("turns off in every other window when one window turns it off", async () => {
+    const here = openWindow(true);
+    const there = openWindow(true);
+    const seen: boolean[] = [];
+    there.basemap.onChange(() => seen.push(there.basemap.isOn()));
+
+    here.basemap.set(false);
+    await vi.waitFor(() => expect(seen).toEqual([false]));
+    // The window that made the change stored it; the other stores nothing.
+    expect(here.values.basemap).toBe(false);
+    expect(there.values.basemap).toBe(true);
+
+    here.basemap.set(true);
+    await vi.waitFor(() => expect(seen).toEqual([false, true]));
+  });
+
+  it("reads anything but true from another window as off", async () => {
+    const { basemap } = openWindow(true);
+    const other = new BroadcastChannel("glyph.core.maps:basemap");
+    try {
+      other.postMessage("true");
+      await vi.waitFor(() => expect(basemap.isOn()).toBe(false));
+    } finally {
+      other.close();
+    }
+  });
+
+  it("hears nothing more once closed", async () => {
+    const here = openWindow(false);
+    const there = openWindow(false);
+    const last = openWindow(false);
+    there.basemap.close();
+    here.basemap.set(true);
+    await vi.waitFor(() => expect(last.basemap.isOn()).toBe(true));
+    expect(there.basemap.isOn()).toBe(false);
+  });
+
+  it("still works in a webview whose windows cannot talk", () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const { basemap, values } = openWindow();
+    basemap.set(true);
+    expect(basemap.isOn()).toBe(true);
+    expect(values.basemap).toBe(true);
+    expect(() => basemap.close()).not.toThrow();
   });
 });

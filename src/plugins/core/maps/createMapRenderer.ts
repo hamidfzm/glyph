@@ -29,6 +29,8 @@ export function createMapRenderer(
 
       const render = async () => {
         const shapes = await parseMap(code);
+        // A block that is already gone must not be what loads the map code.
+        if (isDisposed) return;
         const leaflet = await loadLeaflet();
         if (isDisposed) return;
 

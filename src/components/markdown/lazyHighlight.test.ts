@@ -20,8 +20,32 @@ describe("hasCodeBlock", () => {
 });
 
 describe("HIGHLIGHT_OPTIONS", () => {
-  it("leaves alone every language a renderer draws instead of showing as code", () => {
-    expect(HIGHLIGHT_OPTIONS.plainText).toEqual(["mermaid", "csv", "tsv", "geojson", "topojson"]);
+  // The class highlight.js styles a block as code by, set or not on a fence.
+  async function styledAsCode(language: string): Promise<boolean> {
+    const code = {
+      type: "element",
+      tagName: "code",
+      properties: { className: [`language-${language}`] as string[] },
+      children: [{ type: "text", value: "{}" }],
+    };
+    const pre = { type: "element", tagName: "pre", properties: {}, children: [code] };
+    const highlight = (await loadHighlight()) as unknown as (
+      options: typeof HIGHLIGHT_OPTIONS,
+    ) => (tree: unknown, file: { message(): void }) => void;
+    highlight(HIGHLIGHT_OPTIONS)({ type: "root", children: [pre] }, { message() {} });
+    return code.properties.className.includes("hljs");
+  }
+
+  it.each(["geojson", "topojson", "mermaid", "csv"])(
+    "leaves a %s block alone, so its source is not styled as code",
+    async (language) => {
+      expect(await styledAsCode(language)).toBe(false);
+    },
+  );
+
+  it("styles a block of a language it was not told to leave alone", async () => {
+    expect(await styledAsCode("json")).toBe(true);
+    expect(await styledAsCode("no-such-language")).toBe(true);
   });
 });
 

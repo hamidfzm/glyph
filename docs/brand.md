@@ -71,7 +71,7 @@ Some values carry the accent as a separate literal and do **not** follow `var(--
 - `--glyph-canvas-selection` (`src/styles/app.css`): plain rgba on purpose. html2canvas re-renders the DOM during export and aborts on `color-mix()`.
 - `--color-banner-bg` (`src/styles/app.css`): a hand-mixed accent tint for the update bar.
 - The `read("--color-accent", …)` fallbacks in `src/lib/graphCanvas.ts`.
-- `ACCENT` and `GROUND` (`src/plugins/core/maps/mapSvg.ts`): the light palette for maps on paper and on an exported website, which cannot read the app's custom properties.
+- `ACCENT` and `GROUND` (`src/plugins/core/maps/mapSvg.ts`): the light palette for maps in a PDF, on an exported website and in a print from the dark theme, none of which can use the app's custom properties.
 - `LINK_COLOR` (`src/lib/export/htmlToPdf.ts`), used by both PDF paths: pdfmake cannot read custom properties, and pages export on white even in dark mode, so this one is the *light* accent.
 - The reading stacks in `src/styles/platform.css`. A test in `settingsDisplay.test.ts` fails if a platform loses its face.
 - The pre-paint splash colours in `index.html`, which run before any stylesheet loads.

@@ -12,9 +12,12 @@ export type MapShape =
 // TopoJSON rounds its coordinates, which can land a pole a hair past 90.
 const MAX_LATITUDE = 90.000001;
 const MAX_LONGITUDE = 360;
-// A map past this is drawn too slowly to use, and a small TopoJSON source can
-// name one: each mention of an arc repeats every position in it.
-export const MAX_POSITIONS = 250_000;
+// Past these a pan takes longer than a third of a second: measured in WebKit,
+// a step cost 0.9 s for one line of 250,000 positions and 2.8 s for 250,000
+// points, each its own shape. A small TopoJSON source can name such a map,
+// since each mention of an arc repeats every position in it.
+export const MAX_POSITIONS = 100_000;
+export const MAX_SHAPES = 10_000;
 
 type Json = Record<string, unknown>;
 
@@ -94,8 +97,9 @@ function size(shape: MapShape): number {
   return shape.rings.reduce((sum, ring) => sum + ring.length, 0);
 }
 
-function refuseOversized(positions: number): void {
+function refuseOversized(positions: number, shapes = 0): void {
   if (positions > MAX_POSITIONS) throw new Error("too many positions to draw");
+  if (shapes > MAX_SHAPES) throw new Error("too many shapes to draw");
 }
 
 /** How many positions the arcs `reference` names hold, mentions of one arc counted each time. */
@@ -133,12 +137,15 @@ async function topologyShapes(source: Json): Promise<MapShape[]> {
 /**
  * The shapes in a GeoJSON or TopoJSON source. Throws when any part of it is
  * invalid, so a map never leaves a shape out without saying so, when it holds
- * nothing to draw, and when it holds more than `MAX_POSITIONS`.
+ * nothing to draw, and when it holds more than `MAX_POSITIONS` or `MAX_SHAPES`.
  */
 export async function parseMap(code: string): Promise<MapShape[]> {
   const source = record(JSON.parse(code));
   const shapes = source.type === "Topology" ? await topologyShapes(source) : shapesOf(source);
   if (shapes.length === 0) throw new Error("nothing to draw");
-  refuseOversized(shapes.reduce((sum, shape) => sum + size(shape), 0));
+  refuseOversized(
+    shapes.reduce((sum, shape) => sum + size(shape), 0),
+    shapes.length,
+  );
   return shapes;
 }

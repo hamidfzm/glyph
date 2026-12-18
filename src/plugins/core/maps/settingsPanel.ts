@@ -23,6 +23,12 @@ export function createSettingsPanel(i18n: I18nApi, basemap: BasemapSetting): Mou
       };
       applyLabels();
       registerCleanup(i18n.onLanguageChange(applyLabels));
+      // The switch may be flipped in another window while this one shows it.
+      registerCleanup(
+        basemap.onChange(() => {
+          checkbox.checked = basemap.isOn();
+        }),
+      );
       el.append(label);
     },
   };
