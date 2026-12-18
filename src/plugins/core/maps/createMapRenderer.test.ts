@@ -264,18 +264,28 @@ describe("createMapRenderer", () => {
     expect(tiles(el)).toHaveLength(0);
   });
 
-  it("comes back live at once when its source is edited, without waiting to be seen again", async () => {
-    const { el, mount } = setup();
+  it("waits to be reached again when its slot is given a new source, live or not before", async () => {
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
     mount(POINT);
     await settled(el);
+    fireResize();
+    expect(tiles(el).length).toBeGreaterThan(0);
+
+    // The document changed above it: this slot now holds a map further down.
     isInView = false;
     unmount();
     mount(LINE);
     await settled(el);
     fireResize();
-    expect(isLive(el)).toBe(true);
+    expect(el.querySelector("[class*=leaflet]")).toBeNull();
+    expect(tiles(el)).toHaveLength(0);
+
+    scrollIntoView();
+    fireResize();
+    expect(el.querySelectorAll(".leaflet-container")).toHaveLength(1);
     expect(el.querySelector(".glyph-map-live .glyph-map-line")).not.toBeNull();
-    expect(viewObservers.size).toBe(0);
+    expect(tiles(el).length).toBeGreaterThan(0);
   });
 
   it("asks for no tile when the basemap went off before the reader reached it", async () => {

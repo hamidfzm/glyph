@@ -34,8 +34,6 @@ export function createMapRenderer(
         const leaflet = await loadLeaflet();
         if (isDisposed) return;
 
-        // An edit to the source mounts the block again, over its last output.
-        const wasLive = el.querySelector(".glyph-map-live:not([hidden])") !== null;
         const figure = document.createElement("div");
         figure.className = "glyph-map";
         // A file or a page cannot run the live map, so an export strips it and
@@ -77,24 +75,21 @@ export function createMapRenderer(
         registerCleanup(i18n.onLanguageChange(applyLabels));
         registerCleanup(basemap.onChange(applyBasemap));
 
-        const goLive = () => {
-          map = createLiveMap(leaflet, live, shapes);
-          applyLabels();
-          applyBasemap();
-          live.hidden = false;
-        };
         // A live map is slow to build, and with the basemap on it names its
         // area to the tile server, so a map waits for the reader to reach it.
-        // It then stays live: one scrolled past is not taken down again, and
-        // one being edited comes back live at once, not a frame later.
+        // It then stays live: one scrolled past is not taken down again. A new
+        // source waits again, whatever its slot showed: blocks are matched by
+        // their place in the document, so that may have been another map.
         const inView = new IntersectionObserver((entries) => {
           // A report can be on its way when the block goes.
           if (isDisposed || !entries.some((entry) => entry.isIntersecting)) return;
           inView.disconnect();
-          goLive();
+          map = createLiveMap(leaflet, live, shapes);
+          applyLabels();
+          applyBasemap();
+          live.hidden = false;
         });
-        if (wasLive) goLive();
-        else inView.observe(figure);
+        inView.observe(figure);
         registerCleanup(() => {
           inView.disconnect();
           map?.remove();
