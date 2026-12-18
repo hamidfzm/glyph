@@ -22,7 +22,7 @@ describe("autoSaveDocuments", () => {
   it("leaves out clean tabs and graph tabs", () => {
     const tabs: Tab[] = [
       fileTab("clean", { dirty: false, revision: 2 }),
-      { id: "graph", kind: "graph", root: "/p", file: null },
+      { id: "graph", kind: "plugin", view: "notes/board", root: "/p", file: null },
     ];
 
     expect(autoSaveDocuments(tabs)).toEqual([]);

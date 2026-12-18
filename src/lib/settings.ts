@@ -1,3 +1,5 @@
+import type { PersistedTab } from "@/lib/tabs";
+
 export interface AppearanceSettings {
   // UI language. "system" follows the OS locale (see useLocale); otherwise a
   // BCP-47 code from the supported set in src/lib/locales.ts.
@@ -104,14 +106,6 @@ export function nextEditorMode(current: EditorMode | undefined, canSplit = true)
  */
 export function effectiveEditorMode(mode: EditorMode, canSplit: boolean): EditorMode {
   return mode === EDITOR_MODE.split && !canSplit ? EDITOR_MODE.view : mode;
-}
-
-export interface PersistedTab {
-  kind: "file" | "folder" | "graph";
-  // File path for file tabs; workspace root for folder and graph tabs.
-  path: string;
-  filePath?: string;
-  expanded?: string[];
 }
 
 export interface BehaviorSettings {
@@ -273,6 +267,8 @@ export interface CorePluginSettings {
   themePresets: boolean;
   /** The US English spell-check dictionary, picked in Settings > Editor. */
   dictionaryEn: boolean;
+  /** The workspace graph, in a tab of its own. */
+  graph: boolean;
 }
 
 export interface Settings {
@@ -380,5 +376,6 @@ export const DEFAULT_SETTINGS: Settings = {
     dailyNotes: true,
     themePresets: true,
     dictionaryEn: true,
+    graph: true,
   },
 };

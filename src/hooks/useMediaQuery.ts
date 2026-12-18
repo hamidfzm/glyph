@@ -7,8 +7,7 @@ import { useCallback, useSyncExternalStore } from "react";
  * `matchMedia` is unavailable, so a non-browser render never throws.
  */
 export function useMediaQuery(query: string): boolean {
-  // Memoised so the listener isn't torn down and rebuilt on every render; the
-  // graph simulation reads this while re-rendering at frame rate.
+  // Memoised so the listener isn't torn down and rebuilt on every render.
   const subscribe = useCallback(
     (onChange: () => void) => {
       if (typeof window === "undefined" || !window.matchMedia) return () => {};

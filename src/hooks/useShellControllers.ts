@@ -46,7 +46,7 @@ export function useShellControllers() {
   const siteExporter = useExportSite({ root: workspace?.root, showNotice, captureSeenNotice });
   const copyShareLink = useShareLink({ file: activeFile, showNotice });
   // Zoom In/Out/Actual-Size dispatch to whichever document surface is active
-  // (note font, graph camera) via the ZoomProvider; no-op with nothing focused.
+  // (note font, a plugin tab's own zoom) via the ZoomProvider; no-op with nothing focused.
   const zoomActions = useZoomApi()?.actions;
   const runPluginExporter = usePluginExporterRunner({
     filePath: activeFile?.path,

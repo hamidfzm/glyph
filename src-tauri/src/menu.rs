@@ -198,7 +198,6 @@ pub fn menu_action_for_id(id: &str) -> Option<MenuAction> {
         "save" => emit("menu-save"),
         "toggle-auto-save" => emit("menu-toggle-auto-save"),
         "new-workspace" => emit("menu-new-workspace"),
-        "open-graph" => emit("menu-open-graph"),
         "close-tab" => emit("menu-close-tab"),
         "close-workspace" => emit("menu-close-workspace"),
         "reset-view" => emit("menu-reset-view"),
@@ -600,10 +599,6 @@ mod tests {
         assert_eq!(
             menu_action_for_id("open-command-palette"),
             Some(emit("menu-open-command-palette"))
-        );
-        assert_eq!(
-            menu_action_for_id("open-graph"),
-            Some(emit("menu-open-graph"))
         );
         assert_eq!(menu_action_for_id("zoom-in"), Some(emit("menu-zoom-in")));
         assert_eq!(menu_action_for_id("zoom-out"), Some(emit("menu-zoom-out")));

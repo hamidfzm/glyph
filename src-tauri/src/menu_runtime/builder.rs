@@ -139,12 +139,6 @@ pub fn build_menu<R: Runtime>(
         .accelerator("CmdOrCtrl+E")
         .build(handle)?;
 
-    // Workspace graph view; only meaningful with a folder workspace open, so
-    // it's gated by `has_workspace` in apply_menu_state.
-    let open_graph = MenuItemBuilder::with_id(mid("open-graph"), "Open Graph")
-        .accelerator("CmdOrCtrl+G")
-        .build(handle)?;
-
     // DevTools menu item: only built into debug binaries so release builds
     // don't expose an "Open Developer Tools" affordance to end users.
     #[cfg(debug_assertions)]
@@ -160,7 +154,6 @@ pub fn build_menu<R: Runtime>(
             .item(&toggle_files_sidebar)
             .item(&toggle_outline_sidebar)
             .item(&toggle_edit)
-            .item(&open_graph)
             .separator()
             .item(&zoom_in)
             .item(&zoom_out)
@@ -344,7 +337,6 @@ pub fn build_menu<R: Runtime>(
         toggle_files_sidebar,
         toggle_outline_sidebar,
         toggle_edit,
-        open_graph,
         zoom_in,
         zoom_out,
         actual_size,

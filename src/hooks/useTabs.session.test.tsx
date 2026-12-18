@@ -224,7 +224,7 @@ describe("useTabs initialization", () => {
     await waitFor(() => {
       expect(result.current.tabs).toHaveLength(2);
     });
-    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(graph)"));
+    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(plugin)"));
     expect(paths).toEqual(["/p/a.md", "/p/b.md"]);
     expect(result.current.activeTab?.kind).toBe("file");
     if (result.current.activeTab?.kind === "file") {

@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scrollToHeading } from "@/lib/scrollToHeading";
 import { EDITOR_MODE } from "@/lib/settings";
-import { type FileTab, type GraphTab, makeFileState, type Tab } from "@/lib/tabs";
+import { type FileTab, makeFileState, type PluginTab, type Tab } from "@/lib/tabs";
 import { deferred } from "@/test/deferred";
 import { useNavigationHistory } from "./useNavigationHistory";
 
@@ -14,7 +14,15 @@ const fileTab = (id: string, path: string): FileTab => ({
 const tabA = fileTab("a", "/notes/a.md");
 const tabB = fileTab("b", "/notes/b.md");
 const tabC = fileTab("c", "/notes/c.md");
-const graphTab: GraphTab = { id: "g", kind: "graph", root: "/notes", file: null };
+const pluginTab = (id: string, view: string): PluginTab => ({
+  id,
+  kind: "plugin",
+  view,
+  root: "/notes",
+  file: null,
+});
+const graphTab = pluginTab("g", "p/graph");
+const boardTab = pluginTab("k", "p/board");
 const untitled: Tab = {
   id: "u",
   kind: "file",
@@ -31,7 +39,7 @@ function setup(activeTab: Tab | null, initial: Omit<Props, "activeTab"> = {}) {
   const openFile = vi.fn<
     (path: string, options?: { implicit?: boolean }) => Promise<string | undefined>
   >(async () => "tab-reopened");
-  const openGraph = vi.fn();
+  const openPluginTab = vi.fn();
   const scrolls = new Map<string, number>();
   const getScrollPosition = (id: string) => scrolls.get(id);
   const hook = renderHook(
@@ -41,7 +49,7 @@ function setup(activeTab: Tab | null, initial: Omit<Props, "activeTab"> = {}) {
         initializing,
         workspaceRoot,
         openFile,
-        openGraph,
+        openPluginTab,
         getScrollPosition,
       }),
     { initialProps: { activeTab, ...initial } },
@@ -57,7 +65,7 @@ function setup(activeTab: Tab | null, initial: Omit<Props, "activeTab"> = {}) {
     act(async () => {
       hook.result.current.navigateForward();
     });
-  return { hook, openFile, openGraph, scrolls, activate, back, forward };
+  return { hook, openFile, openPluginTab, scrolls, activate, back, forward };
 }
 
 // A rendered document: the scroller the viewer marks plus one heading in it.
@@ -95,7 +103,7 @@ describe("useNavigationHistory", () => {
     await h.back();
     await h.forward();
     expect(h.openFile).not.toHaveBeenCalled();
-    expect(h.openGraph).not.toHaveBeenCalled();
+    expect(h.openPluginTab).not.toHaveBeenCalled();
   });
 
   it("ignores the activations made while the session is restoring", async () => {
@@ -169,7 +177,7 @@ describe("useNavigationHistory", () => {
     expect(h.openFile).toHaveBeenLastCalledWith("/notes/a.md", { implicit: true });
   });
 
-  it("returns to the graph of its own workspace", async () => {
+  it("returns to a plugin tab of its own workspace", async () => {
     const h = setup(tabA);
     h.activate(graphTab);
     await h.back();
@@ -177,7 +185,29 @@ describe("useNavigationHistory", () => {
     h.activate(tabA);
 
     await h.forward();
-    expect(h.openGraph).toHaveBeenCalledWith("/notes");
+    expect(h.openPluginTab).toHaveBeenCalledWith("p/graph", "/notes");
+  });
+
+  it("moves between two plugin tabs of one workspace as two places", async () => {
+    const h = setup(graphTab);
+    h.activate(boardTab);
+    await h.back();
+    expect(h.openPluginTab).toHaveBeenLastCalledWith("p/graph", "/notes");
+    h.activate(graphTab);
+
+    await h.forward();
+    expect(h.openPluginTab).toHaveBeenLastCalledWith("p/board", "/notes");
+  });
+
+  it("forgets the plugin tabs whose view is gone, so Back skips them", async () => {
+    const h = setup(tabA);
+    h.activate(graphTab);
+    h.activate(tabB);
+    act(() => h.hook.result.current.forgetPluginViews(() => false));
+
+    await h.back();
+    expect(h.openPluginTab).not.toHaveBeenCalled();
+    expect(h.openFile).toHaveBeenLastCalledWith("/notes/a.md", { implicit: true });
   });
 
   it("starts over when the workspace changes", async () => {
@@ -285,7 +315,7 @@ describe("useNavigationHistory", () => {
     expect(h.openFile).not.toHaveBeenCalled();
   });
 
-  it("ignores heading jumps while the graph is active", async () => {
+  it("ignores heading jumps while a plugin tab is active", async () => {
     mountDocument();
     const h = setup(graphTab);
     act(() => {
@@ -293,6 +323,6 @@ describe("useNavigationHistory", () => {
     });
     await h.back();
     expect(h.openFile).not.toHaveBeenCalled();
-    expect(h.openGraph).not.toHaveBeenCalled();
+    expect(h.openPluginTab).not.toHaveBeenCalled();
   });
 });
