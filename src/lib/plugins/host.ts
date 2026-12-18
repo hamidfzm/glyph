@@ -6,7 +6,7 @@ import { DisposerBag } from "./disposer";
 import { registerFileType } from "./fileTypes";
 import { importPluginModule, type ModuleImporter } from "./loader";
 import { buildPluginContext, type ContextRegistries, tracked } from "./pluginContext";
-import { cssReachesOutside, mayFillNamespace } from "./pluginNamespace";
+import { cssReachesOutside, mayRegisterTranslations } from "./pluginNamespace";
 import { createRegistry, type Registry } from "./registry";
 import { type SandboxHostApi, startSandbox, type WorkerSpawner } from "./sandbox/sandbox";
 import type {
@@ -200,8 +200,10 @@ export function createPluginHost(
   const translationsFor =
     (pluginId: string): GlyphPluginContext["registerTranslations"] =>
     (lng, ns, resources) => {
-      if (!mayFillNamespace(pluginId, ns)) {
-        console.error(`Plugin ${pluginId} may not register translations under "${ns}"`);
+      if (!mayRegisterTranslations(pluginId, lng, ns)) {
+        console.error(
+          `Plugin ${pluginId} may not register translations for "${lng}" under "${ns}"`,
+        );
         return;
       }
       registerTranslations(lng, ns, resources);

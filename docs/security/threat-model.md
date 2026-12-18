@@ -1005,7 +1005,9 @@ exist on desktop only, like `glyph mcp`.
   under one of the app's own namespaces, which the consent dialog and the
   external-link prompt read, nor under a core plugin's (named by its id,
   under the reserved `glyph.core.` prefix), where the label of the maps
-  plugin's basemap switch lives; any other namespace is its to fill. A
+  plugin's basemap switch lives, nor for a locale holding a dot, which the
+  translation library reads as a path into any namespace; any other
+  namespace is its to fill. A
   spell-check dictionary a plugin of either kind registers is untrusted text:
   it is refused unless both files are strings under 32 million characters
   together, then parsed by the built-in engine (nspell, plain JavaScript) on

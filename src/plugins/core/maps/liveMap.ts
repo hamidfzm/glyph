@@ -49,9 +49,12 @@ export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShap
   el.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
   // A press, a click or a double-click on the map is the map's. Around it, a
   // canvas card would move with a drag and open for editing on a double-click,
-  // and a link preview would open its note on a click.
+  // and a link preview would open its note on a click. Only the main button:
+  // the app goes back and forward on a mouse's side buttons.
   for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
-    el.addEventListener(type, (event) => event.stopPropagation());
+    el.addEventListener(type, (event) => {
+      if ((event as MouseEvent).button === 0) event.stopPropagation();
+    });
   }
   const map = leaflet.map(el, {
     attributionControl: false,

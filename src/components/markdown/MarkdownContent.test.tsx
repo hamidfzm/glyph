@@ -186,6 +186,23 @@ describe("MarkdownContent", () => {
     expect(container.querySelector("[data-math-source], [data-math-display]")).toBeNull();
   });
 
+  it("strips the marks of a plugin block's app-only part from a document's own markup", () => {
+    // Search, the lightbox and every export leave such a part out, so a
+    // document that could write the marks could hide its text from them.
+    const { container } = render(
+      <MarkdownContent
+        content={
+          '<div data-fenced-language="geojson" data-fenced-source="x"><span data-export-ignore="">forged</span></div>'
+        }
+        showFrontmatter={false}
+      />,
+    );
+    expect(container.textContent).toContain("forged");
+    expect(
+      container.querySelector("[data-fenced-language], [data-fenced-source], [data-export-ignore]"),
+    ).toBeNull();
+  });
+
   it("drops back to plain text when the math plugin is turned off", async () => {
     const { host, wrapper } = await mathHost();
     const { container } = render(

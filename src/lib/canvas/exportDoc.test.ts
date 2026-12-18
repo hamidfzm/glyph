@@ -230,13 +230,15 @@ it("leaves out what a card shows only in the app, in both exports", async () => 
   const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
   node.innerHTML =
     '<div class="glyph-canvas-node-text"><p>kept</p>' +
-    '<div data-fenced-language="geojson"><div data-export-ignore="">live</div><svg></svg></div>' +
+    '<div data-fenced-language="geojson" data-fenced-source="secret properties">' +
+    '<div data-export-ignore="">live</div><svg></svg></div>' +
     '<video></video><span class="markdown-media-print" data-export-ignore="">clip.mp4</span></div>';
 
   for (const html of [await buildCanvasBoardHtml(), await buildCanvasDocumentHtml()]) {
     expect(html).toContain("<p>kept</p>");
     expect(html).toContain("<svg></svg>");
     expect(html).not.toContain("live");
+    expect(html).not.toContain("secret properties");
     // These exports write no name for a media file themselves.
     expect(html).toContain("clip.mp4");
   }

@@ -227,6 +227,9 @@ describe("createMapRenderer", () => {
       for (const type of types) fireEvent(target, new MouseEvent(type, { bubbles: true }));
     }
     expect(heard).toEqual([]);
+    // A mouse's back button is the app's, wherever the pointer is.
+    fireEvent(live, new MouseEvent("mousedown", { bubbles: true, button: 3 }));
+    expect(heard.splice(0)).toEqual(["mousedown"]);
     // The note below the map is ordinary text of the page.
     fireEvent.click(el.querySelector(".glyph-map-note") as HTMLElement);
     expect(heard).toEqual(["click"]);

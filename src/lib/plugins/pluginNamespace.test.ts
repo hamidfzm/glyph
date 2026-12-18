@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { NAMESPACES } from "@/lib/locales";
-import { cssReachesOutside, isAppNamespace, mayFillNamespace } from "./pluginNamespace";
+import {
+  cssReachesOutside,
+  isAppNamespace,
+  mayFillNamespace,
+  mayRegisterTranslations,
+} from "./pluginNamespace";
 
 describe("mayFillNamespace", () => {
   it("keeps a core plugin's namespace for that plugin alone", () => {
@@ -20,6 +25,26 @@ describe("mayFillNamespace", () => {
     expect(mayFillNamespace("com.x.demo", "com.x.other")).toBe(true);
     // Not under the reserved prefix: the prefix ends in a dot.
     expect(mayFillNamespace("com.x.demo", "glyph.corex")).toBe(true);
+  });
+});
+
+describe("mayRegisterTranslations", () => {
+  it("allows a plain locale under a namespace the plugin may fill", () => {
+    expect(mayRegisterTranslations("com.x.demo", "en", "myplugin")).toBe(true);
+    expect(mayRegisterTranslations("com.x.demo", "zh-Hant", "com.x.demo")).toBe(true);
+    expect(mayRegisterTranslations("com.x.demo", "en", "plugins")).toBe(false);
+  });
+
+  it("refuses a locale holding a dot, which i18next would read as a path into a namespace", () => {
+    expect(mayRegisterTranslations("com.x.demo", "en.plugins", "consent")).toBe(false);
+    expect(mayRegisterTranslations("com.x.demo", "en.plugins.consent.title", "text")).toBe(false);
+  });
+
+  it("refuses a locale or a namespace that is not text, without throwing", () => {
+    for (const notText of [undefined, null, 1, {}, ["en"]]) {
+      expect(mayRegisterTranslations("com.x.demo", notText, "myplugin")).toBe(false);
+      expect(mayRegisterTranslations("com.x.demo", "en", notText)).toBe(false);
+    }
   });
 });
 
