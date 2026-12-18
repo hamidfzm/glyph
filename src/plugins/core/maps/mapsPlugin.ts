@@ -5,7 +5,7 @@
 // offline unless the user turns the OpenStreetMap basemap on.
 
 import type { PluginModule } from "@/lib/plugins/types";
-import { closeOldestBasemapSetting, openBasemapSetting } from "./basemap";
+import { createBasemapSetting, releaseBasemapShare } from "./basemap";
 import { createMapRenderer, MAPS_NAMESPACE } from "./createMapRenderer";
 import { createLeafletLoader } from "./loadLeaflet";
 import de from "./locales/de.json";
@@ -24,7 +24,7 @@ const plugin: PluginModule = {
       ctx.registerTranslations(locale, MAPS_NAMESPACE, resources);
     }
     ctx.ui.addStyles(styles);
-    const basemap = openBasemapSetting(ctx.settings);
+    const basemap = createBasemapSetting(ctx.settings);
     const renderer = createMapRenderer(
       ctx.i18n,
       basemap,
@@ -40,7 +40,7 @@ const plugin: PluginModule = {
     }
     ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, basemap));
   },
-  deactivate: closeOldestBasemapSetting,
+  deactivate: releaseBasemapShare,
 };
 
 export default plugin;

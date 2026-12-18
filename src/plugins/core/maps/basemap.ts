@@ -16,54 +16,74 @@ export interface BasemapSetting {
   set(on: boolean): void;
   /** Run `listener` after each change, for the maps already on screen. */
   onChange(listener: () => void): Disposer;
-  /** Stop hearing from the other windows. */
+  /** Stop hearing "off" from elsewhere. */
   close(): void;
 }
 
-// The settings still open in this window, oldest first. A reload activates the
-// plugin's new instance before it deactivates the old one, so the one to close
-// is the oldest: closing the newest would cut the live instance off.
-const open: BasemapSetting[] = [];
+// One channel per window, shared by every open setting and open while any is.
+// A reload, or a load a newer one overtook, activates and deactivates the
+// plugin's instances in no fixed order, so nothing here is closed by whose it
+// is: a deactivation gives up one share, and an "off" reaches every setting.
+let channel: BroadcastChannel | null = null;
+let shares = 0;
+const turnOffs = new Set<() => void>();
 
-/** Open the setting for one activation of the plugin. */
-export function openBasemapSetting(settings: PluginSettingsApi): BasemapSetting {
-  const basemap = createBasemapSetting(settings);
-  open.push(basemap);
-  return basemap;
+function takeShare(turnOff: () => void): void {
+  turnOffs.add(turnOff);
+  shares++;
+  // Older WebKit has no such channel; a window there keeps its copy until it restarts.
+  if (shares > 1 || typeof BroadcastChannel === "undefined") return;
+  channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = (event) => {
+    if (event.data !== false) return;
+    for (const off of turnOffs) off();
+  };
 }
 
-/** Close the setting of the activation being torn down. */
-export function closeOldestBasemapSetting(): void {
-  open.shift()?.close();
+/** Give up one setting's share of the window's channel, whichever setting's it is. */
+export function releaseBasemapShare(): void {
+  if (shares === 0) return;
+  shares--;
+  if (shares > 0) return;
+  channel?.close();
+  channel = null;
+  turnOffs.clear();
 }
 
 export function createBasemapSetting(settings: PluginSettingsApi): BasemapSetting {
   const listeners = new Set<() => void>();
   // Strict: the stored value can be hand-edited, and only `true` is consent.
   let isOn = settings.get(KEY) === true;
+  let isClosed = false;
   const apply = (on: boolean) => {
     isOn = on;
     for (const listener of listeners) listener();
   };
-  // Older WebKit has no such channel; a window there keeps its copy until it restarts.
-  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
-  if (channel) {
-    channel.onmessage = (event) => {
-      if (event.data === false) apply(false);
-    };
-  }
+  const turnOff = () => apply(false);
+  takeShare(turnOff);
 
   return {
     isOn: () => isOn,
     set(on) {
       settings.set(KEY, on);
       apply(on);
-      if (!on) channel?.postMessage(false);
+      if (on) return;
+      channel?.postMessage(false);
+      // A channel does not hear itself, and this window may hold a setting of
+      // an instance the plugin has since replaced.
+      for (const off of turnOffs) {
+        if (off !== turnOff) off();
+      }
     },
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    close: () => channel?.close(),
+    close() {
+      if (isClosed) return;
+      isClosed = true;
+      turnOffs.delete(turnOff);
+      releaseBasemapShare();
+    },
   };
 }

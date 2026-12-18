@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type BasemapSetting, createBasemapSetting } from "./basemap";
+import { type BasemapSetting, createBasemapSetting, releaseBasemapShare } from "./basemap";
 
 const opened: BasemapSetting[] = [];
 
@@ -82,6 +82,57 @@ describe("createBasemapSetting", () => {
     here.basemap.set(false);
     await vi.waitFor(() => expect(last.basemap.isOn()).toBe(false));
     expect(there.basemap.isOn()).toBe(true);
+  });
+
+  it("tells the other windows on the channel itself, and only of off", async () => {
+    const { basemap } = openWindow(true);
+    const heard: unknown[] = [];
+    const otherWindow = new BroadcastChannel("glyph.core.maps:basemap");
+    otherWindow.onmessage = (event) => heard.push(event.data);
+    try {
+      basemap.set(true);
+      basemap.set(false);
+      await vi.waitFor(() => expect(heard).toEqual([false]));
+    } finally {
+      otherWindow.close();
+    }
+  });
+
+  it("keeps every open setting hearing off when one of them, whichever, gives up its share", async () => {
+    // A reload, or a load a newer one overtook, deactivates an instance of
+    // the plugin without saying which.
+    const first = openWindow(true);
+    const second = openWindow(true);
+    releaseBasemapShare();
+    const otherWindow = new BroadcastChannel("glyph.core.maps:basemap");
+    try {
+      otherWindow.postMessage(false);
+      await vi.waitFor(() => expect(first.basemap.isOn()).toBe(false));
+      expect(second.basemap.isOn()).toBe(false);
+      // Its own off still reaches the others, on a channel that is still open.
+      second.basemap.set(true);
+      expect(() => second.basemap.set(false)).not.toThrow();
+    } finally {
+      otherWindow.close();
+      // The share given up above was one of these two.
+      first.basemap.close();
+      opened.splice(0);
+    }
+  });
+
+  it("closes the channel with the last setting, and opens it again for the next", async () => {
+    const first = openWindow(true);
+    first.basemap.close();
+    first.basemap.close();
+    const second = openWindow(true);
+    const otherWindow = new BroadcastChannel("glyph.core.maps:basemap");
+    try {
+      otherWindow.postMessage(false);
+      await vi.waitFor(() => expect(second.basemap.isOn()).toBe(false));
+      expect(first.basemap.isOn()).toBe(true);
+    } finally {
+      otherWindow.close();
+    }
   });
 
   it("still works in a webview whose windows cannot talk", () => {

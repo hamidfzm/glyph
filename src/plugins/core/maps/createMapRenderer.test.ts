@@ -227,7 +227,7 @@ describe("createMapRenderer", () => {
       for (const type of types) fireEvent(target, new MouseEvent(type, { bubbles: true }));
     }
     expect(heard).toEqual([]);
-    // A mouse's back button is the app's, wherever the pointer is.
+    // A mouse's back button on the map's body is the app's.
     fireEvent(live, new MouseEvent("mousedown", { bubbles: true, button: 3 }));
     expect(heard.splice(0)).toEqual(["mousedown"]);
     // The note below the map is ordinary text of the page.

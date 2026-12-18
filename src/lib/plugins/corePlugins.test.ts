@@ -100,6 +100,46 @@ describe("CORE_PLUGINS", () => {
     }
   });
 
+  it("keeps maps hearing another window when an older load of it finishes after a newer one", async () => {
+    // The first load's settings arrive last, so it activates after the second
+    // has committed, and is undone.
+    let releaseFirst: (settings: Record<string, unknown>) => void = () => {};
+    const firstRead = new Promise<Record<string, unknown>>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const load = vi
+      .fn<() => Promise<Record<string, unknown>>>()
+      .mockReturnValueOnce(firstRead)
+      .mockResolvedValue({ basemap: true });
+    const backend = { load, save: vi.fn() };
+    const host = createPluginHost(vi.fn(), undefined, undefined, backend);
+    const maps = CORE_PLUGINS.find((core) => core.id === "glyph.core.maps");
+    if (!maps) throw new Error("maps core plugin missing");
+    const overtaken = host.load(coreInstalledPlugin(maps), maps.load);
+    await host.load(coreInstalledPlugin(maps), maps.load);
+    releaseFirst({ basemap: true });
+    expect(await overtaken).toBe(false);
+
+    const el = document.createElement("div");
+    document.body.append(el);
+    host.settingsPanels.list()[0].mount(el, () => {});
+    const checkbox = el.querySelector("input") as HTMLInputElement;
+    const heard: unknown[] = [];
+    const otherWindow = new BroadcastChannel("glyph.core.maps:basemap");
+    otherWindow.onmessage = (event) => heard.push(event.data);
+    try {
+      otherWindow.postMessage(false);
+      await vi.waitFor(() => expect(checkbox.checked).toBe(false));
+      checkbox.click();
+      checkbox.click();
+      await vi.waitFor(() => expect(heard).toEqual([false]));
+    } finally {
+      otherWindow.close();
+      host.unload(maps.id);
+      el.remove();
+    }
+  });
+
   it("hands a core plugin the permissions the list grants it, and no others", () => {
     const granted = (id: string) => {
       const core = CORE_PLUGINS.find((entry) => entry.id === id);

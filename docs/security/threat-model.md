@@ -312,10 +312,12 @@ feature:
   too; turning it on is not, and reaches another window when it restarts. A
   window acts on nothing but "off" from that channel: a sandboxed plugin's
   worker shares the app's origin and can post there, so what the channel
-  says can stop tile requests and never start them. A webview without the
-  channel (WebKit older than Safari 15.4) keeps each window's copy until the
-  window restarts. Nothing a map's source says becomes markup: only
-  its numbers are drawn, and its properties are ignored. A source naming more
+  says can stop tile requests and never start them. A window has one such
+  channel, open while the plugin is on and shared by every instance of it a
+  reload leaves behind, so none is cut off by another's teardown. A webview
+  without the channel (WebKit older than Safari 15.4) keeps each window's
+  copy until the window restarts. Nothing a map's source says becomes markup:
+  only its numbers are drawn, and its properties are ignored. A source naming more
   than 100,000 positions or 10,000 shapes is shown as text instead, counted
   for TopoJSON before its arcs are expanded, where a few kilobytes can name
   millions.
