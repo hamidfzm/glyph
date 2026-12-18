@@ -1,6 +1,6 @@
 import type { FencedRendererMount, I18nApi } from "@/lib/plugins/types";
 import type { BasemapSetting } from "./basemap";
-import { createLiveMap } from "./liveMap";
+import { createLiveMap, type LiveMap } from "./liveMap";
 import type { Leaflet } from "./loadLeaflet";
 import { createMapSvg } from "./mapSvg";
 import { parseMap } from "./parseMap";
@@ -37,10 +37,12 @@ export function createMapRenderer(
         const figure = document.createElement("div");
         figure.className = "glyph-map";
         // A file or a page cannot run the live map, so an export strips it and
-        // what goes with it. The drawing, hidden beside the live map, then shows.
+        // what goes with it. The drawing beside it then shows, as it does here
+        // until the live map is made.
         const live = document.createElement("div");
         live.className = "glyph-map-live";
         live.dir = "ltr";
+        live.hidden = true;
         live.setAttribute("role", "region");
         live.setAttribute("data-export-ignore", "");
         const still = document.createElement("div");
@@ -55,26 +57,43 @@ export function createMapRenderer(
         figure.append(live, still, note);
         el.replaceChildren(figure);
 
-        const map = createLiveMap(leaflet, live, shapes);
-        registerCleanup(map.remove);
-
+        let map: LiveMap | null = null;
         const applyNote = () => {
           note.textContent = t(basemap.isOn() ? "attribution" : "basemapHint");
         };
         const applyLabels = () => {
           live.setAttribute("aria-label", t("label"));
           drawing.setAttribute("aria-label", t("label"));
-          map.setZoomTitles({ zoomInTitle: t("zoomIn"), zoomOutTitle: t("zoomOut") });
+          map?.setZoomTitles({ zoomInTitle: t("zoomIn"), zoomOutTitle: t("zoomOut") });
           applyNote();
         };
         const applyBasemap = () => {
-          map.setBasemap(basemap.isOn());
+          map?.setBasemap(basemap.isOn());
           applyNote();
         };
         applyLabels();
-        applyBasemap();
         registerCleanup(i18n.onLanguageChange(applyLabels));
         registerCleanup(basemap.onChange(applyBasemap));
+
+        // A live map is slow to build, and with the basemap on it names its
+        // area to the tile server, so a map waits for the reader to reach it.
+        // It then stays live: one scrolled past is not taken down again. A new
+        // source waits again, whatever its slot showed: blocks are matched by
+        // their place in the document, so that may have been another map.
+        const inView = new IntersectionObserver((entries) => {
+          // A report can be on its way when the block goes.
+          if (isDisposed || !entries.some((entry) => entry.isIntersecting)) return;
+          inView.disconnect();
+          map = createLiveMap(leaflet, live, shapes);
+          applyLabels();
+          applyBasemap();
+          live.hidden = false;
+        });
+        inView.observe(figure);
+        registerCleanup(() => {
+          inView.disconnect();
+          map?.remove();
+        });
       };
 
       registerCleanup(() => {

@@ -11,7 +11,7 @@ import { createPluginHost } from "@/lib/plugins/host";
 import type { GlyphPluginContext } from "@/lib/plugins/types";
 import { type CorePluginSettings, DEFAULT_SETTINGS } from "@/lib/settings";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
-import { captureResizeObserver } from "@/test/scrollMetrics";
+import { captureResizeObserver, stubViewport } from "@/test/scrollMetrics";
 import { useCorePlugins } from "./useCorePlugins";
 
 // The real maps plugin against the real host: two maps in a document and the
@@ -110,6 +110,7 @@ function tilesPerMap(container: HTMLElement): number[] {
 
 beforeEach(() => {
   fireResize = captureResizeObserver();
+  stubViewport(true);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(700);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
 });
