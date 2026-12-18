@@ -100,17 +100,38 @@ describe.each([
     ).toBeGreaterThanOrEqual(AA);
   });
 
-  // A selected row sits on the sidebar, or on the material of a palette or modal over the page.
-  const grounds = {
-    sidebar: color(tokens, "--color-surface-secondary"),
-    material: color(tokens, "--glyph-material-bg", color(tokens, "--color-surface")),
-  };
-  it.each(
-    ["--color-text-primary", "--color-text-secondary", "--color-accent"].flatMap((text) =>
-      Object.keys(grounds).map((ground) => [text, ground] as [string, keyof typeof grounds]),
-    ),
-  )("%s reads on a selected row over the %s", (text, ground) => {
-    const row = color(tokens, "--glyph-accent-soft", grounds[ground]);
-    expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+  const page = color(tokens, "--color-surface");
+  const sidebar = color(tokens, "--color-surface-secondary");
+  // A palette or modal: its material over the page, which its overlay dims with 40% black.
+  const dialog = color(tokens, "--glyph-material-bg", over([0, 0, 0], 0.4, page));
+
+  it.each(TEXT)("%s reads in a dialog", (text) => {
+    expect(contrast(color(tokens, text), dialog)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it.each(["--color-text-primary", "--color-text-secondary", "--color-accent"])(
+    "%s reads on a selected row in the sidebar",
+    (text) => {
+      const row = color(tokens, "--glyph-accent-soft", sidebar);
+      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+    },
+  );
+
+  // No accent here: on its own tint over the dimmed material it is too faint.
+  it.each(["--color-text-primary", "--color-text-secondary"])(
+    "%s reads on a selected row in a dialog",
+    (text) => {
+      const row = color(tokens, "--glyph-accent-soft", dialog);
+      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+    },
+  );
+
+  it.each([
+    ["the page", page],
+    ["the sidebar", sidebar],
+    ["a dialog", dialog],
+  ])("--color-error reads on its own tint over %s", (_name, ground) => {
+    const tint = color(tokens, "--color-error-bg", ground);
+    expect(contrast(color(tokens, "--color-error"), tint)).toBeGreaterThanOrEqual(AA);
   });
 });

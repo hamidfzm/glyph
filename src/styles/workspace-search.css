@@ -43,7 +43,7 @@
 }
 
 .workspace-search-toggle[aria-pressed="true"] {
-  color: var(--color-accent);
+  color: var(--color-text-primary);
   border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
   background: var(--glyph-accent-soft);
 }
@@ -86,9 +86,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Tertiary text is too faint on the row's tint. */
+/* Tertiary and accent text are too faint on the row's tint. */
 .workspace-search-row:is(:hover, [data-selected="true"]) .workspace-search-line {
   color: var(--color-text-secondary);
+}
+
+.workspace-search-row:is(:hover, [data-selected="true"]) .workspace-search-mark {
+  color: inherit;
 }
 
 /* One line per match: the snippet is already clipped to a fixed amount of

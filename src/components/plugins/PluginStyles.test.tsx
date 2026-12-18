@@ -48,9 +48,11 @@ describe("PluginStyles", () => {
     ).toEqual(["a { color: red }"]);
   });
 
-  it("points the dark fill at the accent of a sheet that sets one, not of a sheet that only reads it", () => {
+  it("points the dark fill at the accent of a theme sheet, not of a sheet that reads it or scopes it", () => {
     const styles = createRegistry<StyleContribution>();
-    styles.register({ css: ".badge { color: var(--color-accent) }" });
+    styles.register({
+      css: ".badge { color: var(--color-accent) } .panel { --color-accent: red }",
+    });
     const value = pluginsContextValue({ styles });
     const { container } = render(
       <PluginsContext.Provider value={value}>

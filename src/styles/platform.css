@@ -34,9 +34,9 @@
      reading stack, including the ones built in settingsDisplay.ts. */
   --glyph-arabic-font: GlyphArabicNoto;
   --glyph-font: var(--glyph-arabic-font), system-ui, -apple-system, sans-serif;
-  /* Long-form reading face, per platform: whichever face that OS ships that
-     is designed for reading at body size, not the UI face. Overridden by the
-     document-font setting; see docs/brand.md. */
+  /* Long-form reading face, per platform: a face that OS ships that reads
+     well at body size. Overridden by the document-font setting; see
+     docs/brand.md. */
   --glyph-reading-font: var(--glyph-arabic-font), Georgia, serif;
   --glyph-radius: 8px;
   --glyph-radius-sm: 6px;

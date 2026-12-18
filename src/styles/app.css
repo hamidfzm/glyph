@@ -46,8 +46,8 @@
   --color-alert-important: #8250df;
   --color-alert-warning: #9a6700;
   --color-alert-caution: #cf222e;
-  --color-error: #d70015;
-  --color-error-bg: rgba(215, 0, 21, 0.08);
+  --color-error: #bd0012;
+  --color-error-bg: rgba(189, 0, 18, 0.08);
   /* Translucent material for floating chrome (palette, modals, drawer).
      Plain rgba, not color-mix, for the same html2canvas reason as above. */
   --glyph-material-bg: rgba(244, 245, 247, 0.85);

@@ -115,8 +115,10 @@
   background: var(--glyph-hover);
 }
 
+/* Primary text, as on any selected row: the accent is too faint on its own tint. */
 .settings-tab[data-active="true"] {
-  color: var(--color-accent);
+  color: var(--color-text-primary);
+  font-weight: 500;
   background: var(--glyph-accent-soft);
 }
 
