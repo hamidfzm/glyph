@@ -4,9 +4,9 @@
 // docs/bundle-budgets.md.
 //
 // Usage: node scripts/check-bundle-size.mjs [distDir]
-import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 /** Asset paths referenced from index.html: the startup download set. */
@@ -133,6 +133,8 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Both real paths, since Node runs a symlink by its target unless told to keep it; a name that is no file (`-`) is never this one.
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   main();
 }
