@@ -5,7 +5,13 @@
 // edges svg must arrive self-contained.
 
 import { basename } from "@/lib/paths";
-import { BOARD_PADDING, inlineImages, measureBoard, syncCheckboxes } from "./boardDom";
+import {
+  BOARD_PADDING,
+  inlineImages,
+  measureBoard,
+  removeChrome,
+  syncCheckboxes,
+} from "./boardDom";
 
 export interface BoardCard {
   kind: "group" | "card";
@@ -114,6 +120,7 @@ async function cardHtml(text: Element): Promise<string> {
     // The surrounding list item already has a space after the input.
     box.replaceWith(document.createTextNode(box.hasAttribute("checked") ? "[x]" : "[ ]"));
   }
+  removeChrome(copy);
   await inlineImages(copy);
   return copy.innerHTML;
 }

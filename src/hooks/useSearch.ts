@@ -40,10 +40,11 @@ function highlightMatches(container: HTMLElement, query: string): SplitText[] {
     acceptNode(node) {
       const parent = node.parentElement;
       // An HTML <mark> inside SVG text would hide the label it splits, so a
-      // diagram a plugin draws is left alone.
+      // diagram a plugin draws is left alone, as are its controls, which are no
+      // text of the document's.
       if (
         parent?.closest(
-          "mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg",
+          "mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg, [data-fenced-language] [data-export-ignore]",
         )
       ) {
         return NodeFilter.FILTER_REJECT;

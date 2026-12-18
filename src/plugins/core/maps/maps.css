@@ -1,0 +1,94 @@
+.markdown-body .glyph-map,
+.markdown-body .glyph-map-still {
+  margin: 0 0 1em;
+}
+
+.markdown-body .glyph-map .glyph-map-still {
+  margin: 0;
+}
+
+.markdown-body .glyph-map-still svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Exports strip the live map, and the still drawing takes its place. */
+.glyph-map-live + .glyph-map-still {
+  display: none;
+}
+
+.glyph-map-live {
+  height: 400px;
+  border-radius: var(--glyph-radius);
+  /* Leaflet stacks its panes and controls up to 1000; keep that in here, below
+     the app's own chrome. */
+  isolation: isolate;
+}
+
+/* The loaded Leaflet stylesheet comes after this one, so these say twice
+   whose map it is. */
+.glyph-map .glyph-map-live.leaflet-container {
+  background: var(--color-surface-secondary);
+  font: inherit;
+}
+
+/* Both the live map and the drawing carry their own colors for paper; on
+   screen they follow the theme. */
+.glyph-map .glyph-map-ground {
+  fill: var(--color-surface-secondary);
+}
+
+.glyph-map .glyph-map-line,
+.glyph-map .glyph-map-area {
+  stroke: var(--color-accent);
+}
+
+.glyph-map .glyph-map-area {
+  fill: var(--color-accent);
+}
+
+.glyph-map .glyph-map-live .leaflet-bar {
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--glyph-radius);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.glyph-map .glyph-map-live .leaflet-bar a {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.glyph-map .glyph-map-live .leaflet-bar a:hover {
+  background: var(--color-surface-tertiary);
+}
+
+.glyph-map .glyph-map-live .leaflet-bar a.leaflet-disabled {
+  background: var(--color-surface-secondary);
+  color: var(--color-text-tertiary);
+}
+
+.glyph-map .glyph-map-live .leaflet-tile {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* OpenStreetMap serves one light style; this turns it dark and keeps its hues. */
+.dark .glyph-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+.glyph-map-note {
+  margin-top: 0.4em;
+  font-size: 0.75em;
+  color: var(--color-text-secondary);
+}
+
+.glyph-map-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

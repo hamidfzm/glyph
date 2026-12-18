@@ -294,6 +294,15 @@ feature:
   build runs with no CSP at all: its windows load the Vite server's pages,
   and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
   build should not open an untrusted document.
+- The maps core plugin loads OpenStreetMap tiles under the same `https:`
+  image allowance, only once the user turns the basemap on (off by default,
+  and only a stored `true` counts as on). A tile request names the area a
+  document's map shows, so `tile.openstreetmap.org` learns it along with the
+  viewer's IP. With the basemap off a map makes no request, and exports and
+  print never hold or fetch a tile. The choice applies at once in the window
+  it is made in; another open window keeps its own until it restarts. Nothing
+  a map's source says becomes markup: only its numbers are drawn, and its
+  properties are ignored.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the
@@ -1012,8 +1021,8 @@ exist on desktop only, like `glyph mcp`.
   boundary itself: the first never replaces a file and refuses hidden paths
   such as `.git/hooks`, the second writes one size-capped block keyed by the
   plugin's id. Sandboxed plugins get none of it. Core plugins (the compiled-in
-  `CORE_PLUGINS` list: D2, Mermaid, math, tags, backlinks, daily notes, theme
-  presets, and the English dictionary today) are app code shipped in the
+  `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes,
+  theme presets, and the English dictionary today) are app code shipped in the
   signed binary: they load with full trust and no consent prompt, take the
   permissions they need (`workspace:read` for tags and backlinks, and
   `workspace:write` as well for daily notes) from that same list rather than
@@ -1042,7 +1051,8 @@ exist on desktop only, like `glyph mcp`.
   app settings it can straddle an import and push the older value next time.
 - **The remote shapes the portable settings.** Anyone who can write to the
   settings repo can change this machine's theme, hotkeys, editor and Markdown
-  options, AI provider and model, and which core plugins run. They can also
+  options, AI provider and model, which core plugins run, and whether maps
+  load their basemap. They can also
   uninstall or turn off every synced plugin on every machine, and rewrite an
   installed plugin's settings, an endpoint one keeps there included. The
   never-sync list keeps paths, secrets, the AI endpoint and capability

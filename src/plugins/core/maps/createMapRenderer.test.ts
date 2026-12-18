@@ -1,0 +1,282 @@
+import { fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Disposer } from "@/lib/plugins/types";
+import { createBasemapSetting } from "./basemap";
+import { createMapRenderer } from "./createMapRenderer";
+import type { Leaflet } from "./loadLeaflet";
+
+// Real Leaflet, in a DOM with no layout: the map's size is declared by hand.
+
+const LINE = JSON.stringify({
+  type: "LineString",
+  coordinates: [
+    [0, 0],
+    [10, 10],
+  ],
+});
+const POINT = JSON.stringify({ type: "Point", coordinates: [13.4, 52.5] });
+const AREA = JSON.stringify({
+  type: "Polygon",
+  coordinates: [
+    [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 0],
+    ],
+  ],
+});
+
+let language: string;
+let languageListeners: Set<() => void>;
+let cleanups: Disposer[];
+let resizeObservers: Set<() => void>;
+let size: { width: number; height: number };
+
+const i18n = {
+  t: (key: string) => `${language} ${key.replace("glyph.core.maps:", "")}`,
+  onLanguageChange(listener: () => void): Disposer {
+    languageListeners.add(listener);
+    return () => languageListeners.delete(listener);
+  },
+};
+
+function setup(loadLeaflet: () => Promise<Leaflet> = () => import("leaflet")) {
+  const values: Record<string, unknown> = {};
+  const basemap = createBasemapSetting({
+    get: <T>(key: string) => values[key] as T | undefined,
+    set: (key, value) => {
+      values[key] = value;
+    },
+  });
+  const renderer = createMapRenderer(i18n, basemap, loadLeaflet);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const mount = (code: string) => renderer.mount(el, { code }, (cleanup) => cleanups.push(cleanup));
+  return { el, basemap, mount };
+}
+
+function fireResize(): void {
+  for (const callback of resizeObservers) callback();
+}
+
+const settled = (el: HTMLElement) =>
+  waitFor(() => expect(el.getAttribute("aria-busy")).toBe("false"));
+
+function unmount(): void {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+}
+
+const livePath = (el: HTMLElement) =>
+  el.querySelector(".glyph-map-live path")?.getAttribute("d") ?? "";
+const tiles = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLImageElement>("img"));
+const note = (el: HTMLElement) => el.querySelector(".glyph-map-note")?.textContent;
+
+beforeEach(() => {
+  language = "en";
+  languageListeners = new Set();
+  cleanups = [];
+  size = { width: 700, height: 400 };
+  resizeObservers = new Set();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private callback: () => void) {}
+      observe() {
+        resizeObservers.add(this.callback);
+      }
+      disconnect() {
+        resizeObservers.delete(this.callback);
+      }
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+});
+
+afterEach(() => {
+  unmount();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = "";
+});
+
+describe("createMapRenderer", () => {
+  it.each([
+    ["a line", LINE, "glyph-map-line"],
+    ["an area", AREA, "glyph-map-area"],
+    ["a point", POINT, "glyph-map-area"],
+  ])("draws %s as vectors, busy until it is in", async (_, code, className) => {
+    const { el, mount } = setup();
+    mount(code);
+    expect(el.getAttribute("aria-busy")).toBe("true");
+    await settled(el);
+    fireResize();
+    expect(livePath(el)).toMatch(/^M\d/);
+    expect(el.querySelector(".glyph-map-live path")?.classList).toContain(className);
+  });
+
+  it("requests nothing while the basemap is off, and says where to turn it on", async () => {
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    expect(el.querySelectorAll("img, image, [src], link")).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(note(el)).toBe("en basemapHint");
+  });
+
+  it("loads OpenStreetMap tiles once the basemap is on, and credits them", async () => {
+    const { el, basemap, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    basemap.set(true);
+    expect(tiles(el).length).toBeGreaterThan(0);
+    for (const tile of tiles(el)) {
+      expect(tile.src).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
+    }
+    expect(note(el)).toBe("en attribution");
+  });
+
+  it("drops the tiles and asks for no more once the basemap is off again", async () => {
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    const loading = tiles(el);
+    expect(loading.length).toBeGreaterThan(0);
+
+    basemap.set(false);
+    expect(tiles(el)).toHaveLength(0);
+    // A tile still on its way is cancelled by pointing its image elsewhere.
+    for (const tile of loading) expect(tile.src).toMatch(/^data:/);
+    const zoomIn = el.querySelector(".leaflet-control-zoom-in") as HTMLElement;
+    fireEvent.click(zoomIn);
+    expect(tiles(el)).toHaveLength(0);
+    expect(note(el)).toBe("en basemapHint");
+  });
+
+  it("waits for a size before fitting the view, and keeps the view on later ones", async () => {
+    size = { width: 0, height: 0 };
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    expect(livePath(el)).toBe("");
+
+    size = { width: 700, height: 400 };
+    fireResize();
+    const fitted = livePath(el);
+    expect(fitted).toMatch(/^M\d/);
+
+    // Print hides the map for a moment.
+    size = { width: 0, height: 0 };
+    fireResize();
+    size = { width: 700, height: 400 };
+    fireResize();
+    expect(livePath(el)).toBe(fitted);
+  });
+
+  it("takes in a new size without fitting the view again", async () => {
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    const zoom = el.querySelector(".leaflet-map-pane") as HTMLElement;
+    const before = zoom.style.cssText;
+    size = { width: 500, height: 400 };
+    fireResize();
+    expect(zoom.style.cssText).not.toBe(before);
+  });
+
+  it.each([
+    ["text that is not JSON", "<b>not json</b>"],
+    ["GeoJSON with a broken part", '{"type":"Point","coordinates":[0]}'],
+    ["nothing", ""],
+  ])("shows the source as text for %s, loading no map code", async (_, code) => {
+    const loadLeaflet = vi.fn();
+    const { el, mount } = setup(loadLeaflet);
+    mount(code);
+    await settled(el);
+    expect(el.querySelector("pre code")?.textContent).toBe(code);
+    expect(el.querySelector("b, .glyph-map")).toBeNull();
+    expect(loadLeaflet).not.toHaveBeenCalled();
+  });
+
+  it("shows the source when the map code fails to load", async () => {
+    const { el, mount } = setup(() => Promise.reject(new Error("chunk failed")));
+    mount(POINT);
+    await settled(el);
+    expect(el.querySelector("pre code")?.textContent).toBe(POINT);
+  });
+
+  it("never draws for a block that went away while the map code loaded", async () => {
+    let finishLoading: (leaflet: Leaflet) => void = () => {};
+    const loading = new Promise<Leaflet>((resolve) => {
+      finishLoading = resolve;
+    });
+    const loadLeaflet = vi.fn(() => loading);
+    const { el, mount } = setup(loadLeaflet);
+    mount(POINT);
+    await waitFor(() => expect(loadLeaflet).toHaveBeenCalled());
+    unmount();
+    expect(el.hasAttribute("aria-busy")).toBe(false);
+    finishLoading(await import("leaflet"));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(el.childElementCount).toBe(0);
+    expect(el.hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("leaves a block that went away alone when its source turns out broken", async () => {
+    const { el, mount } = setup();
+    mount("broken");
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(el.childElementCount).toBe(0);
+  });
+
+  it("draws the new source in place of the old one on a remount", async () => {
+    const { el, mount } = setup();
+    mount(POINT);
+    await settled(el);
+    unmount();
+    mount(LINE);
+    await settled(el);
+    fireResize();
+    expect(el.querySelectorAll(".glyph-map")).toHaveLength(1);
+    expect(el.querySelectorAll(".glyph-map-live path")).toHaveLength(1);
+    expect(el.querySelector(".glyph-map-live .glyph-map-line")).not.toBeNull();
+  });
+
+  it("follows the app's language", async () => {
+    const { el, mount } = setup();
+    mount(POINT);
+    await settled(el);
+    const labels = () => [
+      el.querySelector(".glyph-map-live")?.getAttribute("aria-label"),
+      el.querySelector(".glyph-map-still svg")?.getAttribute("aria-label"),
+      el.querySelector(".leaflet-control-zoom-in")?.getAttribute("title"),
+      el.querySelector(".leaflet-control-zoom-out")?.getAttribute("title"),
+      note(el),
+    ];
+    expect(labels()).toEqual(["en label", "en label", "en zoomIn", "en zoomOut", "en basemapHint"]);
+    language = "de";
+    for (const listener of languageListeners) listener();
+    expect(labels()).toEqual(["de label", "de label", "de zoomIn", "de zoomOut", "de basemapHint"]);
+    expect(el.querySelectorAll(".leaflet-control-zoom")).toHaveLength(1);
+  });
+
+  it("stops listening once unmounted", async () => {
+    const { el, basemap, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    unmount();
+    expect(languageListeners.size).toBe(0);
+    expect(resizeObservers.size).toBe(0);
+    basemap.set(true);
+    expect(tiles(el)).toHaveLength(0);
+  });
+});

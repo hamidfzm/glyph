@@ -1,0 +1,8 @@
+{
+  "label": "Mapa",
+  "zoomIn": "Acercar",
+  "zoomOut": "Alejar",
+  "basemapSetting": "Mostrar un fondo de OpenStreetMap detrás de los mapas (carga imágenes de openstreetmap.org)",
+  "basemapHint": "Se muestra sin mapa de fondo. Puedes activarlo en Mapas, dentro de Ajustes > Complementos.",
+  "attribution": "Mapa de fondo © colaboradores de OpenStreetMap (openstreetmap.org/copyright)"
+}

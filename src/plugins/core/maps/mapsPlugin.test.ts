@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from "vitest";
+import type { GlyphPluginContext } from "@/lib/plugins/types";
+import plugin from "./mapsPlugin";
+
+vi.mock("leaflet", () => {
+  throw new Error("Leaflet loaded without a map");
+});
+
+const POINT = '{"type":"Point","coordinates":[0,0]}';
+
+async function activate() {
+  const ctx = {
+    registerTranslations: vi.fn(),
+    ui: { addStyles: vi.fn(), addSettingsPanel: vi.fn() },
+    markdown: { registerFencedRenderer: vi.fn() },
+    settings: { get: vi.fn(), set: vi.fn() },
+    i18n: { t: (key: string) => key, onLanguageChange: vi.fn() },
+  };
+  await plugin.activate(ctx as unknown as GlyphPluginContext);
+  return ctx;
+}
+
+describe("Maps core plugin", () => {
+  it("renders geojson and topojson blocks, with a switch in its settings", async () => {
+    const ctx = await activate();
+    const registered = ctx.markdown.registerFencedRenderer.mock.calls;
+    expect(registered.map(([language]) => language)).toEqual(["geojson", "topojson"]);
+    expect(ctx.ui.addSettingsPanel).toHaveBeenCalledTimes(1);
+    expect(ctx.ui.addStyles).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a still map for print, PDF and the website without loading Leaflet", async () => {
+    const ctx = await activate();
+    const { renderStatic } = ctx.markdown.registerFencedRenderer.mock.calls[0][2];
+    const markup = await renderStatic(POINT);
+    expect(markup).toContain('aria-label="glyph.core.maps:label"');
+    expect(markup).toContain("<circle");
+    // Their own colors: paper has no theme to read them from.
+    expect(markup).toContain('stroke="#2f4fe0"');
+  });
+
+  it("fails the still map for a broken source, so the host keeps the source", async () => {
+    const ctx = await activate();
+    const { renderStatic } = ctx.markdown.registerFencedRenderer.mock.calls[0][2];
+    await expect(renderStatic("broken")).rejects.toThrow();
+  });
+
+  it("ships every string in all five locales", async () => {
+    const ctx = await activate();
+    const calls = ctx.registerTranslations.mock.calls;
+    expect(calls.map(([locale]) => locale)).toEqual(["en", "de", "es", "fa", "zh"]);
+    const keySets = calls.map(([, , resources]) => Object.keys(resources).sort());
+    for (const keys of keySets) expect(keys).toEqual(keySets[0]);
+  });
+});

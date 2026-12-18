@@ -5,9 +5,14 @@
 
 export const BOARD_PADDING = 48;
 
-/** Editor chrome that must never appear in an export. */
-export const CHROME_SELECTOR =
-  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge";
+const CHROME_SELECTOR =
+  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, [data-export-ignore]";
+
+/** Remove what must never appear in an export: editor chrome, and the parts of
+ *  a card's markdown that only work in the app. */
+export function removeChrome(clone: Element): void {
+  for (const el of clone.querySelectorAll(CHROME_SELECTOR)) el.remove();
+}
 
 export interface Board {
   world: HTMLElement;

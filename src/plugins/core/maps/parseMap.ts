@@ -1,0 +1,108 @@
+// Turns a ```geojson or ```topojson source into the flat list of shapes both
+// the live map and the exported drawing are made from.
+
+/** Longitude, then latitude, in degrees, as GeoJSON orders them. */
+export type Position = [lng: number, lat: number];
+
+export type MapShape =
+  | { kind: "point"; at: Position }
+  | { kind: "line"; path: Position[] }
+  | { kind: "area"; rings: Position[][] };
+
+// TopoJSON rounds its coordinates, which can land a pole a hair past 90.
+const MAX_LATITUDE = 90.000001;
+const MAX_LONGITUDE = 360;
+
+type Json = Record<string, unknown>;
+
+function record(value: unknown): Json {
+  if (typeof value !== "object" || value === null) throw new Error("expected a GeoJSON object");
+  return value as Json;
+}
+
+function list(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("expected a list");
+  return value;
+}
+
+function position(value: unknown): Position {
+  const [lng, lat] = list(value);
+  // Coordinates out of range are in another projection, and would draw in the
+  // wrong place. Written so a string, a NaN or an absent value fails too.
+  const isOnMap =
+    typeof lng === "number" &&
+    typeof lat === "number" &&
+    Math.abs(lng) <= MAX_LONGITUDE &&
+    Math.abs(lat) <= MAX_LATITUDE;
+  if (!isOnMap) throw new Error("expected a longitude and a latitude in degrees");
+  return [lng, lat];
+}
+
+function path(value: unknown, minLength: number): Position[] {
+  const positions = list(value).map(position);
+  if (positions.length < minLength) throw new Error("too few positions");
+  return positions;
+}
+
+function line(value: unknown): MapShape {
+  return { kind: "line", path: path(value, 2) };
+}
+
+function area(value: unknown): MapShape {
+  const rings = list(value).map((ring) => path(ring, 3));
+  if (rings.length === 0) throw new Error("a polygon without a ring");
+  return { kind: "area", rings };
+}
+
+function point(value: unknown): MapShape {
+  return { kind: "point", at: position(value) };
+}
+
+function shapesOf(value: unknown): MapShape[] {
+  const { type, geometry, features, geometries, coordinates } = record(value);
+  switch (type) {
+    case "FeatureCollection":
+      return list(features).flatMap(shapesOf);
+    case "Feature":
+      // Null is how GeoJSON says a feature has no place.
+      return geometry === null ? [] : shapesOf(geometry);
+    case "GeometryCollection":
+      return list(geometries).flatMap(shapesOf);
+    case "Point":
+      return [point(coordinates)];
+    case "MultiPoint":
+      return list(coordinates).map(point);
+    case "LineString":
+      return [line(coordinates)];
+    case "MultiLineString":
+      return list(coordinates).map(line);
+    case "Polygon":
+      return [area(coordinates)];
+    case "MultiPolygon":
+      return list(coordinates).map(area);
+    default:
+      throw new Error(`unknown GeoJSON type: ${String(type)}`);
+  }
+}
+
+async function topologyShapes(source: Json): Promise<MapShape[]> {
+  const { feature } = await import("topojson-client");
+  // The converter's types describe a valid topology. It throws on a broken
+  // one, and shapesOf checks whatever it returns.
+  const topology = source as unknown as Parameters<typeof feature>[0];
+  return Object.values(record(topology.objects)).flatMap((object) =>
+    shapesOf(feature(topology, object as Parameters<typeof feature>[1])),
+  );
+}
+
+/**
+ * The shapes in a GeoJSON or TopoJSON source. Throws when any part of it is
+ * invalid, so a map never leaves a shape out without saying so, and when it
+ * holds nothing to draw.
+ */
+export async function parseMap(code: string): Promise<MapShape[]> {
+  const source = record(JSON.parse(code));
+  const shapes = source.type === "Topology" ? await topologyShapes(source) : shapesOf(source);
+  if (shapes.length === 0) throw new Error("nothing to draw");
+  return shapes;
+}

@@ -225,6 +225,18 @@ describe("Mermaid diagrams in a card", () => {
   });
 });
 
+it("leaves out what a card shows only in the app, in both exports", async () => {
+  const world = mountWorld();
+  const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
+  node.innerHTML =
+    '<div class="glyph-canvas-node-text"><p>kept</p><div data-export-ignore="">live</div></div>';
+
+  for (const html of [await buildCanvasBoardHtml(), await buildCanvasDocumentHtml()]) {
+    expect(html).toContain("<p>kept</p>");
+    expect(html).not.toContain("live");
+  }
+});
+
 describe("buildCanvasDocumentHtml", () => {
   it("returns null when no board is mounted", async () => {
     expect(await buildCanvasDocumentHtml()).toBeNull();

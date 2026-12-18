@@ -18,6 +18,7 @@ This document demonstrates all the rendering features supported by Glyph. The YA
 - [Math / LaTeX](#math--latex)
 - [Mermaid Diagrams](#mermaid-diagrams)
 - [D2 Diagrams](#d2-diagrams)
+- [Maps](#maps)
 - [CSV / TSV Tables](#csv--tsv-tables)
 - [Footnotes](#footnotes)
 - [Emoji Shortcodes](#emoji-shortcodes)
@@ -70,6 +71,7 @@ Hover a table and click the **expand button** in its top corner (always shown on
 - [x] Math/LaTeX rendering
 - [x] Mermaid diagrams
 - [x] D2 diagrams
+- [x] GeoJSON and TopoJSON maps
 - [x] Tabs and in-document search
 - [ ] Presentation mode
 
@@ -203,6 +205,60 @@ without loading the D2 engine.
 
 Open [[Architecture]] for a full example using nested containers, a person
 and cylinder shape, and bidirectional connections.
+
+## Maps
+
+Fenced code blocks tagged `geojson` or `topojson` render as maps you can drag
+around and zoom with the buttons, a double-click, or the keyboard:
+
+```geojson
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Ride around the lake" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[6.14, 46.2], [6.24, 46.38], [6.63, 46.51], [6.91, 46.43], [6.86, 46.39], [6.59, 46.4], [6.33, 46.35], [6.14, 46.2]]
+      }
+    },
+    { "type": "Feature", "properties": { "name": "Geneva" }, "geometry": { "type": "Point", "coordinates": [6.14, 46.2] } },
+    { "type": "Feature", "properties": { "name": "Lausanne" }, "geometry": { "type": "Point", "coordinates": [6.63, 46.51] } }
+  ]
+}
+```
+
+TopoJSON stores each shared border once, so neighbours stay neighbours:
+
+```topojson
+{
+  "type": "Topology",
+  "objects": {
+    "regions": {
+      "type": "GeometryCollection",
+      "geometries": [
+        { "type": "Polygon", "arcs": [[0, 1]] },
+        { "type": "Polygon", "arcs": [[2, -1]] }
+      ]
+    }
+  },
+  "arcs": [
+    [[8, 50], [8.4, 49.5], [8, 49]],
+    [[8, 49], [7, 49], [7, 50], [8, 50]],
+    [[8, 50], [9.5, 50], [9.5, 49], [8, 49]]
+  ]
+}
+```
+
+Maps draw offline: no background map, and no network request. To see streets
+and places behind the shapes, turn on the OpenStreetMap background under
+**Settings → Plugins → Core plugins → Maps**. Glyph then loads map images from
+openstreetmap.org for the area a map shows. Exports and print always draw the
+shapes alone, except Word documents, which leave maps out as they do diagrams.
+
+Invalid data falls back to the raw code block. Maps are a core plugin: switch it
+off and both kinds of block show their source, without loading the map code.
 
 ## CSV / TSV Tables
 

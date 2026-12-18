@@ -74,6 +74,15 @@ describe("buildCanvasBoardModel", () => {
     expect(model?.cards[0].html).not.toContain("<input");
   });
 
+  it("leaves out what a card shows only in the app", async () => {
+    const world = mountWorld();
+    const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
+    node.innerHTML =
+      '<div class="glyph-canvas-node-text"><p>kept</p><div data-export-ignore="">live</div></div>';
+
+    expect((await buildCanvasBoardModel())?.cards[0].html).toBe("<p>kept</p>");
+  });
+
   it("captures link URLs and file display names", async () => {
     const world = mountWorld();
     const link = addBox(world, "glyph-canvas-node", [0, 0, 200, 60]);

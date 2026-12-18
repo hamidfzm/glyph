@@ -30,7 +30,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 ### Markdown Rendering
 - GitHub Flavored Markdown, alerts, footnotes, heading anchors, and emoji shortcodes
 - Wikilinks and backlinks with hover preview and inline note embeds (`[[note]]`, `![[note]]`)
-- Math (KaTeX), Mermaid and D2 diagrams, CSV/TSV tables, and syntax-highlighted code (6 themes)
+- Math (KaTeX), Mermaid and D2 diagrams, GeoJSON and TopoJSON maps, CSV/TSV tables, and syntax-highlighted code (6 themes)
 - YAML frontmatter, sanitised inline HTML, and bidirectional (RTL) text
 - Local and remote images and inline video and audio; images, diagrams, and tables open in a zoomable full-screen lightbox
 - Per-syntax toggles in Settings → Markdown
