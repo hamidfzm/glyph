@@ -7,6 +7,12 @@ import { installConsoleGuard } from "@/test/consoleGuard";
 
 installConsoleGuard();
 
+// A commit hook exports GIT_INDEX_FILE, and GIT_DIR in a linked worktree. Left set, git in a test's
+// temporary repository rewrites the index being committed, and `git init` turned a repository bare.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("GIT_")) delete process.env[name];
+}
+
 vi.mock("@tauri-apps/api/core", () => ({
   // Mirrors the real API: invoke always returns a Promise. Tests that need a
   // specific resolved/rejected value override per-case with mockResolvedValue.
