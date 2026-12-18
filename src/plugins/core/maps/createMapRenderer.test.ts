@@ -5,7 +5,8 @@ import { type BasemapSetting, createBasemapSetting } from "./basemap";
 import { createMapRenderer } from "./createMapRenderer";
 import type { Leaflet } from "./loadLeaflet";
 
-// Real Leaflet, in a DOM with no layout: the map's size is declared by hand.
+// Real Leaflet, in a DOM with no layout: the map's size, and whether the
+// reader has reached it, are declared by hand.
 
 const LINE = JSON.stringify({
   type: "LineString",
@@ -33,6 +34,9 @@ let cleanups: Disposer[];
 const opened: BasemapSetting[] = [];
 let resizeObservers: Set<() => void>;
 let size: { width: number; height: number };
+type ViewListener = (entries: { isIntersecting: boolean }[]) => void;
+let viewObservers: Set<ViewListener>;
+let isInView: boolean;
 
 const i18n = {
   t: (key: string) => `${language} ${key.replace("glyph.core.maps:", "")}`,
@@ -62,6 +66,11 @@ function fireResize(): void {
   for (const callback of resizeObservers) callback();
 }
 
+function scrollIntoView(): void {
+  isInView = true;
+  for (const callback of Array.from(viewObservers)) callback([{ isIntersecting: true }]);
+}
+
 const settled = (el: HTMLElement) =>
   waitFor(() => expect(el.getAttribute("aria-busy")).toBe("false"));
 
@@ -71,6 +80,7 @@ function unmount(): void {
 
 const livePath = (el: HTMLElement) =>
   el.querySelector(".glyph-map-live path")?.getAttribute("d") ?? "";
+const isLive = (el: HTMLElement) => el.querySelector(".leaflet-container:not([hidden])") !== null;
 const tiles = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLImageElement>("img"));
 const note = (el: HTMLElement) => el.querySelector(".glyph-map-note")?.textContent;
 
@@ -89,6 +99,24 @@ beforeEach(() => {
       }
       disconnect() {
         resizeObservers.delete(this.callback);
+      }
+    },
+  );
+  isInView = true;
+  viewObservers = new Set();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private callback: ViewListener) {}
+      observe() {
+        viewObservers.add(this.callback);
+        // The real one first reports where its target is, in a task of its own.
+        queueMicrotask(() => {
+          if (viewObservers.has(this.callback)) this.callback([{ isIntersecting: isInView }]);
+        });
+      }
+      disconnect() {
+        viewObservers.delete(this.callback);
       }
     },
   );
@@ -186,6 +214,72 @@ describe("createMapRenderer", () => {
     expect(loading.length).toBeGreaterThan(0);
     unmount();
     for (const tile of loading) expect(tile.src).toMatch(/^data:/);
+  });
+
+  it("builds no live map and asks for no tile while the reader has not reached it", async () => {
+    isInView = false;
+    const loadLeaflet = vi.fn(() => import("leaflet"));
+    const { el, basemap, mount } = setup(loadLeaflet);
+    basemap.set(true);
+    mount(AREA);
+    // An export waits on this, and uses the drawing: a map off screen must not hold it.
+    await settled(el);
+    fireResize();
+    expect(loadLeaflet).toHaveBeenCalled();
+    expect(el.querySelector("[class*=leaflet]")).toBeNull();
+    expect(tiles(el)).toHaveLength(0);
+    expect((el.querySelector(".glyph-map-live") as HTMLElement).hidden).toBe(true);
+    expect(el.querySelector(".glyph-map-still path.glyph-map-area")).not.toBeNull();
+
+    // What stands in for it still follows the app.
+    expect(note(el)).toBe("en attribution");
+    basemap.set(false);
+    expect(note(el)).toBe("en basemapHint");
+    language = "de";
+    for (const listener of languageListeners) listener();
+    expect(el.querySelector(".glyph-map-still svg")?.getAttribute("aria-label")).toBe("de label");
+    expect(el.querySelector("[class*=leaflet]")).toBeNull();
+  });
+
+  it("goes live once the reader reaches it, with the basemap as it is by then", async () => {
+    isInView = false;
+    const { el, basemap, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    basemap.set(true);
+    language = "de";
+    expect(isLive(el)).toBe(false);
+
+    scrollIntoView();
+    fireResize();
+    expect(isLive(el)).toBe(true);
+    expect(livePath(el)).toMatch(/^M\d/);
+    expect(tiles(el).length).toBeGreaterThan(0);
+    expect(el.querySelector(".leaflet-control-zoom-in")?.getAttribute("title")).toBe("de zoomIn");
+    expect(note(el)).toBe("de attribution");
+
+    // Reached once, it is built once.
+    expect(viewObservers.size).toBe(0);
+    basemap.set(false);
+    expect(tiles(el)).toHaveLength(0);
+  });
+
+  it("never goes live when the block goes away before the reader reaches it", async () => {
+    isInView = false;
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    const watching = Array.from(viewObservers);
+    expect(watching).toHaveLength(1);
+
+    unmount();
+    expect(viewObservers.size).toBe(0);
+    expect(languageListeners.size).toBe(0);
+    // A report already on its way when the block went.
+    for (const callback of watching) callback([{ isIntersecting: true }]);
+    expect(el.querySelector("[class*=leaflet]")).toBeNull();
+    expect(tiles(el)).toHaveLength(0);
   });
 
   it("takes focus on a click without scrolling the document to the map", async () => {
@@ -437,6 +531,7 @@ describe("createMapRenderer", () => {
     unmount();
     expect(languageListeners.size).toBe(0);
     expect(resizeObservers.size).toBe(0);
+    expect(viewObservers.size).toBe(0);
     basemap.set(true);
     expect(tiles(el)).toHaveLength(0);
   });

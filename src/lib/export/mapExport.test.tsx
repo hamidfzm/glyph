@@ -10,7 +10,7 @@ import { CORE_PLUGINS, coreInstalledPlugin } from "@/lib/plugins/corePlugins";
 import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
-import { captureResizeObserver } from "@/test/scrollMetrics";
+import { captureResizeObserver, stubEverythingInView } from "@/test/scrollMetrics";
 import { swapDiagramsLight } from "./lightDiagrams";
 import { type PrepareOptions, prepareContent } from "./prepareContent";
 import { inlineStaticRenders } from "./site/staticInline";
@@ -58,6 +58,7 @@ let fireResize: () => void;
 
 beforeEach(() => {
   fireResize = captureResizeObserver();
+  stubEverythingInView();
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(700);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
 });

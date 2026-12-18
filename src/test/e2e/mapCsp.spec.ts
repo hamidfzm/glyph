@@ -108,8 +108,12 @@ const probe = (page: Page, run: (probe: MapProbe) => void) =>
     run.toString(),
   );
 
-/** Open the probe page under `csp` with one map mounted, counting what it requests. */
-async function openMap(page: Page, csp: string) {
+const BODY = '<div class="markdown-body" style="width: 700px"></div>';
+// The app's arrangement: the document scrolls inside the window, not with it.
+const SCROLLER = `<div style="height: 500px; overflow: auto">${BODY}</div>`;
+
+/** Open the probe page under `csp`, counting what it requests. */
+async function openProbe(page: Page, csp: string, bodyHtml = BODY) {
   const tileRequests: string[] = [];
   const elsewhere: string[] = [];
   await page.route(`${TILE_HOST}/**`, (route) => {
@@ -125,15 +129,21 @@ async function openMap(page: Page, csp: string) {
     csp,
     runJs: 'import "/probe.js";',
     files: { "/probe.js": { contentType: "text/javascript", body: probeJs } },
-    bodyHtml: '<div class="markdown-body" style="width: 700px"></div>',
+    bodyHtml,
     titlePrefix: "PROBE_",
   });
-  await page.evaluate(
-    (code) => (window as never as { mapProbe: MapProbe }).mapProbe.mount(code),
-    LINE,
-  );
-  await page.waitForSelector(".glyph-map-live path", { state: "attached" });
   return { tileRequests, elsewhere };
+}
+
+const mountMap = (page: Page) =>
+  page.evaluate((code) => (window as never as { mapProbe: MapProbe }).mapProbe.mount(code), LINE);
+
+/** Open the probe page under `csp` with one map mounted in view. */
+async function openMap(page: Page, csp: string) {
+  const requests = await openProbe(page, csp);
+  await mountMap(page);
+  await page.waitForSelector(".glyph-map-live path", { state: "attached" });
+  return requests;
 }
 
 /** Whether the element is laid out, and inside the live map's box. */
@@ -190,6 +200,40 @@ test("print shows the still drawing in place of the live map, tiles and all", as
   await expect(page.locator(".glyph-map-live")).toBeHidden();
   await expect(page.locator(".glyph-map-note")).toBeHidden();
   await expect(page.locator(".glyph-map-still svg path")).toBeVisible();
+});
+
+test("a map below the fold shows its drawing and requests no tile until scrolled to", async ({
+  page,
+}) => {
+  const { tileRequests } = await openProbe(page, shippedCsp, SCROLLER);
+  await page.evaluate(() => {
+    const above = document.createElement("div");
+    above.style.height = "2000px";
+    document.querySelector(".markdown-body")?.append(above);
+  });
+  await probe(page, (map) => map.setBasemap(true));
+  await mountMap(page);
+
+  // An export waits for this, and gets it with the map still out of view.
+  await expect(page.locator('[aria-busy="false"] .glyph-map-still path')).toBeAttached();
+  // Long enough for the routed tiles of the tests above to have loaded.
+  await page.waitForTimeout(1500);
+  expect(tileRequests).toEqual([]);
+  expect(await page.locator("[class*=leaflet]").count()).toBe(0);
+  await expect(page.locator(".glyph-map-live")).toBeHidden();
+  expect(await page.locator(".glyph-map-still").boundingBox()).toMatchObject({
+    width: 700,
+    height: 400,
+  });
+  const figure = await page.locator(".glyph-map").boundingBox();
+
+  await page.locator(".glyph-map").scrollIntoViewIfNeeded();
+  await expect(page.locator("img.leaflet-tile-loaded").first()).toBeAttached();
+  expect(tileRequests.length).toBeGreaterThan(0);
+  await expect(page.locator(".glyph-map-still")).toBeHidden();
+  expect(await inMap(page, ".glyph-map-live path")).toBe(true);
+  // The live map took the drawing's place without moving what is below it.
+  expect((await page.locator(".glyph-map").boundingBox())?.height).toBe(figure?.height);
 });
 
 // Calibration: prove this harness enforces img-src on the map's tiles. If this
