@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { NAMESPACES } from "@/lib/locales";
-import { cssReachesOutside, isAppNamespace } from "./pluginNamespace";
+import { cssReachesOutside, isAppNamespace, mayFillNamespace } from "./pluginNamespace";
+
+describe("mayFillNamespace", () => {
+  it("keeps a core plugin's namespace for that plugin alone", () => {
+    expect(mayFillNamespace("glyph.core.maps", "glyph.core.maps")).toBe(true);
+    for (const other of ["com.x.demo", "glyph.core.mermaid", "glyph.core.map"]) {
+      expect(mayFillNamespace(other, "glyph.core.maps"), other).toBe(false);
+    }
+  });
+
+  it("refuses the app's own namespaces to every plugin, a core one too", () => {
+    expect(mayFillNamespace("com.x.demo", "plugins")).toBe(false);
+    expect(mayFillNamespace("glyph.core.maps", "common")).toBe(false);
+  });
+
+  it("leaves any other namespace to whichever plugin fills it", () => {
+    expect(mayFillNamespace("com.x.demo", "myplugin")).toBe(true);
+    expect(mayFillNamespace("com.x.demo", "com.x.other")).toBe(true);
+    // Not under the reserved prefix: the prefix ends in a dot.
+    expect(mayFillNamespace("com.x.demo", "glyph.corex")).toBe(true);
+  });
+});
 
 describe("isAppNamespace", () => {
   it("names every bundle the app registers", () => {

@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { scrollBehavior } from "@/lib/reducedMotion";
 
 interface UseSearchOptions {
@@ -44,7 +45,7 @@ function highlightMatches(container: HTMLElement, query: string): SplitText[] {
       // text of the document's.
       if (
         parent?.closest(
-          "mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg, [data-fenced-language] [data-export-ignore]",
+          `mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg, ${APP_ONLY_PART}`,
         )
       ) {
         return NodeFilter.FILTER_REJECT;

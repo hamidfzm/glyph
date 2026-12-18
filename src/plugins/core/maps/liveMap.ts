@@ -44,13 +44,20 @@ export function createLiveMap(leaflet: Leaflet, el: HTMLElement, shapes: MapShap
   // view would jump it under the pointer.
   el.focus = () => HTMLElement.prototype.focus.call(el, { preventScroll: true });
   // Leaflet keeps a right-click on its buttons from reaching the app, which is
-  // what would have kept the webview's own menu away.
+  // what would have kept the webview's own menu away. Prevented over the whole
+  // map: the app's menu, of text to copy and links to open, has nothing for it.
   el.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
+  // A press, a click or a double-click on the map is the map's. Around it, a
+  // canvas card would move with a drag and open for editing on a double-click,
+  // and a link preview would open its note on a click.
+  for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
+    el.addEventListener(type, (event) => event.stopPropagation());
+  }
   const map = leaflet.map(el, {
     attributionControl: false,
     zoomControl: false,
     maxZoom: MAX_ZOOM,
-    // The wheel, and one finger on a touch screen, keep scrolling the document.
+    // The wheel, and one finger on a phone or a tablet, keep scrolling the document.
     scrollWheelZoom: false,
     dragging: !leaflet.Browser.mobile,
     // A flick would carry the shapes off a map with nothing else to go by.

@@ -248,7 +248,7 @@ Note on "WYSIWYG / inline preview": Glyph's editor has split-view live preview a
 
 ## Privacy & Error Reporting
 
-Glyph is local-first: your documents are read and written on your machine. Nothing is uploaded anywhere unless you opt into Cloud Sync for a workspace, which pushes that workspace to a Git remote you control, or connect a settings repo, which pushes your settings and plugin list (never API keys, recent files, or plugin permissions) to a Git remote you control.
+Glyph is local-first: your documents are read and written on your machine. Nothing is uploaded anywhere unless you opt into Cloud Sync for a workspace, which pushes that workspace to a Git remote you control, or connect a settings repo, which pushes your settings and plugin list (never API keys, recent files, or plugin permissions) to a Git remote you control. Maps draw offline; their optional OpenStreetMap background, off by default, loads map images for the area a map shows.
 
 Crash and error reporting is **opt-in and off by default**. Nothing is sent until you turn it on in **Settings → Privacy → Send crash reports**, and even then it is only active in production builds (never during development).
 

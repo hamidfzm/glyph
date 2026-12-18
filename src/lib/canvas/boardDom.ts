@@ -3,10 +3,11 @@
 // the same editor chrome, and need the same fixes for state that lives in DOM
 // properties rather than attributes.
 
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
+
 export const BOARD_PADDING = 48;
 
-const CHROME_SELECTOR =
-  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, [data-fenced-language] [data-export-ignore]";
+const CHROME_SELECTOR = `.glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, ${APP_ONLY_PART}`;
 
 /** Remove what must never appear in an export: editor chrome, and the parts of
  *  a plugin's block that only work in the app (a live map, which leaves its

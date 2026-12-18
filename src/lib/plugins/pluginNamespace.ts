@@ -13,6 +13,21 @@ export function isAppNamespace(namespace: string): boolean {
   return APP_NAMESPACES.includes(namespace);
 }
 
+// The id prefix the backend reserves for core plugins, each of which keeps its
+// strings in the namespace named by its own id.
+const CORE_PREFIX = "glyph.core.";
+
+/**
+ * Whether the plugin `pluginId` may register translations under `namespace`:
+ * never under the app's own, and under a core plugin's only when it is that
+ * plugin. A core plugin's strings can be what the user consents by, as the
+ * label of the maps plugin's basemap switch is.
+ */
+export function mayFillNamespace(pluginId: string, namespace: string): boolean {
+  if (isAppNamespace(namespace)) return false;
+  return !namespace.startsWith(CORE_PREFIX) || namespace === pluginId;
+}
+
 const EXTERNAL_REFERENCE = /\burl\s*\(|\bimage-set\s*\(|@import\b/i;
 
 // A hex escape eats one whitespace after it, read once newlines are normalized.

@@ -4,6 +4,7 @@
 // bidi shaping and has no inline images), and syntax-highlight colours inlined
 // onto code spans. Applied to the export clone by prepareContent.
 
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { staticRendererFor } from "@/lib/plugins/staticRenderers";
 import { containsRtlText } from "@/lib/textDirection";
 import { PAGE_MEASURE, rasterizeElement } from "./rasterize";
@@ -85,12 +86,12 @@ function textBlockCandidates<T extends Element>(root: Element): T[] {
   );
 }
 
-// The text a block exports: what works only in the app (a live map's note, in
-// the app's language) is stripped from the export, so it decides nothing here.
+// The text a block exports: a plugin block's app-only part (a live map's note,
+// in the app's language) is stripped from the export, so it decides nothing here.
 function exportedText(el: Element): string {
-  if (el.querySelector("[data-export-ignore]") === null) return el.textContent;
+  if (el.querySelector(APP_ONLY_PART) === null) return el.textContent;
   const copy = el.cloneNode(true) as Element;
-  for (const appOnly of Array.from(copy.querySelectorAll("[data-export-ignore]"))) appOnly.remove();
+  for (const appOnly of Array.from(copy.querySelectorAll(APP_ONLY_PART))) appOnly.remove();
   return copy.textContent;
 }
 

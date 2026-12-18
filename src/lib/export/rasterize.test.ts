@@ -68,8 +68,9 @@ describe("rasterizeElement", () => {
     html2canvas.mockResolvedValue({ width: 2, height: 2, toDataURL: () => "" });
     const live = document.createElement("ul");
     live.innerHTML =
-      '<li><div data-export-ignore=""><svg style="stroke: red"><path></path></svg></div>' +
-      '<svg style="stroke: rgb(9, 9, 9)"></svg></li>';
+      '<li><div data-fenced-language="geojson"><div data-export-ignore="">' +
+      '<svg style="stroke: red"><path></path></svg></div>' +
+      '<svg style="stroke: rgb(9, 9, 9)"></svg></div></li>';
     document.body.append(live);
     const clone = document.createElement("ul");
     clone.innerHTML = '<li><svg style="stroke: rgb(238, 238, 238)"></svg></li>';
@@ -78,7 +79,9 @@ describe("rasterizeElement", () => {
       await rasterizeElement(live, PAGE_MEASURE);
       const { ignoreElements, onclone } = lastOptions();
       expect(ignoreElements(live.querySelector("[data-export-ignore]") as Element)).toBe(true);
-      expect(ignoreElements(live.querySelector("li > svg") as Element)).toBe(false);
+      expect(ignoreElements(live.querySelector("[data-fenced-language] > svg") as Element)).toBe(
+        false,
+      );
 
       onclone(document, clone);
       expect(clone.querySelector("svg")?.style.stroke).toBe("rgb(9, 9, 9)");

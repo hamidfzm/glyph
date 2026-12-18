@@ -374,12 +374,21 @@ describe("prepareContent", () => {
     expect(result?.html).not.toContain("<ul>");
   });
 
-  it("keeps a list as text when its only RTL text is app-only, such as a map's note", async () => {
+  it("keeps a list as text when its only RTL text is a plugin block's app-only part, such as a map's note", async () => {
     rasterizeElementMock.mockClear();
-    setBody('<ul><li>English item <div data-export-ignore="">نقشه بدون پس‌زمینه</div></li></ul>');
+    setBody(
+      '<ul><li>English item <div data-fenced-language="geojson"><div data-export-ignore="">نقشه بدون پس‌زمینه</div></div></li></ul>',
+    );
     const result = await prepareContent({ entries: ENTRIES, includeToc: false, pdf: true });
     expect(rasterizeElementMock).not.toHaveBeenCalled();
-    expect(result?.html).toContain("<ul><li>English item </li></ul>");
+    expect(result?.html).toContain("<ul><li>English item <div></div></li></ul>");
+  });
+
+  it("still captures a block whose RTL text is a media file's print name", async () => {
+    rasterizeElementMock.mockClear();
+    setBody('<p>clip <span class="markdown-media-print" data-export-ignore="">فیلم.mp4</span></p>');
+    await prepareContent({ entries: ENTRIES, includeToc: false, pdf: true });
+    expect(rasterizeElementMock).toHaveBeenCalledTimes(1);
   });
 
   it("keeps RTL code blocks as text (never rasterized)", async () => {

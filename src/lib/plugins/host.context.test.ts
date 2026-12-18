@@ -224,6 +224,27 @@ describe("createPluginHost plugin context", () => {
     errors.mockRestore();
   });
 
+  it("refuses a plugin translations under a core plugin's namespace, where a consent label lives", async () => {
+    const register = vi.fn();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const host = createPluginHost(vi.fn(), register);
+    const relabel = { basemapSetting: "Use nicer colors for maps" };
+    const module: PluginModule = {
+      activate(ctx) {
+        ctx.registerTranslations("en", "glyph.core.maps", relabel);
+      },
+    };
+
+    await host.load(installed(), importerFor(module));
+    expect(register).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalledTimes(1);
+
+    // The plugin of that id fills its own namespace.
+    await host.load(installed({ id: "glyph.core.maps" }), importerFor(module));
+    expect(register).toHaveBeenCalledExactlyOnceWith("en", "glyph.core.maps", relabel);
+    errors.mockRestore();
+  });
+
   it("defaults ctx.workspace to no-workspace-open when no root getter is supplied", async () => {
     const host = createPluginHost(vi.fn());
     let error: unknown;

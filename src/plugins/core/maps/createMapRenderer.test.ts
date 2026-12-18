@@ -212,6 +212,26 @@ describe("createMapRenderer", () => {
     }
   });
 
+  it("keeps a press, a click and a double-click on the map from what is around it", async () => {
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    fireResize();
+    const live = el.querySelector(".glyph-map-live") as HTMLElement;
+    const zoomIn = el.querySelector(".leaflet-control-zoom-in") as HTMLElement;
+    const heard: string[] = [];
+    const types = ["pointerdown", "mousedown", "click", "dblclick"];
+    for (const type of types) document.body.addEventListener(type, () => heard.push(type));
+
+    for (const target of [live, zoomIn]) {
+      for (const type of types) fireEvent(target, new MouseEvent(type, { bubbles: true }));
+    }
+    expect(heard).toEqual([]);
+    // The note below the map is ordinary text of the page.
+    fireEvent.click(el.querySelector(".glyph-map-note") as HTMLElement);
+    expect(heard).toEqual(["click"]);
+  });
+
   it("keeps one tile layer however often the basemap is switched", async () => {
     const { el, basemap, mount } = setup();
     mount(AREA);

@@ -5,7 +5,7 @@
 // offline unless the user turns the OpenStreetMap basemap on.
 
 import type { PluginModule } from "@/lib/plugins/types";
-import { type BasemapSetting, createBasemapSetting } from "./basemap";
+import { closeOldestBasemapSetting, openBasemapSetting } from "./basemap";
 import { createMapRenderer, MAPS_NAMESPACE } from "./createMapRenderer";
 import { createLeafletLoader } from "./loadLeaflet";
 import de from "./locales/de.json";
@@ -18,19 +18,13 @@ import styles from "./maps.css?inline";
 import { parseMap } from "./parseMap";
 import { createSettingsPanel } from "./settingsPanel";
 
-// The settings still open, oldest first. A reload activates the new instance
-// before it deactivates the old one, so a deactivation closes the oldest: with
-// only the newest kept, the old instance would close its successor's channel.
-const open: BasemapSetting[] = [];
-
 const plugin: PluginModule = {
   activate(ctx) {
     for (const [locale, resources] of Object.entries({ en, de, es, fa, zh })) {
       ctx.registerTranslations(locale, MAPS_NAMESPACE, resources);
     }
     ctx.ui.addStyles(styles);
-    const basemap = createBasemapSetting(ctx.settings);
-    open.push(basemap);
+    const basemap = openBasemapSetting(ctx.settings);
     const renderer = createMapRenderer(
       ctx.i18n,
       basemap,
@@ -46,9 +40,7 @@ const plugin: PluginModule = {
     }
     ctx.ui.addSettingsPanel(createSettingsPanel(ctx.i18n, basemap));
   },
-  deactivate() {
-    open.shift()?.close();
-  },
+  deactivate: closeOldestBasemapSetting,
 };
 
 export default plugin;

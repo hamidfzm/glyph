@@ -20,6 +20,23 @@ export interface BasemapSetting {
   close(): void;
 }
 
+// The settings still open in this window, oldest first. A reload activates the
+// plugin's new instance before it deactivates the old one, so the one to close
+// is the oldest: closing the newest would cut the live instance off.
+const open: BasemapSetting[] = [];
+
+/** Open the setting for one activation of the plugin. */
+export function openBasemapSetting(settings: PluginSettingsApi): BasemapSetting {
+  const basemap = createBasemapSetting(settings);
+  open.push(basemap);
+  return basemap;
+}
+
+/** Close the setting of the activation being torn down. */
+export function closeOldestBasemapSetting(): void {
+  open.shift()?.close();
+}
+
 export function createBasemapSetting(settings: PluginSettingsApi): BasemapSetting {
   const listeners = new Set<() => void>();
   // Strict: the stored value can be hand-edited, and only `true` is consent.

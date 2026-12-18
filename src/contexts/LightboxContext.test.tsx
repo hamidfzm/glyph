@@ -67,10 +67,11 @@ describe("LightboxProvider", () => {
 
   it("leaves out an image of an app-only part, such as a live map's tiles", () => {
     const { container } = renderDoc();
-    const tiles = document.createElement("div");
-    tiles.setAttribute("data-export-ignore", "");
-    tiles.innerHTML = '<img src="https://tile.openstreetmap.org/1/0/0.png" alt="">';
-    container.querySelector(".markdown-body")?.prepend(tiles);
+    const block = document.createElement("div");
+    block.setAttribute("data-fenced-language", "geojson");
+    block.innerHTML =
+      '<div data-export-ignore=""><img src="https://tile.openstreetmap.org/1/0/0.png" alt=""></div>';
+    container.querySelector(".markdown-body")?.prepend(block);
 
     fireEvent.click(screen.getByAltText("first"));
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
