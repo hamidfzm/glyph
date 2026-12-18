@@ -2,13 +2,14 @@
 // everything reaches the host through the protocol messages, and network
 // access is fenced to the plugin's declared `network:<host>` permissions by
 // replacing the worker's own fetch. Every other way to reach the network or a
-// fresh, unfenced scope (XHR, WebSocket, WebSocketStream, EventSource,
-// WebTransport, nested workers, importScripts) is removed outright. In
-// production builds the page CSP also blocks remote dynamic import inside the
-// worker, so the fetch fence is not the only wall. A blob worker has the app's
-// origin, so what that origin shares between its pages and workers
-// (BroadcastChannel, Web Locks, IndexedDB and the other origin storage,
-// service worker registration) is removed as well.
+// fresh, unfenced scope (XHR, WebSocket, EventSource, WebTransport, nested
+// workers, importScripts) is removed outright. In production builds the page
+// CSP also blocks remote dynamic import inside the worker, so the fetch fence
+// is not the only wall.
+//
+// A blob worker has the app's origin, so what that origin shares between its
+// pages and workers (BroadcastChannel, Web Locks, IndexedDB and the other
+// origin storage, service worker registration) is removed as well.
 //
 // Kept as a template string rather than a bundled file so the loader can spawn
 // it from a blob URL without any build-time coordination.
@@ -89,8 +90,8 @@ function lockProperty(root, name, value) {
   if (root[name] !== value) throw new Error("could not fence " + name);
 }
 
-// Workers expose these as own properties of the global; the walk covers an
-// engine that puts them on WorkerGlobalScope.prototype instead.
+// Engines keep the constructors on the global itself and fetch, importScripts,
+// caches and indexedDB on WorkerGlobalScope.prototype.
 function lockGlobal(name, value) {
   lockProperty(globalThis, name, value);
 }

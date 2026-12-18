@@ -10,9 +10,8 @@ import type { HostMessage, WorkerMessage } from "./protocol";
  */
 function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
   const posted: WorkerMessage[] = [];
-  // Workers expose fetch and importScripts as own properties of the global;
-  // the fake keeps them on a prototype instead so the fence's prototype walk
-  // (defence in depth for engines that differ) is exercised too.
+  // Engines keep fetch and importScripts on WorkerGlobalScope.prototype, so
+  // the fake keeps them on a prototype too and the fence's walk is exercised.
   const scopePrototype: Record<string, unknown> = { fetch: fetchImpl, importScripts: vi.fn() };
   // A worker's navigator carries these as getters on its prototype, where a
   // plugin could still call one after the instance's own property is gone.
@@ -454,6 +453,16 @@ describe("worker bootstrap", () => {
       });
     }
     expect(navigator.userAgent).toBe("test");
+  });
+
+  it("fails activation, before the plugin's code runs, when a pin does not take", async () => {
+    const w = bootWorker();
+    Object.defineProperty(w.navigatorPrototype, "locks", { configurable: false });
+    await w.send(init('export default { activate(ctx) { ctx.notify("ran"); } }'));
+
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.typesPosted()).not.toContain("notify");
+    expect(w.typesPosted()).not.toContain("activated");
   });
 
   it("reads the host off a normalized Request, so a lying input cannot slip past", async () => {
