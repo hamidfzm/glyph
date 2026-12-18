@@ -103,7 +103,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* No specificity, so a control with its own focus style keeps it. Containers
+/* No specificity, so a stylesheet rule with its own focus style keeps it. It
+   is unlayered, though, so it beats a Tailwind outline utility. Containers
    focused only from code are not controls and get no ring. */
 :where(:focus-visible:not([tabindex="-1"])) {
   outline: 2px solid var(--color-accent);

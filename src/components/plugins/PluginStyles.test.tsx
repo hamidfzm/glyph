@@ -47,4 +47,23 @@ describe("PluginStyles", () => {
       [...container.querySelectorAll("style[data-plugin-style]")].map((el) => el.textContent),
     ).toEqual(["a { color: red }"]);
   });
+
+  it("points the dark fill at the accent of a sheet that sets one, not of a sheet that only reads it", () => {
+    const styles = createRegistry<StyleContribution>();
+    styles.register({ css: ".badge { color: var(--color-accent) }" });
+    const value = pluginsContextValue({ styles });
+    const { container } = render(
+      <PluginsContext.Provider value={value}>
+        <PluginStyles />
+      </PluginsContext.Provider>,
+    );
+    expect(container.querySelectorAll("style")).toHaveLength(1);
+
+    act(() => {
+      styles.register({ css: ".dark { --color-accent: #e5a00d }" });
+    });
+    const [reset, , theme] = container.querySelectorAll("style");
+    expect(reset.textContent).toContain(":root.dark{--glyph-accent-fill:var(--color-accent);");
+    expect(theme.textContent).toBe(".dark { --color-accent: #e5a00d }");
+  });
 });

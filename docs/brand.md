@@ -83,6 +83,7 @@ Some values carry the accent as a separate literal and do **not** follow `var(--
 - `LINK_COLOR` (`src/lib/export/pdfInline.ts`), used by both PDF paths: pdfmake cannot read custom properties, and pages export on white even in dark mode, so this one is the *light* accent.
 - The reading stacks in `src/styles/platform.css`. A test in `settingsDisplay.test.ts` fails if a platform loses its face.
 - The pre-paint splash colours in `index.html`, which run before any stylesheet loads.
+- `SURFACE_LIGHT` and `SURFACE_DARK` in `src-tauri/crates/preview-handler/src/theme.rs`: the page surface the Windows preview pane paints before the page loads. A Rust test fails when they drift from `app.css`, so a palette change runs the `src-tauri` gates too.
 - On the website: the `theme-color` meta in `src/layouts/Base.astro`, plus the mark in `public/favicon.svg` and its inline duplicate in `src/components/Logo.astro`.
 
 Not part of the brand, and deliberately left alone: the `#0969da` values in `src/lib/export/html.ts` and `src/lib/export/site/themes.ts`. Those are the GitHub theme for documents users export, not Glyph's own chrome.

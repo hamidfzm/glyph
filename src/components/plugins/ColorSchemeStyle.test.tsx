@@ -30,7 +30,7 @@ describe("ColorSchemeStyle", () => {
     expect(sheets()).toEqual([":root{--scheme:reef}"]);
   });
 
-  it("fills buttons with the scheme's own accent, which the scheme can still override", () => {
+  it("fills buttons with the scheme's own accent in dark, ahead of the scheme's sheet", () => {
     const { wrapper, offer } = colorSchemeHarness({ saved: { id: "p:ocean", label: "Ocean" } });
     offer("p", "ocean");
     render(<ColorSchemeStyle />, { wrapper });

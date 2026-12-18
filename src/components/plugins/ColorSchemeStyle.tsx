@@ -1,9 +1,5 @@
 import { useColorScheme } from "@/hooks/useColorScheme";
-
-// The default dark theme fills buttons with its own cobalt (tokens.css). A
-// scheme brings its own accent, so the fill goes back to following it.
-const OWN_ACCENT_FILL =
-  ":root.dark{--glyph-accent-fill:var(--color-accent);--glyph-accent-fill-hover:var(--color-accent-hover)}";
+import { OWN_ACCENT_FILL } from "./ownAccentFill";
 
 /**
  * The picked color scheme's stylesheet, the only scheme in the document. It

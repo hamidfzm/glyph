@@ -96,7 +96,9 @@
   color: var(--color-text-tertiary);
 }
 
-.command-palette-item[data-selected="true"] .command-palette-icon {
+/* Tertiary text is too faint on the selected row's tint. */
+.command-palette-item[data-selected="true"]
+  :is(.command-palette-icon, .command-palette-subtitle, .command-palette-shortcut) {
   color: var(--color-text-secondary);
 }
 

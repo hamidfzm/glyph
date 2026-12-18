@@ -30,17 +30,18 @@ const dark: Tokens = new Map([
 
 type Rgb = [number, number, number];
 
-/** A token's color, following `var()` and blending a `color-mix()` with transparent over `under`. */
-function color(tokens: Tokens, token: string, under?: string): Rgb {
+const over = (top: Rgb, share: number, under: Rgb) =>
+  under.map((c, i) => top[i] * share + c * (1 - share)) as Rgb;
+
+/** A token's color, following `var()` and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
+function color(tokens: Tokens, token: string, under?: Rgb): Rgb {
   const value = tokens.get(token) ?? "";
   const alias = value.match(/^var\((--[\w-]+)\)$/);
   if (alias) return color(tokens, alias[1], under);
   const tint = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, transparent\)$/);
-  if (tint && under) {
-    const top = color(tokens, tint[1]);
-    const share = Number(tint[2]) / 100;
-    return color(tokens, under).map((c, i) => top[i] * share + c * (1 - share)) as Rgb;
-  }
+  if (tint && under) return over(color(tokens, tint[1]), Number(tint[2]) / 100, under);
+  const rgba = value.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+  if (rgba && under) return over(rgba.slice(1, 4).map(Number) as Rgb, Number(rgba[4]), under);
   const hex = value.match(/^#([\da-f]{6})$/i);
   if (!hex) throw new Error(`${token} is not a color this test can read: "${value}"`);
   return [0, 2, 4].map((i) => Number.parseInt(hex[1].slice(i, i + 2), 16)) as Rgb;
@@ -99,11 +100,17 @@ describe.each([
     ).toBeGreaterThanOrEqual(AA);
   });
 
-  it.each(["--color-text-primary", "--color-accent"])(
-    "%s reads on a selected row in the sidebar",
-    (text) => {
-      const row = color(tokens, "--glyph-accent-soft", "--color-surface-secondary");
-      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
-    },
-  );
+  // A selected row sits on the sidebar, or on the material of a palette or modal over the page.
+  const grounds = {
+    sidebar: color(tokens, "--color-surface-secondary"),
+    material: color(tokens, "--glyph-material-bg", color(tokens, "--color-surface")),
+  };
+  it.each(
+    ["--color-text-primary", "--color-text-secondary", "--color-accent"].flatMap((text) =>
+      Object.keys(grounds).map((ground) => [text, ground] as [string, keyof typeof grounds]),
+    ),
+  )("%s reads on a selected row over the %s", (text, ground) => {
+    const row = color(tokens, "--glyph-accent-soft", grounds[ground]);
+    expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+  });
 });

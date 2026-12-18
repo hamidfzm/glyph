@@ -25,10 +25,11 @@
   --glyph-text-lg: 20px;
 }
 
-/* ColorSchemeStyle points the fill back at the accent while a scheme is on. */
+/* A color scheme, or a plugin stylesheet that sets the accent, gets the fill
+   back on its own accent: ownAccentFill.ts. */
 :root.dark {
   --glyph-accent-fill: #4263eb;
   --glyph-accent-fill-hover: #3855d4;
-  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 20%, transparent);
   --glyph-raised: color-mix(in srgb, var(--color-surface) 95%, #ffffff);
 }

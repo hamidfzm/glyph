@@ -86,6 +86,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Tertiary text is too faint on the row's tint. */
+.workspace-search-row:is(:hover, [data-selected="true"]) .workspace-search-line {
+  color: var(--color-text-secondary);
+}
+
 /* One line per match: the snippet is already clipped to a fixed amount of
    context on each side by the backend, so it only has to not wrap. */
 .workspace-search-snippet {

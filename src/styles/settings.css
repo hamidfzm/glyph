@@ -455,6 +455,10 @@
   color: var(--color-text-secondary);
   cursor: pointer;
 }
+/* The group clips its corners, and an outset ring with them. */
+.settings-sync .settings-segmented-option:focus-visible {
+  outline-offset: -2px;
+}
 .settings-sync .settings-segmented-option:not(:first-child) {
   border-inline-start: 1px solid var(--color-border);
 }
