@@ -4,16 +4,18 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { locateLineInDocument, locateWhenRendered } from "@/lib/documentHighlight";
 import { setPluginAppState } from "@/lib/plugins/appState";
 import { setPluginFileOpener } from "@/lib/plugins/navigationApi";
+import { setPluginTabOpener } from "@/lib/plugins/tabViews";
 import { liveContentOf } from "@/lib/tabs";
 
 /**
  * Mirror what plugins may read of the app (workspace root, active document,
- * workspace index) into the plugin layer, and let `ctx.navigation` open files.
+ * workspace index) into the plugin layer, and let `ctx.navigation` open files
+ * and `ctx.ui.openTab` open tabs.
  * Needed because PluginsProvider mounts above TabsProvider and cannot read the
  * tabs context itself.
  */
 export function usePluginAppBridge(): void {
-  const { workspace, activeFile, snapshot, openFile } = useTabsContext();
+  const { workspace, activeFile, snapshot, openFile, openPluginTab } = useTabsContext();
   const { compact, closeCompactPanels } = useSidebarLayoutContext();
   const root = workspace?.root ?? null;
   const path = activeFile?.path;
@@ -49,4 +51,9 @@ export function usePluginAppBridge(): void {
       setPluginFileOpener(null);
     };
   }, [openFile, compact, closeCompactPanels]);
+
+  useEffect(() => {
+    setPluginTabOpener((view) => openPluginTab(view));
+    return () => setPluginTabOpener(null);
+  }, [openPluginTab]);
 }

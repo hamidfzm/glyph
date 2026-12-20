@@ -167,7 +167,7 @@ describe("useTabs file-changed events", () => {
     }
   });
 
-  it("reloads the matching file tab and leaves the graph tab alone", async () => {
+  it("reloads the matching file tab and leaves the plugin tab alone", async () => {
     let body = "v1";
     const fileChanged = captureListener("file-changed");
     vi.mocked(invoke).mockImplementation(
@@ -181,7 +181,7 @@ describe("useTabs file-changed events", () => {
       await result.current.openFolder("/p/ws");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
     await act(async () => {
       await result.current.openFile("/p/ws/a.md");
@@ -195,7 +195,7 @@ describe("useTabs file-changed events", () => {
 
     const fileTab = result.current.tabs.find((t) => t.kind === "file");
     expect(fileTab?.kind === "file" ? fileTab.file.content : null).toBe("v2");
-    expect(result.current.tabs.some((t) => t.kind === "graph")).toBe(true);
+    expect(result.current.tabs.some((t) => t.kind === "plugin")).toBe(true);
   });
 
   it("reloads every file changed within one debounce window", async () => {

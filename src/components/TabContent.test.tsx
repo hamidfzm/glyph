@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { TabsContextValue } from "@/contexts/TabsContext";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import type { EditorMode } from "@/lib/settings";
-import type { FileTab, GraphTab } from "@/lib/tabs";
+import type { FileTab, PluginTab } from "@/lib/tabs";
 import { TabsWrapper, tabsContextValue } from "@/test/fixtures/tabsContext";
-import { vaultSnapshot } from "@/test/tabsHarness";
 import { TabContent } from "./TabContent";
 
 vi.mock("./editor/lazyEditor", () => ({
@@ -36,20 +35,9 @@ vi.mock("./editor/lazyEditor", () => ({
   ),
 }));
 
-vi.mock("./graph/lazyGraph", () => ({
-  GraphView: ({
-    graph,
-    onOpenFile,
-  }: {
-    graph: { nodes: unknown[] };
-    onOpenFile: (path: string) => void;
-  }) => (
-    <div data-testid="graph-view">
-      <span data-testid="graph-node-count">{graph.nodes.length}</span>
-      <button type="button" data-testid="graph-node" onClick={() => onOpenFile("/workspace/b.md")}>
-        node
-      </button>
-    </div>
+vi.mock("./plugins/PluginTabView", () => ({
+  PluginTabView: ({ tab }: { tab: PluginTab }) => (
+    <div data-testid="plugin-tab-view">{`${tab.view} in ${tab.root}`}</div>
   ),
 }));
 
@@ -179,8 +167,8 @@ function makeImageTab(): FileTab {
   };
 }
 
-function makeGraphTab(root = "/workspace"): GraphTab {
-  return { id: "tab-g", kind: "graph", root, file: null };
+function makePluginTab(): PluginTab {
+  return { id: "tab-g", kind: "plugin", view: "notes/board", root: "/workspace", file: null };
 }
 
 function renderTabContent(over: Partial<TabsContextValue>, searchOpen = false) {
@@ -230,29 +218,11 @@ describe("TabContent", () => {
     expect(getByTestId("lazy-editor")).toBeInTheDocument();
   });
 
-  it("renders the graph view for a graph tab", () => {
-    const graph = makeGraphTab();
-    renderTabContent({
-      tabs: [graph],
-      activeTab: graph,
-      activeTabId: graph.id,
-      snapshot: vaultSnapshot(["/workspace/a.md", "/workspace/b.md"]),
-    });
-    expect(screen.getByTestId("graph-view")).toBeInTheDocument();
-    expect(screen.getByTestId("graph-node-count")).toHaveTextContent("2");
-  });
-
-  it("opens a clicked graph node as a document tab", () => {
-    const graph = makeGraphTab();
-    const openFile = vi.fn();
-    const { getByTestId } = renderTabContent({
-      tabs: [graph],
-      activeTab: graph,
-      activeTabId: graph.id,
-      openFile,
-    });
-    getByTestId("graph-node").click();
-    expect(openFile).toHaveBeenCalledWith("/workspace/b.md");
+  it("hands a plugin tab to its view", () => {
+    const tab = makePluginTab();
+    renderTabContent({ tabs: [tab], activeTab: tab, activeTabId: tab.id });
+    expect(screen.getByTestId("plugin-tab-view")).toHaveTextContent("notes/board in /workspace");
+    expect(screen.queryByTestId("markdown-viewer")).toBeNull();
   });
 
   it("renders MarkdownViewer in view mode", () => {

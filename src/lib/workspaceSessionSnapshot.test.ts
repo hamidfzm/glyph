@@ -25,7 +25,7 @@ function virtualTab(id: string, title: string): Tab {
   return tab;
 }
 
-const graphTab: Tab = { id: "g", kind: "graph", root: "/ws", file: null };
+const pluginTab: Tab = { id: "g", kind: "plugin", view: "p/board", root: "/ws", file: null };
 
 describe("buildWorkspaceSession", () => {
   const base = {
@@ -36,13 +36,13 @@ describe("buildWorkspaceSession", () => {
     sidebar: null,
   };
 
-  it("captures workspace tabs in strip order with a graph marker", () => {
-    const tabs = [fileTab("a", "/ws/a.md"), graphTab, fileTab("b", "/ws/sub/b.md")];
+  it("captures workspace tabs in strip order, a plugin tab by its view", () => {
+    const tabs = [fileTab("a", "/ws/a.md"), pluginTab, fileTab("b", "/ws/sub/b.md")];
     const session = buildWorkspaceSession({ ...base, tabs, activeTab: tabs[2] });
 
     expect(session.tabs).toEqual([
       { kind: "file", path: "/ws/a.md" },
-      { kind: "graph", path: "/ws" },
+      { kind: "plugin", path: "/ws", view: "p/board" },
       { kind: "file", path: "/ws/sub/b.md" },
     ]);
     expect(session.activeTabPath).toBe("/ws/sub/b.md");
@@ -111,8 +111,8 @@ describe("buildWorkspaceSession", () => {
     expect(session.activeTabPath).toBe("");
   });
 
-  it("keeps an active graph tab (its path is the root)", () => {
-    const session = buildWorkspaceSession({ ...base, tabs: [graphTab], activeTab: graphTab });
+  it("keeps an active plugin tab (its path is the root)", () => {
+    const session = buildWorkspaceSession({ ...base, tabs: [pluginTab], activeTab: pluginTab });
     expect(session.activeTabPath).toBe("/ws");
   });
 
@@ -144,9 +144,10 @@ describe("buildSessionFromLegacy", () => {
   it("migrates only the entries inside the workspace, keeping order", () => {
     const session = buildSessionFromLegacy("/ws", legacy, "/ws/a.md");
 
+    // The legacy graph tab comes back as the graph plugin's tab view.
     expect(session.tabs).toEqual([
       { kind: "file", path: "/ws/a.md" },
-      { kind: "graph", path: "/ws" },
+      { kind: "plugin", path: "/ws", view: "glyph.core.graph/graph" },
     ]);
     expect(session.expanded).toEqual(["/ws/sub"]);
     expect(session.activeTabPath).toBe("/ws/a.md");

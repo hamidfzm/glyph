@@ -45,7 +45,7 @@ export function useTabStrip() {
     if (savedScroll === undefined) return { ...prev, activeTabId: id };
     return {
       tabs: prev.tabs.map((t) => {
-        if (t.id !== prev.activeTabId || t.kind === "graph") return t;
+        if (t.id !== prev.activeTabId || t.kind === "plugin") return t;
         return { ...t, file: { ...t.file, scrollTop: savedScroll } };
       }),
       activeTabId: id,
