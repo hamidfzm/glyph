@@ -1,23 +1,26 @@
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
-import { GraphIcon } from "@/components/icons/GraphIcon";
 import { OutlineIcon } from "@/components/icons/OutlineIcon";
 import { PencilIcon } from "@/components/icons/PencilIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { SplitModeIcon } from "@/components/icons/SplitModeIcon";
 import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
 import { ContextMenu } from "@/components/menu/ContextMenu";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
+import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { usePlatform } from "@/hooks/usePlatform";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useTabContextMenu } from "@/hooks/useTabContextMenu";
 import { useTabDragReorder } from "@/hooks/useTabDragReorder";
 import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isImageFile } from "@/lib/imageExtensions";
 import { isLooseFilePath } from "@/lib/looseFile";
 import { isMobile } from "@/lib/platform";
+import { findTabView } from "@/lib/plugins/tabViews";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
 import { ActionBarButton } from "./ActionBarButton";
@@ -44,6 +47,7 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
     tocEntries,
   } = useTabsContext();
   const { outlineVisible, toggleOutline } = useSidebarLayoutContext();
+  const tabViews = useRegistryEntries(usePluginsOptional()?.tabViews);
   const { indicator, handlersFor } = useTabDragReorder(onMove);
   const { menu, openAt, close: closeMenu } = useTabContextMenu();
   const canSplit = useCanSplit();
@@ -51,8 +55,9 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
   // in-app controls: opening a file and toggling the outline drawer.
   const mobile = isMobile(usePlatform());
   // With nothing open the strip still carries the action buttons: on mobile
-  // they are the only route to the palette and the graph, and "workspace open,
-  // no document open" is exactly when the graph is most useful.
+  // they are the only route to the palette and to plugin commands like the
+  // graph, and "workspace open, no document open" is when that one is most
+  // useful.
   if (tabs.length === 0) {
     return (
       <div className="tab-bar-container" data-print-hide="true">
@@ -80,7 +85,8 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
         {tabs.map((tab, index) => {
           const file = activeFileOf(tab);
           const dirty = file?.dirty ?? false;
-          const label = tabLabel(tab, t);
+          const view = tab.kind === "plugin" ? findTabView(tabViews, tab.view) : undefined;
+          const label = tabLabel(tab, tabViews, t);
           // Mark file tabs opened from outside the workspace so they read as
           // independent documents, not part of the project tree.
           const loose = tab.kind === "file" && isLooseFilePath(tab.file.path, workspace?.root);
@@ -114,7 +120,7 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
                 aria-label={label}
               >
                 {dirty && <span className="tab-dirty-dot" />}
-                {tab.kind === "graph" && <GraphIcon className="opacity-70 -ms-0.5" />}
+                {view?.icon && <PluginIcon svg={view.icon} className="opacity-70 -ms-0.5" />}
                 <span className="tab-label">{label}</span>
               </button>
               <button

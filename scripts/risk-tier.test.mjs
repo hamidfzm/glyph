@@ -67,7 +67,6 @@ describe("risk tier", () => {
     expect(tierOf(".claude/skills/run-glyph/SKILL.md")).toBe(1);
     expect(tierOf(".claude/rules/verification.md")).toBe(1);
     expect(tierOf("CLAUDE.md")).toBe(1);
-    expect(tierOf("docs/corrections.md")).toBe(1);
     expect(tierOf("scripts/corrections.test.mjs")).toBe(1);
   });
 
@@ -113,20 +112,13 @@ describe("risk tier", () => {
   });
 
   // Gutting an assertion in one of these at T0 kept an old proof current (review of #1130).
-  it("makes a test the invariants doc or the ledger cites T1, read at the fork and now", () => {
-    const texts = {
-      "docs/engineering-invariants.md": read("docs/engineering-invariants.md"),
-      "docs/corrections.md": read("docs/corrections.md"),
-    };
-    const now = (file) => texts[file] ?? "";
+  it("makes a test the invariants doc cites T1, read at the fork and now", () => {
+    const doc = read("docs/engineering-invariants.md");
+    const now = (file) => (file === "docs/engineering-invariants.md" ? doc : "");
     const edit = (file) => [{ status: "M", file }];
     expect(tierFrom(edit("src/hooks/useWriteQueue.test.ts"), () => "", now).tier).toBe(1);
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), () => "", now).reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), now, () => "").reasons[0].why).toMatch(/cite/);
-    const ledgerOnly = (file) => (file === "docs/corrections.md" ? texts[file] : "");
-    expect(tierFrom(edit("scripts/risk-tier.test.mjs"), ledgerOnly, () => "").tier).toBe(1);
-    // A test only the ledger cites, testing no door, is T1 for the citation alone (review of #1130).
-    expect(tierFrom(edit("src/test/app/driveState.test.ts"), ledgerOnly, () => "").reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
   });
 

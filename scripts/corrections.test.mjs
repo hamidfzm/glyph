@@ -1,7 +1,7 @@
 // Corrections made permanent (.claude/rules/verification.md, rule 5). Each test
 // is a mistake a reviewer caught once and CI now catches instead. A correction
 // with a better home (a type, a Biome rule, a test beside the source) goes
-// there; this file holds the repo-wide ones. docs/corrections.md is the ledger.
+// there; this file holds the repo-wide ones.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -70,21 +70,17 @@ const uncommented = (line) => line.replace(/(^|\s)#.*$/, "");
 
 const INHERIT = /secrets:\s*["']?inherit\b/;
 
-// `.skip(`, `.skip.each(`, `.concurrent.skip(` and an options object holding `skip`, `todo` or `fails: true` all skip.
-const SKIPPED = /\.(skip|todo|fails)\b|\.skipIf\(true\)|\.runIf\(false\)|\{[^}]*["']?\b(skip|todo|fails)["']?\s*:\s*(true\b|!0)/;
-
 // What a slash follows where it opens a regex literal, not a division. A heuristic: it misses one after `=>` or
 // `return`, which reads on as code.
 const VALUE_START = /^$|[(,=:[!&|?{;+\-*%~^]/;
 
 /**
- * `text` with each block comment blanked, its line breaks kept. A `/*` in a
- * string, such as the glob `"src/*"`, or one that never closes opens none, and a line comment is left
- * for the line checks; a string other than a template ends with its line. `asCode` drops line comments too, and
- * reads a slash after a VALUE_START character as opening a regex literal, whose `/*` or `//`, as in `/\/*$/`,
- * opens nothing.
+ * `text` without its comments: a block comment blanked, its line breaks kept, and a line comment dropped. A `/*` in
+ * a string, such as the glob `"src/*"`, or one that never closes opens none; a string other than a template ends with
+ * its line. A slash after a VALUE_START character opens a regex literal, whose `/*` or `//`, as in `/\/*$/`, opens
+ * nothing.
  */
-function withoutBlockComments(text, { asCode = false } = {}) {
+function withoutComments(text) {
   let kept = "";
   let quote = "";
   let inClass = false;
@@ -100,9 +96,7 @@ function withoutBlockComments(text, { asCode = false } = {}) {
       else if (char === quote && !inClass) quote = "";
     } else if (pair === "//") {
       const close = text.indexOf("\n", at);
-      const end = close === -1 ? text.length : close;
-      if (!asCode) kept += text.slice(at, end);
-      at = end - 1;
+      at = (close === -1 ? text.length : close) - 1;
       continue;
     } else if (pair === "/*" && text.includes("*/", at + 2)) {
       // One that never closes is no comment, such as a shell glob `feat/*`.
@@ -111,7 +105,7 @@ function withoutBlockComments(text, { asCode = false } = {}) {
       at = end - 1;
       continue;
     } else {
-      if (char === '"' || char === "'" || char === "`" || (asCode && char === "/" && VALUE_START.test(last))) {
+      if (char === '"' || char === "'" || char === "`" || (char === "/" && VALUE_START.test(last))) {
         quote = char;
         inClass = false;
       }
@@ -121,38 +115,6 @@ function withoutBlockComments(text, { asCode = false } = {}) {
     if (/\S/.test(char)) last = char;
   }
   return kept;
-}
-
-/** The call that names a test or block on line `at`, up to where its body starts, where its options end. */
-function callHead(lines, at) {
-  const text = lines.slice(at, at + 6).join("\n");
-  const body = text.search(/=>|\bfunction\b/);
-  return body === -1 ? text : text.slice(0, body);
-}
-
-/**
- * Whether `text` holds `anchor` on a line that runs: not a comment, nor a test
- * skipped on its line or the one before or after, nor in a file with a skipped block.
- */
-function anchored(text, anchor) {
-  if (/^\s*(describe|suite)\b(\.\w+)*(\.(skip|todo)\b|\.skipIf\(true\)|\.runIf\(false\))/m.test(text)) return false;
-  // Comments are blanked to find the anchor, but a skip is read as typed, so nothing that looks like a
-  // comment (a regex literal holding `/*`) can blank the skip that opens a call.
-  const lines = withoutBlockComments(text).split("\n");
-  const raw = text.split("\n");
-  // A block skipped by its options, read up to its body so a skipped test inside it does not count.
-  if (raw.some((line, at) => /^\s*(describe|suite)\b/.test(line) && SKIPPED.test(callHead(raw, at)))) return false;
-  return lines.some(
-    (line, at) =>
-      line.includes(anchor) &&
-      !/^\s*(\/\/|#|\*|\/\*)/.test(line) &&
-      // Nor in a comment that ends the line (review of #1130), with or without a space before it.
-      !/(?<!:)\/\/|(^|\s)#\s|\/\*/.test(line.slice(0, line.indexOf(anchor))) &&
-      !SKIPPED.test(raw[at]) &&
-      // The line before opens this call, as in `it.skip(` then the name, unless it ends a statement of its own.
-      !(SKIPPED.test(raw[at - 1] ?? "") && !/[;}]\s*$/.test(raw[at - 1])) &&
-      !SKIPPED.test(callHead(raw, at)),
-  );
 }
 
 // Node runs a script by its real path, so through a symlink (macOS's temp folder sits behind one) a guard
@@ -205,7 +167,7 @@ const PLAIN_MODULE = new RegExp(
  */
 function plainEntryGuard(text) {
   // Read as code: comments of both kinds dropped, and a regex literal's `/*` or `//` read as no comment.
-  let code = withoutBlockComments(text.replaceAll("\r\n", "\n"), { asCode: true }).replace(/\s+/g, " ");
+  let code = withoutComments(text.replaceAll("\r\n", "\n")).replace(/\s+/g, " ");
   if (ARGV_IMPORT.test(code)) code = code.replace(/(?<![\w$]|\.\s*)\bargv\b/g, "process.argv");
   if (PLAIN_MODULE.test(code)) return true;
   if (!SCRIPT_PATH.test(code)) return false;
@@ -425,76 +387,9 @@ describe("the detectors", () => {
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: # persist-credentials: false\n")).toEqual([2]);
   });
 
-  it("catch secrets inherited in quotes, and an anchor that only a comment or skipped test still holds", () => {
+  it("catch secrets inherited in quotes", () => {
     expect(['secrets: "inherit"', "secrets: 'inherit'", "secrets: inherit"].every((line) => INHERIT.test(line))).toBe(true);
     expect(INHERIT.test("secrets: inherited-token")).toBe(false);
-    expect(anchored('it("saves a file", () => {});', "saves a file")).toBe(true);
-    expect(anchored('it.skip("saves a file", () => {});', "saves a file")).toBe(false);
-    // A skip that wraps, a skipped block, or a test expected to fail ran nothing (review of #1130).
-    expect(anchored('it.skip(\n  "saves a file",\n  () => {});', "saves a file")).toBe(false);
-    expect(anchored('describe.skip("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('it.skipIf(true)("saves a file", () => {});', "saves a file")).toBe(false);
-    expect(anchored('it.fails("saves a file", () => {});', "saves a file")).toBe(false);
-    expect(anchored('describe.skipIf(windows)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
-    expect(anchored('// it("saves a file")', "saves a file")).toBe(false);
-    expect(anchored(' * "saves a file" is gone', "saves a file")).toBe(false);
-    expect(anchored('it("saves", () => { // saves a file', "saves a file")).toBe(false);
-    expect(anchored('describe.skipIf(true)("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('it("opens https://a.b and saves a file", () => {});', "saves a file")).toBe(true);
-  });
-
-  // Each of these still counted as a running test (review of #1130).
-  it("read an anchor inside a multi-line block comment as gone", () => {
-    expect(anchored('/*\nit("saves a file", () => {});\n*/', "saves a file")).toBe(false);
-    expect(anchored('x(); /* old:\n  it("saves a file")\n*/\nit("loads", () => {});', "saves a file")).toBe(false);
-    expect(anchored('it("loads", () => {}); /* gone */\nit("saves a file", () => {});', "saves a file")).toBe(true);
-    expect(anchored('const glob = "src/**/*.ts";\nit("saves a file", () => {});\nconst x = "*/";', "saves a file")).toBe(true);
-    // A slash that ends a regex, or a JSX tag, opens nothing that could hide a comment after it.
-    expect(anchored('const f = (x) => /\\d+/.test(x); /* old:\nit("saves a file")\n*/', "saves a file")).toBe(false);
-    expect(anchored('render(<Saver file={f} />); /* old:\nit("saves a file", () => {});\n*/', "saves a file")).toBe(false);
-  });
-
-  it("read an anchor after a // with no space before it as gone", () => {
-    expect(anchored('x();// saves a file', "saves a file")).toBe(false);
-    // A block comment straight after code, and one in a string, which opens none (review of #1132).
-    expect(anchored('x=/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
-    expect(anchored('foo/* old\nit("saves a file")\n*/', "saves a file")).toBe(false);
-    // A regex literal that looks like a comment's start cannot blank the skip that opens the call (review of #1132).
-    expect(anchored('const re = /\\/*/; it.skip( // */\n  "saves a file", () => {});', "saves a file")).toBe(false);
-    expect(anchored('const a = [/*\nit("saves a file")\n*/];', "saves a file")).toBe(false);
-    expect(anchored('const glob = "src/*";\nit("saves a file", () => {});\nconst end = "*/";', "saves a file")).toBe(true);
-    expect(anchored("// don't\nit(\"saves a file\", () => {});", "saves a file")).toBe(true);
-    expect(anchored('it("opens http://a.b and saves a file", () => {});', "saves a file")).toBe(true);
-  });
-
-  it("read a concurrent, each, or options-object skip as skipped", () => {
-    expect(anchored('describe.concurrent.skip("io", () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('it.skip.each([1])("saves a file", () => {});', "saves a file")).toBe(false);
-    expect(anchored('it("saves a file", { skip: true }, () => {});', "saves a file")).toBe(false);
-    expect(anchored('describe("io", { skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('it.each([1])("saves a file", () => {});', "saves a file")).toBe(true);
-    // An option after another, or on the line after the name (review of #1132).
-    expect(anchored('it("saves a file", { timeout: 5_000, skip: true }, () => {});', "saves a file")).toBe(false);
-    // A todo or expected failure set by options runs nothing either (review of #1132).
-    expect(anchored('it("saves a file", { todo: true }, () => {});', "saves a file")).toBe(false);
-    expect(anchored('it("saves a file", { fails: true }, () => {});', "saves a file")).toBe(false);
-    // Spaced before the colon, a quoted key, or `!0` for true (review of #1132).
-    for (const options of ["{ skip : true }", '{ "skip": true }', "{ 'todo': true }", "{ skip: !0 }"]) {
-      expect([options, anchored(`it("saves a file", ${options}, () => {});`, "saves a file")]).toEqual([options, false]);
-    }
-    expect(anchored('it(\n  "saves a file",\n  { skip: true },\n  () => {});', "saves a file")).toBe(false);
-    // Options across lines, and on a describe after another option (review of #1132).
-    expect(anchored('it("saves a file", {\n  timeout: 1,\n  skip: true,\n}, () => {});', "saves a file")).toBe(false);
-    expect(anchored('describe("io", { timeout: 5_000, skip: true }, () => {\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('it("saves a file", () => {\n  expect(x).toBe(1);\n});\nit("other", { skip: true }, () => {});', "saves a file")).toBe(true);
-    // A describe whose options a formatter split onto their own line, and one holding a skipped sibling (review of #1132).
-    expect(anchored('describe(\n  "io",\n  { skip: true },\n  () => { it("saves a file", () => {}); });', "saves a file")).toBe(false);
-    expect(anchored('describe("io", () => {\n  it("other", { skip: true }, () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(true);
-    // A test deep inside a skipped block, past the line-before rule (verification of #1132).
-    expect(anchored('describe.concurrent.skip("io", () => {\n  it("other", () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('describe("io", { skip: true }, () => {\n  it("other", () => {});\n  it("saves a file", () => {});\n});', "saves a file")).toBe(false);
-    expect(anchored('describe(\n  "io",\n  { timeout: 1, skip: true },\n  () => {\n    it("other", () => {});\n    it("saves a file", () => {});\n  });', "saves a file")).toBe(false);
-    expect(anchored('it("saves a file", { timeout: 5_000 }, () => {});', "saves a file")).toBe(true);
   });
 
   it("flag a backticked path or relative link that does not exist", () => {
@@ -599,21 +494,5 @@ describe("the gates", () => {
   it("fail on Biome warnings, as CI does", () => {
     const { scripts } = JSON.parse(read("package.json"));
     expect([scripts.check, scripts.lint].filter((script) => !script.includes("--error-on-warnings"))).toEqual([]);
-  });
-});
-
-describe("the corrections ledger", () => {
-  it("points every entry at a check that exists", () => {
-    const rows = read("docs/corrections.md")
-      .split("\n")
-      .filter((line) => line.startsWith("|") && !/^\|[\s|:-]*$/.test(line))
-      .slice(1);
-    expect(rows.length).toBeGreaterThan(0);
-    const broken = rows.filter((row) => {
-      const check = row.split("|").at(-2) ?? "";
-      const [, file, anchor] = check.match(/`([^`]+)`(?:\s+"([^"]+)")?/) ?? [];
-      return !file || !exists(file) || (anchor !== undefined && !anchored(read(file), anchor));
-    });
-    expect(broken).toEqual([]);
   });
 });

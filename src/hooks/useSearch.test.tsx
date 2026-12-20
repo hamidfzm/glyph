@@ -348,6 +348,22 @@ describe("useSearch", () => {
     expect(ref.current?.querySelector("svg text")?.innerHTML).toBe("label");
   });
 
+  it("leaves the controls a plugin draws in a block out, but not the block's text", () => {
+    const { ref, result } = setup(
+      '<div data-fenced-language="geojson"><pre>zoom</pre><p data-export-ignore="">zoom</p></div>',
+    );
+
+    act(() => {
+      result.current.setQuery("zoom");
+    });
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(result.current.matchCount).toBe(1);
+    expect(ref.current?.querySelector("p")?.innerHTML).toBe("zoom");
+  });
+
   it("does not count the print-only media name, which nobody can scroll to", () => {
     const { result } = setup('<p>clip</p><span class="markdown-media-print">clip.mp4</span>');
 

@@ -4,6 +4,7 @@
 // bidi shaping and has no inline images), and syntax-highlight colours inlined
 // onto code spans. Applied to the export clone by prepareContent.
 
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { staticRendererFor } from "@/lib/plugins/staticRenderers";
 import { containsRtlText } from "@/lib/textDirection";
 import { PAGE_MEASURE, rasterizeElement } from "./rasterize";
@@ -18,7 +19,7 @@ async function rasterImage(live: HTMLElement, clone: Element, width: string): Pr
   return img;
 }
 
-// For PDF export: swap each plugin block (Mermaid, D2) in the clone for its
+// For PDF export: swap each plugin block (Mermaid, D2, maps) in the clone for its
 // light static render (the walker embeds SVG natively; see htmlToPdf), and
 // rasterize block math (marked `data-math-display`) to a PNG <img> (vector
 // math is #256). Diagrams re-render light so they don't sit as a dark box on the white
@@ -85,6 +86,15 @@ function textBlockCandidates<T extends Element>(root: Element): T[] {
   );
 }
 
+// The text a block exports: a plugin block's app-only part (a live map's note,
+// in the app's language) is stripped from the export, so it decides nothing here.
+function exportedText(el: Element): string {
+  if (el.querySelector(APP_ONLY_PART) === null) return el.textContent;
+  const copy = el.cloneNode(true) as Element;
+  for (const appOnly of Array.from(copy.querySelectorAll(APP_ONLY_PART))) appOnly.remove();
+  return copy.textContent;
+}
+
 type BlockPair = [live: HTMLElement, clone: Element];
 
 // Pair each block to capture with its clone. Call it right after cloning,
@@ -98,7 +108,7 @@ export function undrawableBlocks(liveBody: Element, clone: Element): BlockPair[]
     // paragraph by its table). A candidate is a descendant, so it has a parent.
     if (el.parentElement!.closest(TEXT_BLOCK_SELECTOR)) return;
     const hasMath = el.querySelector("[data-math-source]") !== null;
-    if (!containsRtlText(el.textContent) && !hasMath) return;
+    if (!containsRtlText(exportedText(el)) && !hasMath) return;
     pairs.push([el, cloned[i]]);
   });
   return pairs;

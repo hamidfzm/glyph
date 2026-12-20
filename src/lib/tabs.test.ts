@@ -27,7 +27,7 @@ describe("updateFiles", () => {
     activeTabId: "a",
     tabs: [
       { id: "a", kind: "file", file: makeFileState("/p/a.md", EDITOR_MODE.view) },
-      { id: "g", kind: "graph", root: "/p", file: null },
+      { id: "g", kind: "plugin", view: "notes/board", root: "/p", file: null },
       { id: "b", kind: "file", file: makeFileState("/p/b.md", EDITOR_MODE.view) },
     ],
   };
@@ -47,7 +47,7 @@ describe("updateFiles", () => {
     expect(updateFiles(state, ({ file }) => file)).toBe(state);
   });
 
-  it("never offers a graph tab to the update", () => {
+  it("never offers a plugin tab to the update", () => {
     const seen: string[] = [];
     updateFiles(state, ({ id, file }) => {
       seen.push(id);
@@ -63,7 +63,7 @@ describe("tabMovedTo", () => {
     activeTabId: "a",
     tabs: [
       { id: "a", kind: "file", file: makeFileState("/p/b.md", EDITOR_MODE.view) },
-      { id: "g", kind: "graph", root: "/p", file: null },
+      { id: "g", kind: "plugin", view: "notes/board", root: "/p", file: null },
     ],
   };
 
@@ -75,7 +75,7 @@ describe("tabMovedTo", () => {
     expect(tabMovedTo(state, "a", "/p/b.md")).toBeNull();
   });
 
-  it("is null for a closed tab and for a graph tab", () => {
+  it("is null for a closed tab and for a plugin tab", () => {
     expect(tabMovedTo(state, "closed", "/p/a.md")).toBeNull();
     expect(tabMovedTo(state, "g", "/p/a.md")).toBeNull();
   });

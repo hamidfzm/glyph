@@ -20,6 +20,7 @@ import { usePlatform } from "@/hooks/usePlatform";
 import { usePluginAppBridge } from "@/hooks/usePluginAppBridge";
 import { usePluginCommandShortcuts } from "@/hooks/usePluginCommandShortcuts";
 import { usePluginMenuItems } from "@/hooks/usePluginMenuItems";
+import { usePluginThemeBridge } from "@/hooks/usePluginThemeBridge";
 import { useSettings } from "@/hooks/useSettings";
 import { useShellControllers } from "@/hooks/useShellControllers";
 import { useTabReorderShortcuts } from "@/hooks/useTabReorderShortcuts";
@@ -61,6 +62,7 @@ export function AppShell() {
 
   // Keep what plugins may read of the app in sync, and let them open files.
   usePluginAppBridge();
+  usePluginThemeBridge();
 
   const {
     tabs: openTabs,
@@ -199,8 +201,8 @@ export function AppShell() {
   // no text content and render straight from the asset path.
   const showDocument =
     activeFile != null && (activeFile.content != null || isImageFile(activeFile.path));
-  // Graph tabs have no file but always render (the canvas).
-  const showContent = activeTab?.kind === "graph" || showDocument;
+  // Plugin tabs have no file but always render (the plugin's view).
+  const showContent = activeTab?.kind === "plugin" || showDocument;
 
   return (
     // Safe-area insets pad the whole shell so whatever sits at each edge (a

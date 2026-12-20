@@ -20,6 +20,8 @@ export interface Command {
   section: CommandSection;
   /** Optional leading icon component from `src/components/icons/`. */
   icon?: ComponentType;
+  /** A plugin command's icon instead: SVG markup, drawn by `PluginIcon`. */
+  iconSvg?: string;
   /** Optional keyboard shortcut hint shown on the right edge of the row. */
   shortcut?: string;
   /** Absolute file path, for Files rows; what metadata filters match against. */

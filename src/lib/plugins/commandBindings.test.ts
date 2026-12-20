@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  actionBarCommands,
+  commandIcon,
   isCommandAvailable,
   isMenuCommand,
   paletteShortcut,
@@ -127,5 +129,40 @@ describe("paletteShortcut", () => {
     expect(paletteShortcut(command())).toBeUndefined();
     expect(paletteShortcut(command({ shortcut: "A+B" }))).toBeUndefined();
     expect(paletteShortcut(command({ shortcut: "T" }))).toBeUndefined();
+  });
+});
+
+describe("commandIcon", () => {
+  it("is the command's markup", () => {
+    expect(commandIcon(command({ icon: "<svg/>" }))).toBe("<svg/>");
+  });
+
+  it.each([undefined, "", 7, {}])("is absent for %j", (icon) => {
+    expect(commandIcon(command({ icon: icon as string }))).toBeUndefined();
+  });
+});
+
+describe("actionBarCommands", () => {
+  const board = command({ id: "board", actionBar: true, icon: "<svg/>" });
+  const graph = command({ id: "graph", actionBar: true, icon: "<svg/>", when: "workspace" });
+
+  it("lists the commands that asked for the action bar, in order", () => {
+    const paletteOnly = command({ icon: "<svg/>" });
+    expect(actionBarCommands([paletteOnly, board, graph], true)).toEqual([board, graph]);
+  });
+
+  it("leaves out a workspace command while no workspace is open", () => {
+    expect(actionBarCommands([board, graph], false)).toEqual([board]);
+  });
+
+  it("leaves out a command with no icon to draw", () => {
+    const plain = command({ actionBar: true });
+    const broken = command({ actionBar: true, icon: 7 as unknown as string });
+    expect(actionBarCommands([plain, broken], true)).toEqual([]);
+  });
+
+  it("takes nothing but true for the request", () => {
+    const loose = command({ actionBar: "yes" as unknown as boolean, icon: "<svg/>" });
+    expect(actionBarCommands([loose], true)).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ export interface PluginsContextValue {
   fencedRenderers: PluginHost["fencedRenderers"];
   sidebarPanels: PluginHost["sidebarPanels"];
   fileTreeFilters: PluginHost["fileTreeFilters"];
+  tabViews: PluginHost["tabViews"];
   settingsPanels: PluginHost["settingsPanels"];
   workspaceSettingsPanels: PluginHost["workspaceSettingsPanels"];
   styles: PluginHost["styles"];

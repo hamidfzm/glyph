@@ -1,0 +1,8 @@
+{
+  "label": "نقشه",
+  "zoomIn": "بزرگ‌نمایی",
+  "zoomOut": "کوچک‌نمایی",
+  "basemapSetting": "نمایش پس‌زمینهٔ OpenStreetMap پشت نقشه‌ها (تصاویر نقشه از openstreetmap.org بارگیری می‌شود)",
+  "basemapHint": "بدون نقشهٔ پس‌زمینه نمایش داده شده است. می‌توانید آن را از بخش نقشه‌ها در تنظیمات > افزونه‌ها روشن کنید.",
+  "attribution": "نقشهٔ پس‌زمینه © مشارکت‌کنندگان OpenStreetMap (openstreetmap.org/copyright)"
+}

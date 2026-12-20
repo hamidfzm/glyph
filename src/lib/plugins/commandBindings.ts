@@ -3,8 +3,9 @@ import type { BindableCommand } from "@/lib/bindableCommands";
 import { contributionKey } from "./contributionKey";
 import type { CommandContribution, CommandEntry } from "./types";
 
-// A command's `menu`, `shortcut`, and `when` come from plugin code (and, for a
-// sandboxed plugin, from its worker), so each is checked here before use.
+// A command's `menu`, `shortcut`, `when`, `icon`, and `actionBar` come from
+// plugin code (and, for a sandboxed plugin, from its worker), so each is
+// checked here before use.
 
 // What every text field needs: select all, copy, paste, cut, redo, undo. No
 // built-in command claims the first four, so nothing else would stop a plugin
@@ -57,6 +58,30 @@ export function pluginBindableCommands(commands: readonly CommandEntry[]): Binda
 /** Whether a plugin command's `when` condition holds. */
 export function isCommandAvailable(command: CommandContribution, workspaceOpen: boolean): boolean {
   return command.when !== "workspace" || workspaceOpen;
+}
+
+/** The command's icon, or undefined when it carries no markup to draw. */
+export function commandIcon(command: CommandContribution): string | undefined {
+  const icon: unknown = command.icon;
+  return typeof icon === "string" && icon !== "" ? icon : undefined;
+}
+
+/** A command the action bar can draw: it has an icon. */
+interface ActionBarCommand extends CommandEntry {
+  icon: string;
+}
+
+/** The commands to show as action bar buttons right now. */
+export function actionBarCommands(
+  commands: readonly CommandEntry[],
+  workspaceOpen: boolean,
+): ActionBarCommand[] {
+  return commands.filter(
+    (command): command is ActionBarCommand =>
+      command.actionBar === true &&
+      commandIcon(command) !== undefined &&
+      isCommandAvailable(command, workspaceOpen),
+  );
 }
 
 /** The command's default shortcut as the palette spells one: "Cmd/Ctrl+Shift+T". */

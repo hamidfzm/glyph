@@ -6,7 +6,7 @@ import { DisposerBag } from "./disposer";
 import { registerFileType } from "./fileTypes";
 import { importPluginModule, type ModuleImporter } from "./loader";
 import { buildPluginContext, type ContextRegistries, tracked } from "./pluginContext";
-import { cssReachesOutside, isAppNamespace } from "./pluginNamespace";
+import { cssReachesOutside, mayRegisterTranslations } from "./pluginNamespace";
 import { createRegistry, type Registry } from "./registry";
 import { type SandboxHostApi, startSandbox, type WorkerSpawner } from "./sandbox/sandbox";
 import type {
@@ -25,6 +25,7 @@ import type {
   SiteThemeContribution,
   StatusBarItemContribution,
   StyleContribution,
+  TabViewEntry,
   WorkspaceSettingsPanelEntry,
 } from "./types";
 import { createWorkspaceApi } from "./workspaceApi";
@@ -65,6 +66,8 @@ export interface PluginHost {
   readonly sidebarPanels: Registry<SidebarPanelEntry>;
   /** File lists plugins show in place of the file tree; the newest wins. */
   readonly fileTreeFilters: Registry<FileTreeFilter>;
+  /** Views plugins open in a tab of their own. */
+  readonly tabViews: Registry<TabViewEntry>;
   /** Per-plugin settings UIs, shown under each row in the Settings Plugins tab. */
   readonly settingsPanels: Registry<SettingsPanelContribution>;
   /** Tabs plugins add to Workspace Settings. */
@@ -132,6 +135,7 @@ export function createPluginHost(
   const fencedRenderers = createRegistry<FencedRendererContribution>();
   const sidebarPanels = createRegistry<SidebarPanelEntry>();
   const fileTreeFilters = createRegistry<FileTreeFilter>();
+  const tabViews = createRegistry<TabViewEntry>();
   const settingsPanels = createRegistry<SettingsPanelContribution>();
   const workspaceSettingsPanels = createRegistry<WorkspaceSettingsPanelEntry>();
   const styles = createRegistry<StyleContribution>();
@@ -147,6 +151,7 @@ export function createPluginHost(
     fencedRenderers,
     sidebarPanels,
     fileTreeFilters,
+    tabViews,
     settingsPanels,
     workspaceSettingsPanels,
     styles,
@@ -195,12 +200,15 @@ export function createPluginHost(
   };
 
   // Translations land in i18next's live bundles, where a key overwrites the
-  // app's own: a plugin may fill any namespace but the app's.
+  // app's own: a plugin may fill any namespace but the app's and another
+  // plugin's reserved one.
   const translationsFor =
     (pluginId: string): GlyphPluginContext["registerTranslations"] =>
     (lng, ns, resources) => {
-      if (isAppNamespace(ns)) {
-        console.error(`Plugin ${pluginId} may not register translations under "${ns}"`);
+      if (!mayRegisterTranslations(pluginId, lng, ns)) {
+        console.error(
+          `Plugin ${pluginId} may not register translations for "${lng}" under "${ns}"`,
+        );
         return;
       }
       registerTranslations(lng, ns, resources);
@@ -300,6 +308,7 @@ export function createPluginHost(
     fencedRenderers,
     sidebarPanels,
     fileTreeFilters,
+    tabViews,
     settingsPanels,
     workspaceSettingsPanels,
     styles,
