@@ -1183,11 +1183,10 @@ mod tests {
     }
 
     // Each (directive, source) pair backs a shipped surface: WASM for
-    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval for
-    // the D2 blob worker's `new Function` ELK loader (WebKit enforces the page
-    // CSP inside blob workers, so without it D2 never renders there), remote
-    // schemes for document-embedded images/media, https for AI providers and
-    // the marketplace, inline styles for theme injection. Linux replaces
+    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval as
+    // the threat model explains (D2 needed it before 0.3.0), remote schemes for
+    // document-embedded images/media, https for AI providers and the
+    // marketplace, inline styles for theme injection. Linux replaces
     // `media-src` without the asset sources, so its remote media is checked too.
     #[test]
     fn csp_keeps_every_surface_the_app_depends_on() {

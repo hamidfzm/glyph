@@ -1,6 +1,7 @@
 // Lazy Mermaid loader + render cache, shared by the on-screen renderer and the
 // plugin's static (print, PDF, and site export) render.
 
+import type { Config } from "dompurify";
 import type { MermaidConfig } from "mermaid";
 import { RenderCache } from "./renderCache";
 
@@ -21,6 +22,14 @@ function loadPurify() {
     purifyPromise = import("dompurify").then((m) => m.default);
   }
   return purifyPromise;
+}
+
+async function sanitizeToFragment(svg: string, config: Config): Promise<DocumentFragment> {
+  const DOMPurify = await loadPurify();
+  const fragment = DOMPurify.sanitize(svg, { ...config, RETURN_DOM_FRAGMENT: true });
+  // DOMPurify returns null for markup it cannot parse.
+  if (!fragment) throw new Error("no svg in rendered diagram");
+  return fragment;
 }
 
 // `mermaid.initialize()` sets global config; the theme is not a per-render
@@ -66,13 +75,11 @@ const INERT_LINKS = ["a"];
 // unless `<foreignObject>` is both allowed and an HTML integration point, as
 // Mermaid's pass sets it; the label HTML inside is sanitized like any other.
 async function sanitizeLive(svg: string): Promise<string> {
-  const DOMPurify = await loadPurify();
-  const fragment = DOMPurify.sanitize(svg, {
+  const fragment = await sanitizeToFragment(svg, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true },
     ADD_TAGS: ["foreignObject"],
     HTML_INTEGRATION_POINTS: { foreignobject: true },
     FORBID_TAGS: INERT_LINKS,
-    RETURN_DOM_FRAGMENT: true,
   });
   return svgMarkup(fragment);
 }
@@ -145,11 +152,7 @@ async function renderTextLabels(source: string, dark: boolean): Promise<Document
     },
     source,
   );
-  const DOMPurify = await loadPurify();
-  return DOMPurify.sanitize(svg, {
-    FORBID_TAGS: ["foreignObject", ...INERT_LINKS],
-    RETURN_DOM_FRAGMENT: true,
-  });
+  return sanitizeToFragment(svg, { FORBID_TAGS: ["foreignObject", ...INERT_LINKS] });
 }
 
 function svgMarkup(fragment: DocumentFragment): string {

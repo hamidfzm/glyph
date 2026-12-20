@@ -15,16 +15,18 @@ vi.mock("mermaid", () => ({
 // wrapper), so mock it as a pass-through that still returns a real fragment,
 // and assert the sanitize wiring instead; mermaidRender.purify.test.ts runs
 // the real one on the on-screen render under jsdom.
-const sanitizeMock = vi.fn((svg: string, _opts?: Record<string, unknown>) => {
-  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
-  const fragment = document.createDocumentFragment();
-  // Cloned rather than moved: happy-dom hands the same document back for a
-  // repeated string, and a root moved out of it would leave the next parse empty.
-  if (!parsed.querySelector("parsererror")) {
-    fragment.appendChild(parsed.documentElement.cloneNode(true));
-  }
-  return fragment;
-});
+const sanitizeMock = vi.fn(
+  (svg: string, _opts?: Record<string, unknown>): DocumentFragment | null => {
+    const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const fragment = document.createDocumentFragment();
+    // Cloned rather than moved: happy-dom hands the same document back for a
+    // repeated string, and a root moved out of it would leave the next parse empty.
+    if (!parsed.querySelector("parsererror")) {
+      fragment.appendChild(parsed.documentElement.cloneNode(true));
+    }
+    return fragment;
+  },
+);
 vi.mock("dompurify", () => ({
   default: {
     sanitize: (svg: string, opts?: Record<string, unknown>) => sanitizeMock(svg, opts),
@@ -262,6 +264,12 @@ describe("renderMermaidStatic", () => {
 
   it("rejects when sanitizing leaves no svg behind", async () => {
     renderSvg.mockResolvedValue({ svg: "<svg><unclosed></svg>" });
+    await expect(renderMermaidStatic("graph TD; A-->B")).rejects.toThrow("no svg");
+  });
+
+  it("rejects when the sanitizer cannot parse the markup", async () => {
+    renderSvg.mockResolvedValue({ svg: "<svg/>" });
+    sanitizeMock.mockReturnValueOnce(null);
     await expect(renderMermaidStatic("graph TD; A-->B")).rejects.toThrow("no svg");
   });
 
