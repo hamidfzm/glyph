@@ -70,9 +70,45 @@ mod exports {
     }
 
     #[cfg(test)]
-    #[test]
-    fn clsid_constants_agree() {
-        assert_eq!(format!("{CLSID:?}"), super::CLSID_TEXT);
+    mod tests {
+        use super::*;
+        use std::ptr::{null, null_mut};
+        use windows::Win32::Foundation::S_OK;
+
+        #[test]
+        fn clsid_constants_agree() {
+            assert_eq!(format!("{CLSID:?}"), crate::CLSID_TEXT);
+        }
+
+        #[test]
+        fn hands_out_a_class_factory_for_this_clsid_alone() {
+            let mut ppv = null_mut();
+            let found = unsafe { DllGetClassObject(&CLSID, &IClassFactory::IID, &mut ppv) };
+            assert_eq!(found, S_OK);
+            let factory = unsafe { IClassFactory::from_raw(ppv) };
+            unsafe { factory.LockServer(false) }.unwrap();
+
+            let other = GUID::from_u128(CLSID.to_u128() + 1);
+            let found = unsafe { DllGetClassObject(&other, &IClassFactory::IID, &mut ppv) };
+            assert_eq!(found, CLASS_E_CLASSNOTAVAILABLE);
+            assert!(ppv.is_null());
+        }
+
+        #[test]
+        fn refuses_null_pointers() {
+            let mut ppv = null_mut();
+            let iid = &IClassFactory::IID;
+            unsafe {
+                assert_eq!(DllGetClassObject(null(), iid, &mut ppv), E_POINTER);
+                assert_eq!(DllGetClassObject(&CLSID, null(), &mut ppv), E_POINTER);
+                assert_eq!(DllGetClassObject(&CLSID, iid, null_mut()), E_POINTER);
+            }
+        }
+
+        #[test]
+        fn never_unloads() {
+            assert_eq!(DllCanUnloadNow(), S_FALSE);
+        }
     }
 }
 

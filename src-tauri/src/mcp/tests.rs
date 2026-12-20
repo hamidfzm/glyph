@@ -1410,6 +1410,54 @@ fn launches_hand_the_note_to_the_child_and_pass_its_failure_through() {
     fs::remove_dir_all(&bin).unwrap();
 }
 
+// Started out of the client's job where the job allows it, inside it otherwise.
+#[cfg(windows)]
+#[test]
+fn a_launch_that_starts_reports_the_note() {
+    let mut h = Harness::new("mcp_launch_windows");
+    // A console program that exits at once, whatever it is handed.
+    h.exe = PathBuf::from("where");
+    assert_eq!(
+        h.ok("open_in_glyph", json!({ "ref": "Index" }))["opened"],
+        json!(h.path("Index.md"))
+    );
+}
+
+/// A client waits for its pipe to close, which it never does while a Glyph
+/// that `open_in_glyph` started holds a copy.
+#[cfg(windows)]
+#[test]
+fn the_client_pipes_stay_out_of_children() {
+    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::raw::HANDLE;
+
+    const HANDLE_FLAG_INHERIT: u32 = 0x0000_0001;
+    extern "system" {
+        fn GetHandleInformation(handle: HANDLE, flags: *mut u32) -> i32;
+        fn SetHandleInformation(handle: HANDLE, mask: u32, flags: u32) -> i32;
+    }
+    // Inheritable, as a client hands them over. One that takes no flags, such
+    // as a missing stdin, has nothing to hand on.
+    let inheritable: Vec<HANDLE> = [
+        std::io::stdin().as_raw_handle(),
+        std::io::stdout().as_raw_handle(),
+        std::io::stderr().as_raw_handle(),
+    ]
+    .into_iter()
+    .filter(|&handle| unsafe {
+        SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) != 0
+    })
+    .collect();
+    assert!(!inheritable.is_empty());
+
+    super::keep_stdio_from_children();
+    for handle in inheritable {
+        let mut flags = 0;
+        assert_ne!(unsafe { GetHandleInformation(handle, &mut flags) }, 0);
+        assert_eq!(flags & HANDLE_FLAG_INHERIT, 0);
+    }
+}
+
 // --------------------------------------------------------------- the server
 
 #[test]

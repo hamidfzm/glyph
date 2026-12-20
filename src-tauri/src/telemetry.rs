@@ -551,6 +551,32 @@ mod tests {
         flush();
     }
 
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn flush_drains_the_client_before_the_process_ends() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        #[derive(Default)]
+        struct Drained(AtomicBool);
+        impl sentry::Transport for Drained {
+            fn send_envelope(&self, _: sentry::Envelope) {}
+            fn flush(&self, _: std::time::Duration) -> bool {
+                self.0.store(true, Ordering::SeqCst);
+                true
+            }
+        }
+
+        let transport = Arc::new(Drained::default());
+        let client = sentry::Client::from(sentry::ClientOptions {
+            dsn: "https://key@glyph-test-host.invalid/1".parse().ok(),
+            transport: Some(Arc::new(transport.clone())),
+            ..Default::default()
+        });
+        let hub = sentry::Hub::new(Some(Arc::new(client)), Default::default());
+        sentry::Hub::run(Arc::new(hub), flush);
+        assert!(transport.0.load(Ordering::SeqCst));
+    }
+
     #[test]
     fn set_error_reporting_command_runs_through_managed_state() {
         use tauri::Manager;

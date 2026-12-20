@@ -31,3 +31,40 @@ impl IClassFactory_Impl for ClassFactory_Impl {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::E_NOINTERFACE;
+    use windows::Win32::UI::Shell::IPreviewHandler;
+
+    #[test]
+    fn makes_preview_handlers_and_nothing_else() {
+        let factory: IClassFactory = ClassFactory.into();
+        unsafe {
+            factory
+                .CreateInstance::<_, IPreviewHandler>(None::<&IUnknown>)
+                .unwrap();
+            let other = factory.CreateInstance::<_, IClassFactory>(None::<&IUnknown>);
+            assert_eq!(other.unwrap_err().code(), E_NOINTERFACE);
+            factory.LockServer(true).unwrap();
+        }
+    }
+
+    #[test]
+    fn refuses_aggregation_and_a_null_out_pointer() {
+        let factory: IClassFactory = ClassFactory.into();
+        let outer: IUnknown = ClassFactory.into();
+        let aggregated = unsafe { factory.CreateInstance::<_, IUnknown>(Some(&outer)) };
+        assert_eq!(aggregated.unwrap_err().code(), CLASS_E_NOAGGREGATION);
+        let no_out = unsafe {
+            (Interface::vtable(&factory).CreateInstance)(
+                Interface::as_raw(&factory),
+                std::ptr::null_mut(),
+                &IUnknown::IID,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(no_out, E_POINTER);
+    }
+}

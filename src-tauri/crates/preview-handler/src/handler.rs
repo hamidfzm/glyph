@@ -180,3 +180,121 @@ impl IOleWindow_Impl for PreviewHandler_Impl {
         Err(E_NOTIMPL.into())
     }
 }
+
+// Explorer's side of the conversation, up to the first preview: that starts
+// WebView2, which `examples/host.rs` drives by hand.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_core::w;
+
+    fn handler() -> IPreviewHandler {
+        PreviewHandler::default().into()
+    }
+
+    fn initialize(handler: &IPreviewHandler) -> windows_core::Result<()> {
+        let init: IInitializeWithFile = handler.cast()?;
+        unsafe { init.Initialize(w!(r"C:\notes\Index.md"), 0) }
+    }
+
+    #[test]
+    fn takes_one_file_until_it_is_unloaded() {
+        let handler = handler();
+        assert_eq!(
+            unsafe { handler.DoPreview() }.unwrap_err().code(),
+            E_UNEXPECTED
+        );
+        initialize(&handler).unwrap();
+        assert_eq!(
+            initialize(&handler).unwrap_err().code(),
+            HRESULT::from_win32(ERROR_ALREADY_INITIALIZED.0)
+        );
+        unsafe { handler.Unload() }.unwrap();
+        assert_eq!(
+            unsafe { handler.DoPreview() }.unwrap_err().code(),
+            E_UNEXPECTED
+        );
+        initialize(&handler).unwrap();
+    }
+
+    #[test]
+    fn reports_the_window_it_was_given() {
+        let handler = handler();
+        let window: IOleWindow = handler.cast().unwrap();
+        assert_eq!(unsafe { window.GetWindow() }.unwrap_err().code(), E_FAIL);
+
+        let bounds = RECT {
+            left: 0,
+            top: 0,
+            right: 640,
+            bottom: 480,
+        };
+        for refused in unsafe {
+            [
+                handler.SetWindow(HWND::default(), std::ptr::null()),
+                handler.SetRect(std::ptr::null()),
+            ]
+        } {
+            assert_eq!(refused.unwrap_err().code(), E_POINTER);
+        }
+        // Only kept: nothing is drawn into it before the first preview.
+        let parent = HWND(0x1234 as *mut c_void);
+        unsafe { handler.SetWindow(parent, &bounds) }.unwrap();
+        unsafe { handler.SetRect(&bounds) }.unwrap();
+        assert_eq!(unsafe { window.GetWindow() }.unwrap(), parent);
+        assert_eq!(
+            unsafe { window.ContextSensitiveHelp(true) }
+                .unwrap_err()
+                .code(),
+            E_NOTIMPL
+        );
+    }
+
+    #[test]
+    fn hands_back_the_site_it_was_given() {
+        let with_site: IObjectWithSite = handler().cast().unwrap();
+        let get_site = |ppv: *mut *mut c_void| unsafe {
+            (Interface::vtable(&with_site).GetSite)(
+                Interface::as_raw(&with_site),
+                &IUnknown::IID,
+                ppv,
+            )
+        };
+        let mut site = std::ptr::dangling_mut();
+        assert_eq!(get_site(&raw mut site), E_FAIL);
+        assert!(site.is_null());
+        assert_eq!(get_site(std::ptr::null_mut()), E_POINTER);
+
+        let explorer: IUnknown = PreviewHandler::default().into();
+        unsafe { with_site.SetSite(&explorer) }.unwrap();
+        assert_eq!(
+            unsafe { with_site.GetSite::<IUnknown>() }.unwrap(),
+            explorer
+        );
+        // Explorer lets go of the handler this way.
+        unsafe { with_site.SetSite(None::<&IUnknown>) }.unwrap();
+        assert_eq!(get_site(&raw mut site), E_FAIL);
+    }
+
+    #[test]
+    fn leaves_focus_keys_and_colors_to_the_page() {
+        let handler = handler();
+        unsafe { handler.SetFocus() }.unwrap();
+        // No window of this test's thread has the focus.
+        assert_eq!(unsafe { handler.QueryFocus() }.unwrap_err().code(), E_FAIL);
+        let translated = unsafe {
+            (Interface::vtable(&handler).TranslateAccelerator)(
+                Interface::as_raw(&handler),
+                std::ptr::null(),
+            )
+        };
+        assert_eq!(translated, S_FALSE);
+
+        let visuals: IPreviewHandlerVisuals = handler.cast().unwrap();
+        unsafe {
+            visuals.SetBackgroundColor(COLORREF(0)).unwrap();
+            visuals.SetTextColor(COLORREF(0)).unwrap();
+            visuals.SetFont(&LOGFONTW::default()).unwrap();
+        }
+    }
+}
