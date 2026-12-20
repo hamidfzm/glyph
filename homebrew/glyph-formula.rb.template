@@ -23,7 +23,7 @@ class Glyph < Formula
     system "tar", "xf", "data.tar.gz"
     bin.install Dir["usr/bin/*"]
     # The media guard, which the app looks for in ../lib/Glyph from its binary.
-    lib.install Dir["usr/lib/*"]
+    (lib/"Glyph").install "usr/lib/Glyph/webkit-extensions"
     share.install Dir["usr/share/*"]
   end
 

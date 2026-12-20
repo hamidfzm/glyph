@@ -5,9 +5,9 @@
 //! reference movie's redirect, an HLS segment), which it opens without WebKit
 //! or the CSP seeing it.
 //!
-//! WebKit reads a context's web-extensions directory when it starts the
-//! context's first web process, so every webview Glyph builds names it, the
-//! main window included (`setup_app` builds that one instead of Tauri).
+//! WebKit reads a context's web-extensions directory when it starts a web
+//! process, so every webview Glyph builds names it, the main window included
+//! (`setup_app` builds that one instead of Tauri).
 
 #[cfg(target_os = "linux")]
 use std::path::{Path, PathBuf};

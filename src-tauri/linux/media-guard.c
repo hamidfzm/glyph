@@ -17,8 +17,9 @@
 #include <gst/gst.h>
 
 /* The schemes WebKit plays media from (GStreamerCommon.cpp's
- * isProtocolAllowed, without file), and appsrc, which WebKit's own pipelines
- * build. */
+ * isProtocolAllowed, without file, and without mediasourceblob and mediastream,
+ * which only WebKit's own sources claim), and appsrc, which WebKit's own
+ * pipelines build. */
 static const gchar *const webkit_schemes[] = {
   "http", "https", "blob", "data", "appsrc", NULL
 };

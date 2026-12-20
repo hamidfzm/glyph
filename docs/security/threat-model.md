@@ -274,7 +274,9 @@ feature:
   so any `asset://` URI that reaches GStreamer reads a file the user can
   read, and its load or error shows whether a path exists. The plugin ships
   in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
-  the .deb (not the AppImage, PPA or Flatpak). The CSP does not cover every
+  the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages,
+  which take only the media guard from the .deb's `usr/lib`, as
+  `scripts/media-guard.test.mjs` checks). The CSP does not cover every
   way there: remote media that `media-src` allows can name one, as a
   QuickTime reference movie's redirect does, and so do HLS and DASH
   playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
@@ -308,7 +310,11 @@ feature:
   package that leaves it out runs unguarded, with only a line on standard error
   at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check
   and the built-app smoke test (every web process maps the guard) keep from
-  happening.
+  happening. The guard covers the sources GStreamer looks up by URI. From
+  GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`,
+  `mssdemux2`) open a `file://` URI themselves, and what keeps them out is
+  WebKit, which never lets them be picked; look at the guard again if WebKit
+  starts to use them.
 - The maps core plugin loads OpenStreetMap tiles under the same `https:`
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
