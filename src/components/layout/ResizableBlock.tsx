@@ -19,8 +19,8 @@ interface ResizableBlockProps {
   children: ReactNode;
 }
 
-/** A block under the Files panel tree, with the drag divider that sets its
- *  height. */
+/** A block under the Files panel tree. Its lower edge is a drag divider that
+ *  sets its height. */
 export function ResizableBlock({
   label,
   min,
@@ -49,8 +49,8 @@ export function ResizableBlock({
     min,
     max: maxHeight,
     axis: "y",
-    // The block sits below the tree: dragging the divider up grows it.
-    direction: -1,
+    // The divider is the block's lower edge: dragging it down grows the block.
+    direction: 1,
     onCommit: onHeightCommit,
     onReset: () => onHeightCommit(null),
   });
@@ -58,22 +58,9 @@ export function ResizableBlock({
 
   return (
     <>
-      {collapsed ? (
-        <div className="mt-3 h-1.5 shrink-0" />
-      ) : (
-        <ResizeHandle
-          axis="y"
-          label={label}
-          value={size ?? measure()}
-          min={min}
-          max={maxHeight()}
-          className="mt-3 -mx-3.5 h-1.5 shrink-0"
-          {...resize.handleProps}
-        />
-      )}
       <div
         ref={blockRef}
-        className="pt-2 border-t border-[var(--color-border)] shrink-0 overflow-y-auto"
+        className="mt-3 pt-2 border-t border-[var(--color-border)] shrink-0 overflow-y-auto"
         style={
           collapsed
             ? undefined
@@ -82,6 +69,17 @@ export function ResizableBlock({
       >
         {children}
       </div>
+      {!collapsed && (
+        <ResizeHandle
+          axis="y"
+          label={label}
+          value={size ?? measure()}
+          min={min}
+          max={maxHeight()}
+          className="-mx-3.5 h-1.5 shrink-0"
+          {...resize.handleProps}
+        />
+      )}
     </>
   );
 }

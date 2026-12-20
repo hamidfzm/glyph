@@ -77,7 +77,7 @@ export function AIChatComposer({
       />
       <div className="ai-composer-row">
         {contextName && (
-          <span className="ai-composer-context" dir="auto" title={contextName}>
+          <span className="ai-composer-context" title={contextName}>
             {contextName}
           </span>
         )}

@@ -393,6 +393,11 @@
   font-size: var(--glyph-text-sm);
   line-height: 20px;
   color: var(--glyph-code-muted, var(--color-text-secondary));
+  /* A fence tag has no length limit; this keeps it clear of the copy button. */
+  max-width: calc(100% - 90px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
 }
 

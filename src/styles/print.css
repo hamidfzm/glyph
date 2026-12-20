@@ -111,6 +111,12 @@
     text-decoration: underline;
   }
 
+  /* Paper has no copy button, so a block with no language has no row to
+     leave room for. */
+  .markdown-body .code-block-wrapper:not([data-language]) pre {
+    padding-top: 17px;
+  }
+
   /* The language name is drawn for a dark block and is no element, so the
      rule above does not reach it. */
   [data-print-bg="false"] .markdown-body .code-block-wrapper::before {

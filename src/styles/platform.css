@@ -137,7 +137,7 @@
   padding-bottom: max(var(--glyph-safe-bottom), 0.75rem);
 }
 
-/* On mobile the outline drawer is opened from the tab-bar button, so hide the
+/* On mobile the outline drawer is opened from the header's button, so hide the
    thin desktop edge strip (a poor touch target). */
 [data-platform="android"] [data-sidebar-edge],
 [data-platform="ios"] [data-sidebar-edge] {

@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next";
 import { MoonIcon } from "@/components/icons/MoonIcon";
 import { SidebarIcon } from "@/components/icons/SidebarIcon";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { useIsDarkMode } from "@/hooks/useIsDarkMode";
 import { useSettings } from "@/hooks/useSettings";
-import { systemTheme } from "@/hooks/useTheme";
 import { GlyphMark } from "./GlyphMark";
 
 const BUTTON_CLASS =
@@ -13,10 +13,10 @@ const BUTTON_CLASS =
  *  switch, and the button that hides the sidebar. */
 export function SidebarBrand() {
   const { t } = useTranslation("common");
-  const { settings, updateSettings } = useSettings();
+  const { updateSettings } = useSettings();
   const { toggleFiles } = useSidebarLayoutContext();
-  const { theme } = settings.appearance;
-  const dark = (theme === "system" ? systemTheme() : theme) === "dark";
+  // The theme on screen, whichever setting or system preference put it there.
+  const dark = useIsDarkMode();
 
   return (
     <div className="flex items-center gap-[9px] h-[62px] shrink-0 px-1.5">

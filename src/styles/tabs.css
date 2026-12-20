@@ -38,12 +38,14 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* As wide as its text and no wider: the gap beside it is not the tab's. */
 .tab-breadcrumb {
   display: flex;
   align-items: center;
   gap: 9px;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  margin-inline-end: auto;
   overflow: hidden;
   font-size: var(--glyph-text-base);
   color: var(--color-text-secondary);

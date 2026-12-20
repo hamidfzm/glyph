@@ -26,7 +26,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* The same height as the document's header, so their rules line up. */
+  /* The same height as the document's header, so with one tab open their
+     rules line up. */
   min-height: 62px;
   padding: 0 20px;
   border-bottom: 1px solid var(--color-border);

@@ -8,8 +8,8 @@
 // pointer to sync outside the command palette.
 //
 // Config/status come from the shared `SyncConfigContext`, the same instance
-// the Cloud Sync tab writes to, so enabling sync there updates this pill
-// immediately. We deliberately don't poll for fresh status here: the pill
+// the Cloud Sync tab writes to, so enabling sync there updates this line
+// immediately. We deliberately don't poll for fresh status here: the line
 // shows whatever was last loaded or refreshed.
 
 import type { TFunction } from "i18next";

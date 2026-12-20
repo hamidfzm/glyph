@@ -7,6 +7,7 @@ import { OutlinePanel } from "./OutlinePanel";
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarPanel } from "./SidebarPanel";
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
+import { WorkspaceIndexWarning } from "./WorkspaceIndexWarning";
 
 interface SidebarProps {
   side: "left" | "right";
@@ -57,14 +58,19 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
     />
   );
   // The column that holds the files keeps the brand, the workspace's name and
-  // the search field above its scrolling blocks, and the workspace's sync
-  // state below them.
+  // the search field above its scrolling blocks, and the index warning and
+  // the workspace's sync state below them.
   const filesHead = workspace && (
     <SidebarHeader workspaceRoot={workspace.root} onOpenPalette={onOpenPalette} />
   );
-  const filesFoot = onOpenSync && (
-    <div className="shrink-0 px-[22px] pt-3 pb-[15px] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
-      <SyncStatusIndicator onOpenSync={onOpenSync} />
+  const filesFoot = (
+    <div className="shrink-0 px-3.5">
+      <WorkspaceIndexWarning />
+      {onOpenSync && (
+        <div className="px-2 pt-3 pb-[15px] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
+          <SyncStatusIndicator onOpenSync={onOpenSync} />
+        </div>
+      )}
     </div>
   );
   const outlineEdge = (edgeSide: "left" | "right") => (
@@ -110,7 +116,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} />
+          <FilesPanel workspace={workspace} fill />
         </SidebarPanel>
       ) : (
         filesEdge(primarySide)
@@ -146,7 +152,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} />
+          <FilesPanel workspace={workspace} fill />
         </SidebarPanel>
       );
     }

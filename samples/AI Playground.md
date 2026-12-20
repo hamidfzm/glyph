@@ -6,7 +6,7 @@ tags: [ai, demo, sample]
 
 # AI Playground
 
-Open the AI chat (the sparkle button in the tab bar, or `Ctrl`/`Cmd`+`Shift`+`A`) with this document active and try the prompts below. Configure a provider first in Settings → AI; a local [Ollama](https://ollama.com) server works without any API key.
+Open the AI chat (the sparkle button in the header, or `Ctrl`/`Cmd`+`Shift`+`A`) with this document active and try the prompts below. Configure a provider first in Settings → AI; a local [Ollama](https://ollama.com) server works without any API key.
 
 ## Things to try
 

@@ -18,15 +18,17 @@ import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilteredFileList } from "./FilteredFileList";
 import { PanelHeader } from "./PanelHeader";
 import { ToolbarButton } from "./ToolbarButton";
-import { WorkspaceIndexWarning } from "./WorkspaceIndexWarning";
 
 interface FilesPanelProps {
   workspace: Workspace;
+  /** Alone in its column, it takes the column's spare height, so the blank
+   *  space under a short tree still belongs to the tree. */
+  fill?: boolean;
 }
 
 /** The Files panel body: the tree's toolbar, the tree (or the list a plugin
  *  filters it to), and the resizable blocks plugins place below it. */
-export function FilesPanel({ workspace }: FilesPanelProps) {
+export function FilesPanel({ workspace, fill = false }: FilesPanelProps) {
   const { t } = useTranslation("common");
   const {
     activeFile,
@@ -73,7 +75,7 @@ export function FilesPanel({ workspace }: FilesPanelProps) {
   );
 
   return (
-    <div className="group/panel px-3.5 pb-3 shrink-0 flex flex-col">
+    <div className={`group/panel px-3.5 pb-3 shrink-0 flex flex-col ${fill ? "grow" : ""}`}>
       <PanelHeader
         label={t("sidebar.files")}
         actions={
@@ -141,7 +143,6 @@ export function FilesPanel({ workspace }: FilesPanelProps) {
           onDelete={deletePath}
         />
       )}
-      <WorkspaceIndexWarning />
       <PluginFilesBlocks />
     </div>
   );

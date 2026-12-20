@@ -129,6 +129,12 @@ describe.each([
     }
   });
 
+  it.each(["--color-text-primary", "--color-text-secondary"])("%s reads on a banner", (text) => {
+    expect(
+      contrast(color(tokens, text), color(tokens, "--color-banner-bg")),
+    ).toBeGreaterThanOrEqual(AA);
+  });
+
   // The tint is opaque, so a row is the same color here as in the sidebar.
   it.each(["--color-text-primary", "--color-text-secondary"])(
     "%s reads on a selected row in a dialog",

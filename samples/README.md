@@ -554,7 +554,7 @@ Create a fresh board from the file tree: right-click a folder (or the empty pane
 
 ## AI Assistant
 
-Glyph ships an AI chat that converses about the open document with streaming replies, docked beside the text. Configure a provider in Settings → AI (a local Ollama server needs no API key; Claude and OpenAI take yours), then open the chat with the sparkle button in the tab bar or `Cmd+Shift+A`.
+Glyph ships an AI chat that converses about the open document with streaming replies, docked beside the text. Configure a provider in Settings → AI (a local Ollama server needs no API key; Claude and OpenAI take yours), then open the chat with the sparkle button in the header or `Cmd+Shift+A`.
 
 - **Quick actions** — Summarize / Explain / Translate / Simplify the document from the chips, the AI menu, or the right-click menu (select text first to run them on just the selection).
 - **Locate quotes** — when the assistant quotes the document, click *Show in document* to scroll to and flash the passage.
