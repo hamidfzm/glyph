@@ -63,7 +63,7 @@ function svgElement(tag: string, attributes: Record<string, string | number>): S
   return el;
 }
 
-/** The shapes as a still drawing on a plain ground, for paper and exported files. */
+/** The shapes as a still drawing on a plain ground: on paper, in files, and until a map is live. */
 export function createMapSvg(shapes: MapShape[], label: string): SVGElement {
   const toDrawing = fitToDrawing(shapes);
   const pathData = (positions: Position[]) =>

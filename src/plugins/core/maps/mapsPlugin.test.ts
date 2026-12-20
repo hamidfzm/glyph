@@ -77,7 +77,9 @@ describe("Maps core plugin", () => {
     // Vitest does not process CSS, so the print rules are read as text.
     const css = readFileSync("src/plugins/core/maps/maps.css", "utf8").replace(/\s+/g, " ");
     const print = css.slice(css.indexOf("@media print"));
-    expect(print).toContain(".glyph-map-live, .glyph-map-note { display: none; }");
+    expect(print).toContain(
+      ".glyph-map-tab-stop, .glyph-map-live, .glyph-map-note { display: none; }",
+    );
     expect(print).toContain(".glyph-map-live + .glyph-map-still { display: block; }");
   });
 

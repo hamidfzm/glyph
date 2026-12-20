@@ -18,8 +18,24 @@
   display: none;
 }
 
+/* A map the reader has not reached is not live yet: its drawing stands in, in
+   a box the size of the live map's, so nothing moves when the two swap. */
+@media screen {
+  .glyph-map-live[hidden] + .glyph-map-still {
+    display: block;
+    height: var(--map-height);
+    border-radius: var(--glyph-radius);
+    background: var(--color-surface-secondary);
+  }
+
+  .glyph-map-live[hidden] + .glyph-map-still svg {
+    height: 100%;
+  }
+}
+
 /* Paper cannot run the live map either, so print swaps the two itself. */
 @media print {
+  .glyph-map-tab-stop,
   .glyph-map-live,
   .glyph-map-note {
     display: none;
@@ -30,8 +46,12 @@
   }
 }
 
+.glyph-map {
+  --map-height: 400px;
+}
+
 .glyph-map-live {
-  height: 400px;
+  height: var(--map-height);
   border-radius: var(--glyph-radius);
   /* Leaflet stacks its panes and controls up to 1000; keep that in here, below
      the app's own chrome. */

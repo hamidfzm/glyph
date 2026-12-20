@@ -254,7 +254,7 @@ TopoJSON stores each shared border once, so neighbours stay neighbours:
 Maps draw offline: no background map, and no network request. To see streets
 and places behind the shapes, turn on the OpenStreetMap background under
 **Settings → Plugins → Core plugins → Maps**. Glyph then loads map images from
-openstreetmap.org for the area a map shows. Exports and print always draw the
+openstreetmap.org for the area a map shows, once you reach that map. Exports and print always draw the
 shapes alone, except Word documents, which leave maps out as they do diagrams.
 
 Only the shapes are drawn: properties such as the names above are not shown.

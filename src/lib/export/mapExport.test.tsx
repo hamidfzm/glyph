@@ -10,7 +10,7 @@ import { CORE_PLUGINS, coreInstalledPlugin } from "@/lib/plugins/corePlugins";
 import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
-import { captureResizeObserver } from "@/test/scrollMetrics";
+import { captureResizeObserver, stubViewport } from "@/test/scrollMetrics";
 import { swapDiagramsLight } from "./lightDiagrams";
 import { type PrepareOptions, prepareContent } from "./prepareContent";
 import { inlineStaticRenders } from "./site/staticInline";
@@ -58,6 +58,7 @@ let fireResize: () => void;
 
 beforeEach(() => {
   fireResize = captureResizeObserver();
+  stubViewport(true);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(700);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
 });
@@ -88,6 +89,43 @@ describe("a map in an export", () => {
       null,
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("is the same still drawing while the reader has not reached it, in a file and on paper", async () => {
+    stubViewport(false);
+    const body = await showMap();
+    expect(body.querySelector("[class*=leaflet]")).toBeNull();
+
+    for (const options of [{ diagramThemes: ["light", "dark"] }, { pdf: true }]) {
+      const doc = await exported(options as Partial<PrepareOptions>);
+      expect(doc.querySelectorAll("svg")).toHaveLength(1);
+      expect(doc.querySelector(".glyph-map-still .glyph-map-line")).not.toBeNull();
+      expect(doc.querySelector("[hidden], .glyph-map-live, .glyph-map-note")).toBeNull();
+    }
+
+    const restore = await swapDiagramsLight(document);
+    const printed = body.querySelector("[data-fenced-language] > div:last-child");
+    expect(printed?.querySelector(".glyph-map-line")?.getAttribute("stroke")).toBe(PAPER_ACCENT);
+    restore();
+    expect(body.querySelectorAll(".glyph-map-still")).toHaveLength(1);
+    expect(body.querySelector<HTMLElement>(".glyph-map-live")?.hidden).toBe(true);
+  });
+
+  it.each<[string, Partial<PrepareOptions>]>([
+    ["HTML", { diagramThemes: ["light", "dark"] }],
+    ["EPUB", { diagramThemes: ["light"] }],
+    ["a plugin's exporter", {}],
+    ["PDF", { pdf: true }],
+  ])("leaves the tab stop of a map the reader has not reached out of %s", async (_, options) => {
+    stubViewport(false);
+    const body = await showMap();
+    expect(body.querySelectorAll("[tabindex]")).toHaveLength(1);
+
+    const doc = await exported(options);
+    expect(doc.querySelector(".glyph-map-still .glyph-map-line")).not.toBeNull();
+    expect(doc.querySelector("[tabindex], [data-export-ignore]")).toBeNull();
+    // The drawing itself was never the stop, so nothing is left to strip from it.
+    expect(doc.querySelector(".glyph-map-still")?.attributes).toHaveLength(1);
   });
 
   it("is swapped for a still drawing in its own colors for a print from the dark theme, and live again after", async () => {
