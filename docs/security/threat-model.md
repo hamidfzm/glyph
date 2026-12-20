@@ -296,7 +296,7 @@ feature:
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
   document's map shows, so `tile.openstreetmap.org` learns it along with the
-  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view, so opening a document names the areas of the maps on screen and not of every map in it. With the basemap off a map makes no request. An exported or
+  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view or the keyboard's focus reaches it, so opening a document names the areas of the maps on screen and not of every map in it. A map that is not live yet holds one tab stop, a part of the block the plugin makes and marks `data-export-ignore`: it carries no `id` and nothing of the document's, so a link or a fragment in a document cannot put the focus there, and a reader who moves the focus to a map, with the Tab key or a screen reader, has reached it as one who scrolls to it has. With the basemap off a map makes no request. An exported or
   printed document holds the shapes alone (a Word document holds no map at
   all, as it holds no diagram), never a tile, a control or the tile server's
   address, and the in-app image lightbox does not count a tile among the
