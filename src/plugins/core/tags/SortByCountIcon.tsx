@@ -3,7 +3,7 @@
 export function SortByCountIcon() {
   return (
     <svg
-      className="inline-block shrink-0"
+      className="inline-block shrink-0 rtl:-scale-x-100"
       width="16"
       height="16"
       viewBox="0 0 24 24"

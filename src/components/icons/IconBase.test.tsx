@@ -26,3 +26,31 @@ describe("icons", () => {
     },
   );
 });
+
+// A drawing that points along the line or has a leading side.
+const DIRECTIONAL = [
+  "ChevronLeftIcon",
+  "ChevronRightIcon",
+  "ExternalLinkIcon",
+  "MoveIcon",
+  "OutlineIcon",
+  "RevealIcon",
+  "SidebarIcon",
+];
+
+describe("icons in a right-to-left locale", () => {
+  it.each(icons)("%s flips only if it points along the line", (name, Icon) => {
+    const { container } = render(createElement(Icon));
+    const flips = container.querySelector("svg")?.classList.contains("rtl:-scale-x-100");
+    expect(flips).toBe(DIRECTIONAL.includes(name));
+  });
+
+  // Mirrored, the chevron points left, so its quarter turn has to run the other way to point down.
+  it("turns an expanded chevron down from either direction", () => {
+    const Chevron = modules["./ChevronRightIcon.tsx"].ChevronRightIcon as FC<{ expanded: boolean }>;
+    const { container } = render(createElement(Chevron, { expanded: true }));
+    const classes = container.querySelector("svg")?.classList;
+    expect(classes?.contains("rotate-90")).toBe(true);
+    expect(classes?.contains("rtl:-rotate-90")).toBe(true);
+  });
+});

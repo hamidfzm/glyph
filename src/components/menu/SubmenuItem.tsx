@@ -26,7 +26,7 @@ export function SubmenuItem({
         onClick={onToggle}
       >
         <span className="truncate">{item.label}</span>
-        <span aria-hidden="true" className="opacity-60">
+        <span aria-hidden="true" className="inline-block opacity-60 rtl:-scale-x-100">
           ›
         </span>
       </button>

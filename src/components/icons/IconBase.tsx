@@ -4,15 +4,18 @@ interface IconBaseProps {
   className?: string;
   /** Rendered size in pixels. The drawing is always on the 24 unit grid. */
   size?: number;
+  /** Flip with the text direction. For a drawing that points along the line or
+   *  has a leading side: a chevron, an arrow, a list, a sidebar. */
+  mirrored?: boolean;
   children: ReactNode;
 }
 
 // The frame every icon is drawn in, so all of them share one grid and stroke.
 // Each icon lives in its own file and supplies only its geometry.
-export function IconBase({ className = "", size = 16, children }: IconBaseProps) {
+export function IconBase({ className = "", size = 16, mirrored = false, children }: IconBaseProps) {
   return (
     <svg
-      className={`inline-block shrink-0 ${className}`}
+      className={`inline-block shrink-0 ${mirrored ? "rtl:-scale-x-100" : ""} ${className}`}
       width={size}
       height={size}
       viewBox="0 0 24 24"

@@ -4,7 +4,7 @@ import { IconBase } from "./IconBase";
 export function OutlineIcon({ active = false }: { active?: boolean }) {
   const bullet = active ? "currentColor" : "none";
   return (
-    <IconBase>
+    <IconBase mirrored>
       <circle cx="4.5" cy="6" r="1.5" fill={bullet} />
       <path d="M10 6h10" />
       <circle cx="8" cy="12" r="1.5" fill={bullet} />

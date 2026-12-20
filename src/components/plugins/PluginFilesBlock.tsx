@@ -38,7 +38,10 @@ export function PluginFilesBlock({ panel }: { panel: SidebarPanelEntry }) {
             className="flex items-center gap-1 min-w-0 text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider hover:text-[var(--color-text-secondary)] transition-colors"
             aria-expanded={!collapsed}
           >
-            <span aria-hidden="true" className="inline-block w-3">
+            <span
+              aria-hidden="true"
+              className={`inline-block w-3 ${collapsed ? "rtl:-scale-x-100" : ""}`}
+            >
               {collapsed ? "▸" : "▾"}
             </span>
             <span className="truncate">{panel.title}</span>
