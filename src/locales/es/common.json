@@ -46,6 +46,7 @@
   "tabBar": {
     "untitled": "Sin título",
     "closeTab": "Cerrar {{label}}",
+    "tabActions": "Acciones para {{label}}",
     "viewMode": "Modo de vista",
     "view": "Ver",
     "editMode": "Modo de edición",

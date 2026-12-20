@@ -119,7 +119,17 @@ describe.each([
     },
   );
 
-  // No accent here: on its own tint over the dimmed material it is too faint.
+  it.each([
+    ["the page", page],
+    ["the sidebar", sidebar],
+  ])("secondary and tertiary text read on a hovered row over %s", (_name, ground) => {
+    const row = color(tokens, "--glyph-hover", ground);
+    for (const text of ["--color-text-secondary", "--color-text-tertiary"]) {
+      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  // The tint is opaque, so a row is the same color here as in the sidebar.
   it.each(["--color-text-primary", "--color-text-secondary"])(
     "%s reads on a selected row in a dialog",
     (text) => {

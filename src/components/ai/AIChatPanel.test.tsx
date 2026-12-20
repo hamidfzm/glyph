@@ -256,20 +256,26 @@ describe("AIChatPanel document name", () => {
     virtual: false,
     revision: 0,
   };
-  const renderPanel = (hasDocument: boolean) =>
+  const renderPanel = (file: typeof activeFile | null, hasDocument = true) =>
     render(
-      <TabsContext.Provider value={tabsContextValue({ activeFile })}>
+      <TabsContext.Provider value={tabsContextValue({ activeFile: file })}>
         <AIChatPanel {...defaultProps} hasDocument={hasDocument} />
       </TabsContext.Provider>,
     );
 
   it("names the document the chat reads in the composer", () => {
-    renderPanel(true);
+    renderPanel(activeFile);
     expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
   });
 
-  it("names none when the active tab has no text for the chat to read", () => {
-    renderPanel(false);
-    expect(screen.queryByText("Sync engine.md")).toBeNull();
+  // Its path still goes to the model as context, so it is still named.
+  it("names an open document that is empty", () => {
+    renderPanel({ ...activeFile, content: "" }, false);
+    expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
+  });
+
+  it("names none when the active tab is not a file", () => {
+    const { container } = renderPanel(null, false);
+    expect(container.querySelector(".ai-composer-context")).toBeNull();
   });
 });

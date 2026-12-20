@@ -64,7 +64,7 @@ export function AIChatMessage({
   const author = (
     <div className="ai-msg-author">
       <SparkleIcon />
-      Glyph
+      {t("app.name", { ns: "common" })}
     </div>
   );
   if (pending) {

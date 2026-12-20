@@ -524,6 +524,19 @@ describe("TabBar with one document open", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
+  // The only tab has no strip, so its name is the handle a keyboard reaches.
+  it("opens the tab's menu from the name button, focused, and closes the tab from it", () => {
+    const closeTabs = vi.fn();
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTabs });
+    const name = screen.getByRole("button", { name: "Actions for file0.md" });
+    fireEvent.click(name);
+    const menu = screen.getByRole("menu");
+    expect(menu).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
+    expect(closeTabs).toHaveBeenCalledWith(["tab-0"]);
+    expect(name).toHaveFocus();
+  });
+
   it("keeps naming the active document once a second tab brings the strip", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
     expect(container.querySelectorAll(".tab-strip .tab-item")).toHaveLength(2);

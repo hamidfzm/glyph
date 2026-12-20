@@ -38,7 +38,22 @@
 }
 
 .markdown-body h1 {
-  font-size: clamp(2em, 3vw, 2.875em);
+  font-size: 2em;
+}
+
+/* The document's own title is larger. A reply, a card, a preview or a cell
+   keeps the size its narrow box can hold. */
+.markdown-body:not(
+    .ai-msg-markdown,
+    .glyph-canvas-node-text,
+    .markdown-preview-body,
+    .nb-cell,
+    .nb-output-html,
+    .nb-output-markdown,
+    .plugin-readme
+  )
+  > h1 {
+  font-size: 2.5em;
   margin-bottom: 0.65em;
 }
 
@@ -356,9 +371,14 @@
   margin: 0 0 1em;
 }
 
-/* Room for the row that holds the language and the copy button. */
 .markdown-body .code-block-wrapper pre {
   margin: 0;
+}
+
+/* Room for the row that holds the language and the copy button. An export
+   drops the button, so a block with no language there keeps no empty band. */
+.markdown-body .code-block-wrapper[data-language] pre,
+.markdown-body .code-copy-button + pre {
   padding-top: 46px;
 }
 

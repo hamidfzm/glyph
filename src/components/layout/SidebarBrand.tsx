@@ -22,7 +22,7 @@ export function SidebarBrand() {
     <div className="flex items-center gap-[9px] h-[62px] shrink-0 px-1.5">
       <GlyphMark />
       <span className="text-[length:var(--glyph-text-lg)] font-semibold tracking-[-0.7px] text-[var(--color-text-primary)] me-auto">
-        Glyph
+        {t("app.name")}
       </span>
       <button
         type="button"

@@ -111,9 +111,18 @@
   font-size: 0.9375rem;
 }
 
-/* The sidebar runs to the bottom edge, so it clears the home indicator too. */
-.sidebar-panel {
+/* The sidebar and the chat panel run to the bottom edge, so they clear the
+   home indicator too, with the same floor as the status bar below. */
+.sidebar-panel,
+.ai-chat-panel {
   padding-bottom: var(--glyph-safe-bottom);
+}
+
+[data-platform="android"] .sidebar-panel,
+[data-platform="ios"] .sidebar-panel,
+[data-platform="android"] .ai-chat-panel,
+[data-platform="ios"] .ai-chat-panel {
+  padding-bottom: max(var(--glyph-safe-bottom), 0.75rem);
 }
 
 /* Bottom status bar clears the home indicator / gesture bar. env() reports 0

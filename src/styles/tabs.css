@@ -50,16 +50,40 @@
   white-space: nowrap;
 }
 
-.tab-breadcrumb-folder::after {
-  content: "/";
-  margin-inline-start: 9px;
-}
-
-.tab-breadcrumb-name {
+/* The folders give way before the name does. */
+.tab-breadcrumb-folder {
+  flex: 0 1000 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tab-breadcrumb-sep {
+  flex: none;
+}
+
+/* A button: pressing it opens the tab's menu. */
+.tab-breadcrumb-name {
+  appearance: none;
+  flex: 0 1 auto;
+  min-width: 3em;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--glyph-radius-sm);
+  background: none;
+  font: inherit;
   font-weight: 600;
   color: var(--color-text-primary);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-breadcrumb-name:hover {
+  background: var(--glyph-hover);
 }
 
 .tab-bar-scroll::-webkit-scrollbar {

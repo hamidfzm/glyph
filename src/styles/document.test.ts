@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -18,12 +18,22 @@ function declarationsFor(css: string, matches: (selector: string) => boolean): s
 }
 
 const markdown = read("markdown.css");
+const everySheet = readdirSync(path.join(process.cwd(), "src/styles"))
+  .filter((file) => file.endsWith(".css"))
+  .map(read)
+  .join("\n");
+
+/** A rule whose subject is a document heading or a pseudo-element of one. */
+const styleHeading = (selector: string) =>
+  selector.includes(".markdown-body") && /\bh[1-6]\)?(::?[\w-]+)*$/.test(selector);
 
 describe("document styles", () => {
-  it("draws no rule beneath a heading", () => {
-    const headings = declarationsFor(markdown, (s) => /^\.markdown-body (:is\()?h[1-6]\b/.test(s));
+  it("draws no rule beneath a heading, in any stylesheet", () => {
+    const headings = declarationsFor(everySheet, styleHeading);
     expect(headings).toContain("font-weight");
-    expect(headings).not.toMatch(/border/);
+    expect(headings).not.toMatch(/border[\w-]*:\s*(?!none|0\b)/);
+    expect(headings).not.toMatch(/box-shadow:\s*(?!none)/);
+    expect(headings).not.toMatch(/text-decoration[\w-]*:\s*underline/);
   });
 
   it("draws a callout as a block, with no bar on its leading edge", () => {

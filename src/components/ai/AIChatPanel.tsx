@@ -157,7 +157,7 @@ export function AIChatPanel({
         streaming={streaming}
         disabled={!configured}
         placeholder={hasDocument ? t("placeholder") : t("placeholderNoDoc")}
-        contextName={hasDocument && activeFilePath ? displayName(activeFilePath) : undefined}
+        contextName={activeFilePath ? displayName(activeFilePath) : undefined}
         onSend={onSend}
         onStop={onStop}
       />

@@ -31,7 +31,9 @@ function renderBlock(
   };
   const view = render(
     <SettingsContext.Provider value={value}>
-      <PluginFilesBlock panel={entry} />
+      <nav data-sidebar="left">
+        <PluginFilesBlock panel={entry} />
+      </nav>
     </SettingsContext.Provider>,
   );
   return { ...view, updateSettings: value.updateSettings };
@@ -133,7 +135,7 @@ describe("PluginFilesBlock", () => {
     const handle = screen.getByRole("separator", { name: "Resize Links" });
     const block = handle.nextElementSibling as HTMLElement;
     Object.defineProperty(block, "offsetHeight", { configurable: true, value: 100 });
-    Object.defineProperty(block.parentElement as HTMLElement, "clientHeight", {
+    Object.defineProperty(block.closest("[data-sidebar]") as HTMLElement, "clientHeight", {
       configurable: true,
       value: 500,
     });

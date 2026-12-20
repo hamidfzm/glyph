@@ -1,4 +1,5 @@
-import type { MouseEventHandler } from "react";
+import { Fragment, type MouseEventHandler } from "react";
+import { useTranslation } from "react-i18next";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
 import { foldersInside } from "@/lib/paths";
 
@@ -7,23 +8,28 @@ interface TabBreadcrumbProps {
   path?: string;
   dirty: boolean;
   onContextMenu: MouseEventHandler<HTMLElement>;
+  /** The name was pressed: open the tab's menu below it. */
+  onOpenMenu: (button: HTMLElement) => void;
   onAuxClick: MouseEventHandler<HTMLElement>;
 }
 
-/** Where the only open document lives: its folders inside the workspace, then
- *  its name. Stands in for the tab strip, so it carries the tab's menu. */
+/** Where the active document lives: its folders inside the workspace, then its
+ *  name. With one tab open there is no strip, so the name is that tab's handle:
+ *  pressing it opens the tab's menu, which is where Close lives. */
 export function TabBreadcrumb({
   label,
   path,
   dirty,
   onContextMenu,
+  onOpenMenu,
   onAuxClick,
 }: TabBreadcrumbProps) {
+  const { t } = useTranslation("common");
   const root = useWorkspaceRoot();
   const folders = path && root ? foldersInside(path, root) : [];
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: pointer affordances of the tab it stands in for (menu, middle-click close); the same commands are in the menu and on the keyboard
+    // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcuts only (right-click, middle-click close); the name button inside opens the same menu from the keyboard
     <div
       className="tab-breadcrumb"
       title={path}
@@ -32,12 +38,24 @@ export function TabBreadcrumb({
     >
       {folders.map((folder, depth) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two folders on one path can share a name, and the list is rebuilt whole
-        <span key={depth} className="tab-breadcrumb-folder">
-          {folder}
-        </span>
+        <Fragment key={depth}>
+          <span className="tab-breadcrumb-folder">{folder}</span>
+          <span className="tab-breadcrumb-sep" aria-hidden="true">
+            /
+          </span>
+        </Fragment>
       ))}
       {dirty && <span className="tab-dirty-dot" />}
-      <b className="tab-breadcrumb-name">{label}</b>
+      <button
+        type="button"
+        className="tab-breadcrumb-name"
+        data-tab-trigger=""
+        aria-haspopup="menu"
+        aria-label={t("tabBar.tabActions", { label })}
+        onClick={(e) => onOpenMenu(e.currentTarget)}
+      >
+        {label}
+      </button>
     </div>
   );
 }

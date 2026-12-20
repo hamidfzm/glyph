@@ -46,6 +46,7 @@
   "tabBar": {
     "untitled": "بدون عنوان",
     "closeTab": "بستن {{label}}",
+    "tabActions": "کنش‌های {{label}}",
     "viewMode": "حالت نمایش",
     "view": "نمایش",
     "editMode": "حالت ویرایش",

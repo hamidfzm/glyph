@@ -4,6 +4,7 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { EdgeExpand } from "./EdgeExpand";
 import { FilesPanel } from "./FilesPanel";
 import { OutlinePanel } from "./OutlinePanel";
+import { SidebarHeader } from "./SidebarHeader";
 import { SidebarPanel } from "./SidebarPanel";
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
 
@@ -55,10 +56,14 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
       panel="files"
     />
   );
-  // The files panel ends with the workspace's sync state, at the foot of
-  // whichever column holds it.
+  // The column that holds the files keeps the brand, the workspace's name and
+  // the search field above its scrolling blocks, and the workspace's sync
+  // state below them.
+  const filesHead = workspace && (
+    <SidebarHeader workspaceRoot={workspace.root} onOpenPalette={onOpenPalette} />
+  );
   const filesFoot = onOpenSync && (
-    <div className="mt-auto px-[22px] pt-5 pb-[15px] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
+    <div className="shrink-0 px-[22px] pt-3 pb-[15px] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
       <SyncStatusIndicator onOpenSync={onOpenSync} />
     </div>
   );
@@ -83,10 +88,11 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           width={filesSidebarWidth}
           side={primarySide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesVisible && filesHead}
+          footer={filesVisible && filesFoot}
         >
-          {filesVisible && <FilesPanel workspace={workspace} onOpenPalette={onOpenPalette} />}
+          {filesVisible && <FilesPanel workspace={workspace} />}
           {showOutline && <OutlinePanel headerSide={primarySide} />}
-          {filesVisible && filesFoot}
         </SidebarPanel>
       );
     }
@@ -101,9 +107,10 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           width={filesSidebarWidth}
           side={primarySide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesHead}
+          footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} onOpenPalette={onOpenPalette} />
-          {filesFoot}
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       ) : (
         filesEdge(primarySide)
@@ -136,9 +143,10 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           width={filesSidebarWidth}
           side={filesSide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesHead}
+          footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} onOpenPalette={onOpenPalette} />
-          {filesFoot}
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       );
     }

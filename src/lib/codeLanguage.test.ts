@@ -10,6 +10,8 @@ describe("codeLanguageLabel", () => {
     ["json", "JSON"],
     ["cpp", "C++"],
     ["x-custom", "X-custom"],
+    ["constructor", "Constructor"],
+    ["__proto__", "__proto__"],
   ])("names %s as %s", (tag, label) => {
     expect(codeLanguageLabel(tag)).toBe(label);
   });

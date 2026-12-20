@@ -46,6 +46,7 @@
   "tabBar": {
     "untitled": "无标题",
     "closeTab": "关闭 {{label}}",
+    "tabActions": "{{label}} 的操作",
     "viewMode": "查看模式",
     "view": "查看",
     "editMode": "编辑模式",

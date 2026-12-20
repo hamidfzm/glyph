@@ -81,6 +81,15 @@ mark.search-highlight {
   border-radius: 2px;
 }
 
+/* On the default code theme's dark block the accent tint all but vanishes. */
+.markdown-body pre mark.search-highlight:not(.search-highlight-active) {
+  background: color-mix(
+    in srgb,
+    var(--glyph-code-fg, var(--color-accent)) 28%,
+    transparent
+  );
+}
+
 mark.search-highlight.search-highlight-active {
   background: var(--glyph-accent-fill);
   color: var(--glyph-on-accent);

@@ -2,8 +2,8 @@ import { type ReactNode, useCallback, useRef } from "react";
 import { usePanelResize } from "@/hooks/usePanelResize";
 import { ResizeHandle } from "./ResizeHandle";
 
-// Keep at least this much of the Files panel for the tree when dragging a
-// block divider up.
+// Keep at least this much of the sidebar's height for the rest of the column
+// when dragging a block divider up.
 const TREE_RESERVE = 120;
 
 interface ResizableBlockProps {
@@ -19,8 +19,8 @@ interface ResizableBlockProps {
   children: ReactNode;
 }
 
-/** A block pinned below the Files panel tree, with the drag divider that
- *  resizes it against the tree above. */
+/** A block under the Files panel tree, with the drag divider that sets its
+ *  height. */
 export function ResizableBlock({
   label,
   min,
@@ -33,7 +33,11 @@ export function ResizableBlock({
   const blockRef = useRef<HTMLDivElement>(null);
 
   const maxHeight = useCallback(
-    () => Math.max(min, (blockRef.current?.parentElement?.clientHeight ?? 0) - TREE_RESERVE),
+    () =>
+      Math.max(
+        min,
+        (blockRef.current?.closest("[data-sidebar]")?.clientHeight ?? 0) - TREE_RESERVE,
+      ),
     [min],
   );
   // The idle height is DOM-measured so a drag starts from the rendered height
@@ -63,7 +67,7 @@ export function ResizableBlock({
           value={size ?? measure()}
           min={min}
           max={maxHeight()}
-          className="mt-3 -mx-3 h-1.5 shrink-0"
+          className="mt-3 -mx-3.5 h-1.5 shrink-0"
           {...resize.handleProps}
         />
       )}

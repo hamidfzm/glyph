@@ -111,6 +111,12 @@
     text-decoration: underline;
   }
 
+  /* The language name is drawn for a dark block and is no element, so the
+     rule above does not reach it. */
+  [data-print-bg="false"] .markdown-body .code-block-wrapper::before {
+    color: #000000 !important;
+  }
+
   [data-print-bg="false"] .markdown-body pre,
   [data-print-bg="false"] .markdown-body code {
     background: #f5f5f5 !important;

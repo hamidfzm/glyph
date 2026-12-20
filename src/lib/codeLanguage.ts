@@ -32,7 +32,8 @@ export function fenceLanguage(className: string | undefined): string | undefined
 /** The name shown on a code block for its fence tag: `go` reads "Go", `json` reads "JSON". */
 export function codeLanguageLabel(tag: string): string {
   const key = tag.toLowerCase();
-  if (NAMES[key]) return NAMES[key];
+  // An own key only: the tag comes from a document, and `constructor` is a tag too.
+  if (Object.hasOwn(NAMES, key)) return NAMES[key];
   if (ACRONYMS.has(key)) return key.toUpperCase();
   return key.charAt(0).toUpperCase() + key.slice(1);
 }
