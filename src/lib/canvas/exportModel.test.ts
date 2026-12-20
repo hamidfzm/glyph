@@ -74,6 +74,23 @@ describe("buildCanvasBoardModel", () => {
     expect(model?.cards[0].html).not.toContain("<input");
   });
 
+  it("leaves out what a card shows only in the app", async () => {
+    const world = mountWorld();
+    const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
+    node.innerHTML =
+      '<div class="glyph-canvas-node-text"><p>kept</p>' +
+      '<div data-fenced-language="geojson" data-fenced-source="secret properties">' +
+      '<div data-export-ignore="">live</div></div>' +
+      '<span class="markdown-media-print" data-export-ignore="">clip.mp4</span></div>';
+
+    const html = (await buildCanvasBoardModel())?.cards[0].html;
+    expect(html).toContain("<p>kept</p>");
+    expect(html).not.toContain("live");
+    expect(html).not.toContain("secret properties");
+    // The PDF writes no name for a media file itself.
+    expect(html).toContain("clip.mp4");
+  });
+
   it("captures link URLs and file display names", async () => {
     const world = mountWorld();
     const link = addBox(world, "glyph-canvas-node", [0, 0, 200, 60]);

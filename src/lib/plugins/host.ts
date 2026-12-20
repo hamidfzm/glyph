@@ -6,7 +6,7 @@ import { DisposerBag } from "./disposer";
 import { registerFileType } from "./fileTypes";
 import { importPluginModule, type ModuleImporter } from "./loader";
 import { buildPluginContext, type ContextRegistries, tracked } from "./pluginContext";
-import { cssReachesOutside, isAppNamespace } from "./pluginNamespace";
+import { cssReachesOutside, mayRegisterTranslations } from "./pluginNamespace";
 import { createRegistry, type Registry } from "./registry";
 import { type SandboxHostApi, startSandbox, type WorkerSpawner } from "./sandbox/sandbox";
 import type {
@@ -200,12 +200,15 @@ export function createPluginHost(
   };
 
   // Translations land in i18next's live bundles, where a key overwrites the
-  // app's own: a plugin may fill any namespace but the app's.
+  // app's own: a plugin may fill any namespace but the app's and another
+  // plugin's reserved one.
   const translationsFor =
     (pluginId: string): GlyphPluginContext["registerTranslations"] =>
     (lng, ns, resources) => {
-      if (isAppNamespace(ns)) {
-        console.error(`Plugin ${pluginId} may not register translations under "${ns}"`);
+      if (!mayRegisterTranslations(pluginId, lng, ns)) {
+        console.error(
+          `Plugin ${pluginId} may not register translations for "${lng}" under "${ns}"`,
+        );
         return;
       }
       registerTranslations(lng, ns, resources);

@@ -18,6 +18,7 @@ This document demonstrates all the rendering features supported by Glyph. The YA
 - [Math / LaTeX](#math--latex)
 - [Mermaid Diagrams](#mermaid-diagrams)
 - [D2 Diagrams](#d2-diagrams)
+- [Maps](#maps)
 - [CSV / TSV Tables](#csv--tsv-tables)
 - [Footnotes](#footnotes)
 - [Emoji Shortcodes](#emoji-shortcodes)
@@ -70,6 +71,7 @@ Hover a table and click the **expand button** in its top corner (always shown on
 - [x] Math/LaTeX rendering
 - [x] Mermaid diagrams
 - [x] D2 diagrams
+- [x] GeoJSON and TopoJSON maps
 - [x] Tabs and in-document search
 - [ ] Presentation mode
 
@@ -203,6 +205,62 @@ without loading the D2 engine.
 
 Open [[Architecture]] for a full example using nested containers, a person
 and cylinder shape, and bidirectional connections.
+
+## Maps
+
+Fenced code blocks tagged `geojson` or `topojson` render as maps you can drag
+around and zoom with the buttons, a double-click, or the keyboard:
+
+```geojson
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Ride around the lake" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[6.14, 46.2], [6.24, 46.38], [6.63, 46.51], [6.91, 46.43], [6.86, 46.39], [6.59, 46.4], [6.33, 46.35], [6.14, 46.2]]
+      }
+    },
+    { "type": "Feature", "properties": { "name": "Geneva" }, "geometry": { "type": "Point", "coordinates": [6.14, 46.2] } },
+    { "type": "Feature", "properties": { "name": "Lausanne" }, "geometry": { "type": "Point", "coordinates": [6.63, 46.51] } }
+  ]
+}
+```
+
+TopoJSON stores each shared border once, so neighbours stay neighbours:
+
+```topojson
+{
+  "type": "Topology",
+  "objects": {
+    "regions": {
+      "type": "GeometryCollection",
+      "geometries": [
+        { "type": "Polygon", "arcs": [[0, 1]] },
+        { "type": "Polygon", "arcs": [[2, -1]] }
+      ]
+    }
+  },
+  "arcs": [
+    [[8, 50], [8.4, 49.5], [8, 49]],
+    [[8, 49], [7, 49], [7, 50], [8, 50]],
+    [[8, 50], [9.5, 50], [9.5, 49], [8, 49]]
+  ]
+}
+```
+
+Maps draw offline: no background map, and no network request. To see streets
+and places behind the shapes, turn on the OpenStreetMap background under
+**Settings → Plugins → Core plugins → Maps**. Glyph then loads map images from
+openstreetmap.org for the area a map shows. Exports and print always draw the
+shapes alone, except Word documents, which leave maps out as they do diagrams.
+
+Only the shapes are drawn: properties such as the names above are not shown.
+Invalid data falls back to the raw code block, and so does a map of more than
+100,000 points or 10,000 shapes. Maps are a core plugin: switch it off and
+both kinds of block show their source, without loading the map code.
 
 ## CSV / TSV Tables
 
@@ -449,7 +507,7 @@ With the `samples/` folder open, press `Cmd/Ctrl+Shift+T` (or File → Open Toda
 
 ### Export as a website
 
-With the `samples/` folder open, `File → Export → Website…` turns this whole workspace into a static site: every note becomes a linked HTML page (the root `index.md`, or else this README, becomes `index.html`), wikilinks and relative links navigate between pages, images are copied alongside, Mermaid and D2 diagrams render as inline SVG (while their core plugins are on), and a navigation sidebar ties it together. This folder's [`.glyph/site.json`](.glyph/site.json) shows the optional site metadata (editable in-app via File > Workspace Settings…): a site title for every page's browser tab and social tags, a shared description, a robots.txt directive, and a theme (GitHub-style by default, with a site header on every page; plugins can add more); a `favicon`, `socialImage`, and `baseUrl` can join it for link previews. The same export runs headless from the terminal for CI publishing:
+With the `samples/` folder open, `File → Export → Website…` turns this whole workspace into a static site: every note becomes a linked HTML page (the root `index.md`, or else this README, becomes `index.html`), wikilinks and relative links navigate between pages, images are copied alongside, Mermaid and D2 diagrams and maps render as inline SVG (while their core plugins are on), and a navigation sidebar ties it together. This folder's [`.glyph/site.json`](.glyph/site.json) shows the optional site metadata (editable in-app via File > Workspace Settings…): a site title for every page's browser tab and social tags, a shared description, a robots.txt directive, and a theme (GitHub-style by default, with a site header on every page; plugins can add more); a `favicon`, `socialImage`, and `baseUrl` can join it for link previews. The same export runs headless from the terminal for CI publishing:
 
 ```bash
 glyph export samples/ --format site --out ./site

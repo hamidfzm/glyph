@@ -257,6 +257,8 @@ export interface CorePluginSettings {
   mermaid: boolean;
   /** Math: $inline$ and $$block$$, rendered with KaTeX. */
   math: boolean;
+  /** Maps: ```geojson and ```topojson blocks. */
+  maps: boolean;
   /** The tag cloud in the Files panel, and filtering the file list by a tag. */
   tags: boolean;
   /** The notes linking to the open one, in the Files panel. */
@@ -371,6 +373,7 @@ export const DEFAULT_SETTINGS: Settings = {
     d2: true,
     mermaid: true,
     math: true,
+    maps: true,
     tags: true,
     backlinks: true,
     dailyNotes: true,

@@ -55,6 +55,10 @@
       "name": "Matemáticas (KaTeX)",
       "description": "Muestra las fórmulas $inline$ y $$block$$ con KaTeX."
     },
+    "maps": {
+      "name": "Mapas",
+      "description": "Muestra los bloques de código GeoJSON y TopoJSON como mapas. Se dibujan sin conexión a menos que actives el fondo de OpenStreetMap."
+    },
     "tags": {
       "name": "Etiquetas",
       "description": "Muestra las etiquetas del espacio de trabajo en la barra de archivos y filtra la lista de archivos por una."
