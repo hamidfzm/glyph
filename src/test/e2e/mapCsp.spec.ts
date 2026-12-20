@@ -265,6 +265,53 @@ for (const [scroller, bodyHtml] of [
   });
 }
 
+test("the Tab key reaches a map below the fold, which goes live with the keyboard in it", async ({
+  page,
+}) => {
+  const { tileRequests, elsewhere } = await openProbe(page, shippedCsp, SCROLLER);
+  await probe(page, (map) => map.setBasemap(true));
+  // Buttons, not links: not every WebKit build stops the Tab key at a link.
+  const addButton = (id: string, gap: number) =>
+    page.evaluate(
+      ([name, height]) => {
+        const button = document.createElement("button");
+        button.id = name;
+        button.textContent = name;
+        const between = document.createElement("div");
+        between.style.height = height;
+        document.querySelector(".markdown-body")?.append(button, between);
+      },
+      [id, `${gap}px`],
+    );
+  await addButton("above", 2000);
+  await mountMap(page, FAR_LINE);
+  await addButton("below", 0);
+  await expect(page.locator('[aria-busy="false"] .glyph-map-still path')).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await page.locator("[class*=leaflet]").count()).toBe(0);
+  expect(tileRequests).toEqual([]);
+
+  await page.locator("#above").focus();
+  await page.keyboard.press("Tab");
+  const live = page.locator(".glyph-map-live");
+  await expect(live).toBeFocused();
+  await expect(live).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("img.leaflet-tile-loaded").first()).toBeAttached();
+  expect(elsewhere).toEqual([]);
+  expect(await page.locator("[tabindex]:not(.leaflet-container)").count()).toBe(0);
+
+  // The map heard that focus: an arrow key pans it.
+  const position = () =>
+    page.locator(".leaflet-map-pane").evaluate((pane) => (pane as HTMLElement).style.cssText);
+  const before = await position();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(position).not.toBe(before);
+
+  // And back out the way it came, with no stop left between.
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#above")).toBeFocused();
+});
+
 test("a map in a hidden pane goes live, fitted, once the pane shows", async ({ page }) => {
   await openProbe(page, shippedCsp);
   const showPane = (shown: boolean) =>

@@ -280,6 +280,7 @@ describe("createMapRenderer", () => {
     fireResize();
     expect(el.querySelector("[class*=leaflet]")).toBeNull();
     expect(tiles(el)).toHaveLength(0);
+    expect(el.querySelectorAll("[tabindex]")).toHaveLength(1);
 
     scrollIntoView();
     fireResize();
@@ -322,6 +323,77 @@ describe("createMapRenderer", () => {
     expect(tiles(el)).toHaveLength(0);
     basemap.set(false);
     expect(note(el)).toBe("en attribution");
+  });
+
+  it("goes live when the Tab key reaches it out of view, and hands the keyboard to the map", async () => {
+    isInView = false;
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    // The one stop is the app's own part, not the drawing an export keeps.
+    const stops = Array.from(el.querySelectorAll<HTMLElement>("[tabindex]"));
+    expect(stops).toHaveLength(1);
+    expect(stops[0].matches("[data-export-ignore]")).toBe(true);
+    expect(stops[0].closest(".glyph-map-still")).toBeNull();
+    expect(tiles(el)).toHaveLength(0);
+    const watching = Array.from(viewObservers);
+    // The map is told of the focus by its own listener, whatever the page says has it.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body);
+
+    stops[0].focus();
+    active.mockRestore();
+    fireResize();
+    const live = el.querySelector(".glyph-map-live") as HTMLElement;
+    expect(isLive(el)).toBe(true);
+    expect(document.activeElement).toBe(live);
+    expect(tiles(el).length).toBeGreaterThan(0);
+    expect(viewObservers.size).toBe(0);
+    // A scroll report already on its way builds no second map.
+    for (const callback of watching) callback([{ isIntersecting: true }]);
+    expect(el.querySelectorAll(".leaflet-control-zoom")).toHaveLength(1);
+
+    // The map heard the focus: the arrow keys now pan it.
+    const pane = el.querySelector(".leaflet-map-pane") as HTMLElement;
+    const before = pane.style.cssText;
+    fireEvent.keyDown(document, { keyCode: 39 });
+    await waitFor(() => expect(pane.style.cssText).not.toBe(before));
+  });
+
+  it("has no tab stop of its own left once it is live, and takes no focus when scrolled to", async () => {
+    isInView = false;
+    const { el, mount } = setup();
+    mount(AREA);
+    await settled(el);
+    const stop = el.querySelector(".glyph-map-tab-stop") as HTMLElement;
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    scrollIntoView();
+    expect(isLive(el)).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+    expect(el.querySelector(".glyph-map-tab-stop")).toBeNull();
+    // What is left to focus is the live map and its buttons.
+    expect(el.querySelectorAll("[tabindex]:not(.leaflet-container)")).toHaveLength(0);
+    // A focus event already on its way builds no second map.
+    fireEvent.focus(stop);
+    expect(el.querySelectorAll(".leaflet-control-zoom")).toHaveLength(1);
+  });
+
+  it("never goes live when the block goes away before the Tab key reaches it", async () => {
+    isInView = false;
+    const { el, basemap, mount } = setup();
+    basemap.set(true);
+    mount(AREA);
+    await settled(el);
+    const stop = el.querySelector(".glyph-map-tab-stop") as HTMLElement;
+
+    unmount();
+    expect(el.querySelector("[tabindex]")).toBeNull();
+    fireEvent.focus(stop);
+    expect(el.querySelector("[class*=leaflet]")).toBeNull();
+    expect(tiles(el)).toHaveLength(0);
   });
 
   it("takes focus on a click without scrolling the document to the map", async () => {

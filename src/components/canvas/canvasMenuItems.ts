@@ -8,9 +8,7 @@ import type { CanvasNode } from "@/lib/canvas/types";
 import type { ContextMenuActionItem, ContextMenuItem } from "@/lib/contextMenuItems";
 
 export type CanvasMenuTarget =
-  | { kind: "stage" }
-  | { kind: "node"; node: CanvasNode }
-  | { kind: "edge"; id: string };
+  { kind: "stage" } | { kind: "node"; node: CanvasNode } | { kind: "edge"; id: string };
 
 export interface CanvasMenuActions {
   createNode: (type: "text" | "group" | "link") => void;

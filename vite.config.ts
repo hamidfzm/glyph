@@ -5,6 +5,7 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type UserConfig } from "vite";
+import { devCsp } from "./src/lib/devCsp";
 
 const host = process.env.TAURI_DEV_HOST;
 
@@ -22,6 +23,9 @@ export default defineConfig(async ({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    // The dev server sends the Tauri config's devCsp with its pages: a desktop dev
+    // window loads them from here, past the Tauri protocol that would attach it.
+    devCsp(path.resolve(__dirname, "src-tauri")),
     codecovVitePlugin({
       enableBundleAnalysis: Boolean(process.env.CODECOV_TOKEN),
       bundleName: `${pkg.name}-frontend`,
