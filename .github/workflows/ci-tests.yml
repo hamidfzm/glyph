@@ -132,6 +132,12 @@ jobs:
       - name: Run Rust unit tests with coverage
         working-directory: src-tauri
         run: cargo llvm-cov --locked --workspace --lib --lcov --output-path ../coverage-rust-windows.lcov
+      - name: Run Clippy on the Windows-only code
+        if: ${{ !cancelled() }}
+        working-directory: src-tauri
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Last: the action puts the token in $GITHUB_ENV, which a later step that
+      # builds the dependency tree would hand to every build script.
       - name: Upload Rust coverage
         if: always()
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -145,9 +151,6 @@ jobs:
           # than whatever is newest when the job runs.
           use_pypi: true
           version: v11.3.1
-      - name: Run Clippy on the Windows-only code
-        working-directory: src-tauri
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   # Checks the host's plugin API against glyph-md/plugin-template's declared
   # types and built plugin, and the marketplace schema and index in
