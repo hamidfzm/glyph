@@ -456,8 +456,24 @@ jobs:
           # choco search only lists approved versions, so moderation shows as pending.
           $available = ((choco search glyph --exact --limit-output | Select-Object -First 1) -split '\|')[-1]
           if ($available -ne $env:VERSION) {
+            # The feed also answers for a version still in moderation. A failed
+            # install test or a rejection waits on the maintainer, not on the
+            # queue, so it fails here instead of passing as pending (v0.29.0
+            # sat unnoticed for 11 days behind a failed install test).
+            $page = "https://community.chocolatey.org/packages/glyph/$env:VERSION"
+            try {
+              $p = (Invoke-RestMethod "https://community.chocolatey.org/api/v2/Packages(Id='glyph',Version='$env:VERSION')").entry.properties
+              $moderation = "$($p.PackageStatus), install test $($p.PackageTestResultStatus)"
+            } catch {
+              $p = $null
+              $moderation = "moderation status unavailable: $($_.Exception.Message)"
+            }
+            if ($p.PackageTestResultStatus -eq 'Failing' -or $p.PackageStatus -eq 'Rejected') {
+              Write-Error "Chocolatey moderation needs the maintainer for $env:VERSION ($moderation): $page"
+              exit 1
+            }
             "status=pending" | Out-File -Append $env:GITHUB_OUTPUT
-            "Chocolatey serves $available, not $env:VERSION yet (moderation queue)." | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "Chocolatey serves $available, not $env:VERSION yet ($moderation)." | Out-File -Append $env:GITHUB_STEP_SUMMARY
             exit 0
           }
 
@@ -488,7 +504,9 @@ jobs:
             exit 0
           fi
 
-          if ! winget show hamidfzm.Glyph --versions --accept-source-agreements --disable-interactivity | grep -qx "$VERSION"; then
+          VERSIONS=$(winget show hamidfzm.Glyph --versions --accept-source-agreements --disable-interactivity | tr -d '\r') || true
+          printf '%s\n' "$VERSIONS" | od -c | head -40
+          if ! grep -qxF "$VERSION" <<< "$VERSIONS"; then
             echo "status=pending" >> "$GITHUB_OUTPUT"
             echo "winget does not serve $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
             exit 0
