@@ -6,12 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 // or snap that cannot reach the host's defaults; "noDesktopEntry" = a Linux
 // install with no application entry to register; "error" = it failed.
 export type DefaultAppOutcome =
-  | "registered"
-  | "openedSettings"
-  | "guidance"
-  | "sandboxed"
-  | "noDesktopEntry"
-  | "error";
+  "registered" | "openedSettings" | "guidance" | "sandboxed" | "noDesktopEntry" | "error";
 
 /** Ask the backend to set (or guide the user to set) Glyph as the default
  *  Markdown handler. Never rejects; a failure resolves to "error". */
