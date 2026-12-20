@@ -9,8 +9,9 @@
 #
 # The `url` versions and `sha256` checksums below are pinned to the release
 # that was current when this file last changed; the `publish-flathub` job in
-# `release.yml` rewrites them on every release. Validate this manifest in a
-# Linux environment with:
+# `release.yml` rewrites them on every release. The media guard below ships in
+# releases after v0.29.0, so point the pins at one of those, then validate this
+# manifest in a Linux environment with:
 #   flatpak run org.flatpak.Builder --user --install --force-clean builddir flatpak/com.hamidfzm.glyph.yml
 #
 # See the Tauri Flatpak guide: https://v2.tauri.app/distribute/flatpak/
@@ -37,6 +38,9 @@ modules:
       - ar -x glyph.deb
       - tar -xf data.tar.*
       - install -Dm755 usr/bin/glyph /app/bin/glyph
+      # The media guard, the WebKit extension that keeps media off local
+      # files. The app looks for it in ../lib/Glyph from its binary.
+      - install -Dm644 usr/lib/Glyph/webkit-extensions/libglyph_media_guard.so /app/lib/Glyph/webkit-extensions/libglyph_media_guard.so
       - install -Dm644 com.hamidfzm.glyph.desktop /app/share/applications/com.hamidfzm.glyph.desktop
       - install -Dm644 com.hamidfzm.glyph.metainfo.xml /app/share/metainfo/com.hamidfzm.glyph.metainfo.xml
       # Re-home every Tauri-generated PNG icon under the Flatpak app-id,

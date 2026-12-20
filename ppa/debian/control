@@ -11,7 +11,9 @@ Standards-Version: 4.6.0
 Homepage: {{HOMEPAGE}}
 
 Package: glyph
-Architecture: amd64 arm64
+# The source package carries the prebuilt files of the amd64 .deb, all built for
+# x86-64, so it can build for no other architecture.
+Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}, libwebkit2gtk-4.1-0, libgtk-3-0
 Description: Cross-platform markdown viewer
  A modern markdown viewer and editor with GFM support, syntax highlighting,
