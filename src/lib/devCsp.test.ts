@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Window } from "happy-dom";
 import {
   type ConfigEnv,
   createServer,
@@ -237,7 +238,8 @@ describe("the dev server", () => {
     timeout: 30_000,
   }, async () => {
     const { headers, body: html } = await request(origin);
-    const nonce = /<meta property="csp-nonce" nonce="([^"]+)"/.exec(html)?.[1] ?? "";
+    const page = new new Window().DOMParser().parseFromString(html, "text/html");
+    const nonce = page.querySelector('meta[property="csp-nonce"]')?.getAttribute("nonce") ?? "";
     const header = headers["content-security-policy"]?.toString() ?? "";
 
     expect(header).toBe(devCspHeader(repoFile("src-tauri"), process.platform, nonce));
@@ -249,9 +251,9 @@ describe("the dev server", () => {
     expect(directives["style-src"]).toContain("'unsafe-inline'");
     expect(directives["style-src"]).not.toContain(`'nonce-${nonce}'`);
     // The theme script, React's refresh preamble, Vite's client and the entry.
-    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    const scripts = [...page.querySelectorAll("script")];
     expect(scripts.length).toBeGreaterThanOrEqual(4);
-    for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+    for (const script of scripts) expect(script.getAttribute("nonce")).toBe(nonce);
   });
 
   it("sends no policy with the scripts it serves, as the shipped app does", async () => {
