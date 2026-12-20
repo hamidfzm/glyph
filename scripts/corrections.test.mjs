@@ -349,8 +349,62 @@ describe("workflows", () => {
   });
 });
 
+/** A Ruby line without its comment: `#{` opens an interpolation, not a comment. */
+const rubyCode = (line) => line.replace(/(^|\s)#(?!\{).*$/, "");
+// A shell_output call, with or without parentheses, asking for an exit status other than 0.
+const EXIT_STATUS = /\bshell_output[\s(]+"[^"]*"\s*,(?!\s*0\b)/;
+
+describe("package recipes", () => {
+  // Launchpad builds each declared architecture the PPA enables, every one around the same prebuilt files.
+  it("declare for the PPA only the architecture whose binary the source package carries", () => {
+    const job = (read(".github/workflows/release.yml").split(/^ {2}publish-ppa:$/m)[1] ?? "")
+      .split(/^ {2}[\w-]+:$/m)[0]
+      .split("\n")
+      .map(uncommented)
+      .join("\n");
+    const unpacked = new Set([...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb/g)].map(([, arch]) => arch));
+    // Every package's field, in any case, continuation lines included and comments between them dropped.
+    const declared = [
+      ...read("ppa/debian/control")
+        .replace(/^#.*\n/gm, "")
+        .matchAll(/^Architecture:(.*(?:\n[ \t].*)*)/gim),
+    ].map(([, list]) => list.replace(/\s+/g, " ").trim());
+    expect([...unpacked], "publish-ppa must unpack the .deb of exactly one architecture").toHaveLength(1);
+    expect(declared).not.toEqual([]);
+    expect(declared, "every package in ppa/debian/control must declare that architecture alone").toEqual(
+      declared.map(() => [...unpacked][0]),
+    );
+  });
+
+  // shell_output's second argument is the exit status it requires, and `glyph --version` exits 0, the default.
+  it("expect the Homebrew formula's version check to succeed", () => {
+    const checks = read("homebrew/glyph-formula.rb.template")
+      .split("\n")
+      .map(rubyCode)
+      .filter((line) => /\bshell_output\b.*\bglyph (--version|-V)\b/.test(line));
+    expect(checks, "the formula's test runs glyph --version").not.toEqual([]);
+    expect(
+      checks.filter((line) => EXIT_STATUS.test(line)),
+      "glyph --version exits 0: drop the exit status argument",
+    ).toEqual([]);
+  });
+});
+
 // The detectors above, on the inputs that slipped past them once (review of #1130).
 describe("the detectors", () => {
+  it("catch an exit status but 0 on shell_output, with or without parentheses", () => {
+    const asks = ['shell_output("#{bin}/glyph --version", 1)', 'shell_output "#{bin}/glyph -V", 1', 'shell_output("x",01)'];
+    const fine = ['shell_output("#{bin}/glyph --version")', 'shell_output("#{bin}/glyph --version", 0)', 'shell_output "x",0'];
+    expect(asks.filter((call) => !EXIT_STATUS.test(call))).toEqual([]);
+    expect(fine.filter((call) => EXIT_STATUS.test(call))).toEqual([]);
+  });
+
+  it("keep a Ruby interpolation, dropping only the comment", () => {
+    expect(rubyCode('shell_output("env LANG=C #{bin}/glyph --version", 1) # was 0')).toBe(
+      'shell_output("env LANG=C #{bin}/glyph --version", 1)',
+    );
+  });
+
   it("read a folded or CRLF description whole", () => {
     expect(description("---\nname: x\ndescription: >\n  first line\n  second line\n---\n")).toBe("first line second line");
     expect(description("---\r\ndescription: one line\r\n---\r\n")).toBe("one line");
