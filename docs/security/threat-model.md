@@ -291,14 +291,12 @@ feature:
   so local audio and video do not play on Linux, as before Tauri 2.13.
   `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
   policy drifts from the shared one in any other directive. A desktop dev
-  build runs with no CSP at all: its windows load the Vite server's pages,
-  and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
-  build should not open an untrusted document.
+  build sends that policy too (below), but it keeps the plugin, and the policy does not cover every way there, so a Linux dev build should not open an untrusted document.
 - The maps core plugin loads OpenStreetMap tiles under the same `https:`
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
   document's map shows, so `tile.openstreetmap.org` learns it along with the
-  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view, so opening a document names the areas of the maps on screen and not of every map in it. With the basemap off a map makes no request. An exported or
+  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view or the keyboard's focus reaches it, so opening a document names the areas of the maps on screen and not of every map in it. A map that is not live yet holds one tab stop, a part of the block the plugin makes and marks `data-export-ignore`: it carries no `id` and nothing of the document's, so a link or a fragment in a document cannot put the focus there, and a reader who moves the focus to a map, with the Tab key or a screen reader, has reached it as one who scrolls to it has. With the basemap off a map makes no request. An exported or
   printed document holds the shapes alone (a Word document holds no map at
   all, as it holds no diagram), never a tile, a control or the tile server's
   address, and the in-app image lightbox does not count a tile among the
@@ -333,8 +331,7 @@ feature:
   breadcrumbs, which name the clicked element by the document's own words,
   and the raw arguments of console breadcrumbs, which carry paths.
 
-The dev CSP is identical plus the Vite dev server and HMR websocket on
-`localhost:1420`.
+The dev CSP is identical plus the Vite dev server and HMR websocket on `localhost:1420`. Tauri attaches a policy only to the pages it serves itself, and a desktop dev window loads `build.devUrl` from the Vite server instead, so the dev server sends it (`src/lib/devCsp.ts`): `devCsp` after the platform's config is merged in, as Tauri merges it (RFC 7396), with its pages and not its scripts, as Tauri sends it. Its `script-src` also holds a nonce that Vite puts on every script tag of the page, the inline theme script and React's refresh preamble among them, where the shipped app allows the theme script by its hash. The nonce lasts for the server's run rather than one response: a document renders after the page loads, so nothing in it passes through Vite. An HTML file in the checkout opened from the dev server gets the nonce on its scripts too. `src/lib/devCsp.test.ts` starts the dev server from `vite.config.ts` and fails if its page arrives without the policy. A mobile dev build still runs without one: Tauri proxies the dev server's pages there and adds no policy, and the dev server sends none, since `devCsp` does not name the `TAURI_DEV_HOST` origin that HMR uses on a device.
 
 ## Navigation
 

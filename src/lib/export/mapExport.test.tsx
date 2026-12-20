@@ -111,6 +111,23 @@ describe("a map in an export", () => {
     expect(body.querySelector<HTMLElement>(".glyph-map-live")?.hidden).toBe(true);
   });
 
+  it.each<[string, Partial<PrepareOptions>]>([
+    ["HTML", { diagramThemes: ["light", "dark"] }],
+    ["EPUB", { diagramThemes: ["light"] }],
+    ["a plugin's exporter", {}],
+    ["PDF", { pdf: true }],
+  ])("leaves the tab stop of a map the reader has not reached out of %s", async (_, options) => {
+    stubViewport(false);
+    const body = await showMap();
+    expect(body.querySelectorAll("[tabindex]")).toHaveLength(1);
+
+    const doc = await exported(options);
+    expect(doc.querySelector(".glyph-map-still .glyph-map-line")).not.toBeNull();
+    expect(doc.querySelector("[tabindex], [data-export-ignore]")).toBeNull();
+    // The drawing itself was never the stop, so nothing is left to strip from it.
+    expect(doc.querySelector(".glyph-map-still")?.attributes).toHaveLength(1);
+  });
+
   it("is swapped for a still drawing in its own colors for a print from the dark theme, and live again after", async () => {
     const body = await showMap();
     const restore = await swapDiagramsLight(document);
