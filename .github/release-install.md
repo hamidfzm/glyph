@@ -31,12 +31,12 @@ yay -S glyph-md-bin
 # Homebrew (Linuxbrew)
 brew tap glyph-md/tap && brew install glyph-md/tap/glyph
 
-# Debian/Ubuntu (PPA)
+# Debian/Ubuntu (PPA): x86-64 only; on arm64, use the apt repo below
 sudo add-apt-repository ppa:hamidfzm/glyph
 sudo apt update
 sudo apt install glyph
 
-# Debian (apt repo)
+# Debian/Ubuntu (apt repo): x86-64 and arm64
 curl -fsSL https://glyph-md.github.io/apt-repo/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/glyph.gpg
 echo "deb [signed-by=/usr/share/keyrings/glyph.gpg] https://glyph-md.github.io/apt-repo stable main" | sudo tee /etc/apt/sources.list.d/glyph.list
 sudo apt update && sudo apt install glyph
