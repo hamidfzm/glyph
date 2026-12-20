@@ -33,13 +33,15 @@ type Rgb = [number, number, number];
 const over = (top: Rgb, share: number, under: Rgb) =>
   under.map((c, i) => top[i] * share + c * (1 - share)) as Rgb;
 
-/** A token's color, following `var()` and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
+/** A token's color, following `var()`, mixing a `color-mix()` of two tokens, and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
 function color(tokens: Tokens, token: string, under?: Rgb): Rgb {
   const value = tokens.get(token) ?? "";
   const alias = value.match(/^var\((--[\w-]+)\)$/);
   if (alias) return color(tokens, alias[1], under);
   const tint = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, transparent\)$/);
   if (tint && under) return over(color(tokens, tint[1]), Number(tint[2]) / 100, under);
+  const mix = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, var\((--[\w-]+)\)\)$/);
+  if (mix) return over(color(tokens, mix[1]), Number(mix[2]) / 100, color(tokens, mix[3]));
   const rgba = value.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
   if (rgba && under) return over(rgba.slice(1, 4).map(Number) as Rgb, Number(rgba[4]), under);
   const hex = value.match(/^#([\da-f]{6})$/i);

@@ -563,9 +563,13 @@
   padding: 0;
 }
 
-/* Status-bar sync indicator */
+/* The workspace's sync state, at the foot of the files sidebar and in the
+   status bar while that sidebar is hidden. */
 .status-sync-indicator {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   background: transparent;
   border: 0;
   padding: 0 6px;
@@ -575,11 +579,18 @@
   cursor: pointer;
   border-radius: var(--glyph-radius-sm);
 }
+.status-sync-indicator::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .status-sync-indicator:hover {
   background: var(--glyph-hover);
 }
 .status-sync-indicator[data-tone="off"] {
-  color: var(--color-text-tertiary, var(--color-text-secondary));
+  color: var(--color-text-secondary);
 }
 .status-sync-indicator[data-tone="warn"] {
   color: var(--color-warning, #b45309);

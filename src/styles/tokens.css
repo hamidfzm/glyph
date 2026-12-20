@@ -8,8 +8,8 @@
   --glyph-accent-fill: var(--color-accent);
   --glyph-accent-fill-hover: var(--color-accent-hover);
   --glyph-on-accent: #ffffff;
-  /* A selected row. */
-  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  /* A selected row. Opaque, so secondary text reads on it over any ground. */
+  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 11%, var(--color-surface));
   --glyph-hover: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
   --glyph-press: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
   /* The groove of a slider or a switch that is off. */
@@ -30,6 +30,6 @@
 :root.dark {
   --glyph-accent-fill: #4263eb;
   --glyph-accent-fill-hover: #3855d4;
-  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 17%, var(--color-surface));
   --glyph-raised: color-mix(in srgb, var(--color-surface) 95%, #ffffff);
 }
