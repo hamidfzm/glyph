@@ -96,8 +96,29 @@ function migrateFilesBlocks(saved: Record<string, unknown>): Record<string, unkn
   return { ...saved, layout: { ...rest, blocks } };
 }
 
+const LEGACY_GRAPH_SHORTCUT = "open-graph";
+const GRAPH_SHORTCUT = "plugin:glyph.core.graph/open";
+
+/**
+ * Open Graph moved into a core plugin, whose command is bound under its own
+ * id. Carry a remapped shortcut over (unless the store already has the new id)
+ * and drop the old key.
+ */
+function migrateGraphShortcut(saved: Record<string, unknown>): Record<string, unknown> {
+  const keybindings = saved.keybindings;
+  if (!isSafePlainObject(keybindings) || !isSafePlainObject(keybindings.overrides)) return saved;
+  if (!(LEGACY_GRAPH_SHORTCUT in keybindings.overrides)) return saved;
+  const { [LEGACY_GRAPH_SHORTCUT]: legacy, ...overrides } = keybindings.overrides;
+  if (typeof legacy === "string" && !(GRAPH_SHORTCUT in overrides)) {
+    overrides[GRAPH_SHORTCUT] = legacy;
+  }
+  return { ...saved, keybindings: { ...keybindings, overrides } };
+}
+
 export function migrateLegacySettings(saved: Record<string, unknown>): Record<string, unknown> {
-  return migrateFilesBlocks(
-    migrateMathToCorePlugin(migrateSpellCheckLanguages(migrateSidebarWidth(saved))),
+  return migrateGraphShortcut(
+    migrateFilesBlocks(
+      migrateMathToCorePlugin(migrateSpellCheckLanguages(migrateSidebarWidth(saved))),
+    ),
   );
 }

@@ -30,7 +30,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 ### Markdown Rendering
 - GitHub Flavored Markdown, alerts, footnotes, heading anchors, and emoji shortcodes
 - Wikilinks and backlinks with hover preview and inline note embeds (`[[note]]`, `![[note]]`)
-- Math (KaTeX), Mermaid and D2 diagrams, CSV/TSV tables, and syntax-highlighted code (6 themes)
+- Math (KaTeX), Mermaid and D2 diagrams, GeoJSON and TopoJSON maps, CSV/TSV tables, and syntax-highlighted code (6 themes)
 - YAML frontmatter, sanitised inline HTML, and bidirectional (RTL) text
 - Local and remote images and inline video and audio; images, diagrams, and tables open in a zoomable full-screen lightbox
 - Per-syntax toggles in Settings → Markdown
@@ -248,7 +248,7 @@ Note on "WYSIWYG / inline preview": Glyph's editor has split-view live preview a
 
 ## Privacy & Error Reporting
 
-Glyph is local-first: your documents are read and written on your machine. Nothing is uploaded anywhere unless you opt into Cloud Sync for a workspace, which pushes that workspace to a Git remote you control, or connect a settings repo, which pushes your settings and plugin list (never API keys, recent files, or plugin permissions) to a Git remote you control.
+Glyph is local-first: your documents are read and written on your machine. Nothing is uploaded anywhere unless you opt into Cloud Sync for a workspace, which pushes that workspace to a Git remote you control, or connect a settings repo, which pushes your settings and plugin list (never API keys, recent files, or plugin permissions) to a Git remote you control. Maps draw offline; their optional OpenStreetMap background, off by default, loads map images for the area a map shows.
 
 Crash and error reporting is **opt-in and off by default**. Nothing is sent until you turn it on in **Settings → Privacy → Send crash reports**, and even then it is only active in production builds (never during development).
 

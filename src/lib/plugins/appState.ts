@@ -12,7 +12,7 @@ export interface PluginAppState {
   snapshot: VaultSnapshot;
 }
 
-type AppStateTopic = "workspace" | "activeDocument" | "vault";
+type AppStateTopic = "workspace" | "activeDocument" | "vault" | "theme";
 
 let state: PluginAppState = {
   workspaceRoot: null,
@@ -24,6 +24,7 @@ const listeners: Record<AppStateTopic, Set<() => void>> = {
   workspace: new Set(),
   activeDocument: new Set(),
   vault: new Set(),
+  theme: new Set(),
 };
 
 function emit(topic: AppStateTopic): void {
@@ -48,6 +49,11 @@ export function setPluginAppState(next: PluginAppState): void {
   // Typing changes the text on every keystroke; only another document counts.
   if (previous.activeDocument?.path !== next.activeDocument?.path) emit("activeDocument");
   if (previous.snapshot !== next.snapshot) emit("vault");
+}
+
+/** The app's colors changed. Plugins read them off the document, so nothing is mirrored. */
+export function notifyPluginThemeChange(): void {
+  emit("theme");
 }
 
 export function onPluginAppStateChange(topic: AppStateTopic, listener: () => void): Disposer {

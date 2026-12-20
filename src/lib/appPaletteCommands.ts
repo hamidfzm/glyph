@@ -6,7 +6,6 @@ import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FitIcon } from "@/components/icons/FitIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
-import { GraphIcon } from "@/components/icons/GraphIcon";
 import { LinkIcon } from "@/components/icons/LinkIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
@@ -121,14 +120,6 @@ export function appPaletteCommands(
       icon: EditModeIcon,
       shortcut: "Cmd/Ctrl+E",
       run: actions.toggleEdit,
-    },
-    {
-      id: "cmd:openGraph",
-      title: t("openGraph"),
-      section: "Commands",
-      icon: GraphIcon,
-      shortcut: "Cmd/Ctrl+G",
-      run: actions.openGraph,
     },
     {
       id: "cmd:navigateBack",

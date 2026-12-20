@@ -41,7 +41,6 @@
     "indexIncomplete": "Índice incompleto"
   },
   "tabBar": {
-    "graphLabel": "Grafo: {{name}}",
     "untitled": "Sin título",
     "closeTab": "Cerrar {{label}}",
     "viewMode": "Modo de vista",
@@ -52,7 +51,6 @@
     "split": "Dividir",
     "aiChat": "Chat de IA",
     "commandPalette": "Paleta de comandos",
-    "openGraph": "Abrir grafo",
     "contextMenu": {
       "close": "Cerrar",
       "closeOthers": "Cerrar las demás",
@@ -245,12 +243,6 @@
   },
   "canvasViewer": {
     "error": "No se pudo abrir este lienzo."
-  },
-  "graph": {
-    "label": "Grafo del espacio de trabajo",
-    "reset": "Centrar y ajustar el grafo",
-    "resetView": "Restablecer vista",
-    "emptyState": "Aún no hay notas para el grafo. Añade archivos markdown a este espacio de trabajo."
   },
   "fileDialog": {
     "documents": "Documentos",

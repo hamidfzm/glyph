@@ -59,6 +59,16 @@ describe("site lightbox script", () => {
     expect(document.querySelector('[title="Vergrößern (+)"]')).not.toBeNull();
   });
 
+  it("names a drawing that names itself, such as a map, by that name", () => {
+    mount(
+      '<div data-fenced-language="geojson"><div class="glyph-map-still"><svg viewBox="0 0 720 400" role="img" aria-label="Map"></svg></div></div>',
+    );
+    const wrapper = document.querySelector<HTMLElement>(".glyph-map-still");
+    expect(wrapper?.getAttribute("aria-label")).toBe("Map");
+    wrapper?.click();
+    expect(lightboxImg()?.alt).toBe("Map");
+  });
+
   it("does nothing on a page without images or diagrams", () => {
     mount("<p>text</p>");
     expect(document.querySelector("[data-zoomable]")).toBeNull();

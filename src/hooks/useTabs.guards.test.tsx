@@ -174,7 +174,7 @@ describe("useTabs guards and no-ops", () => {
     expect(result.current.tabs).toHaveLength(0);
   });
 
-  it("toggleTask is a no-op for unknown tabs, graph tabs, and unchanged lines", async () => {
+  it("toggleTask is a no-op for unknown tabs, plugin tabs, and unchanged lines", async () => {
     const writeFile = vi.fn(async () => undefined);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
@@ -188,9 +188,9 @@ describe("useTabs guards and no-ops", () => {
       await result.current.openFolder("/p/ws");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
-    const graphId = result.current.tabs.find((t) => t.kind === "graph")?.id as string;
+    const pluginTabId = result.current.tabs.find((t) => t.kind === "plugin")?.id as string;
     await act(async () => {
       await result.current.openFile("/p/tasks.md");
     });
@@ -198,7 +198,7 @@ describe("useTabs guards and no-ops", () => {
 
     await act(async () => {
       await result.current.toggleTask("nope", 1);
-      await result.current.toggleTask(graphId, 1);
+      await result.current.toggleTask(pluginTabId, 1);
       // Line 99 is past the end of the file, so the toggle changes nothing.
       await result.current.toggleTask(fileId, 99);
     });

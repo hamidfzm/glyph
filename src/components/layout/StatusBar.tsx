@@ -36,7 +36,7 @@ export function StatusBar({ onOpenSync }: StatusBarProps) {
   const words = isNote ? countWords(displayContent) : 0;
 
   // The path's me-auto pushes the other items right; justify-end does it when
-  // there is no path (graph tabs) or it is hidden (mobile).
+  // there is no path (plugin tabs) or it is hidden (mobile).
   return (
     <div
       data-print-hide="true"

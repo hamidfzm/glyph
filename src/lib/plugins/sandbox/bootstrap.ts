@@ -180,6 +180,8 @@ function buildContext(init) {
           menu: command.menu,
           shortcut: command.shortcut,
           when: command.when,
+          icon: command.icon,
+          actionBar: command.actionBar,
         });
         return () => commands.delete(command.id);
       },
@@ -212,6 +214,9 @@ function buildContext(init) {
       openOverlay: sandboxUnavailable("ui.openOverlay"),
       // No element involved, but it drives the app's own Files panel.
       filterFileTree: sandboxUnavailable("ui.filterFileTree", APP_CONTEXT_ONLY),
+      registerTabView: sandboxUnavailable("ui.registerTabView"),
+      openTab: sandboxUnavailable("ui.openTab", APP_CONTEXT_ONLY),
+      onThemeChange: sandboxUnavailable("ui.onThemeChange", APP_CONTEXT_ONLY),
     },
     exporters: {
       register(exporter) {

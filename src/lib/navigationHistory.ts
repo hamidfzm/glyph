@@ -3,19 +3,19 @@
 // effects (recording tab changes and heading jumps, performing the moves).
 
 import { isPathInside } from "./paths";
-import { type Tab, tabPathOf } from "./tabs";
+import type { Tab } from "./tabs";
 
-export interface NavigationLocation {
-  kind: "file" | "graph";
-  /** `tabPathOf` the tab: the file path, or the workspace root for the graph. */
-  path: string;
-  heading?: string;
-}
+/** A place by `tabPathOf` its tab: a file, or a plugin tab of the workspace
+ *  at `path`. Plugin tabs of one workspace share that path, so `view` tells
+ *  them apart. */
+export type NavigationLocation =
+  | { kind: "file"; path: string; heading?: string; view?: undefined }
+  | { kind: "plugin"; path: string; view: string; heading?: undefined };
 
-export interface NavigationEntry extends NavigationLocation {
+export type NavigationEntry = NavigationLocation & {
   /** Scroll position the entry was left at, restored on a same-tab return. */
   scrollTop: number;
-}
+};
 
 export interface NavigationHistory {
   entries: NavigationEntry[];
@@ -31,12 +31,13 @@ export function emptyHistory(): NavigationHistory {
 
 // An unsaved buffer has no disk copy to reopen, so it never enters the history.
 export function locationOf(tab: Tab): NavigationLocation | null {
-  if (tab.kind === "file" && tab.file.virtual) return null;
-  return { kind: tab.kind, path: tabPathOf(tab) };
+  if (tab.kind === "plugin") return { kind: "plugin", path: tab.root, view: tab.view };
+  if (tab.file.virtual) return null;
+  return { kind: "file", path: tab.file.path };
 }
 
 export function sameTab(a: NavigationLocation, b: NavigationLocation): boolean {
-  return a.kind === b.kind && a.path === b.path;
+  return a.kind === b.kind && a.path === b.path && a.view === b.view;
 }
 
 function sameLocation(a: NavigationLocation, b: NavigationLocation): boolean {
@@ -73,6 +74,26 @@ export function stepBack(history: NavigationHistory, leftAt: number): Navigation
 export function stepForward(history: NavigationHistory, leftAt: number): NavigationHistory | null {
   if (history.index >= history.entries.length - 1) return null;
   return { entries: stampCurrent(history, leftAt), index: history.index + 1 };
+}
+
+/** Forget the plugin tabs whose view is gone (its plugin was turned off):
+ *  nothing can reopen them, so Back would stop on them for good. Two visits to
+ *  one place with only such a view between them become one. The cursor stays on
+ *  the nearest entry that is left. */
+export function dropPluginViews(
+  history: NavigationHistory,
+  hasView: (view: string) => boolean,
+): NavigationHistory {
+  const entries: NavigationEntry[] = [];
+  let index = 0;
+  for (const [at, entry] of history.entries.entries()) {
+    if (entry.kind === "plugin" && !hasView(entry.view)) continue;
+    const previous = entries.at(-1);
+    if (!previous || !sameLocation(previous, entry)) entries.push(entry);
+    if (at <= history.index) index = entries.length - 1;
+  }
+  if (entries.length === history.entries.length) return history;
+  return entries.length === 0 ? emptyHistory() : { entries, index };
 }
 
 /** Follow a rename or move: every file entry at or under `oldPath` now lives
