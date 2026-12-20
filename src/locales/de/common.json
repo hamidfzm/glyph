@@ -41,7 +41,6 @@
     "indexIncomplete": "Index unvollständig"
   },
   "tabBar": {
-    "graphLabel": "Graph: {{name}}",
     "untitled": "Unbenannt",
     "closeTab": "{{label}} schließen",
     "viewMode": "Ansichtsmodus",
@@ -52,7 +51,6 @@
     "split": "Geteilt",
     "aiChat": "KI-Chat",
     "commandPalette": "Befehlspalette",
-    "openGraph": "Graph öffnen",
     "contextMenu": {
       "close": "Schließen",
       "closeOthers": "Andere schließen",
@@ -245,12 +243,6 @@
   },
   "canvasViewer": {
     "error": "Dieses Canvas konnte nicht geöffnet werden."
-  },
-  "graph": {
-    "label": "Arbeitsbereich-Graph",
-    "reset": "Graph neu zentrieren und einpassen",
-    "resetView": "Ansicht zurücksetzen",
-    "emptyState": "Noch keine Notizen für den Graphen. Füge diesem Arbeitsbereich Markdown-Dateien hinzu."
   },
   "fileDialog": {
     "documents": "Dokumente",

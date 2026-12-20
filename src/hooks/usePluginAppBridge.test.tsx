@@ -6,6 +6,7 @@ import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { locateLineInDocument } from "@/lib/documentHighlight";
 import { pluginAppState } from "@/lib/plugins/appState";
 import { createNavigationApi } from "@/lib/plugins/navigationApi";
+import { openPluginTabView } from "@/lib/plugins/tabViews";
 import { makeFileState } from "@/lib/tabs";
 import { deferred } from "@/test/deferred";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
@@ -177,6 +178,21 @@ describe("usePluginAppBridge", () => {
     expect(locateLineInDocument).not.toHaveBeenCalled();
     navigation.openFile("/ws/c.md");
     expect(openFile).toHaveBeenCalledOnce();
+  });
+
+  it("opens the tab of the view a plugin asks for, in the open workspace", () => {
+    const openPluginTab = vi.fn();
+    renderBridge({ workspace, openPluginTab });
+    openPluginTabView("notes/board");
+    expect(openPluginTab).toHaveBeenCalledExactlyOnceWith("notes/board");
+  });
+
+  it("stops opening plugin tabs on unmount", () => {
+    const openPluginTab = vi.fn();
+    const { unmount } = renderBridge({ workspace, openPluginTab });
+    unmount();
+    openPluginTabView("notes/board");
+    expect(openPluginTab).not.toHaveBeenCalled();
   });
 
   it("abandons a jump already polling for its line on unmount", async () => {

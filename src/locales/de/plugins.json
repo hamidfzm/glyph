@@ -78,6 +78,10 @@
     "dictionaryEn": {
       "name": "Englisches Wörterbuch",
       "description": "US-Englisch für die Rechtschreibprüfung im Editor. „Rechtschreibung prüfen“ und die Sprachen unter Einstellungen > Editor einschalten."
+    },
+    "graph": {
+      "name": "Graph-Ansicht",
+      "description": "Zeichnet die Notizen des Arbeitsbereichs und ihre Verknüpfungen als Graph in einem eigenen Tab."
     }
   }
 }

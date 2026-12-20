@@ -26,7 +26,7 @@ export function useWindowRegistrySync(
   initializing: boolean,
 ): void {
   const root = workspace?.root ?? null;
-  // Virtual buffers have no disk path to route to, and graph tabs are not
+  // Virtual buffers have no disk path to route to, and plugin tabs are not
   // files. The joined key keeps the effect from re-invoking on tab reorder or
   // on unrelated tab state changes; NUL cannot appear in a path, so distinct
   // lists never collide on it.

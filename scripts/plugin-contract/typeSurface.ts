@@ -52,6 +52,8 @@ export const sidebarPanelContribution: Equal<
   Host.SidebarPanelContribution,
   Template.SidebarPanelContribution
 > = true;
+export const tabViewContribution: Equal<Host.TabViewContribution, Template.TabViewContribution> =
+  true;
 export const fileTreeFilter: Equal<Host.FileTreeFilter, Template.FileTreeFilter> = true;
 export const workspaceSettingsPanelContribution: Equal<
   Host.WorkspaceSettingsPanelContribution,

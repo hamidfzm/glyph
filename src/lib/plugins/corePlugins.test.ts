@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { isLazyMarkdownPlugin } from "@/lib/markdown/lazyPlugins";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { migrateLegacySettings } from "@/lib/settingsMigrations";
+import { GRAPH_TAB_VIEW } from "@/lib/tabs";
 import plugins from "@/locales/en/plugins.json";
 import { PLUGIN_API_VERSION, satisfiesApiVersion } from "./apiVersion";
+import { pluginBindingId } from "./commandBindings";
+import { contributionKey } from "./contributionKey";
 import { CORE_PLUGINS, coreInstalledPlugin } from "./corePlugins";
 import { isFencedRendererMount } from "./fencedRenderers";
 import { createPluginHost } from "./host";
@@ -160,6 +164,22 @@ describe("CORE_PLUGINS", () => {
         "name",
       ]);
     }
+  });
+
+  // Both strings were written by builds where the graph was part of the app.
+  it("keeps a saved graph tab and a remapped Open Graph shortcut on the graph plugin", async () => {
+    const host = createPluginHost(vi.fn());
+    const graph = CORE_PLUGINS.find((core) => core.id === "glyph.core.graph");
+    if (!graph) throw new Error("graph core plugin missing");
+    await host.load(coreInstalledPlugin(graph), graph.load);
+
+    expect(host.tabViews.list().map(contributionKey)).toEqual([GRAPH_TAB_VIEW]);
+    const [open] = host.commands.list();
+    const migrated = migrateLegacySettings({
+      keybindings: { overrides: { "open-graph": "Alt+G" } },
+    });
+    expect(migrated.keybindings).toEqual({ overrides: { [pluginBindingId(open)]: "Alt+G" } });
+    host.unloadAll();
   });
 
   it("imports a module the host can activate", async () => {

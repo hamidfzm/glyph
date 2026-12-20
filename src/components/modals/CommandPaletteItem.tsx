@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
 import type { RankedCommand } from "@/lib/commands";
 
 interface CommandPaletteItemProps {
@@ -16,7 +17,7 @@ export function CommandPaletteItem({
   onActivate,
   onHover,
 }: CommandPaletteItemProps) {
-  const Icon = row.command.icon;
+  const { icon: Icon, iconSvg } = row.command;
   return (
     <button
       type="button"
@@ -30,7 +31,10 @@ export function CommandPaletteItem({
       tabIndex={-1}
     >
       {/* Slot renders even without an icon so titles line up across rows. */}
-      <span className="command-palette-icon">{Icon && <Icon />}</span>
+      <span className="command-palette-icon">
+        {Icon && <Icon />}
+        {iconSvg && <PluginIcon svg={iconSvg} />}
+      </span>
       <span className="command-palette-title">
         {renderHighlight(row.command.title, row.matches)}
       </span>

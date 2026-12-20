@@ -31,9 +31,32 @@ pub struct OpenState {
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct OpenTab {
-    /// `file` or `graph`.
+    /// `file`, or `plugin` for a plugin's tab view such as the graph.
     pub kind: String,
+    /// The file, or the workspace root for a plugin tab.
     pub path: String,
+    /// Which view a plugin tab shows, as `<plugin id>/<view id>`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<String>,
+}
+
+/// What a graph tab saved before the graph became a plugin tab view reads as.
+const GRAPH_TAB_VIEW: &str = "glyph.core.graph/graph";
+
+/// One tab of a workspace session, or `None` for an entry of no known shape.
+fn session_tab(tab: &Value) -> Option<OpenTab> {
+    let path = tab["path"].as_str()?.to_string();
+    let (kind, view) = match tab["kind"].as_str()? {
+        "file" => ("file", None),
+        "graph" => ("plugin", Some(GRAPH_TAB_VIEW)),
+        "plugin" => ("plugin", Some(tab["view"].as_str()?)),
+        _ => return None,
+    };
+    Some(OpenTab {
+        kind: kind.to_string(),
+        path,
+        view: view.map(str::to_string),
+    })
 }
 
 /// The state a stdio call sees. Roots come from `--vault` when it was given,
@@ -106,6 +129,7 @@ fn parse(settings: Option<&str>, sessions: Option<&str>) -> OpenState {
             "file" => state.tabs.push(OpenTab {
                 kind: kind.to_string(),
                 path: path.to_string(),
+                view: None,
             }),
             _ => {}
         }
@@ -124,16 +148,8 @@ fn parse(settings: Option<&str>, sessions: Option<&str>) -> OpenState {
     let active = behavior["activeTabPath"].as_str().unwrap_or_default();
     for root in &state.roots {
         let session = &sessions[root.as_str()];
-        for tab in session["tabs"].as_array().into_iter().flatten() {
-            if let (Some(kind @ ("file" | "graph")), Some(path)) =
-                (tab["kind"].as_str(), tab["path"].as_str())
-            {
-                state.tabs.push(OpenTab {
-                    kind: kind.to_string(),
-                    path: path.to_string(),
-                });
-            }
-        }
+        let tabs = session["tabs"].as_array().into_iter().flatten();
+        state.tabs.extend(tabs.filter_map(session_tab));
         let expanded = session["expanded"]
             .as_array()
             .into_iter()
@@ -142,7 +158,7 @@ fn parse(settings: Option<&str>, sessions: Option<&str>) -> OpenState {
             .map(str::to_string)
             .collect();
         state.expanded.insert(root.clone(), expanded);
-        // The graph tab's path is the root itself: no note is in front of
+        // A plugin tab's path is the root itself: no note is in front of
         // the user then.
         if root == active {
             state.active_note = session["activeTabPath"]
@@ -241,6 +257,8 @@ mod tests {
                 "tabs": [
                     { "kind": "file", "path": a },
                     { "kind": "graph", "path": root },
+                    { "kind": "plugin", "path": root, "view": "slides/deck" },
+                    { "kind": "plugin", "path": root },
                     { "kind": "file" },
                     { "kind": "folder", "path": b },
                 ],
@@ -262,17 +280,19 @@ mod tests {
         assert_eq!(state.roots, std::slice::from_ref(&root));
         // The workspace is the active tab, so its own active note is the one.
         assert_eq!(state.active_note.as_deref(), Some(a.as_str()));
-        let tabs: Vec<(&str, &str)> = state
+        let tabs: Vec<(&str, &str, Option<&str>)> = state
             .tabs
             .iter()
-            .map(|tab| (tab.kind.as_str(), tab.path.as_str()))
+            .map(|tab| (tab.kind.as_str(), tab.path.as_str(), tab.view.as_deref()))
             .collect();
+        // A graph tab saved by an older build reads as the graph plugin's view.
         assert_eq!(
             tabs,
             [
-                ("file", loose.as_str()),
-                ("file", a.as_str()),
-                ("graph", root.as_str())
+                ("file", loose.as_str(), None),
+                ("file", a.as_str(), None),
+                ("plugin", root.as_str(), Some("glyph.core.graph/graph")),
+                ("plugin", root.as_str(), Some("slides/deck")),
             ]
         );
         assert_eq!(state.expanded[&root].len(), 1);
@@ -331,17 +351,14 @@ mod tests {
     }
 
     #[test]
-    fn an_active_graph_tab_is_no_active_note() {
+    fn an_active_plugin_tab_is_no_active_note() {
         let settings = json!({ "settings": { "behavior": {
-            "openTabs": [
-                { "kind": "folder", "path": "/ws" },
-                { "kind": "graph", "path": "/ws" },
-            ],
+            "openTabs": [{ "kind": "folder", "path": "/ws" }],
             "activeTabPath": "/ws",
         } } })
         .to_string();
         let sessions = json!({ "/ws": {
-            "tabs": [{ "kind": "graph", "path": "/ws" }],
+            "tabs": [{ "kind": "plugin", "path": "/ws", "view": "glyph.core.graph/graph" }],
             "activeTabPath": "/ws",
         } })
         .to_string();
@@ -432,7 +449,7 @@ mod tests {
         assert!(state.app_running);
         assert_eq!(state.active_note.as_deref(), Some(a.as_str()));
         assert!(state.tabs.iter().all(|tab| tab.path != loose));
-        assert_eq!(state.tabs.len(), 2);
+        assert_eq!(state.tabs.len(), 3);
         assert_eq!(state.expanded.len(), 1);
     }
 }

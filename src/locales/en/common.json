@@ -41,7 +41,6 @@
     "indexIncomplete": "Index incomplete"
   },
   "tabBar": {
-    "graphLabel": "Graph: {{name}}",
     "untitled": "Untitled",
     "closeTab": "Close {{label}}",
     "viewMode": "View mode",
@@ -52,7 +51,6 @@
     "split": "Split",
     "aiChat": "AI Chat",
     "commandPalette": "Command palette",
-    "openGraph": "Open graph",
     "contextMenu": {
       "close": "Close",
       "closeOthers": "Close Others",
@@ -251,12 +249,6 @@
   },
   "canvasViewer": {
     "error": "This canvas couldn't be opened."
-  },
-  "graph": {
-    "label": "Workspace graph",
-    "reset": "Re-center and fit the graph",
-    "resetView": "Reset view",
-    "emptyState": "No notes to graph yet. Add markdown files to this workspace."
   },
   "fileDialog": {
     "documents": "Documents",

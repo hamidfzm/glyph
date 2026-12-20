@@ -1,5 +1,5 @@
 import { isPathInside } from "@/lib/paths";
-import { type PersistedTab, type Tab, tabPathOf } from "@/lib/tabs";
+import { GRAPH_TAB_VIEW, type PersistedTab, type Tab, tabPathOf } from "@/lib/tabs";
 import { TAB_ZOOM_DEFAULT } from "@/lib/tabZoom";
 import type {
   SidebarVisibility,
@@ -38,8 +38,8 @@ export function buildWorkspaceSession({
   const scroll: Record<string, number> = {};
   const zoom: Record<string, number> = {};
   for (const tab of tabs) {
-    if (tab.kind === "graph") {
-      sessionTabs.push({ kind: "graph", path: root });
+    if (tab.kind === "plugin") {
+      sessionTabs.push({ kind: "plugin", path: root, view: tab.view });
       continue;
     }
     if (tab.file.virtual || !isPathInside(tab.file.path, root)) continue;
@@ -89,7 +89,7 @@ export function buildSessionFromLegacy(
         tabs.push({ kind: "file", path: persisted.path });
       }
     } else if (persisted.kind === "graph" && persisted.path === root) {
-      tabs.push({ kind: "graph", path: root });
+      tabs.push({ kind: "plugin", path: root, view: GRAPH_TAB_VIEW });
     }
   }
   return {
