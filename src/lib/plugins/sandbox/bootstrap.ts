@@ -22,8 +22,8 @@
 // calls once that code is loaded was captured before it. The message handler
 // stays reachable (self.onmessage), so init is taken once.
 //
-// Kept as a template string rather than a bundled file so the loader can spawn
-// it from a blob URL without any build-time coordination.
+// Kept as a template string rather than a bundled file so the loader can start
+// it from its source text without any build-time coordination.
 
 export function buildWorkerBootstrap(): string {
   return `

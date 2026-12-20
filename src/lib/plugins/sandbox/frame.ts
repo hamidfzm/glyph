@@ -54,8 +54,9 @@ onmessage = (event) => {
  * The document of a sandboxed plugin's frame: its policy, then the relay. The
  * relay is a `data:` script because the policy the frame inherits from the
  * page allows no inline script; the worker and the plugin's module are
- * `data:` ones too, a plugin may import a `blob:` of its own as before, and
- * eval and WebAssembly stay as the page has them.
+ * `data:` ones too, and eval and WebAssembly stay as the page has them. A
+ * `blob:` module a plugin builds itself is still allowed by the policy, and
+ * Chromium loads it; WebKit refuses one made in the frame's origin.
  */
 export function buildSandboxFrame(permissions: readonly string[]): string {
   const policy = `default-src 'none'; script-src data: blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src ${connectSources(permissions)}`;
