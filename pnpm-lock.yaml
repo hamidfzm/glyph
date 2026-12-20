@@ -13,7 +13,7 @@ overrides:
 
 patchedDependencies:
   brotli@2.2.0:
-    hash: 1fdc5c0aadb27be9908f1d38037f218ae23e3466fbe7be92ffb1d4ab445fed6d
+    hash: 8bfcebfa089fdd6fdd452ccfa4cff13b5d3048e805a2615e77f9bed97dbbcf45
     path: patches/brotli@2.2.0.patch
 
 importers:
@@ -91,7 +91,7 @@ importers:
         version: 4.0.9
       brotli:
         specifier: 2.2.0
-        version: 2.2.0(patch_hash=1fdc5c0aadb27be9908f1d38037f218ae23e3466fbe7be92ffb1d4ab445fed6d)
+        version: 2.2.0(patch_hash=8bfcebfa089fdd6fdd452ccfa4cff13b5d3048e805a2615e77f9bed97dbbcf45)
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -4963,7 +4963,7 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  brotli@2.2.0(patch_hash=1fdc5c0aadb27be9908f1d38037f218ae23e3466fbe7be92ffb1d4ab445fed6d): {}
+  brotli@2.2.0(patch_hash=8bfcebfa089fdd6fdd452ccfa4cff13b5d3048e805a2615e77f9bed97dbbcf45): {}
 
   browserslist@4.28.9:
     dependencies:
@@ -5365,7 +5365,7 @@ snapshots:
 
   fontkit@3.0.0:
     dependencies:
-      brotli: 2.2.0(patch_hash=1fdc5c0aadb27be9908f1d38037f218ae23e3466fbe7be92ffb1d4ab445fed6d)
+      brotli: 2.2.0(patch_hash=8bfcebfa089fdd6fdd452ccfa4cff13b5d3048e805a2615e77f9bed97dbbcf45)
       dfa: 2.0.0
       fflate: 0.8.3
       restructure: 3.0.2

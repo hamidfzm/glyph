@@ -246,9 +246,9 @@ feature:
   D2 versions before 0.3.0 loaded the ELK layout engine in their blob-URL
   worker via `new Function(...)`, under the page CSP that WebKit enforces
   there. `src/test/e2e/d2Csp.spec.ts` renders D2, with its default and its
-  ELK layout, under the shipped CSP without it. It stays in the policy until removing it is checked against
-  app-context plugins, which run in the page and may eval. The practical
-  loss is small: `script-src` already allows `data:` and `blob:` scripts,
+  ELK layout, under the shipped CSP without it. It stays in the policy
+  until removing it is checked against app-context plugins, which run in
+  the page and may eval. The practical loss is small: `script-src` already allows `data:` and `blob:` scripts,
   so an attacker who can inject markup can already run arbitrary script
   without `eval`.
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
@@ -841,6 +841,14 @@ exist on desktop only, like `glyph mcp`.
 
 ## Residual risks
 
+- **A PDF export unpacks the fonts a document's SVGs embed, on the main
+  thread.** `src/lib/export/woff.ts` and `woff2.ts` turn WOFF and WOFF2
+  into the TrueType that pdfkit draws. They refuse a font whose tables
+  declare more than 32 MiB or whose WOFF2 stream is over 1 MiB, and
+  `patches/brotli@2.2.0.patch` stops brotli at the size the font declares
+  and at the end of its input. Within those caps a font built to decode
+  slowly can still hold the page for a few seconds per font. A refused font
+  keeps the default font.
 - **An MCP client reads everything in the vaults it is given.** Whatever a
   served vault holds can reach the model; `--vault` narrows it. Without
   `--vault` the server follows the vaults the app has open, including one

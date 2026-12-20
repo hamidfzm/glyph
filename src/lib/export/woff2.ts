@@ -9,6 +9,9 @@ import { buildSfnt, MAX_FONT_BYTES, type Table } from "./woff";
 import { rebuildGlyf } from "./woff2Glyf";
 
 const HEADER_BYTES = 48;
+// Fonts embedded in an SVG are subsets, a few KB each; a whole CJK face is a
+// few MB. Past this, a refused font only keeps the default font in the PDF.
+const MAX_COMPRESSED_BYTES = 1024 * 1024;
 const COLLECTION = 0x74746366; // "ttcf"
 const GLYF = 0x676c7966;
 const LOCA = 0x6c6f6361;
@@ -35,11 +38,16 @@ function readEntry(r: Reader): Entry {
         ).getUint32(0);
   const version = flags >> 6;
   const length = r.base128();
-  // glyf and loca are transformed at version 0; every other table above it.
-  const transformed = tag === GLYF || tag === LOCA ? version === 0 : version !== 0;
-  const stored = transformed ? r.base128() : length;
-  if (transformed && tag !== GLYF && tag !== LOCA)
+  const glyfOrLoca = tag === GLYF || tag === LOCA;
+  // glyf and loca are transformed at version 0 and stored as is at 3; any
+  // other table is stored as is at 0. The rest are transforms we do not undo.
+  if (glyfOrLoca ? version !== 0 && version !== 3 : version !== 0) {
     throw new TypeError("unsupported WOFF2 transform");
+  }
+  const transformed = glyfOrLoca && version === 0;
+  const stored = transformed ? r.base128() : length;
+  // A transformed loca is rebuilt from glyf and stores nothing.
+  if (transformed && tag === LOCA && stored !== 0) throw new TypeError("WOFF2 loca stores data");
   return { tag, length, transformed, stored };
 }
 
@@ -52,8 +60,13 @@ export function unpackWoff2(font: Uint8Array): Uint8Array {
   const count = r.u16();
   r.pos = 20;
   const compressedSize = r.u32();
+  // brotli.js can spend microseconds per input byte, on the main thread.
+  if (compressedSize > MAX_COMPRESSED_BYTES) throw new RangeError("WOFF2 stream over the size cap");
   r.pos = HEADER_BYTES;
   const entries = Array.from({ length: count }, () => readEntry(r));
+  if (new Set(entries.map((e) => e.tag)).size !== count) {
+    throw new TypeError("WOFF2 font names a table twice");
+  }
   const isTransformed = (tag: number) => entries.find((e) => e.tag === tag)?.transformed ?? false;
   if (isTransformed(GLYF) !== isTransformed(LOCA)) {
     throw new TypeError("WOFF2 glyf and loca must be transformed together");
@@ -64,8 +77,9 @@ export function unpackWoff2(font: Uint8Array): Uint8Array {
   if (streamSize > MAX_FONT_BYTES || declared > MAX_FONT_BYTES) {
     throw new RangeError("WOFF2 font over the size cap");
   }
-  // Given a size, brotli throws rather than grow past it (patches/brotli@2.2.0.patch),
-  // so a small stream cannot inflate to gigabytes.
+  // Given a size, brotli throws rather than grow past it, and stops at the
+  // end of its input (patches/brotli@2.2.0.patch), so a small stream can
+  // neither inflate to gigabytes nor replay itself.
   const stream = decompress(r.slice(compressedSize), streamSize);
   if (stream.length !== streamSize) throw new RangeError("WOFF2 table stream size mismatch");
 

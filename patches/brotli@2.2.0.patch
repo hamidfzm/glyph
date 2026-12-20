@@ -1,3 +1,17 @@
+diff --git a/dec/bit_reader.js b/dec/bit_reader.js
+index 8f5b71c4d82da6954657e688cc955e99deec1890..3df32bb00d0d9bad1b25da676154c0bb37906002 100644
+--- a/dec/bit_reader.js	
++++ b/dec/bit_reader.js	
+@@ -97,6 +97,9 @@ class BrotliBitReader {
+   /* Guarantees that there are at least 24 bits in the buffer. */
+   fillBitWindow() {
+     while (this.bit_pos_ >= 8) {
++      // Past the end of the input, bit_end_pos_ would wrap to about 2^32 and
++      // readMoreInput would never see the end again: refuse instead.
++      if (this.eos_ && this.bit_end_pos_ < 8) throw new Error('Unexpected end of input');
+       this.val_ >>>= 8;
+       this.val_ |= this.buf_[this.pos_ & BROTLI_IBUF_MASK] << 24;
+       ++this.pos_;
 diff --git a/dec/decode.js b/dec/decode.js
 index 6a5c11aa1f01261185d2c5f125cc2b643fce2eee..c70b0c76a971695eaca3be961d46a2831a61a718 100644
 --- a/dec/decode.js	
