@@ -56,7 +56,7 @@ onmessage = (event) => {
  * page allows no inline script; the worker and the plugin's module are
  * `data:` ones too, and eval and WebAssembly stay as the page has them. A
  * `blob:` module a plugin builds itself is still allowed by the policy, and
- * Chromium loads it; WebKit refuses one made in the frame's origin.
+ * Chromium loads it; WebKit refuses one from a worker started from `data:`.
  */
 export function buildSandboxFrame(permissions: readonly string[]): string {
   const policy = `default-src 'none'; script-src data: blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src ${connectSources(permissions)}`;
