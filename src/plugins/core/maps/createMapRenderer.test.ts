@@ -280,6 +280,7 @@ describe("createMapRenderer", () => {
     fireResize();
     expect(el.querySelector("[class*=leaflet]")).toBeNull();
     expect(tiles(el)).toHaveLength(0);
+    expect(el.querySelectorAll("[tabindex]")).toHaveLength(1);
 
     scrollIntoView();
     fireResize();
@@ -336,14 +337,21 @@ describe("createMapRenderer", () => {
     expect(stops[0].matches("[data-export-ignore]")).toBe(true);
     expect(stops[0].closest(".glyph-map-still")).toBeNull();
     expect(tiles(el)).toHaveLength(0);
+    const watching = Array.from(viewObservers);
+    // The map is told of the focus by its own listener, whatever the page says has it.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(document.body);
 
     stops[0].focus();
+    active.mockRestore();
     fireResize();
     const live = el.querySelector(".glyph-map-live") as HTMLElement;
     expect(isLive(el)).toBe(true);
     expect(document.activeElement).toBe(live);
     expect(tiles(el).length).toBeGreaterThan(0);
     expect(viewObservers.size).toBe(0);
+    // A scroll report already on its way builds no second map.
+    for (const callback of watching) callback([{ isIntersecting: true }]);
+    expect(el.querySelectorAll(".leaflet-control-zoom")).toHaveLength(1);
 
     // The map heard the focus: the arrow keys now pan it.
     const pane = el.querySelector(".leaflet-map-pane") as HTMLElement;

@@ -89,24 +89,30 @@ export function createMapRenderer(
         // that may have been another map.
         const stopWaiting = () => {
           inView.disconnect();
-          tabStop.removeEventListener("focus", goLive);
+          tabStop.removeEventListener("focus", handleFocus);
         };
         const goLive = () => {
+          // A report can be on its way when the block goes, or the focus lands.
+          if (isDisposed || map) return;
           stopWaiting();
           map = createLiveMap(leaflet, live, shapes);
           applyLabels();
           applyBasemap();
           live.hidden = false;
+        };
+        const handleFocus = () => {
+          goLive();
           // The keyboard goes on to the map it came for.
-          if (document.activeElement === tabStop) map.focus();
+          map?.focus();
           tabStop.remove();
         };
         const inView = new IntersectionObserver((entries) => {
-          // A report can be on its way when the block goes.
-          if (!isDisposed && entries.some((entry) => entry.isIntersecting)) goLive();
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          goLive();
+          tabStop.remove();
         });
         inView.observe(figure);
-        tabStop.addEventListener("focus", goLive);
+        tabStop.addEventListener("focus", handleFocus);
         registerCleanup(() => {
           stopWaiting();
           tabStop.remove();
