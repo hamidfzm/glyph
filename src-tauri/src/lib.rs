@@ -8,6 +8,7 @@ mod d2;
 mod data_dir;
 mod extensions;
 mod grants;
+mod http;
 mod image;
 mod launch_args;
 mod markdown;
@@ -380,6 +381,7 @@ pub fn run() {
             #[cfg(desktop)]
             commands::serve::serve_failed,
             commands::default_app::set_default_markdown_app,
+            commands::updates::latest_release,
             commands::secrets::secret_get,
             commands::secrets::secret_set,
             commands::secrets::secret_has,

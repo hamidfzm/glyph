@@ -150,14 +150,17 @@
     "title": "Updates",
     "check": {
       "label": "Check for updates",
-      "description": "On launch, check for a newer release and show a banner when one is available. Only the installed version is compared; no files or personal data are sent."
+      "description": "On launch, ask the place you installed Glyph from for a newer version and show a banner when one is available. Only version numbers are compared; no files or personal data are sent."
     },
     "checking": "Checking…",
     "checkNow": "Check Now",
     "current": "You're on the latest version.",
+    "currentFrom": "You're on the latest version available from {{channel}}.",
     "error": "Couldn't check for updates. Try again later.",
     "available": "Version {{version}} is available.",
-    "download": "Download"
+    "availableFrom": "Version {{version}} is available from {{channel}}.",
+    "download": "Download",
+    "openPackagePage": "Open Package Page"
   },
   "editor": {
     "title": "Editor",

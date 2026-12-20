@@ -27,6 +27,8 @@ Install commands (Homebrew, winget, Chocolatey, Scoop, Snap, AUR, PPA, apt, dnf)
 2. **The website**: `glyph-md/glyph-md.github.io`, `src/components/Download.astro`.
 3. **The org profile**: `glyph-md/.github`, `profile/README.md`.
 
+The app also carries the matching **update** command for each package manager, in `src/lib/updateChannels.ts`: a package renamed or a channel added or dropped changes it and `src-tauri/src/commands/updates/` too.
+
 `README.md` carries no install commands: its Install section links to the website's download section and the latest release. Don't copy the commands back into it.
 
 Homebrew commands always use fully qualified names (`brew install --cask --force glyph-md/tap/glyph` on macOS, `brew install glyph-md/tap/glyph` on Linux): homebrew-core ships an unrelated `glyph` formula (an ASCII-art converter) that a plain `brew install glyph` resolves to, shadowing the app's CLI with a tool that fails with "Error: input file must be specified."

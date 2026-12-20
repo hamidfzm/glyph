@@ -31,7 +31,7 @@ export function useUpdateCheck(enabled: boolean, loaded: boolean): UpdateCheckSt
         setUpdate({
           latestVersion: result.latestVersion,
           currentVersion: result.currentVersion,
-          url: result.url,
+          channel: result.channel,
         });
       }
     });

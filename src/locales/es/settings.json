@@ -150,14 +150,17 @@
     "title": "Actualizaciones",
     "check": {
       "label": "Buscar actualizaciones",
-      "description": "Al iniciar, busca una versión más reciente y muestra un aviso cuando hay una disponible. Solo se compara la versión instalada; no se envía ningún archivo ni dato personal."
+      "description": "Al iniciar, busca una versión más reciente en el sitio desde el que instalaste Glyph y muestra un aviso cuando hay una disponible. Solo se comparan números de versión; no se envía ningún archivo ni dato personal."
     },
     "checking": "Comprobando…",
     "checkNow": "Comprobar ahora",
     "current": "Tienes la última versión.",
+    "currentFrom": "Tienes la última versión disponible en {{channel}}.",
     "error": "No se pudieron buscar actualizaciones. Inténtalo de nuevo más tarde.",
     "available": "La versión {{version}} está disponible.",
-    "download": "Descargar"
+    "availableFrom": "La versión {{version}} está disponible en {{channel}}.",
+    "download": "Descargar",
+    "openPackagePage": "Abrir página del paquete"
   },
   "editor": {
     "title": "Editor",

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckIcon } from "../icons/CheckIcon";
-import { CopyIcon } from "../icons/CopyIcon";
+import { CheckIcon } from "@/components/icons/CheckIcon";
+import { CopyIcon } from "@/components/icons/CopyIcon";
+import { useCopyText } from "@/hooks/useCopyText";
 
 /**
  * Copy-to-clipboard button for code blocks. Shows a check icon for 2s after a
@@ -9,28 +9,13 @@ import { CopyIcon } from "../icons/CopyIcon";
  */
 export function CopyButton({ text }: { text: string }) {
   const { t } = useTranslation("common");
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 2000);
-    });
-  }, [text]);
+  const { copied, copy } = useCopyText(text);
 
   return (
     <button
       type="button"
       className={`code-copy-button${copied ? " copied" : ""}`}
-      onClick={handleCopy}
+      onClick={copy}
       aria-label={copied ? t("copyButton.copied") : t("copyButton.label")}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}

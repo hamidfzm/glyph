@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UPDATE_CHANNELS } from "@/lib/updateChannels";
 import { checkForUpdate } from "@/lib/updateCheck";
 import { useUpdateCheck } from "./useUpdateCheck";
 
@@ -13,7 +14,7 @@ const AVAILABLE = {
   status: "available" as const,
   latestVersion: "0.9.0",
   currentVersion: "0.8.1",
-  url: "https://example.com/0.9.0",
+  channel: UPDATE_CHANNELS.winget,
 };
 
 afterEach(() => {
@@ -30,12 +31,15 @@ describe("useUpdateCheck", () => {
     expect(result.current.update).toEqual({
       latestVersion: "0.9.0",
       currentVersion: "0.8.1",
-      url: "https://example.com/0.9.0",
+      channel: UPDATE_CHANNELS.winget,
     });
   });
 
   it("stays null when already up to date", async () => {
-    mockedCheck.mockResolvedValue({ status: "current", currentVersion: "0.8.1" });
+    mockedCheck.mockResolvedValue({
+      status: "current",
+      channel: UPDATE_CHANNELS.direct,
+    });
 
     const { result } = renderHook(() => useUpdateCheck(true, true));
 

@@ -150,14 +150,17 @@
     "title": "更新",
     "check": {
       "label": "检查更新",
-      "description": "启动时检查是否有更新版本，有可用更新时显示横幅。仅比较已安装的版本；不会发送任何文件或个人数据。"
+      "description": "启动时向你安装 Glyph 的来源查询是否有更新版本，有可用更新时显示横幅。仅比较版本号；不会发送任何文件或个人数据。"
     },
     "checking": "正在检查…",
     "checkNow": "立即检查",
     "current": "你使用的是最新版本。",
+    "currentFrom": "你使用的是 {{channel}} 提供的最新版本。",
     "error": "无法检查更新。请稍后重试。",
     "available": "版本 {{version}} 可用。",
-    "download": "下载"
+    "availableFrom": "版本 {{version}} 可通过 {{channel}} 获取。",
+    "download": "下载",
+    "openPackagePage": "打开软件包页面"
   },
   "editor": {
     "title": "编辑器",

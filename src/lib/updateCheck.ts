@@ -1,55 +1,47 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { UPDATE_CHANNELS, type UpdateChannel } from "./updateChannels";
 import { isNewerVersion } from "./version";
-
-// GitHub release endpoints for the published app. The API gives us the latest
-// release's tag; the page is the human-facing fallback we open in a browser.
-const RELEASES_API = "https://api.github.com/repos/hamidfzm/glyph/releases/latest";
-export const RELEASES_PAGE = "https://github.com/hamidfzm/glyph/releases/latest";
 
 export interface AvailableUpdate {
   latestVersion: string;
   currentVersion: string;
-  // Direct URL to the release (GitHub's `html_url`), falling back to the
-  // generic latest-release page if the payload omits it.
-  url: string;
+  channel: UpdateChannel;
 }
 
 // Discriminated result so callers can distinguish "newer release exists" from
-// "already up to date" from "check failed" — the banner only reacts to
+// "already up to date" from "check failed": the banner only reacts to
 // `available`, while the settings UI reports all three.
 export type UpdateResult =
   | ({ status: "available" } & AvailableUpdate)
-  | { status: "current"; currentVersion: string }
+  | { status: "current"; channel: UpdateChannel }
   | { status: "error" };
 
+interface ChannelRelease {
+  channel: keyof typeof UPDATE_CHANNELS;
+  version: string;
+}
+
 /**
- * Query GitHub for the latest published release and compare it to the running
- * app version.
+ * Ask the channel Glyph was installed from for its newest version and compare
+ * it to the running one. A failure is never answered from GitHub instead: that
+ * would offer a version the channel may not have yet.
  *
- * Never throws: any failure (offline, rate limit, malformed payload, missing
- * permission) resolves to `{ status: "error" }`. A failed update check must
- * stay silent — it is a convenience, not a critical path.
+ * Never throws: any failure (offline, rate limit, nothing published) resolves
+ * to `{ status: "error" }`. A failed update check must stay silent, since it is
+ * a convenience and not a critical path.
  */
 export async function checkForUpdate(): Promise<UpdateResult> {
   try {
-    const currentVersion = await getVersion();
-    const res = await fetch(RELEASES_API, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    if (!res.ok) return { status: "error" };
-
-    const data: unknown = await res.json();
-    const tag = (data as { tag_name?: unknown }).tag_name;
-    if (typeof tag !== "string" || tag.length === 0) return { status: "error" };
-
-    const latestVersion = tag.replace(/^v/, "");
-    if (!isNewerVersion(latestVersion, currentVersion)) {
-      return { status: "current", currentVersion };
+    const [currentVersion, release] = await Promise.all([
+      getVersion(),
+      invoke<ChannelRelease>("latest_release"),
+    ]);
+    const channel = UPDATE_CHANNELS[release.channel];
+    if (!isNewerVersion(release.version, currentVersion)) {
+      return { status: "current", channel };
     }
-
-    const htmlUrl = (data as { html_url?: unknown }).html_url;
-    const url = typeof htmlUrl === "string" && htmlUrl.length > 0 ? htmlUrl : RELEASES_PAGE;
-    return { status: "available", latestVersion, currentVersion, url };
+    return { status: "available", latestVersion: release.version, currentVersion, channel };
   } catch {
     return { status: "error" };
   }
