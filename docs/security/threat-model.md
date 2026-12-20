@@ -298,15 +298,13 @@ feature:
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
   document's map shows, so `tile.openstreetmap.org` learns it along with the
-  viewer's IP. With the basemap off a map makes no request. An exported or
+  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view, so opening a document names the areas of the maps on screen and not of every map in it. With the basemap off a map makes no request. An exported or
   printed document holds the shapes alone (a Word document holds no map at
   all, as it holds no diagram), never a tile, a control or the tile server's
   address, and the in-app image lightbox does not count a tile among the
   document's images: the live map is marked `data-export-ignore`, which every
   export pass and the PDF's image captures leave out, and the plugin's print
-  styles hide it. Drawing a document for an export still draws the live map
-  first, in the command-line export's hidden window too, so with the basemap
-  on that render requests tiles as any other does. The choice applies at once
+  styles hide it. An export waits for no live map, but a map in view of the window a document is drawn in for an export is live as in any other, the command-line export's hidden window included, so with the basemap on that render can request tiles. The choice applies at once
   in the window it is made in. Turning the basemap off is also told to the
   app's other windows over a `BroadcastChannel`, which stops their requests
   too; turning it on is not, and reaches another window when it restarts. A
