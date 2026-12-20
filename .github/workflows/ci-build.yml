@@ -97,10 +97,11 @@ jobs:
         if: matrix.platform == 'macos-latest'
         run: ./scripts/quicklook-smoke.sh "$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/Glyph.app' | head -n 1)"
       # Installs the .deb, checks the desktop offers Glyph under "Open With" for
-      # its own file types and no others, and removes it again. The AUR, PPA and
-      # apt packages repack this .deb whole. So does the snap, but snapd does
-      # not export the MIME package, so the snap is offered only for the
-      # Markdown extensions the system already knows.
+      # its own file types and no others, and removes it again. The AUR and apt
+      # packages repack this .deb whole, and the PPA's takes its binary, media
+      # guard and usr/share. The snap repacks it whole too, but snapd does not
+      # export the MIME package, so the snap is offered only for the Markdown
+      # extensions the system already knows.
       - name: Desktop entry smoke test
         if: matrix.platform == 'ubuntu-22.04'
         timeout-minutes: 5
