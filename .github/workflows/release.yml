@@ -615,15 +615,14 @@ jobs:
       - name: Get version
         id: version
         uses: ./.github/actions/get-version
-      - name: Download debs and extract binaries
+      - name: Download deb and extract binary
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           gh release download "${{ github.ref_name }}" \
             --repo "${{ github.repository }}" \
-            --pattern "Glyph_${VERSION}_amd64.deb" \
-            --pattern "Glyph_${VERSION}_arm64.deb"
+            --pattern "Glyph_${VERSION}_amd64.deb"
           dpkg-deb -x "Glyph_${VERSION}_amd64.deb" /tmp/glyph-extracted
       - name: Import GPG key
         env:

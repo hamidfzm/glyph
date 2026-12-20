@@ -35,6 +35,6 @@ class Glyph < Formula
   end
 
   test do
-    assert_match "glyph", shell_output("#{bin}/glyph --version", 1)
+    assert_match "glyph", shell_output("#{bin}/glyph --version")
   end
 end

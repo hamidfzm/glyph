@@ -349,6 +349,26 @@ describe("workflows", () => {
   });
 });
 
+describe("package recipes", () => {
+  // Launchpad builds a package for every architecture the recipe declares, around the one binary it is given.
+  it("declare for the PPA only the architecture whose binary the source package carries", () => {
+    const job = (read(".github/workflows/release.yml").split(/^ {2}publish-ppa:$/m)[1] ?? "")
+      .split(/^ {2}[\w-]+:$/m)[0]
+      .split("\n")
+      .map(uncommented)
+      .join("\n");
+    const unpacked = [...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb/g)].map(([, arch]) => arch);
+    const declared = read("ppa/debian/control").match(/^Architecture:(.*)$/m)?.[1].trim().split(/\s+/);
+    expect(unpacked).toHaveLength(1);
+    expect(declared).toEqual(unpacked);
+  });
+
+  // shell_output's second argument is the exit code it wants, and `glyph --version` exits 0.
+  it("expect the Homebrew formula's version check to succeed", () => {
+    expect(read("homebrew/glyph-formula.rb.template")).toContain('shell_output("#{bin}/glyph --version")');
+  });
+});
+
 // The detectors above, on the inputs that slipped past them once (review of #1130).
 describe("the detectors", () => {
   it("read a folded or CRLF description whole", () => {
