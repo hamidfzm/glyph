@@ -75,7 +75,7 @@ For stateful or security-sensitive changes, tests and PR evidence must cover the
 
 Targeted mutation testing guards the authorization and persistence command
 modules: `src-tauri/src/grants.rs`, `src-tauri/src/commands/file.rs`,
-`src-tauri/src/commands/create.rs`, `src-tauri/src/commands/create_file.rs`, and
+`src-tauri/src/commands/entries/`, `src-tauri/src/commands/create_file.rs`, and
 `src-tauri/src/path_spelling.rs`, scoped in `src-tauri/.cargo/mutants.toml`.
 
 - Run locally with `cargo mutants --in-place` in `src-tauri/` (install: `cargo install cargo-mutants`), on a committed tree: it mutates the files where they are and restores them. Without `--in-place` it tests a copy of `src-tauri/` alone, which does not build. CI runs it weekly and on demand via the Mutation workflow (`ci-mutation.yml`), non-blocking.

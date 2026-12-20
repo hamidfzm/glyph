@@ -125,7 +125,7 @@ dirs = "6"
 # `delete_path` sends a note or folder to the system Trash (the Recycle Bin on
 # Windows) instead of erasing it; mobile has no Trash, so it stays out of there.
 # Upstream archived the crate with 5.4.2, its last release: `move_to_trash` in
-# commands/create.rs is the only caller, so a replacement is a one-function swap.
+# commands/entries/delete_path.rs is the only caller, so a replacement is a one-function swap.
 trash = "5.4.2"
 # Statically-linked libgit2 so end users don't need a system Git install.
 # `https` and `ssh` are the transports (git2 0.21 enables none by default);
