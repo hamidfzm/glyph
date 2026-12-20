@@ -11,8 +11,8 @@ Standards-Version: 4.6.0
 Homepage: {{HOMEPAGE}}
 
 Package: glyph
-# The source package carries one prebuilt binary, the x86-64 one, so it can build
-# for no other architecture.
+# The source package carries the prebuilt files of the amd64 .deb, all built for
+# x86-64, so it can build for no other architecture.
 Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}, libwebkit2gtk-4.1-0, libgtk-3-0
 Description: Cross-platform markdown viewer

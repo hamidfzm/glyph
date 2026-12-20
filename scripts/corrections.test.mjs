@@ -350,22 +350,36 @@ describe("workflows", () => {
 });
 
 describe("package recipes", () => {
-  // Launchpad builds a package for every architecture the recipe declares, around the one binary it is given.
+  // Launchpad builds each declared architecture the PPA enables, every one around the same prebuilt files.
   it("declare for the PPA only the architecture whose binary the source package carries", () => {
     const job = (read(".github/workflows/release.yml").split(/^ {2}publish-ppa:$/m)[1] ?? "")
       .split(/^ {2}[\w-]+:$/m)[0]
       .split("\n")
       .map(uncommented)
       .join("\n");
-    const unpacked = [...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb/g)].map(([, arch]) => arch);
-    const declared = read("ppa/debian/control").match(/^Architecture:(.*)$/m)?.[1].trim().split(/\s+/);
-    expect(unpacked).toHaveLength(1);
-    expect(declared).toEqual(unpacked);
+    const unpacked = new Set([...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb/g)].map(([, arch]) => arch));
+    // Every package's field, continuation lines included.
+    const declared = [...read("ppa/debian/control").matchAll(/^Architecture:(.*(?:\n[ \t].*)*)/gm)].map(([, list]) =>
+      list.replace(/\s+/g, " ").trim(),
+    );
+    expect([...unpacked], "publish-ppa must unpack the .deb of exactly one architecture").toHaveLength(1);
+    expect(declared).not.toEqual([]);
+    expect(declared, "every package in ppa/debian/control must declare that architecture alone").toEqual(
+      declared.map(() => [...unpacked][0]),
+    );
   });
 
-  // shell_output's second argument is the exit code it wants, and `glyph --version` exits 0.
+  // shell_output's second argument is the exit status it requires, and `glyph --version` exits 0, the default.
   it("expect the Homebrew formula's version check to succeed", () => {
-    expect(read("homebrew/glyph-formula.rb.template")).toContain('shell_output("#{bin}/glyph --version")');
+    const checks = read("homebrew/glyph-formula.rb.template")
+      .split("\n")
+      .map(uncommented)
+      .filter((line) => /shell_output\(.*\bglyph (--version|-V)\b/.test(line));
+    expect(checks, "the formula's test runs glyph --version").not.toEqual([]);
+    expect(
+      checks.filter((line) => /shell_output\("[^"]*"\s*,\s*(?!0\s*\))/.test(line)),
+      "glyph --version exits 0: drop the exit status argument",
+    ).toEqual([]);
   });
 });
 

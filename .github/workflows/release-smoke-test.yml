@@ -160,6 +160,8 @@ jobs:
           brew install --formula glyph-md/tap/glyph
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update && sudo apt-get install -y xvfb libwebkit2gtk-4.1-0 libgtk-3-0
           [ "$("$(brew --prefix)/bin/glyph" --version)" = "glyph $VERSION" ]
+          # The formula's own test block, which nothing else runs.
+          brew test glyph-md/tap/glyph
 
           set +e
           WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a timeout 15 "$(brew --prefix)/bin/glyph"
