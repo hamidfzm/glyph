@@ -124,8 +124,8 @@ export function createPluginHost(
   // provider keeps this current so ctx.workspace stays scoped correctly.
   getWorkspaceRoot: () => string | null = () => null,
   settingsBackend: PluginSettingsBackend = noopSettingsBackend,
-  // How sandboxed plugins spawn their worker; injectable because jsdom has no
-  // Worker. Defaults to a real Worker in a sandboxed frame (sandbox/frame.ts).
+  // How sandboxed plugins spawn their worker; injectable because jsdom runs
+  // no frame. Defaults to a real Worker in a sandboxed frame (sandbox/frame.ts).
   workerSpawner?: WorkerSpawner,
 ): PluginHost {
   const commands = createRegistry<CommandEntry>();

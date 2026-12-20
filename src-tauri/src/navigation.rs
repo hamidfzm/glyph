@@ -92,7 +92,11 @@ mod tests {
     #[test]
     fn a_srcdoc_frame_loads_where_the_engine_asks_and_no_other_about_page_does() {
         let load = |url: &str| may_load(&Url::parse(url).unwrap(), None);
-        assert_eq!(load("about:srcdoc"), ASKS_ABOUT_FRAMES);
+        // Spelled out per platform, so a wrong `ASKS_ABOUT_FRAMES` fails here.
+        #[cfg(any(windows, target_os = "android"))]
+        assert!(!load("about:srcdoc"));
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]
+        assert!(load("about:srcdoc"));
         assert!(load("tauri://localhost/index.html"));
         for url in [
             "about:blank",

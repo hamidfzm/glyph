@@ -178,7 +178,8 @@ test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, 
   )) as typeof import("@/lib/plugins/sandbox/bootstrap");
   const plugin = "export default { activate(ctx) { ctx.notify(self.origin); } };";
 
-  // The app's own spawner, frame and bootstrap, run in the app's page.
+  // The spawner, frame and bootstrap from the source tree, run in the app's
+  // page: what is under test is the built app's guard and policy.
   await execute(
     session,
     `const worker = (${spawnInFrame.toString()})(${JSON.stringify(buildWorkerBootstrap())}, ${JSON.stringify(buildSandboxFrame([]))});
@@ -189,7 +190,8 @@ test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, 
   );
   const said = await waitFor("the plugin to activate in its worker", async () => {
     const messages = await execute<string[]>(session, "return window.__sandboxSmoke");
-    return messages.length >= 2 && messages;
+    const settled = messages.length >= 2 || messages.some((m) => m.startsWith("worker failed"));
+    return settled && messages;
   });
   // The frame's origin, not the app's, then the bootstrap's report.
   assert.deepEqual(said, ["null", "activated"]);

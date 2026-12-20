@@ -177,6 +177,25 @@ describe("spawnInFrame", () => {
     expect(onerror).not.toHaveBeenCalled();
   });
 
+  it("mounts in the page's body when a node in the page shadows document.body", () => {
+    const body = document.body;
+    // What an engine does for a node named "body"; jsdom does not, so the
+    // property is shadowed by hand.
+    Object.defineProperty(document, "body", {
+      value: document.createElement("form"),
+      configurable: true,
+    });
+    Object.defineProperty(document, "createElement", { value: undefined, configurable: true });
+    try {
+      const worker = spawnInFrame("bootstrap source", "<p>frame</p>");
+      expect(body.querySelector("iframe")).not.toBeNull();
+      worker.terminate();
+    } finally {
+      Reflect.deleteProperty(document, "body");
+      Reflect.deleteProperty(document, "createElement");
+    }
+  });
+
   it("removes the frame, and its worker with it, on terminate", () => {
     const { worker, frame } = spawn();
     worker.terminate();

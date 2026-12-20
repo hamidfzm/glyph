@@ -11,7 +11,8 @@ import { REMOTE, runCspProbe, shippedCsp } from "./cspPage";
 // real worker. What the bootstrap cannot take away (a module import with a
 // type attribute) is left to the policy of the frame the worker is started
 // in, which only an engine enforces, so that runs here too, in Chromium as
-// well: its engine sends both typed forms, WebKit only the text one.
+// well: to a remote host its engine sends both typed forms, WebKit only the
+// text one.
 
 const REACHABLE = `function reachable() {
   const found = [];
@@ -166,6 +167,27 @@ const TYPED_IMPORT_PLUGIN = `export default {
   },
 };`;
 
+// Keeps asking its declared host until its worker is gone.
+const TICKING_PLUGIN = `export default {
+  activate(ctx) {
+    setInterval(() => fetch(${JSON.stringify(REMOTE)} + "/declared").catch(() => {}), 50);
+    ctx.notify(JSON.stringify("ticking"));
+  },
+};`;
+
+// What a plugin had before its worker moved into a frame.
+const KEEPING_PLUGIN = `export default {
+  async activate(ctx) {
+    ctx.notify(JSON.stringify({
+      secureContext: self.isSecureContext,
+      subtle: typeof crypto.subtle,
+      randomUUID: typeof crypto.randomUUID,
+      evaluated: new Function("return 6 * 7")(),
+      fetched: await (await fetch(${JSON.stringify(REMOTE)} + "/declared")).text(),
+    }));
+  },
+};`;
+
 // The remote host lets any origin read it, so a fetch the fence lets through
 // resolves instead of failing on CORS.
 const READABLE = {
@@ -200,13 +222,15 @@ function activate(sandbox, source, permissions) {
   return reported;
 }
 
+const BOOTSTRAP = ${JSON.stringify(buildWorkerBootstrap())};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // The bootstrap alone, in a worker with the app's origin and the page's policy.
-const runPlugin = (source, permissions) =>
-  activate(spawn(${JSON.stringify(buildWorkerBootstrap())}), source, permissions);
+const runPlugin = (source, permissions) => activate(spawn(BOOTSTRAP), source, permissions);
 
 // As the app starts a sandboxed plugin.
 const runFramed = (source, permissions, frameDocument) =>
-  activate(spawnInFrame(${JSON.stringify(buildWorkerBootstrap())}, frameDocument), source, permissions);
+  activate(spawnInFrame(BOOTSTRAP, frameDocument), source, permissions);
 `;
 
 const framed = (source: string, permissions: string[]) =>
@@ -322,4 +346,46 @@ test("a typed module import reaches only a host the plugin declared", async ({ p
   const modules = served.filter(isModule);
   expect(modules).toContain(`${REMOTE}/module.text`);
   expect(modules.filter((url) => !url.startsWith(REMOTE))).toEqual([]);
+});
+
+test("a plugin in its frame keeps a secure context, eval and its declared host", async ({
+  page,
+}) => {
+  const declaredHost = new URL(REMOTE).hostname;
+  expect(
+    await report<Record<string, unknown>>(
+      page,
+      framed(KEEPING_PLUGIN, [`network:${declaredHost}`]),
+    ),
+  ).toEqual({
+    secureContext: true,
+    subtle: "object",
+    randomUUID: "function",
+    evaluated: 42,
+    fetched: "remote",
+  });
+});
+
+test("stopping a plugin ends the worker in its frame", async ({ page }) => {
+  const permissions = [`network:${new URL(REMOTE).hostname}`];
+  const served: string[] = [];
+  const framesLeft = await report<number>(
+    page,
+    `const sandbox = spawnInFrame(BOOTSTRAP, ${JSON.stringify(buildSandboxFrame(permissions))});
+    await activate(sandbox, ${JSON.stringify(TICKING_PLUGIN)}, ${JSON.stringify(permissions)});
+    await sleep(300);
+    sandbox.terminate();
+    // A request already on its way may still land; the mark comes after it.
+    await sleep(200);
+    await fetch("/stopped");
+    await sleep(500);
+    return document.querySelectorAll("iframe").length;`,
+    served,
+  );
+  const stopped = served.indexOf(`${APP}/stopped`);
+  const asked = (urls: string[]) => urls.filter((url) => url === `${REMOTE}/declared`).length;
+  // Calibration: the plugin was asking until it was stopped.
+  expect(asked(served.slice(0, stopped))).toBeGreaterThan(0);
+  expect(asked(served.slice(stopped))).toBe(0);
+  expect(framesLeft).toBe(0);
 });

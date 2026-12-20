@@ -13,7 +13,7 @@ import { buildWorkerBootstrap } from "./bootstrap";
 import { buildSandboxFrame, spawnInFrame } from "./frame";
 import type { HostMessage, WorkerMessage } from "./protocol";
 
-/** The subset of Worker the bridge needs; injectable for tests (jsdom has no Worker). */
+/** The subset of Worker the bridge needs; injectable for tests (jsdom runs no frame). */
 export interface WorkerLike {
   postMessage(message: HostMessage): void;
   terminate(): void;

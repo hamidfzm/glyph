@@ -38,7 +38,9 @@ onmessage = (event) => {
   port.postMessage({ type: "frame-ready" });
   const failed = (message) => port.postMessage({ type: "worker-error", message });
   try {
-    const worker = new Worker(URL.createObjectURL(new Blob([event.data], { type: "text/javascript" })));
+    // A data: URL, not a blob: one: Chromium takes a blob worker of an opaque
+    // origin for an insecure context, which costs the plugin crypto.subtle.
+    const worker = new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(event.data));
     worker.onmessage = (message) => port.postMessage(message.data);
     worker.onerror = (error) => failed(error.message);
     port.onmessage = (message) => worker.postMessage(message.data);
@@ -51,8 +53,9 @@ onmessage = (event) => {
 /**
  * The document of a sandboxed plugin's frame: its policy, then the relay. The
  * relay is a `data:` script because the policy the frame inherits from the
- * page allows no inline script; the worker is a `blob:` and the plugin's
- * module a `data:` one, and eval and WebAssembly stay as the page has them.
+ * page allows no inline script; the worker and the plugin's module are
+ * `data:` ones too, a plugin may import a `blob:` of its own as before, and
+ * eval and WebAssembly stay as the page has them.
  */
 export function buildSandboxFrame(permissions: readonly string[]): string {
   const policy = `default-src 'none'; script-src data: blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src ${connectSources(permissions)}`;
@@ -66,7 +69,9 @@ export function buildSandboxFrame(permissions: readonly string[]): string {
  * in a page from its source text.
  */
 export function spawnInFrame(bootstrapSource: string, frameDocument: string): WorkerLike {
-  const frame = document.createElement("iframe");
+  // A node in the page can shadow a property of `document` by its name, so
+  // the two used here are taken off the prototype.
+  const frame = Document.prototype.createElement.call(document, "iframe") as HTMLIFrameElement;
   frame.setAttribute("sandbox", "allow-scripts");
   frame.hidden = true;
   // A srcdoc frame is the one kind the page's `frame-src 'none'` lets load.
@@ -97,6 +102,6 @@ export function spawnInFrame(bootstrapSource: string, frameDocument: string): Wo
     () => frame.contentWindow?.postMessage(bootstrapSource, "*", [port2]),
     { once: true },
   );
-  document.body.append(frame);
+  (Reflect.get(Document.prototype, "body", document) as HTMLElement).append(frame);
   return worker;
 }
