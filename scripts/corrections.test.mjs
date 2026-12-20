@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -197,17 +198,15 @@ const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "code
 
 /** The jobs of a workflow that upload to Codecov and also run a command or another action. */
 function busyUploaders(yaml) {
-  const jobs = yaml.replaceAll("\r\n", "\n").split(/^jobs:[ \t]*\n/m)[1] ?? "";
-  return jobs
-    .split(/^(?= {2}[\w-]+:)/m)
-    .filter((job) => {
-      const code = job.split("\n").map(uncommented).join("\n");
-      // GitHub reads an action's owner and name in any case.
-      const actions = [...code.matchAll(/(?:^|[\s{,])uses:\s*["']?([^\s"'@,}]+)/g)].map(([, action]) => action.toLowerCase());
-      if (!actions.includes("codecov/codecov-action")) return false;
-      return /(?:^|[\s{,])run:/.test(code) || actions.some((action) => !UPLOADER_ACTIONS.includes(action));
+  // GitHub reads an action's owner and name in any case.
+  const action = (step) => step.uses?.split("@")[0].toLowerCase();
+  return Object.entries(load(yaml)?.jobs ?? {})
+    .filter(([, job]) => {
+      const steps = job.steps ?? [];
+      if (!steps.some((step) => action(step) === "codecov/codecov-action")) return false;
+      return steps.some((step) => step.run !== undefined || !UPLOADER_ACTIONS.includes(action(step)));
     })
-    .map((job) => job.match(/^ {2}([\w-]+):/)?.[1]);
+    .map(([id]) => id);
 }
 
 describe("agent instructions", () => {
@@ -468,7 +467,8 @@ describe("the detectors", () => {
   });
 
   it("catch a Codecov upload in a job that runs a command or another action", () => {
-    const workflow = (steps) => `on: push\njobs:\n  test:\n    steps:\n${steps}  other:\n    steps:\n      - run: ls\n`;
+    const workflow = (steps) =>
+      `on: push\njobs: # comment\n  test:\n    defaults: { run: { shell: bash } }\n    steps:\n${steps}  other:\n    steps:\n      - run: ls\n`;
     const upload = "      - uses: codecov/codecov-action@abc\n";
     expect(busyUploaders(workflow(`      - uses: actions/checkout@abc\n      - uses: actions/download-artifact@abc\n${upload}`))).toEqual([]);
     expect(busyUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
@@ -477,6 +477,8 @@ describe("the detectors", () => {
     expect(busyUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
       "test",
     ]);
+    // A job that reuses another's steps through a YAML alias.
+    expect(busyUploaders(`jobs:\n  a:\n    steps: &s\n      - run: ls\n${upload}  b:\n    steps: *s\n`)).toEqual(["a", "b"]);
   });
 
   it("catch secrets inherited in quotes", () => {

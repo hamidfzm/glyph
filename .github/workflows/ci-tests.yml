@@ -67,85 +67,13 @@ jobs:
             src-tauri/target/nextest/ci/junit.xml
           retention-days: 14
 
-  # The only job that holds the Codecov token, and it builds nothing and
-  # installs nothing but the pinned uploader: in a job that ran the dependency
-  # tree, a package could put a fake git or pip on $GITHUB_PATH, and the action
-  # writes the token to $GITHUB_ENV. Not in the required-checks ruleset.
-  codecov:
-    name: Codecov
-    needs: [test-frontend, test-rust]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    steps:
-      # The uploader lists the repository's files (git ls-files) to match the
-      # reports' paths to them.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          pattern: "*-coverage"
-          merge-multiple: true
-      # Every upload below sets:
-      # - disable_search: both suites' reports sit in this one workspace, and
-      #   the uploader's own search would also send each under the other's flag.
-      # - use_pypi and a fixed version: the GPG-verified binary intermittently
-      #   fails. PyPI skips that integrity check, so the version is fixed here
-      #   rather than whatever is newest when the job runs.
-      - name: Upload frontend coverage
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: coverage/lcov.info
-          disable_search: true
-          flags: frontend
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: true
-          use_pypi: true
-          version: v11.3.1
-      - name: Upload frontend test results
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: junit-frontend.xml
-          disable_search: true
-          flags: frontend
-          report_type: test_results
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: true
-          use_pypi: true
-          version: v11.3.1
-      - name: Upload Rust coverage
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: coverage-rust.lcov
-          disable_search: true
-          flags: rust
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: true
-          use_pypi: true
-          version: v11.3.1
-      - name: Upload Rust test results
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: src-tauri/target/nextest/ci/junit.xml
-          disable_search: true
-          flags: rust
-          report_type: test_results
-          token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: true
-          use_pypi: true
-          version: v11.3.1
-
   # Windows-gated guards (the junction escape test in grants.rs) never compile
   # on the ubuntu coverage job above, and code only a case-insensitive file
-  # system reaches never runs there; this keeps both exercised in CI and
-  # uploads their coverage under the same flag, which Codecov merges with the
-  # ubuntu report. The preview handler is Windows-only in full: its COM and
-  # WebView2 code compiles nowhere else, so this is the only job that
-  # type-checks or lints it. Not in the required-checks ruleset.
+  # system reaches never runs there; this keeps both exercised in CI, and the
+  # codecov job uploads their coverage under the same flag, which Codecov
+  # merges with the ubuntu report. The preview handler is Windows-only in
+  # full: its COM and WebView2 code compiles nowhere else, so this is the only
+  # job that type-checks or lints it. Not in the required-checks ruleset.
   test-rust-windows:
     name: Rust Windows
     runs-on: windows-latest
@@ -167,19 +95,103 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: src-tauri
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      # Last: the action puts the token in $GITHUB_ENV, which a later step that
-      # builds the dependency tree would hand to every build script.
-      - name: Upload Rust coverage
+      # The codecov job below uploads it.
+      - name: Upload coverage report (artifact)
         if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: rust-windows-coverage
+          path: coverage-rust-windows.lcov
+          retention-days: 14
+
+  # The only job in this workflow that holds the Codecov token. It installs and
+  # builds none of the repository's dependencies, so nothing they put on
+  # $GITHUB_PATH or in $GITHUB_ENV runs here, and the token the action writes to
+  # $GITHUB_ENV reaches no build script. Not in the required-checks ruleset.
+  codecov:
+    name: Codecov
+    needs: [test-frontend, test-rust, test-rust-windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      # The uploader lists the repository's files (git ls-files) to match the
+      # reports' paths to them.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      # Outside the checkout, so no artifact can write into .git, whose config
+      # the uploader's git calls read.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: "*-coverage"
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      # Every upload below sets:
+      # - disable_search and plugins: noop: send the named file alone, and run
+      #   none of the uploader's coverage tools over the checkout.
+      # - use_pypi and a fixed version: the GPG-verified binary intermittently
+      #   fails. PyPI skips that integrity check, so the version is fixed here
+      #   rather than whatever is newest when the job runs.
+      - name: Upload frontend coverage
+        if: ${{ !cancelled() }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: coverage-rust-windows.lcov
+          files: ${{ runner.temp }}/reports/coverage/lcov.info
+          disable_search: true
+          plugins: noop
+          flags: frontend
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+          use_pypi: true
+          version: v11.3.1
+      - name: Upload frontend test results
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ runner.temp }}/reports/junit-frontend.xml
+          disable_search: true
+          plugins: noop
+          flags: frontend
+          report_type: test_results
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+          use_pypi: true
+          version: v11.3.1
+      - name: Upload Rust coverage
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ runner.temp }}/reports/coverage-rust.lcov
+          disable_search: true
+          plugins: noop
           flags: rust
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
-          # PyPI uploader: the GPG-verified binary intermittently fails. PyPI
-          # skips that integrity check, so the version is fixed here rather
-          # than whatever is newest when the job runs.
+          use_pypi: true
+          version: v11.3.1
+      - name: Upload Rust test results
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ runner.temp }}/reports/src-tauri/target/nextest/ci/junit.xml
+          disable_search: true
+          plugins: noop
+          flags: rust
+          report_type: test_results
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+          use_pypi: true
+          version: v11.3.1
+      - name: Upload Rust Windows coverage
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: ${{ runner.temp }}/reports/coverage-rust-windows.lcov
+          disable_search: true
+          plugins: noop
+          flags: rust
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
           use_pypi: true
           version: v11.3.1
 
