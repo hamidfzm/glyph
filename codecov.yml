@@ -26,6 +26,9 @@ comment:
   require_base: false
   require_head: true
   hide_project_coverage: false
+  # One report each from the frontend, ubuntu Rust and Windows Rust jobs: the
+  # comment waits for all three rather than showing the ubuntu numbers first.
+  after_n_builds: 3
 
 flags:
   frontend:
@@ -105,6 +108,18 @@ ignore:
   # sync/settings_repo/commands.rs is the same shape for the settings repo:
   # one-line async wrappers around `super::ops`, where the logic is tested.
   - "src-tauri/src/sync/settings_repo/commands.rs"
+  # The Explorer preview handler's COM glue, which only the Windows job
+  # compiles: the class factory, the IPreviewHandler object, its Win32 host
+  # window, the WebView2 worker thread and lib.rs's DLL exports run only
+  # inside Explorer's prevhost.exe surrogate, which a unit test cannot host.
+  # What can be tested (document, generation, hosts, theme) lives in its own
+  # files with direct tests.
+  - "src-tauri/crates/preview-handler/src/lib.rs"
+  - "src-tauri/crates/preview-handler/src/class_factory.rs"
+  - "src-tauri/crates/preview-handler/src/handler.rs"
+  - "src-tauri/crates/preview-handler/src/host_window.rs"
+  - "src-tauri/crates/preview-handler/src/webview.rs"
+  - "src-tauri/crates/preview-handler/src/worker.rs"
   # AppShell.tsx is the frontend wiring shell (the analog of lib.rs on the
   # Rust side): it only instantiates hooks, wires menu/command handlers, and
   # renders children. Exercising its branches means standing up a full-app
