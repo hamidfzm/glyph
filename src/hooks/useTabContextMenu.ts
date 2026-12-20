@@ -1,8 +1,10 @@
 import { type MouseEvent, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ContextMenuModel } from "@/components/menu/ContextMenu";
+import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useOpenInNewWindow } from "@/hooks/useOpenInNewWindow";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { type ContextMenuPoint, contextMenuPoint } from "@/lib/contextMenuPoint";
 import { buildTabMenuItems } from "@/lib/tabMenuItems";
 import { tabLabel } from "@/lib/tabs";
@@ -17,6 +19,7 @@ interface TabMenuState extends ContextMenuPoint {
 export function useTabContextMenu() {
   const { t } = useTranslation("common");
   const { tabs, closeTabs } = useTabsContext();
+  const tabViews = useRegistryEntries(usePluginsOptional()?.tabViews);
   const openInNewWindow = useOpenInNewWindow();
   const [state, setState] = useState<TabMenuState | null>(null);
   const close = useCallback(() => setState(null), []);
@@ -36,8 +39,8 @@ export function useTabContextMenu() {
     const tab = tabs.find((each) => each.id === tabId);
     if (!tab) return null;
     const items = buildTabMenuItems(tabs, tabId, closeTabs, openInNewWindow, t);
-    return { ...placement, label: tabLabel(tab, t), items };
-  }, [state, tabs, closeTabs, openInNewWindow, t]);
+    return { ...placement, label: tabLabel(tab, tabViews, t), items };
+  }, [state, tabs, closeTabs, openInNewWindow, tabViews, t]);
 
   return { menu, openAt, close };
 }

@@ -95,7 +95,7 @@ export function useTabsSession({
       persisted.push({ kind: "folder", path: root });
     }
     for (const tab of tabs) {
-      // Graph tabs and workspace-internal files live in the per-workspace
+      // Plugin tabs and workspace-internal files live in the per-workspace
       // snapshot; unsaved in-memory buffers have no disk path to restore to.
       if (tab.kind !== "file" || tab.file.virtual) continue;
       if (root && isPathInside(tab.file.path, root)) continue;

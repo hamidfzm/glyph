@@ -269,7 +269,7 @@ describe("useTabs moveTab / moveActiveTab", () => {
   }
 
   function paths(result: { current: ReturnType<typeof useTabs> }) {
-    return result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(graph)"));
+    return result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(plugin)"));
   }
 
   it("moves a tab to the target index", async () => {

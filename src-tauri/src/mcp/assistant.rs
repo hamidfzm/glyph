@@ -91,6 +91,7 @@ fn window_state(
         .map(|path| OpenTab {
             kind: "file".to_string(),
             path,
+            view: None,
         })
         .collect();
     OpenState {

@@ -78,6 +78,10 @@
     "dictionaryEn": {
       "name": "Diccionario de inglés",
       "description": "Inglés de EE. UU. para la revisión ortográfica del editor. Activa Revisar ortografía y elige los idiomas en Ajustes > Editor."
+    },
+    "graph": {
+      "name": "Vista de grafo",
+      "description": "Dibuja las notas del espacio de trabajo y los enlaces entre ellas como un grafo, en una pestaña propia."
     }
   }
 }

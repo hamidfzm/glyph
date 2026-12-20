@@ -221,6 +221,19 @@ describe("startSandbox", () => {
     expect(command.menu).toBe("view");
   });
 
+  it("carries a command's icon and its place on the action bar across the bridge", async () => {
+    const { worker, api } = await startActivated();
+    worker.emit({
+      type: "register-command",
+      id: "c1",
+      title: "Present",
+      icon: "<svg/>",
+      actionBar: true,
+    });
+    const [command] = vi.mocked(api.registerCommand).mock.calls[0];
+    expect(command).toMatchObject({ icon: "<svg/>", actionBar: true });
+  });
+
   it("carries a command's shortcut and workspace condition across the bridge", async () => {
     const { worker, api } = await startActivated();
     worker.emit({
