@@ -26,8 +26,4 @@ Extend an existing check before adding a new one, and keep each check fast and f
 
 ## 3. Prove the check catches the mistake
 
-Run it against the mistaken version (revert the fix, or reintroduce the bad shape in a scratch copy) and watch it fail with a message that says what to do instead; then run it against the fix and watch it pass. A check never seen failing proves nothing.
-
-## 4. Record it
-
-A check gets a row in `docs/corrections.md` (prose gets none; the sharpened line is its record): the correction in one line, and the check as its backticked path plus, when that file holds several checks, the quoted test name or message text. The ledger's own test fails if the pointer goes stale. Commit the check, the ledger row and the fix together.
+Run it against the mistaken version (revert the fix, or reintroduce the bad shape in a scratch copy) and watch it fail with a message that says what to do instead; then run it against the fix and watch it pass. A check never seen failing proves nothing. Commit the check and the fix together.
