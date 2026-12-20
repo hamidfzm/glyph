@@ -193,6 +193,23 @@ function leakyCheckouts(yaml) {
   return leaky;
 }
 
+const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "codecov/codecov-action"];
+
+/** The jobs of a workflow that upload to Codecov and also run a command or another action. */
+function busyUploaders(yaml) {
+  const jobs = yaml.replaceAll("\r\n", "\n").split(/^jobs:[ \t]*\n/m)[1] ?? "";
+  return jobs
+    .split(/^(?= {2}[\w-]+:)/m)
+    .filter((job) => {
+      const code = job.split("\n").map(uncommented).join("\n");
+      // GitHub reads an action's owner and name in any case.
+      const actions = [...code.matchAll(/(?:^|[\s{,])uses:\s*["']?([^\s"'@,}]+)/g)].map(([, action]) => action.toLowerCase());
+      if (!actions.includes("codecov/codecov-action")) return false;
+      return /(?:^|[\s{,])run:/.test(code) || actions.some((action) => !UPLOADER_ACTIONS.includes(action));
+    })
+    .map((job) => job.match(/^ {2}([\w-]+):/)?.[1]);
+}
+
 describe("agent instructions", () => {
   it("carry no em dashes", () => {
     expect(agentFiles.filter((file) => read(file).includes("—"))).toEqual([]);
@@ -263,6 +280,15 @@ describe("workflows", () => {
   // A token left in .git/config belongs to every install and build script that runs after.
   it("check out without persisting the token", () => {
     expect(yaml.flatMap((file) => leakyCheckouts(read(file)).map((line) => `${file}:${line}`))).toEqual([]);
+  });
+
+  // The Codecov action writes its token to $GITHUB_ENV, where every later step reads it, and runs git and pip,
+  // which a package installed earlier in the job can shadow on $GITHUB_PATH (review of #1181).
+  it("upload to Codecov from a job that runs nothing else", () => {
+    expect(
+      yaml.flatMap((file) => busyUploaders(read(file)).map((job) => `${file}: ${job}`)),
+      "hand the reports over as an artifact to a job that only checks out, downloads them and runs the Codecov action",
+    ).toEqual([]);
   });
 
   // The PR's own copies let a PR drop a door and pass itself at T1 (review of #1130).
@@ -439,6 +465,18 @@ describe("the detectors", () => {
     expect(leakyCheckouts("steps:\n  - uses: Actions/Checkout@abc\n")).toEqual([2]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: { persist-credentials: false }\n")).toEqual([]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: # persist-credentials: false\n")).toEqual([2]);
+  });
+
+  it("catch a Codecov upload in a job that runs a command or another action", () => {
+    const workflow = (steps) => `on: push\njobs:\n  test:\n    steps:\n${steps}  other:\n    steps:\n      - run: ls\n`;
+    const upload = "      - uses: codecov/codecov-action@abc\n";
+    expect(busyUploaders(workflow(`      - uses: actions/checkout@abc\n      - uses: actions/download-artifact@abc\n${upload}`))).toEqual([]);
+    expect(busyUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
+    expect(busyUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
+    expect(busyUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
+    expect(busyUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
+      "test",
+    ]);
   });
 
   it("catch secrets inherited in quotes", () => {
