@@ -1,0 +1,8 @@
+{
+  "label": "Karte",
+  "zoomIn": "Vergrößern",
+  "zoomOut": "Verkleinern",
+  "basemapSetting": "OpenStreetMap-Hintergrund hinter Karten anzeigen (lädt Kartenbilder von openstreetmap.org)",
+  "basemapHint": "Ohne Hintergrundkarte dargestellt. Sie lässt sich unter Karten in Einstellungen > Plugins einschalten.",
+  "attribution": "Hintergrundkarte © OpenStreetMap-Mitwirkende (openstreetmap.org/copyright)"
+}

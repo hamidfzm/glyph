@@ -1,7 +1,7 @@
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { embeddedFontsReady } from "./embeddedFonts";
 import { convertHtmlToPdf } from "./htmlToPdf";
-import { pdfEngine } from "./pdfEngine";
+import { loadPdfEngine } from "./pdfEngine";
 import { rasterizeSvgsInHtml } from "./rasterize";
 import { BODY_FONT_SIZE } from "./svgPdfNode";
 
@@ -14,7 +14,13 @@ export interface PdfMetadata {
 // container is laid out at its natural width rather than squeezed.
 const HOST_WIDTH = 900;
 
-async function renderPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Array> {
+type PdfEngine = Awaited<ReturnType<typeof loadPdfEngine>>;
+
+async function renderPdf(
+  engine: PdfEngine,
+  bodyHtml: string,
+  meta: PdfMetadata,
+): Promise<Uint8Array> {
   // The content is mounted off-screen for the whole render: pdfmake reads each
   // diagram's computed style through the browser, which only works while the
   // SVG is in the document (see `svgNode`). The engine draws SVGs during
@@ -35,7 +41,7 @@ async function renderPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Arra
     // The walk named the fonts the SVGs embed; pdfmake reads its font list when
     // the build starts.
     await embeddedFontsReady();
-    const buffer = await pdfEngine().createPdf(docDefinition).getBuffer();
+    const buffer = await engine.createPdf(docDefinition).getBuffer();
     return new Uint8Array(buffer);
   } finally {
     host.remove();
@@ -53,9 +59,11 @@ async function renderPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Arra
  * SVG rasterized to PNG — one exotic diagram never sinks the whole export.
  */
 export async function buildPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Array> {
+  // Outside the retry: fonts that cannot be read are no SVG problem to rasterize away.
+  const engine = await loadPdfEngine();
   try {
-    return await renderPdf(bodyHtml, meta);
+    return await renderPdf(engine, bodyHtml, meta);
   } catch {
-    return renderPdf(await rasterizeSvgsInHtml(bodyHtml), meta);
+    return renderPdf(engine, await rasterizeSvgsInHtml(bodyHtml), meta);
   }
 }

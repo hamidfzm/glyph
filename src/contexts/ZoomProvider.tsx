@@ -10,7 +10,7 @@ import { type ZoomApi, ZoomApiContext, type ZoomHandlers, ZoomStateContext } fro
 // Holds the per-tab zoom for the document area: a font multiplier per note tab
 // (survives tab switches, persisted per workspace via the session bridge) plus
 // an imperative registration so the Zoom In/Out/Actual-Size commands reach
-// whichever surface is active (note, graph). The multiplier map is keyed by tab
+// whichever surface is active (note, plugin tab). The multiplier map is keyed by tab
 // id and never pruned (one float per opened tab is negligible and it clears on
 // restart).
 // ponytail: prune on tab close only if a session opens thousands.

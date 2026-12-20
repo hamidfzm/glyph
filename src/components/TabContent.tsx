@@ -10,11 +10,11 @@ import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
 import { CanvasPane } from "./CanvasPane";
 import { MarkdownEditor, SplitView } from "./editor/lazyEditor";
-import { GraphView } from "./graph/lazyGraph";
 import { ImageViewer } from "./markdown/ImageViewer";
 import { MarkdownViewer } from "./markdown/MarkdownViewer";
 import { NoteZoomLayer } from "./markdown/NoteZoomLayer";
 import { NotebookPane } from "./NotebookPane";
+import { PluginTabView } from "./plugins/PluginTabView";
 
 interface TabContentProps {
   searchOpen: boolean;
@@ -29,7 +29,6 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     activeTab,
     activeTabId,
     workspaceFiles,
-    snapshot,
     openFile,
     saveScrollPosition,
     updateEditContent,
@@ -68,8 +67,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
 
   // Wikilink navigation: the target resolved against the window's workspace,
   // so it opens as a regular document tab (activating the existing tab when
-  // the note is already open). A graph node names a file the index holds and
-  // opens through openFile directly.
+  // the note is already open).
   // TODO: cross-file heading scroll — `heading` is plumbed through but not yet
   // applied after the target file finishes loading.
   // The target must be a workspace member: the path rides on a data attribute
@@ -85,18 +83,11 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
 
   if (!activeTab) return null;
 
-  // Graph tabs have no document; they render the workspace graph and open
-  // its notes as document tabs.
-  if (activeTab.kind === "graph") {
-    return (
-      // Keyed by root so a workspace change remounts rather than swapping the
-      // key underneath hooks that seed from it once.
-      <GraphView key={activeTab.root} graph={snapshot.graph} onOpenFile={openFile} />
-    );
-  }
+  // Plugin tabs have no document; the plugin's view fills the content area.
+  if (activeTab.kind === "plugin") return <PluginTabView tab={activeTab} />;
 
-  // `activeTab` is narrowed to a file tab here (graph returned above), so its
-  // file is always present.
+  // `activeTab` is narrowed to a file tab here (plugin tabs returned above),
+  // so its file is always present.
   const file = activeTab.file;
   const mode = effectiveEditorMode(file.mode, canSplit);
 

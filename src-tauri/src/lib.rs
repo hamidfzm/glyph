@@ -1218,6 +1218,7 @@ mod tests {
                 ("img-src", "data:"),
                 ("img-src", "blob:"),
                 ("media-src", "https:"),
+                ("connect-src", "'self'"),
                 ("connect-src", "https:"),
                 ("connect-src", "ipc:"),
                 ("style-src", "'unsafe-inline'"),

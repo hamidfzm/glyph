@@ -243,6 +243,15 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Without Icon")).toBeInTheDocument();
   });
 
+  it("draws a plugin command's icon from its markup, without parsing it into the page", () => {
+    const { container } = renderPalette({
+      commands: [cmd({ id: "plugin", title: "Open Graph", iconSvg: "<svg><script/></svg>" })],
+    });
+    const slot = container.querySelector(".command-palette-icon");
+    expect(slot?.querySelector("[data-plugin-icon]")).not.toBeNull();
+    expect(container.querySelector("svg, script")).toBeNull();
+  });
+
   it("focuses the input when opened", () => {
     renderPalette({});
     expect(document.activeElement).toBe(screen.getByLabelText("Command palette query"));

@@ -55,6 +55,10 @@
       "name": "Mathematik (KaTeX)",
       "description": "Stellt $inline$- und $$block$$-Formeln mit KaTeX dar."
     },
+    "maps": {
+      "name": "Karten",
+      "description": "Stellt GeoJSON- und TopoJSON-Codeblöcke als Karten dar. Sie werden offline gezeichnet, solange der OpenStreetMap-Hintergrund nicht eingeschaltet ist."
+    },
     "tags": {
       "name": "Tags",
       "description": "Zeigt die Tags des Arbeitsbereichs in der Dateien-Seitenleiste und filtert die Dateiliste nach einem Tag."
@@ -74,6 +78,10 @@
     "dictionaryEn": {
       "name": "Englisches Wörterbuch",
       "description": "US-Englisch für die Rechtschreibprüfung im Editor. „Rechtschreibung prüfen“ und die Sprachen unter Einstellungen > Editor einschalten."
+    },
+    "graph": {
+      "name": "Graph-Ansicht",
+      "description": "Zeichnet die Notizen des Arbeitsbereichs und ihre Verknüpfungen als Graph in einem eigenen Tab."
     }
   }
 }

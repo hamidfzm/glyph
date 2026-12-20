@@ -103,16 +103,36 @@ describe("workspaceSession store", () => {
           tabs: [
             { kind: "file" },
             { kind: "graph", path: 42 },
+            { kind: "plugin", path: "/ws" },
+            { kind: "plugin", path: "/ws", view: 7 },
             "junk",
             null,
             { kind: "note", path: "/ws/a.md" },
-            { kind: "file", path: "/ws/a.md" },
+            { kind: "file", path: "/ws/a.md", view: "ignored" },
           ],
         }),
       ),
     });
     const read = await getWorkspaceSession("/ws");
     expect(read?.tabs).toEqual([{ kind: "file", path: "/ws/a.md" }]);
+  });
+
+  it("reads plugin tabs, and a graph tab from an older build as the graph plugin's view", async () => {
+    mockStore({
+      get: vi.fn(() =>
+        Promise.resolve({
+          tabs: [
+            { kind: "graph", path: "/ws" },
+            { kind: "plugin", path: "/ws", view: "slides/deck" },
+          ],
+        }),
+      ),
+    });
+    const read = await getWorkspaceSession("/ws");
+    expect(read?.tabs).toEqual([
+      { kind: "plugin", path: "/ws", view: "glyph.core.graph/graph" },
+      { kind: "plugin", path: "/ws", view: "slides/deck" },
+    ]);
   });
 
   it("reads a queued write before it is flushed, so a rapid switch-back sees its own data", async () => {

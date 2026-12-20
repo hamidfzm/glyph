@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { evaluateBudgets, kb, markdownTable, startupAssets } from "./check-bundle-size.mjs";
 
@@ -138,5 +142,20 @@ describe("markdownTable", () => {
 describe("kb", () => {
   it("formats bytes as kB with one decimal", () => {
     expect(kb(1536)).toBe("1.5 kB");
+  });
+});
+
+describe("check-bundle-size, run as a command", () => {
+  // Through a symlink the plain entry guard never matched, so the gate exited 0 having measured nothing.
+  it.skipIf(process.platform === "win32")("checks the build when run through a symlink", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "bundle-size-link-"));
+    try {
+      const link = path.join(dir, "check.mjs");
+      symlinkSync(path.join(import.meta.dirname, "check-bundle-size.mjs"), link);
+      const run = spawnSync(process.execPath, [link, path.join(dir, "no-build")], { encoding: "utf8" });
+      expect([run.status, run.stderr]).toEqual([1, expect.stringContaining("No build found")]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

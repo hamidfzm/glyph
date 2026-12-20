@@ -51,7 +51,7 @@ async function ready(result: Hook) {
 }
 
 function filePaths(result: Hook) {
-  return result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : `graph:${t.root}`));
+  return result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : `${t.view}:${t.root}`));
 }
 
 describe("useTabs per-workspace sessions", () => {
@@ -200,7 +200,7 @@ describe("useTabs per-workspace sessions", () => {
     expect(result.current.tabs).toHaveLength(0);
   });
 
-  it("restores graph tabs and zoom through the bridges, and applies sidebar visibility", async () => {
+  it("restores plugin tabs and zoom through the bridges, and applies sidebar visibility", async () => {
     const seedZoom = vi.fn();
     const liveZoom: Record<string, number> = {};
     registerSessionZoomBridge({ zoomByTabId: () => liveZoom, seedZoom });
@@ -213,7 +213,7 @@ describe("useTabs per-workspace sessions", () => {
       tabs: [
         { kind: "file", path: "/a/one.md" },
         { kind: "file", path: "/a/two.md" },
-        { kind: "graph", path: "/a" },
+        { kind: "plugin", path: "/a", view: "notes/board" },
       ],
       activeTabPath: "/a",
       expanded: [],
@@ -231,8 +231,8 @@ describe("useTabs per-workspace sessions", () => {
       await result.current.openFolder("/a");
     });
 
-    expect(filePaths(result)).toEqual(["/a/one.md", "/a/two.md", "graph:/a"]);
-    expect(result.current.activeTab?.kind).toBe("graph");
+    expect(filePaths(result)).toEqual(["/a/one.md", "/a/two.md", "notes/board:/a"]);
+    expect(result.current.activeTab?.kind).toBe("plugin");
     const one = result.current.tabs.find((t) => t.kind === "file");
     // Stored factors are clamped (the store file is user-editable).
     expect(seedZoom).toHaveBeenCalledWith({ [one?.id ?? ""]: 3 });

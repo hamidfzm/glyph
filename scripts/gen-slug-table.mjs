@@ -3,9 +3,9 @@
 // does. The package's regex was built from older Unicode data than any current
 // runtime ships, so a port on Unicode properties would disagree on thousands of
 // code points. Run `node scripts/gen-slug-table.mjs` after upgrading the package.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { regex } from "github-slugger/regex.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +53,8 @@ export function currentTable() {
   return readFileSync(TABLE_PATH, "utf-8");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Both real paths, since Node runs a symlink by its target unless told to keep it; a name that is no file (`-`) is never this one.
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : undefined;
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   writeFileSync(TABLE_PATH, renderTable(strippedRanges()));
 }

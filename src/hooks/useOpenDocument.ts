@@ -20,8 +20,8 @@ import { isSourceDocument } from "@/lib/sourceDocuments";
 import { generateTabId, nextUntitledTitle } from "@/lib/tabIds";
 import {
   type FileTab,
-  type GraphTab,
   makeFileState,
+  type PluginTab,
   type TabsState,
   type Workspace,
 } from "@/lib/tabs";
@@ -63,7 +63,7 @@ interface UseOpenDocumentOptions {
   getDefaultEditorMode: () => EditorMode;
 }
 
-/** Everything that puts a new tab on the strip: files, blank buffers, the graph. */
+/** Everything that puts a new tab on the strip: files, blank buffers, plugin tab views. */
 export function useOpenDocument({
   stateRef,
   setState,
@@ -206,18 +206,18 @@ export function useOpenDocument({
     setState((prev) => withActiveTab({ ...prev, tabs: [...prev.tabs, newTab] }, id));
   }, [setState, withActiveTab]);
 
-  // Open (or re-activate) the graph view of the workspace. The optional root
-  // must match the open workspace (used by persisted-tab restore); without a
-  // workspace the call is a no-op (the menu item is disabled in that state).
-  const openGraph = useCallback(
-    (root?: string) => {
+  // Open (or re-activate) the tab of a plugin's tab view, one per view. The
+  // optional root must match the open workspace (session restore and history
+  // pass the one they recorded); without a workspace the call is a no-op.
+  const openPluginTab = useCallback(
+    (view: string, root?: string) => {
       const wsRoot = workspaceRef.current?.root;
       if (!wsRoot || (root !== undefined && root !== wsRoot)) return;
       const id = generateTabId();
       setState((prev) => {
-        const existing = prev.tabs.find((tab) => tab.kind === "graph");
+        const existing = prev.tabs.find((tab) => tab.kind === "plugin" && tab.view === view);
         if (existing) return withActiveTab(prev, existing.id);
-        const newTab: GraphTab = { id, kind: "graph", root: wsRoot, file: null };
+        const newTab: PluginTab = { id, kind: "plugin", view, root: wsRoot, file: null };
         return withActiveTab({ ...prev, tabs: [...prev.tabs, newTab] }, id);
       });
     },
@@ -260,5 +260,5 @@ export function useOpenDocument({
     }
   }, [openFile, t]);
 
-  return { openFile, newDocument, openGraph, openFileDialog };
+  return { openFile, newDocument, openPluginTab, openFileDialog };
 }
