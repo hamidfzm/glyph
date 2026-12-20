@@ -987,7 +987,7 @@ exist on desktop only, like `glyph mcp`.
   the webview's own hosts, whatever is declared, since the asset protocol
   serves every granted file from `asset.localhost` (or `asset://localhost`)
   and `ipc.localhost` is the command bridge; a plugin that declares
-  `network:localhost` for a local server reaches that server alone. The
+  `network:localhost` for a local server reaches that server alone. These are removed from the worker's scope before the plugin's code runs: `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`. The worker is started from a blob URL and so has the app's origin, which is why what that origin shares between its pages and workers is removed too: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so the bootstrap keeps its functions and state in one function scope, off the worker's global, the fence's check calls only functions captured before that code is loaded, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
   manifest parser refuses a `network:` host that is empty, not a plain
   lowercase name, or under `.localhost`. A stylesheet or color scheme a
   sandboxed plugin adds is dropped when it would make requests (`url()`,
