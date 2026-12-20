@@ -25,9 +25,9 @@ export interface ColorSchemeChoice {
 }
 
 // How Files and Outline panels are arranged in folder tabs.
-//   split    — Files on one side, Outline on the other (default).
-//   combined — both stacked vertically in a single panel on the same side.
-//   beside   — two separate panels sitting next to each other on the same side.
+//   split:    Files on one side, Outline on the other.
+//   combined: both stacked vertically in a single panel on the same side (default).
+//   beside:   two separate panels sitting next to each other on the same side.
 // File tabs only show Outline, so this only affects folder tabs.
 export type SidebarLayout = "split" | "combined" | "beside";
 
@@ -312,7 +312,7 @@ export const DEFAULT_SETTINGS: Settings = {
     outlineSidebarWidth: SIDEBAR_WIDTH_DEFAULT,
     aiPanelWidth: AI_PANEL_WIDTH_DEFAULT,
     blocks: {},
-    sidebarLayout: "beside",
+    sidebarLayout: "combined",
     swapSidebarSides: false,
   },
   behavior: {

@@ -5,7 +5,7 @@ import {
   type SessionSidebarBridge,
   sessionSidebarBridge,
 } from "@/lib/sessionUiBridge";
-import { AI_PANEL_WIDTH_DEFAULT, type Settings, SIDEBAR_WIDTH_DEFAULT } from "@/lib/settings";
+import { AI_PANEL_WIDTH_DEFAULT, DEFAULT_SETTINGS, SIDEBAR_WIDTH_DEFAULT } from "@/lib/settings";
 
 interface UseSidebarLayoutOptions {
   filesVisibleSetting: boolean;
@@ -125,7 +125,7 @@ export function useSidebarLayout({
   const resetLayout = useCallback(() => {
     updateSettings("layout.filesSidebarVisible", true);
     updateSettings("layout.outlineSidebarVisible", true);
-    updateSettings("layout.sidebarLayout", "beside" satisfies Settings["layout"]["sidebarLayout"]);
+    updateSettings("layout.sidebarLayout", DEFAULT_SETTINGS.layout.sidebarLayout);
     updateSettings("layout.swapSidebarSides", false);
     updateSettings("layout.filesSidebarWidth", SIDEBAR_WIDTH_DEFAULT);
     updateSettings("layout.outlineSidebarWidth", SIDEBAR_WIDTH_DEFAULT);

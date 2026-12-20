@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsContext } from "@/contexts/SettingsContext";
+import { TabsContext } from "@/contexts/TabsContext";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { AIChatPanel } from "./AIChatPanel";
 
 const noop = () => {};
@@ -240,5 +242,34 @@ describe("AIChatPanel", () => {
     render(<AIChatPanel {...defaultProps} turns={conversation} onReadAloud={onReadAloud} />);
     fireEvent.click(screen.getByRole("button", { name: "Read Aloud" }));
     expect(onReadAloud).toHaveBeenCalledWith("# Summary\n\nDone.");
+  });
+});
+
+describe("AIChatPanel document name", () => {
+  const activeFile = {
+    path: "/ws/Projects/Sync engine.md",
+    content: "# Sync engine",
+    scrollTop: 0,
+    mode: "view" as const,
+    editContent: null,
+    dirty: false,
+    virtual: false,
+    revision: 0,
+  };
+  const renderPanel = (hasDocument: boolean) =>
+    render(
+      <TabsContext.Provider value={tabsContextValue({ activeFile })}>
+        <AIChatPanel {...defaultProps} hasDocument={hasDocument} />
+      </TabsContext.Provider>,
+    );
+
+  it("names the document the chat reads in the composer", () => {
+    renderPanel(true);
+    expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
+  });
+
+  it("names none when the active tab has no text for the chat to read", () => {
+    renderPanel(false);
+    expect(screen.queryByText("Sync engine.md")).toBeNull();
   });
 });

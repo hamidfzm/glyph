@@ -24,7 +24,7 @@ export function OutlineSection({ entries, activeId }: { entries: TocEntry[]; act
               type="button"
               onClick={() => scrollTo(entry.id)}
               onContextMenu={(e) => openAt(e, entry)}
-              className={`outline-item w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${
+              className={`outline-item w-full text-start text-[length:var(--glyph-text-md)] leading-[19px] py-2 px-2 rounded-[7px] truncate transition-colors ${
                 activeId === entry.id ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}
               style={{ paddingLeft: `${(entry.level - 1) * 12 + 8}px` }}

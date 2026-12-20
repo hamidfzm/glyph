@@ -111,7 +111,7 @@ export function renderSidebar(opts: RenderOpts = {}) {
   const fullOpts = { activeTab: makeFileTab(), ...opts };
   const result = render(
     <Wrapper opts={fullOpts}>
-      <Sidebar side={fullOpts.side ?? "left"} />
+      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side={fullOpts.side ?? "left"} />
     </Wrapper>,
   );
   return { ...result, opts: fullOpts };
@@ -121,8 +121,8 @@ export function renderBothSides(opts: RenderOpts = {}) {
   const fullOpts = { activeTab: makeFileTab(), ...opts };
   const result = render(
     <Wrapper opts={fullOpts}>
-      <Sidebar side="left" />
-      <Sidebar side="right" />
+      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="right" />
     </Wrapper>,
   );
   return { ...result, opts: fullOpts };

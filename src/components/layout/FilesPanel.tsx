@@ -18,18 +18,20 @@ import type { Workspace } from "@/lib/tabs";
 import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilteredFileList } from "./FilteredFileList";
 import { PanelHeader } from "./PanelHeader";
+import { SidebarBrand } from "./SidebarBrand";
+import { SidebarSearch } from "./SidebarSearch";
 import { ToolbarButton } from "./ToolbarButton";
 import { WorkspaceIndexWarning } from "./WorkspaceIndexWarning";
 
 interface FilesPanelProps {
   workspace: Workspace;
-  /** Physical side the panel sits on, so the header's collapse chevron points out. */
-  headerSide: "left" | "right";
+  onOpenPalette: () => void;
 }
 
-/** The Files panel body: workspace toolbar, the tree (or the list a plugin
- *  filters it to), and the resizable blocks plugins place below it. */
-export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
+/** The Files panel body: the brand row, the workspace's name, the search
+ *  field, the tree (or the list a plugin filters it to), and the resizable
+ *  blocks plugins place below it. */
+export function FilesPanel({ workspace, onOpenPalette }: FilesPanelProps) {
   const { t } = useTranslation("common");
   const {
     activeFile,
@@ -46,7 +48,7 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
     expandAll,
     deletePath,
   } = useTabsContext();
-  const { compact, closeCompactPanels, toggleFiles } = useSidebarLayoutContext();
+  const { compact, closeCompactPanels } = useSidebarLayoutContext();
   const openInNewWindow = useOpenInNewWindow();
   const fileTreeRef = useRef<FileTreeHandle>(null);
   const filters = useRegistryEntries(usePluginsOptional()?.fileTreeFilters ?? null);
@@ -76,12 +78,17 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
   );
 
   return (
-    <div className="px-3 pb-3 flex-1 flex flex-col min-h-0">
+    <div className="group/panel px-3.5 pb-3 flex flex-col min-h-0">
+      <SidebarBrand />
+      <div
+        className="px-2 py-2.5 text-[length:var(--glyph-text-md)] font-semibold text-[var(--color-text-primary)] truncate"
+        title={workspace.root}
+      >
+        {lastSegment(workspace.root)}
+      </div>
+      <SidebarSearch onOpen={onOpenPalette} />
       <PanelHeader
-        label={lastSegment(workspace.root)}
-        side={headerSide}
-        onCollapse={toggleFiles}
-        collapseTitle={t("sidebar.hideFiles")}
+        label={t("sidebar.files")}
         actions={
           <>
             {/* Create and expand/collapse act on the tree, which a filter
@@ -117,10 +124,10 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
           </>
         }
       />
-      {/* The tree scrolls inside its own region so a long file list can't spill
-          over the blocks pinned below it (visible when the panel is short, e.g.
-          with devtools open). */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      {/* The tree is as tall as its rows and scrolls inside its own region
+          when the panel is short, so a long file list can't spill over the
+          blocks below it. */}
+      <div className="min-h-24 overflow-y-auto">
         {filter ? (
           <FilteredFileList
             label={filter.label}

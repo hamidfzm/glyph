@@ -89,7 +89,7 @@ describe("useSidebarLayout", () => {
     });
     expect(updateSettings).toHaveBeenCalledWith("layout.filesSidebarVisible", true);
     expect(updateSettings).toHaveBeenCalledWith("layout.outlineSidebarVisible", true);
-    expect(updateSettings).toHaveBeenCalledWith("layout.sidebarLayout", "beside");
+    expect(updateSettings).toHaveBeenCalledWith("layout.sidebarLayout", "combined");
     expect(updateSettings).toHaveBeenCalledWith("layout.swapSidebarSides", false);
     expect(updateSettings).toHaveBeenCalledWith("layout.filesSidebarWidth", 224);
     expect(updateSettings).toHaveBeenCalledWith("layout.outlineSidebarWidth", 224);

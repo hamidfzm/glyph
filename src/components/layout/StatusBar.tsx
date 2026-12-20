@@ -1,23 +1,30 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { PluginStatusBarItems } from "@/components/plugins/PluginStatusBarItems";
+import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useNoteZoomMap } from "@/contexts/ZoomContext";
 import { useSettings } from "@/hooks/useSettings";
 import { isCanvasFile } from "@/lib/canvasExtensions";
+import { fileTypeLabel } from "@/lib/fileTypeLabel";
 import { countWords, readingMinutes } from "@/lib/markdown";
 import { ZOOM_DEFAULT } from "@/lib/settingsDisplay";
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
 
 interface StatusBarProps {
   // `null` when the cloud-sync feature flag is off, in which case the sync
-  // status pill is hidden entirely.
+  // status is hidden entirely.
   onOpenSync: (() => void) | null;
 }
 
 export function StatusBar({ onOpenSync }: StatusBarProps) {
   const { t } = useTranslation("common");
   const { settings } = useSettings();
-  const { activeFile, activeTabId, displayContent } = useTabsContext();
+  const { activeFile, activeTabId, displayContent, workspace } = useTabsContext();
+  // The files sidebar ends with the sync state, so the bar only carries it
+  // while that sidebar is not on screen.
+  const layout = useContext(SidebarLayoutContext);
+  const syncInSidebar = workspace !== null && layout?.filesVisible === true && !layout.compact;
   const noteZoomMap = useNoteZoomMap();
   // The saved font ratio, scaled by the active note tab's temporary multiplier
   // (Ctrl/Cmd +/-/0 or Ctrl/Cmd+scroll). Non-note tabs have no multiplier.
@@ -35,21 +42,14 @@ export function StatusBar({ onOpenSync }: StatusBarProps) {
   const isNote = displayContent != null && !isCanvas;
   const words = isNote ? countWords(displayContent) : 0;
 
-  // The path's me-auto pushes the other items right; justify-end does it when
-  // there is no path (plugin tabs) or it is hidden (mobile).
+  const fileType = filePath ? fileTypeLabel(filePath) : null;
+
+  // Text stats lead; the spacer pushes everything about the file to the end.
   return (
     <div
       data-print-hide="true"
-      className="status-bar flex items-center justify-end gap-4 px-4 min-h-7 border-t border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] select-none shrink-0"
+      className="status-bar flex items-center gap-4 px-[22px] min-h-[41px] border-t border-[var(--color-border)] text-xs text-[var(--color-text-secondary)] select-none shrink-0"
     >
-      {filePath && (
-        // Hidden on mobile (see platform.css): the path there is an opaque
-        // `content://…` picker URI, long and meaningless, and it crowds the
-        // word count / reading time off a narrow bar.
-        <span className="status-bar-path truncate max-w-[50%] me-auto" title={filePath}>
-          {filePath}
-        </span>
-      )}
       {isNote && (
         <>
           <span>{t("statusBar.words", { count: words, formatted: words.toLocaleString() })}</span>
@@ -57,8 +57,12 @@ export function StatusBar({ onOpenSync }: StatusBarProps) {
           {zoomPercent !== 100 && <span>{zoomPercent}%</span>}
         </>
       )}
+      <span className="flex-1" />
       <PluginStatusBarItems />
-      {onOpenSync && <SyncStatusIndicator onOpenSync={onOpenSync} />}
+      {fileType && <span>{fileType}</span>}
+      {/* Every text file is read as UTF-8 (`read_file`), so this never varies. */}
+      {displayContent != null && <span>UTF-8</span>}
+      {onOpenSync && !syncInSidebar && <SyncStatusIndicator onOpenSync={onOpenSync} />}
     </div>
   );
 }

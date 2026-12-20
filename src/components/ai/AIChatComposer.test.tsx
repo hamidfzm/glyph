@@ -14,6 +14,16 @@ function textarea(): HTMLTextAreaElement {
 }
 
 describe("AIChatComposer", () => {
+  it("names the document the chat reads beside the send button", () => {
+    render(<AIChatComposer {...defaultProps} contextName="Sync engine.md" />);
+    expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
+  });
+
+  it("names no document when the chat has none", () => {
+    const { container } = render(<AIChatComposer {...defaultProps} />);
+    expect(container.querySelector(".ai-composer-context")).toBeNull();
+  });
+
   it("keeps the scrollbar hidden while the input fits, shows it past max height", () => {
     render(<AIChatComposer {...defaultProps} />);
     const el = textarea();

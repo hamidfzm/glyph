@@ -1,13 +1,16 @@
 import { useTranslation } from "react-i18next";
+import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
+import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
 import { PluginSidebarPanels } from "@/components/plugins/PluginSidebarPanels";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useActiveHeading } from "@/hooks/useActiveHeading";
 import { OutlineSection } from "./OutlineSection";
 import { PanelHeader } from "./PanelHeader";
+import { ToolbarButton } from "./ToolbarButton";
 
 interface OutlinePanelProps {
-  /** Physical side the panel sits on, so the header's collapse chevron points out. */
+  /** Physical side the panel sits on, so the hide button's chevron points out. */
   headerSide: "left" | "right";
 }
 
@@ -20,12 +23,18 @@ export function OutlinePanel({ headerSide }: OutlinePanelProps) {
   const activeId = useActiveHeading(tocEntries);
 
   return (
-    <div className="px-3 pb-3">
+    <div className="group/panel px-3.5 pb-3">
       <PanelHeader
         label={t("sidebar.outline")}
-        side={headerSide}
-        onCollapse={toggleOutline}
-        collapseTitle={t("sidebar.hideOutline")}
+        actions={
+          <ToolbarButton title={t("sidebar.hideOutline")} onClick={toggleOutline}>
+            {headerSide === "left" ? (
+              <ChevronLeftIcon className="h-4 w-4" />
+            ) : (
+              <ChevronRightIcon className="h-4 w-4" />
+            )}
+          </ToolbarButton>
+        }
       />
       <OutlineSection entries={tocEntries} activeId={activeId} />
       <PluginSidebarPanels />

@@ -51,7 +51,7 @@
     "lastRunConflicts": "，{{count}} 个冲突需要处理"
   },
   "indicator": {
-    "off": "同步已关闭",
+    "off": "本地工作区",
     "configured": "同步已配置",
     "conflicts": "冲突 ({{count}})",
     "changes": "同步 +{{ahead}}/-{{behind}}",

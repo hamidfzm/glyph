@@ -51,7 +51,7 @@
     "lastRunConflicts": ", {{count}} Konflikt(e) erfordern Aufmerksamkeit"
   },
   "indicator": {
-    "off": "Synchronisierung aus",
+    "off": "Lokaler Arbeitsbereich",
     "configured": "Synchronisierung konfiguriert",
     "conflicts": "Konflikte ({{count}})",
     "changes": "Sync +{{ahead}}/-{{behind}}",
