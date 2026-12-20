@@ -10,6 +10,7 @@ export interface AppearanceSettings {
   fontSize: number;
   lineHeight: "compact" | "normal" | "relaxed";
   contentWidth: "narrow" | "medium" | "wide" | "full";
+  imageSize: "fit" | "large" | "medium" | "small";
   codeFont: string;
   codeTheme: "glyph" | "github" | "monokai" | "nord" | "solarized-light" | "solarized-dark";
   colorScheme: ColorSchemeChoice;
@@ -301,6 +302,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fontSize: 16,
     lineHeight: "normal",
     contentWidth: "medium",
+    imageSize: "fit",
     codeFont: "",
     codeTheme: "glyph",
     colorScheme: { id: "default", label: "" },

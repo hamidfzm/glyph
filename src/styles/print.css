@@ -13,6 +13,13 @@
     background: #ffffff !important;
   }
 
+  /* The Image size setting is a screen preference; paper keeps the column.
+     !important outranks the inline values applySettingsToDom writes. */
+  :root {
+    --glyph-image-max-width: 100% !important;
+    --glyph-image-max-height: none !important;
+  }
+
   [data-print-hide="true"],
   .settings-overlay,
   .command-palette-overlay,

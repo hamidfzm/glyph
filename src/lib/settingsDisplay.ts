@@ -33,6 +33,13 @@ export const CONTENT_WIDTH_MAP: Record<string, string> = {
   full: "100%",
 };
 
+export const IMAGE_SIZE_MAP: Record<string, string> = {
+  fit: "100%",
+  large: "75%",
+  medium: "50%",
+  small: "min(100%, 320px)",
+};
+
 // Keyed by every provider, "none" included, so the model field can index it
 // without a fallback branch.
 export const MODEL_SUGGESTIONS: Record<AISettings["provider"], string[]> = {

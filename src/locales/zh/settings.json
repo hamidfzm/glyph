@@ -76,6 +76,13 @@
       "wide": "宽",
       "full": "全宽"
     },
+    "imageSize": {
+      "label": "图片大小",
+      "fit": "适应宽度",
+      "large": "大",
+      "medium": "中",
+      "small": "小"
+    },
     "code": {
       "title": "代码"
     },

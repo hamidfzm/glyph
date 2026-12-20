@@ -19,6 +19,7 @@ describe("DEFAULT_SETTINGS", () => {
     expect(DEFAULT_SETTINGS.appearance.fontSize).toBe(16);
     expect(DEFAULT_SETTINGS.appearance.lineHeight).toBe("normal");
     expect(DEFAULT_SETTINGS.appearance.contentWidth).toBe("medium");
+    expect(DEFAULT_SETTINGS.appearance.imageSize).toBe("fit");
     expect(DEFAULT_SETTINGS.appearance.codeTheme).toBe("glyph");
     expect(DEFAULT_SETTINGS.appearance.customFont).toBe("");
     expect(DEFAULT_SETTINGS.appearance.codeFont).toBe("");

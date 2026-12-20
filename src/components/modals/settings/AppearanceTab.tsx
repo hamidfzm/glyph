@@ -105,6 +105,20 @@ export function AppearanceTab({ onOpenPlugins }: AppearanceTabProps) {
             onChange={(v) => updateSettings("appearance.contentWidth", v)}
           />
         </div>
+
+        <div className="settings-row">
+          <span className="settings-label">{t("appearance.imageSize.label")}</span>
+          <Segmented
+            value={appearance.imageSize}
+            options={[
+              { value: "fit", label: t("appearance.imageSize.fit") },
+              { value: "large", label: t("appearance.imageSize.large") },
+              { value: "medium", label: t("appearance.imageSize.medium") },
+              { value: "small", label: t("appearance.imageSize.small") },
+            ]}
+            onChange={(v) => updateSettings("appearance.imageSize", v)}
+          />
+        </div>
       </div>
 
       <div className="settings-section">

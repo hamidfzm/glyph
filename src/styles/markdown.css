@@ -188,10 +188,17 @@
 
 .markdown-body strong { font-weight: 600; }
 
+/* The caps come from the app's Image size setting; exports carry neither
+   variable, so they keep the column width and no height cap. */
 .markdown-body img {
-  max-width: 100%;
+  max-width: var(--glyph-image-max-width, 100%);
   border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow);
+}
+
+/* An author-set size keeps its width under a height cap, which would distort it. */
+.markdown-body img:not([width], [height]) {
+  max-height: var(--glyph-image-max-height, none);
 }
 
 .markdown-body video {

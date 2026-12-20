@@ -215,13 +215,26 @@ describe("SettingsProvider appearance", () => {
       expect(root().getPropertyValue("--glyph-code-font")).toBe("");
     });
 
-    it("falls back to defaults for unknown line height and content width", async () => {
+    it("falls back to defaults for unknown line height, content width and image size", async () => {
       await renderWithUpdates([
         ["appearance.lineHeight", "bogus"],
         ["appearance.contentWidth", "bogus"],
+        ["appearance.imageSize", "bogus"],
       ]);
       expect(root().getPropertyValue("--glyph-line-height")).toBe("1.7");
       expect(root().getPropertyValue("--glyph-content-width")).toBe("800px");
+      expect(root().getPropertyValue("--glyph-image-max-width")).toBe("100%");
+    });
+
+    it.each([
+      ["fit", "100%"],
+      ["large", "75%"],
+      ["medium", "50%"],
+      ["small", "min(100%, 320px)"],
+    ])("caps images for the %s image size", async (size, width) => {
+      await renderWithUpdates([["appearance.imageSize", size]]);
+      expect(root().getPropertyValue("--glyph-image-max-width")).toBe(width);
+      expect(root().getPropertyValue("--glyph-image-max-height")).toBe("80vh");
     });
   });
 });

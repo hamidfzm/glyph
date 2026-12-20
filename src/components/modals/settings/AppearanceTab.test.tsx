@@ -44,6 +44,10 @@ describe("AppearanceTab", () => {
     fireEvent.click(screen.getByText("Wide"));
     expect(updateSettings).toHaveBeenCalledWith("appearance.contentWidth", "wide");
 
+    expect(screen.getByText("Image Size")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Small"));
+    expect(updateSettings).toHaveBeenCalledWith("appearance.imageSize", "small");
+
     fireEvent.change(screen.getByPlaceholderText(/Default \(SF Mono/), {
       target: { value: "Fira Code" },
     });
