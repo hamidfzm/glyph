@@ -24,6 +24,7 @@ function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
       ]),
     ),
   );
+  const importer = vi.fn((url: string) => import(/* @vite-ignore */ url));
   const fakeGlobal: Record<string, unknown> = Object.assign(Object.create(scopePrototype), {
     XMLHttpRequest: vi.fn(),
     WebSocket: vi.fn(),
@@ -42,7 +43,7 @@ function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
     navigator: Object.create(navigatorPrototype),
     // new Function code has no dynamic-import callback under vitest's VM, so
     // hand the bootstrap this module's importer instead.
-    __glyphSandboxImport: (url: string) => import(/* @vite-ignore */ url),
+    __glyphSandboxImport: importer,
   });
   const run = new Function(
     "postMessage",
@@ -57,6 +58,7 @@ function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
     fakeGlobal,
     scopePrototype,
     navigatorPrototype,
+    importer,
     send: (data: HostMessage) => handler({ data }),
     typesPosted: () => posted.map((m) => m.type),
   };
@@ -478,7 +480,7 @@ describe("worker bootstrap", () => {
     await w.send(init('export default { activate(ctx) { ctx.notify("ran"); } }'));
 
     await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
-    expect(w.typesPosted()).not.toContain("notify");
+    expect(w.importer).not.toHaveBeenCalled();
     expect(w.typesPosted()).not.toContain("activated");
   });
 
@@ -537,7 +539,9 @@ describe("worker bootstrap", () => {
     expect(realFetch).not.toHaveBeenCalled();
   });
 
-  it("leaves the first fence in place when init arrives a second time", async () => {
+  // The handler is readable through self.onmessage, so plugin code can send
+  // itself an init with wider permissions.
+  it("takes init once, and keeps the first fence", async () => {
     const realFetch = vi.fn().mockResolvedValue("response");
     const w = bootWorker(realFetch as unknown as typeof fetch);
     await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
@@ -545,6 +549,11 @@ describe("worker bootstrap", () => {
 
     await w.send(init("export default { activate(){} }", { permissions: ["network:evil.test"] }));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.posted).toContainEqual({
+      type: "error",
+      message: "Error: the sandbox is already initialized",
+    });
+    expect(w.importer).toHaveBeenCalledTimes(1);
     await expect((w.fakeGlobal.fetch as typeof fetch)("https://evil.test/")).rejects.toThrow(
       "not covered",
     );

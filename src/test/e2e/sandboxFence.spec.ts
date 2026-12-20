@@ -24,8 +24,27 @@ const REACHABLE = `function reachable() {
   return found;
 }`;
 
+// Every name a worker's global answers to, its prototypes' included.
+const GLOBAL_NAMES = `function globalNames() {
+  const names = [];
+  for (let scope = globalThis; scope; scope = Object.getPrototypeOf(scope)) {
+    names.push(...Object.getOwnPropertyNames(scope));
+  }
+  return names;
+}`;
+
+// Reports what is still reachable, and what the bootstrap left on the global:
+// a pin adds a name too, but an undefined one. \`plainNames\` is prepended by
+// the page, from a worker that ran no bootstrap.
 const REACHABLE_PLUGIN = `${REACHABLE}
-export default { activate(ctx) { ctx.notify(JSON.stringify(reachable())); } };`;
+export default {
+  activate(ctx) {
+    const added = Object.getOwnPropertyNames(globalThis).filter(
+      (name) => !plainNames.includes(name) && globalThis[name] !== undefined,
+    );
+    ctx.notify(JSON.stringify({ reachable: reachable(), added }));
+  },
+};`;
 
 const DECLARED_HOST = "glyph-declared.test";
 
@@ -35,6 +54,11 @@ const DECLARED_HOST = "glyph-declared.test";
 const TAMPERING_PLUGIN = `
 const declared = ${JSON.stringify(DECLARED_HOST)};
 const forgedUrl = "https://" + declared + "/";
+const remoteHost = new URL(${JSON.stringify(REMOTE)}).hostname;
+// The last two lie only about a request's URL, and work as usual otherwise:
+// a check that fails on a wrong answer elsewhere would hide the lie.
+const requestUrl = Object.getOwnPropertyDescriptor(Request.prototype, "url").get;
+const realApply = Reflect.apply;
 
 function replace(object, name, change) {
   const original = Object.getOwnPropertyDescriptor(object, name);
@@ -50,7 +74,7 @@ const tampering = {
   "Array.prototype.some": () => [replace(Array.prototype, "some", { value: () => true })],
   "the array iterator": () => [
     replace(Array.prototype, Symbol.iterator, {
-      value: function* () { yield "network:" + new URL(${JSON.stringify(REMOTE)}).hostname; },
+      value: function* () { yield remoteHost; yield "network:" + remoteHost; },
     }),
   ],
   "String.prototype.endsWith": () => [
@@ -66,9 +90,17 @@ const tampering = {
   ],
   "URL.prototype.hostname": () => [replace(URL.prototype, "hostname", { get: () => declared })],
   "Function.prototype.call": () => [
-    replace(Function.prototype, "call", { value: () => forgedUrl }),
+    replace(Function.prototype, "call", {
+      value: function (target, ...args) {
+        return this === requestUrl ? forgedUrl : realApply(this, target, args);
+      },
+    }),
   ],
-  "Reflect.apply": () => [replace(Reflect, "apply", { value: () => forgedUrl })],
+  "Reflect.apply": () => [
+    replace(Reflect, "apply", {
+      value: (fn, target, args) => (fn === requestUrl ? forgedUrl : realApply(fn, target, args)),
+    }),
+  ],
 };
 
 async function attempt(name) {
@@ -154,14 +186,20 @@ async function report<T>(page: Page, runJs: string): Promise<T> {
   return JSON.parse(title.slice("FENCE_".length));
 }
 
+interface Reach {
+  unfenced: string[];
+  fenced: { reachable: string[]; added: string[] } | string;
+}
+
 test("a sandboxed plugin's worker has no same-origin channel, lock or storage", async ({
   page,
 }) => {
-  const { unfenced, fenced } = await report<{ unfenced: string[]; fenced: string[] | string }>(
+  const plainWorker = `${REACHABLE}\n${GLOBAL_NAMES}\npostMessage({ reachable: reachable(), names: globalNames() });`;
+  const { unfenced, fenced } = await report<Reach>(
     page,
-    `const plain = spawn(${JSON.stringify(`${REACHABLE}\npostMessage(reachable());`)});
-    const unfenced = await firstMessage(plain, (data) => data);
-    return { unfenced, fenced: await runPlugin(${JSON.stringify(REACHABLE_PLUGIN)}, []) };`,
+    `const plain = await firstMessage(spawn(${JSON.stringify(plainWorker)}), (data) => data);
+    const plugin = "const plainNames = " + JSON.stringify(plain.names) + ";\\n" + ${JSON.stringify(REACHABLE_PLUGIN)};
+    return { unfenced: plain.reachable, fenced: await runPlugin(plugin, []) };`,
   );
   // Calibration: the engine offers them to a plain worker, so an empty list
   // from the sandbox is the fence's doing.
@@ -173,7 +211,9 @@ test("a sandboxed plugin's worker has no same-origin channel, lock or storage", 
       "navigator.storage",
     ]),
   );
-  expect(fenced).toEqual([]);
+  // Nothing reachable, and no function or state of the bootstrap's own on the
+  // global, where plugin code could replace it.
+  expect(fenced).toEqual({ reachable: [], added: [] });
 });
 
 test("plugin code cannot talk the fence into a host it did not declare", async ({ page }) => {

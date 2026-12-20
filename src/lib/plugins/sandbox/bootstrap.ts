@@ -2,19 +2,20 @@
 // everything reaches the host through the protocol messages, and network
 // access is fenced to the plugin's declared `network:<host>` permissions by
 // replacing the worker's own fetch. Every other way to reach the network or a
-// fresh, unfenced scope (XHR, WebSocket, EventSource, WebTransport, nested
-// workers, importScripts) is removed outright. In production builds the page
-// CSP also blocks remote dynamic import inside the worker, so the fetch fence
-// is not the only wall.
+// fresh, unfenced scope (XHR, WebSocket, WebSocketStream, EventSource,
+// WebTransport, nested workers, importScripts) is removed outright. In
+// production builds the page CSP also blocks remote dynamic import inside the
+// worker, so the fetch fence is not the only wall.
 //
 // A blob worker has the app's origin, so what that origin shares between its
 // pages and workers (BroadcastChannel, Web Locks, IndexedDB and the other
 // origin storage, service worker registration) is removed as well.
 //
 // The plugin's code runs in the same realm as this source and can replace any
-// global or prototype method. So the source is one function scope, with
-// nothing of its own on the global, and what the fence calls once that code
-// is loaded was captured before it and is never looked up by name.
+// global or prototype method. So the source is one function scope, which
+// keeps its functions and state off the global, and what the fence's check
+// calls once that code is loaded was captured before it. The message handler
+// stays reachable (self.onmessage), so init is taken once.
 //
 // Kept as a template string rather than a bundled file so the loader can spawn
 // it from a blob URL without any build-time coordination.
@@ -33,6 +34,7 @@ const commands = new Map();    // id -> run
 const exporters = new Map();   // id -> build
 const dictionaries = new Map(); // language -> load
 let settings = {};
+let initialized = false;
 
 // A ctx method the sandbox cannot implement. Named explicitly so the plugin
 // author sees which API is unavailable and why, instead of a TypeError.
@@ -366,6 +368,8 @@ onmessage = async (event) => {
   const msg = event.data;
   try {
     if (msg.type === "init") {
+      if (initialized) throw new Error("the sandbox is already initialized");
+      initialized = true;
       installNetworkFence(msg.permissions);
       removeSameOriginApis();
       const url = "data:text/javascript;base64," +
