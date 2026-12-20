@@ -23,13 +23,3 @@ export function openPluginTabView(viewKey: string): void {
 export function findTabView(views: readonly TabViewEntry[], key: string): TabViewEntry | undefined {
   return views.filter((view) => contributionKey(view) === key).pop();
 }
-
-/** A view's title runs while the tab bar renders, so a throw stops here. */
-export function tabViewTitle(view: TabViewEntry): string {
-  try {
-    return String(view.title());
-  } catch (err) {
-    console.error(`Plugin tab view ${contributionKey(view)} threw in title():`, err);
-    return view.id;
-  }
-}

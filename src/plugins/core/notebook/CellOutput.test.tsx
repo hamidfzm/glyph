@@ -1,18 +1,36 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import type { NotebookOutput } from "@/lib/notebook/types";
+import { describe, expect, it, vi } from "vitest";
 import { CellOutput } from "./CellOutput";
+import en from "./locales/en.json";
+import { NotebookContext, type NotebookHost } from "./notebookContext";
+import type { NotebookOutput } from "./types";
+
+const host: NotebookHost = {
+  t: (key) => en[key as keyof typeof en],
+  mountMarkdown: vi.fn((el: HTMLElement, markdown: string) => {
+    el.textContent = markdown;
+    return () => {};
+  }),
+};
+
+function renderOutput(output: NotebookOutput) {
+  return render(
+    <NotebookContext.Provider value={host}>
+      <CellOutput output={output} />
+    </NotebookContext.Provider>,
+  );
+}
 
 describe("CellOutput", () => {
   it("renders stream text", () => {
     const out: NotebookOutput = { kind: "stream", name: "stdout", text: "hello\n" };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.querySelector("pre")?.textContent).toBe("hello\n");
   });
 
   it("marks stderr streams with the stderr class", () => {
     const out: NotebookOutput = { kind: "stream", name: "stderr", text: "oops" };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.querySelector(".nb-output-stderr")).toBeTruthy();
   });
 
@@ -22,7 +40,7 @@ describe("CellOutput", () => {
       executionCount: 1,
       data: { "image/png": "AAAA" },
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     const img = container.querySelector("img");
     expect(img?.getAttribute("src")).toBe("data:image/png;base64,AAAA");
   });
@@ -33,7 +51,7 @@ describe("CellOutput", () => {
       executionCount: 1,
       data: { "image/png": "AAAA", "text/plain": "<Figure>" },
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.querySelector("img")).toBeTruthy();
     expect(container.textContent).not.toContain("<Figure>");
   });
@@ -45,7 +63,7 @@ describe("CellOutput", () => {
       evalue: "bad",
       traceback: ["line 1", "ValueError: bad"],
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.querySelector(".nb-output-error")?.textContent).toContain("ValueError: bad");
   });
 
@@ -56,7 +74,7 @@ describe("CellOutput", () => {
       evalue: "'missing'",
       traceback: [],
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.querySelector(".nb-output-error")?.textContent).toBe("KeyError: 'missing'");
   });
 
@@ -66,7 +84,7 @@ describe("CellOutput", () => {
       executionCount: null,
       data: { "application/vnd.plotly.v1+json": "{}" },
     };
-    render(<CellOutput output={out} />);
+    renderOutput(out);
     expect(screen.getByText(/not supported yet/i)).toBeInTheDocument();
   });
 
@@ -76,7 +94,7 @@ describe("CellOutput", () => {
       executionCount: 2,
       data: { "text/plain": "42" },
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     expect(container.textContent).toContain("42");
   });
 
@@ -86,21 +104,23 @@ describe("CellOutput", () => {
       executionCount: null,
       data: { "image/svg+xml": "<svg></svg>" },
     };
-    const { container } = render(<CellOutput output={out} />);
+    const { container } = renderOutput(out);
     const img = container.querySelector("img");
     expect(img?.getAttribute("src")).toContain("data:image/svg+xml;utf8,");
     expect(img?.getAttribute("src")).toContain(encodeURIComponent("<svg></svg>"));
   });
 
-  it("renders sanitized HTML output", () => {
+  it("hands HTML output to the app, which sanitizes it", () => {
     const out: NotebookOutput = {
       kind: "data",
       executionCount: 1,
       data: { "text/html": "<strong>bold</strong>" },
     };
-    const { container } = render(<CellOutput output={out} />);
-    expect(container.querySelector(".nb-output-html")).toBeTruthy();
-    expect(container.querySelector("strong")?.textContent).toBe("bold");
+    const { container } = renderOutput(out);
+    expect(container.querySelector(".nb-output-html.markdown-body")?.textContent).toBe(
+      "<strong>bold</strong>",
+    );
+    expect(container.querySelector("strong")).toBeNull();
   });
 
   it("renders markdown output through the markdown pipeline", () => {
@@ -109,9 +129,10 @@ describe("CellOutput", () => {
       executionCount: 1,
       data: { "text/markdown": "# heading" },
     };
-    const { container } = render(<CellOutput output={out} />);
-    expect(container.querySelector(".nb-output-markdown")).toBeTruthy();
-    expect(container.querySelector("h1")?.textContent).toBe("heading");
+    const { container } = renderOutput(out);
+    expect(container.querySelector(".nb-output-markdown.markdown-body")?.textContent).toBe(
+      "# heading",
+    );
   });
 
   it("shows a generic placeholder for an unsupported non-interactive type", () => {
@@ -120,7 +141,7 @@ describe("CellOutput", () => {
       executionCount: null,
       data: { "application/json": "{}" },
     };
-    render(<CellOutput output={out} />);
+    renderOutput(out);
     expect(screen.getByText(/unsupported output/i)).toBeInTheDocument();
   });
 });

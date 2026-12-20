@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import type { TocEntry } from "@/hooks/useTableOfContents";
+import { DOCUMENT_VIEW_CLASS } from "@/lib/documentBody";
 import { escapeXml } from "./escape";
 import type { PackagedMedia } from "./mediaAssets";
 
@@ -18,7 +19,7 @@ export interface EpubInput {
   css: string;
   entries: TocEntry[];
   metadata: EpubMetadata;
-  bodyClass?: "markdown-body" | "notebook-body";
+  bodyClass?: "markdown-body" | typeof DOCUMENT_VIEW_CLASS;
   // Media files the chapter references by their in-container href.
   media?: PackagedMedia[];
 }
@@ -28,7 +29,7 @@ const MIMETYPE = "application/epub+zip";
 // EPUB readers paginate to a fixed width, so wide code must wrap rather than
 // clip. Appended after the collected app CSS (which sets overflow-x: auto).
 const CODE_WRAP_CSS = `
-.markdown-body pre, .notebook-body pre, .markdown-body pre code, .notebook-body pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }`;
+.markdown-body pre, .${DOCUMENT_VIEW_CLASS} pre, .markdown-body pre code, .${DOCUMENT_VIEW_CLASS} pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }`;
 const CONTAINER_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles>

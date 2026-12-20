@@ -124,6 +124,12 @@ describe("parseNotebook", () => {
     expect(parseNotebook(nb([], { language_info: { name: "rust" } })).languageHint).toBe("rust");
     expect(parseNotebook(nb([], { kernelspec: { language: "julia" } })).languageHint).toBe("julia");
     expect(parseNotebook(nb([])).languageHint).toBe("python");
+    expect(parseNotebook(nb([], { language_info: { name: "c++" } })).languageHint).toBe("c++");
+  });
+
+  it("drops a language name that could break out of its code fence", () => {
+    const name = "python\n```\n# Injected";
+    expect(parseNotebook(nb([], { language_info: { name } })).languageHint).toBe("");
   });
 
   it("drops unknown cell and output types instead of throwing", () => {

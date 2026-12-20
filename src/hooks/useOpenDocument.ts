@@ -10,11 +10,13 @@ import { documentPath } from "@/lib/documentPath";
 import { shownInAnotherWindow } from "@/lib/documentWindow";
 import { isImageFile } from "@/lib/imageExtensions";
 import { MARKDOWN_EXTENSIONS } from "@/lib/markdownExtensions";
-import { isNotebookFile, isSupportedFile, NOTEBOOK_EXTENSIONS } from "@/lib/notebookExtensions";
+import { isSupportedFile } from "@/lib/notebookExtensions";
 import { isPathInside } from "@/lib/paths";
 import { pickFiles } from "@/lib/pickers";
 import { isMobilePlatform } from "@/lib/platform";
-import { registeredExtensions } from "@/lib/plugins/fileTypes";
+import { contributionTitle } from "@/lib/plugins/contributionKey";
+import { documentViews } from "@/lib/plugins/documentViews";
+import { DELEGATED_EXTENSIONS, registeredExtensions } from "@/lib/plugins/fileTypes";
 import { EDITOR_MODE, type EditorMode } from "@/lib/settings";
 import { isSourceDocument } from "@/lib/sourceDocuments";
 import { generateTabId, nextUntitledTitle } from "@/lib/tabIds";
@@ -82,12 +84,11 @@ export function useOpenDocument({
     async (requested: string, options?: OpenFileOptions): Promise<string | undefined> => {
       // Defensive gate: never load an unsupported file. Glyph rendering treats
       // content as markdown (HTML included via the sanitizer), so opening a
-      // random `.txt` / `.html` / etc. is a code-injection vector. Notebooks
-      // (`.ipynb`) are allowed: they take the dedicated NotebookViewer path.
-      // Images/SVGs are allowed too: they render in the read-only image
-      // viewer, never as text. Source documents (`.d2`, and extensions an
+      // random `.txt` / `.html` / etc. is a code-injection vector.
+      // Images/SVGs are allowed: they render in the read-only image viewer,
+      // never as text. Source documents (`.d2`, `.ipynb`, and extensions an
       // enabled plugin registered) are allowed because they render fenced as
-      // code, never as markdown.
+      // code or in their plugin's view, never as markdown.
       // Android's document picker returns opaque `content://` URIs with no file
       // extension, so the extension-based check below can't classify them. The
       // picker's own type filters already restricted selection to supported
@@ -147,15 +148,11 @@ export function useOpenDocument({
           if (!tabOn(path)) invoke("unwatch_file", { path }).catch(() => {});
           return;
         }
-        // Notebooks, canvases, images, and source documents open straight into
+        // Canvases, images, and source documents open straight into
         // the viewer regardless of the user's default editor mode. So does a
         // headless export: it snapshots the viewer, which edit mode never mounts.
         const opensInViewer =
-          isImage ||
-          isNotebookFile(path) ||
-          isCanvasFile(path) ||
-          isSourceDocument(path) ||
-          isCliExportProcess();
+          isImage || isCanvasFile(path) || isSourceDocument(path) || isCliExportProcess();
         const mode = opensInViewer ? EDITOR_MODE.view : getDefaultEditorMode();
         const newTab: FileTab = {
           id,
@@ -225,29 +222,25 @@ export function useOpenDocument({
   );
 
   const openFileDialog = useCallback(async () => {
-    // Plugin file types have no picker entry of their own; the all-documents
-    // filter is where they become reachable.
+    // Plugin file types have no picker entry of their own, unlike document
+    // views; the all-documents filter is where they become reachable. It keeps
+    // the delegated types, which open as source while their plugin is off.
     const pluginExtensions = registeredExtensions();
     const selected = await pickFiles([
       {
         name: t("common:fileDialog.documents"),
         extensions: [
-          ...new Set([
-            ...MARKDOWN_EXTENSIONS,
-            ...NOTEBOOK_EXTENSIONS,
-            ...D2_EXTENSIONS,
-            ...pluginExtensions,
-          ]),
+          ...new Set([...MARKDOWN_EXTENSIONS, ...DELEGATED_EXTENSIONS, ...pluginExtensions]),
         ],
       },
       {
         name: t("common:fileDialog.markdown"),
         extensions: MARKDOWN_EXTENSIONS as string[],
       },
-      {
-        name: t("common:fileDialog.notebook"),
-        extensions: NOTEBOOK_EXTENSIONS as string[],
-      },
+      ...documentViews.list().map((view) => ({
+        name: contributionTitle(view),
+        extensions: [...view.extensions],
+      })),
       {
         name: t("common:fileDialog.d2"),
         extensions: D2_EXTENSIONS as string[],

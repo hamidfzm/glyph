@@ -126,12 +126,16 @@ function extractRawCells(nb: Record<string, unknown>): unknown[] {
   return [];
 }
 
+const LANGUAGE = /^[\w+#.-]+$/;
+
 function extractLanguage(nb: Record<string, unknown>): string {
   const metadata = (nb.metadata ?? {}) as Record<string, unknown>;
   const langInfo = (metadata.language_info ?? {}) as Record<string, unknown>;
   const kernelspec = (metadata.kernelspec ?? {}) as Record<string, unknown>;
   const lang = langInfo.name ?? kernelspec.language;
-  return typeof lang === "string" && lang.length > 0 ? lang : "python";
+  if (typeof lang !== "string" || lang.length === 0) return "python";
+  // It becomes a fence's info string: a newline would end the fence early.
+  return LANGUAGE.test(lang) ? lang : "";
 }
 
 /**

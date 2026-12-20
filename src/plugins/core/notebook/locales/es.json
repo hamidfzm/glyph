@@ -1,0 +1,7 @@
+{
+  "title": "Jupyter Notebook",
+  "errorTitle": "No se pudo mostrar este notebook",
+  "empty": "Este notebook no tiene celdas.",
+  "unsupportedInteractive": "La salida interactiva ({{type}}) todavía no es compatible",
+  "unsupported": "Salida no compatible"
+}

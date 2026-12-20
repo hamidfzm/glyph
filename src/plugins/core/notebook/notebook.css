@@ -1,10 +1,10 @@
-/* Jupyter notebook viewer. The notebook is a vertical stack of cells; code
+/* The notebook plugin's view. The notebook is a vertical stack of cells; code
    cells use a two-column grid (prompt gutter + body) so `In [n]:` / `Out [n]:`
    line up the way they do in Jupyter/nbviewer. All colours go through the
    theme custom properties so light/dark track the rest of the app. */
 
 .notebook-body {
-  max-width: 56rem;
+  max-width: 52rem;
   margin: 0 auto;
   padding-bottom: 40vh;
   color: var(--color-text-primary);
@@ -143,16 +143,6 @@
   font-style: italic;
   color: var(--color-text-tertiary);
   padding: 0.4rem 0;
-}
-
-/* Banner above the read-only JSON source view (edit/split mode on a notebook). */
-.nb-source-banner {
-  flex-shrink: 0;
-  padding: 0.4rem 2rem;
-  font-size: var(--glyph-text-sm);
-  color: var(--color-text-secondary);
-  background: var(--color-surface-secondary);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .nb-error-state,

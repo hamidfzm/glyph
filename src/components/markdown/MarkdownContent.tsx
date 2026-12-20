@@ -46,7 +46,7 @@ interface MarkdownContentProps {
 // The markdown rendering core: frontmatter block + ReactMarkdown wired up with
 // the full plugin/component set (GFM, alerts, wikilinks, syntax highlighting,
 // sanitized raw HTML, and whatever plugins contribute). Extracted from
-// MarkdownViewer so both the document viewer and notebook markdown/HTML cells
+// MarkdownViewer so the document viewer and what plugins mount (notebook cells)
 // render identically. Owns no scroll container or search; callers provide those.
 export function MarkdownContent({
   content,

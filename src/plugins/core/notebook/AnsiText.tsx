@@ -1,4 +1,4 @@
-import { parseAnsi } from "@/lib/notebook/ansi";
+import { parseAnsi } from "./ansi";
 
 interface AnsiTextProps {
   text: string;

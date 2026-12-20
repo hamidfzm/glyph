@@ -7,8 +7,10 @@ import { createAssetsApi } from "./assetsApi";
 import { colorSchemeEntry } from "./colorSchemes";
 import { contributionKey } from "./contributionKey";
 import type { Disposer, DisposerBag } from "./disposer";
+import { registerDocumentView } from "./documentViews";
 import { registerFileType } from "./fileTypes";
 import type { PluginSettingsBackend } from "./host";
+import { mountMarkdown } from "./markdownMounts";
 import { createNavigationApi } from "./navigationApi";
 import { showOverlay } from "./overlays";
 import type { Registry } from "./registry";
@@ -232,9 +234,14 @@ export function buildPluginContext({
           disposeStatic();
         };
       },
+      mount: (el, markdown, options) =>
+        tracked(mountMarkdown, bag)({ el, markdown, filePath: options?.filePath }),
     },
     documents: {
       registerFileType: tracked(registerFileType, bag),
+      registerDocumentView(view) {
+        return tracked(registerDocumentView, bag)({ ...view, pluginId: plugin.id });
+      },
       getActive() {
         const active = pluginAppState().activeDocument;
         if (!active) return null;

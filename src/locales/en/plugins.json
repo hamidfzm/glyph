@@ -82,6 +82,10 @@
     "graph": {
       "name": "Graph view",
       "description": "Draw the workspace's notes and the links between them as a graph, in a tab of its own."
+    },
+    "notebook": {
+      "name": "Jupyter notebooks",
+      "description": "Open .ipynb files as their cells, with code, output, math, and images. Off, a notebook opens as its JSON source."
     }
   }
 }

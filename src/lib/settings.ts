@@ -271,6 +271,8 @@ export interface CorePluginSettings {
   dictionaryEn: boolean;
   /** The workspace graph, in a tab of its own. */
   graph: boolean;
+  /** Jupyter notebooks: .ipynb files drawn as their cells. */
+  notebook: boolean;
 }
 
 export interface Settings {
@@ -380,5 +382,6 @@ export const DEFAULT_SETTINGS: Settings = {
     themePresets: true,
     dictionaryEn: true,
     graph: true,
+    notebook: true,
   },
 };

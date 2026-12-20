@@ -1,13 +1,8 @@
-import type { NotebookOutput } from "@/lib/notebook/types";
 import { AnsiText } from "./AnsiText";
 import { DataOutputView } from "./DataOutputView";
+import type { NotebookOutput } from "./types";
 
-interface CellOutputProps {
-  output: NotebookOutput;
-  filePath?: string;
-}
-
-export function CellOutput({ output, filePath }: CellOutputProps) {
+export function CellOutput({ output }: { output: NotebookOutput }) {
   if (output.kind === "stream") {
     return (
       <AnsiText
@@ -23,5 +18,5 @@ export function CellOutput({ output, filePath }: CellOutputProps) {
         : `${output.ename}: ${output.evalue}`;
     return <AnsiText className="nb-output-text nb-output-error" text={text} />;
   }
-  return <DataOutputView output={output} filePath={filePath} />;
+  return <DataOutputView output={output} />;
 }
