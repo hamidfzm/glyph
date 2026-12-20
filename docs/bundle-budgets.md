@@ -80,8 +80,8 @@ explain why in the PR description.
 
 ## D2 delivery decision
 
-`@d2lang/d2` (0.3.0) ships as a single 5.3 MB browser file with the WASM
-compiler inlined (gzip ~3.9 MB). It also exports its worker script as
+`@d2lang/d2` (0.3.0) ships as a single 5.4 MB browser file with the WASM
+compiler inlined (gzip ~4.0 MB). It also exports its worker script as
 `./worker` and takes a `workerURL` option, but the WASM stays inlined in the
 main file and is handed to the worker on start, so hosting the worker
 ourselves would not shrink the chunk. Repackaging the WASM ourselves would

@@ -32,8 +32,8 @@ const cache = new RenderCache<Promise<string>>();
 // injected via innerHTML, so sanitize before it reaches the DOM. DOMPurify's
 // default config already drops <script>, on* handlers, and javascript: URLs
 // while keeping SVG elements, D2's Markdown and code blocks among them (plain
-// SVG text since 0.3.0). A remote `<image href>` survives and loads under the
-// CSP's img-src, like a Markdown image. <foreignObject> is forbidden as the
+// SVG text since 0.3.0). An icon's `<image href>` survives as written, checked
+// by nothing but the CSP's img-src. <foreignObject> is forbidden as the
 // SVG-embedded-HTML XSS vector. A shape's `link` becomes an anchor that
 // bypasses the link component's prompt and would navigate the webview itself,
 // so anchors go too; the shape and its label stay. An animated icon emits
@@ -56,12 +56,17 @@ export function renderD2(source: string, dark: boolean): Promise<string> {
     const d2 = await loadD2();
     // Only the root board is rendered, so the tween frames a document's
     // `animate-duration` asks for are never shown, yet building them can take
-    // hundreds of MB and stall the page: turn them off.
+    // hundreds of MB and stall the page: turn them off. `animate-interval`
+    // would only add a looping progress bar.
     const result = await d2.compile(source, {
       themeID: dark ? DARK_THEME_ID : LIGHT_THEME_ID,
       animateDuration: 0,
     });
-    const svg = await d2.render(result.diagram, { ...result.renderOptions, noXMLTag: true });
+    const svg = await d2.render(result.diagram, {
+      ...result.renderOptions,
+      noXMLTag: true,
+      animateInterval: 0,
+    });
     return sanitizeSvg(svg);
   })();
   // Don't cache a failed render, so a transient error can be retried. Evict

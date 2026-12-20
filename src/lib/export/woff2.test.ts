@@ -76,11 +76,11 @@ function streamPastItsEnd(): Uint8Array {
     head.write(value, count);
   }
   const block = new Bits();
-  // A compressed block of 148272 bytes, one symbol per tree, whose input ends early.
+  // A compressed block of 1 MiB, one symbol per tree, whose input ends early.
   for (const [value, count] of [
     [0, 1],
     [1, 2],
-    [148271, 20],
+    [1024 * 1024 - 1, 20],
     [0, 1],
     [0, 1],
     [0, 1],
@@ -194,19 +194,27 @@ describe("toSfnt on WOFF2", () => {
   });
 
   it("stops at the end of a stream that reads past it", async () => {
-    // A data entry declaring 160000 bytes (base128 0x89 0xe2 0x00), room for the block.
-    const font = woff2(TRUETYPE, [...DATA_ENTRY, 0x89, 0xe2, 0x00], undefined, {
+    // A data entry declaring 1.6 MB (base128 0xe1 0xd4 0x00): replaying its
+    // input, the stream would fill all of it, past the test's timeout.
+    const font = woff2(TRUETYPE, [...DATA_ENTRY, 0xe1, 0xd4, 0x00], undefined, {
       compressed: streamPastItsEnd(),
     });
-    const started = performance.now();
     await expect(toSfnt(font)).rejects.toThrow("Unexpected end of input");
-    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("refuses a compressed stream over its size cap, before decompressing it", async () => {
     const font = woff2(TRUETYPE, [...DATA_ENTRY, 4], new Uint8Array(4));
     new DataView(font.buffer).setUint32(20, 1024 * 1024 + 1);
     await expect(toSfnt(font)).rejects.toThrow("stream over the size cap");
+  });
+
+  it("keeps glyf and loca stored without the transform as they are", async () => {
+    // glyf and loca (known tags 10 and 11) at transform version 3: stored.
+    const stream = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const sfnt = await toSfnt(woff2(TRUETYPE, [0xca, 4, 0xcb, 4], stream, { count: 2 }));
+    const text = Array.from(sfnt).join(",");
+    expect(text).toContain("1,2,3,4");
+    expect(text).toContain("5,6,7,8");
   });
 
   it("refuses a directory the spec does not allow", async () => {

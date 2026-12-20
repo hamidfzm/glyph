@@ -248,9 +248,9 @@ feature:
   there. `src/test/e2e/d2Csp.spec.ts` renders D2, with its default and its
   ELK layout, under the shipped CSP without it. It stays in the policy
   until removing it is checked against app-context plugins, which run in
-  the page and may eval. The practical loss is small: `script-src` already allows `data:` and `blob:` scripts,
-  so an attacker who can inject markup can already run arbitrary script
-  without `eval`.
+  the page and may eval. The practical loss is small: `script-src` already
+  allows `data:` and `blob:` scripts, so an attacker who can inject markup
+  can already run arbitrary script without `eval`.
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
@@ -846,9 +846,10 @@ exist on desktop only, like `glyph mcp`.
   into the TrueType that pdfkit draws. They refuse a font whose tables
   declare more than 32 MiB or whose WOFF2 stream is over 1 MiB, and
   `patches/brotli@2.2.0.patch` stops brotli at the size the font declares
-  and at the end of its input. Within those caps a font built to decode
-  slowly can still hold the page for a few seconds per font. A refused font
-  keeps the default font.
+  and at the end of its input. Fonts unpack one at a time, and those past
+  64 MiB in a session are not registered. Within those caps a font built to
+  decode slowly can still hold the page for a few seconds per font. A
+  refused font keeps the default font.
 - **An MCP client reads everything in the vaults it is given.** Whatever a
   served vault holds can reach the model; `--vault` narrows it. Without
   `--vault` the server follows the vaults the app has open, including one
