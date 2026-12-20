@@ -6,9 +6,7 @@ import { MarkdownContent } from "./MarkdownContent";
 const PLACEHOLDER_CLASS = "text-sm text-[var(--color-text-secondary)]";
 
 export type PreviewLoadState =
-  | { status: "loading" }
-  | { status: "error" }
-  | { status: "ready"; content: string };
+  { status: "loading" } | { status: "error" } | { status: "ready"; content: string };
 
 interface WikilinkPreviewBodyProps {
   state: PreviewLoadState;

@@ -35,6 +35,7 @@
 
 /* Paper cannot run the live map either, so print swaps the two itself. */
 @media print {
+  .glyph-map-tab-stop,
   .glyph-map-live,
   .glyph-map-note {
     display: none;
