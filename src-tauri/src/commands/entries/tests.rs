@@ -281,7 +281,7 @@ fn a_dry_run_is_denied_without_a_grant_and_otherwise_moves_nothing() {
 }
 
 // An async command's IPC marshalling is generated at its attribute line and
-// only runs for a real IPC message, so rename and move go through one here.
+// only runs for a real IPC message, so rename, move and delete go through one here.
 #[test]
 fn rename_and_move_answer_over_ipc() {
     use serde_json::{json, Value};
@@ -304,9 +304,6 @@ fn rename_and_move_answer_over_ipc() {
         ])
         .build(mock_context(noop_assets()))
         .expect("mock app builds");
-    app.manage(GrantRegistry::default());
-    app.manage(VaultStore::default());
-    app.state::<GrantRegistry>().grant_workspace(&dir).unwrap();
     let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .expect("webview builds");
@@ -332,6 +329,22 @@ fn rename_and_move_answer_over_ipc() {
             .expect("response deserialises")
     };
     let refused = |cmd: &str, args: Value| get_ipc_response(&webview, request(cmd, args)).is_err();
+    // Codecov counts each attribute line by the macro's branch for state not yet managed.
+    assert!(refused(
+        "delete_path",
+        json!({ "path": note, "root": root, "permanent": true })
+    ));
+    app.manage(GrantRegistry::default());
+    assert!(refused(
+        "rename_path",
+        json!({ "path": note, "newName": "x", "root": root, "dryRun": true, "extensions": [] })
+    ));
+    assert!(refused(
+        "move_path",
+        json!({ "from": note, "toDir": sub, "root": root, "dryRun": true })
+    ));
+    app.manage(VaultStore::default());
+    app.state::<GrantRegistry>().grant_workspace(&dir).unwrap();
 
     let preview = call(
         "rename_path",
