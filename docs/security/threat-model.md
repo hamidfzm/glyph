@@ -848,8 +848,9 @@ exist on desktop only, like `glyph mcp`.
   `patches/brotli@2.2.0.patch` stops brotli at the size the font declares
   and at the end of its input. Fonts unpack one at a time, and those past
   64 MiB in a session are not registered. Within those caps a font built to
-  decode slowly can still hold the page for about 0.1 s per font, and a
-  document can embed many. A refused font keeps the default font.
+  decode slowly can still hold the page for a few tenths of a second per
+  font, and a document can embed many; registering one near the 32 MiB
+  cap adds about a second. A refused font keeps the default font.
 - **An MCP client reads everything in the vaults it is given.** Whatever a
   served vault holds can reach the model; `--vault` narrows it. Without
   `--vault` the server follows the vaults the app has open, including one

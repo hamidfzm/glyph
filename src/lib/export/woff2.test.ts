@@ -57,9 +57,9 @@ class Bits {
 }
 
 /**
- * A brotli stream whose last block reads past the end of the input. brotli.js
- * then wrapped its count of bits left to about 2^32 and replayed its 8 KiB
- * input ring, here a metadata block that skips back to itself, for minutes.
+ * A brotli stream whose last block reads past the end of the input, after a
+ * metadata block. Unpatched, brotli.js wrapped its count of bits left to
+ * about 2^32 and decoded on from its 8 KiB input ring.
  */
 function streamPastItsEnd(): Uint8Array {
   const skip = 8229;
@@ -195,8 +195,8 @@ describe("toSfnt on WOFF2", () => {
 
   it("stops at the end of a stream that reads past it", async () => {
     // A data entry declaring 1.6 MB (base128 0xe1 0xd4 0x00), room for the
-    // block. Unpatched, brotli reads on past the end: this stream then fails
-    // on a bad code, and others replay their input ring for minutes.
+    // block. Unpatched, brotli reads on past the end, where this stream fails
+    // on a bad code; with a 148 KB block it decoded replayed input for 3 s.
     const font = woff2(TRUETYPE, [...DATA_ENTRY, 0xe1, 0xd4, 0x00], undefined, {
       compressed: streamPastItsEnd(),
     });
