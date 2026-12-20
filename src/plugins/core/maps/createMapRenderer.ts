@@ -54,7 +54,13 @@ export function createMapRenderer(
         // In the app's language, whatever the document's direction.
         note.dir = "auto";
         note.setAttribute("data-export-ignore", "");
-        figure.append(live, still, note);
+        // A map that is not live has nothing to focus, so the Tab key stops
+        // here. On the drawing, the stop would go into every export with it.
+        const tabStop = document.createElement("div");
+        tabStop.className = "glyph-map-tab-stop";
+        tabStop.tabIndex = 0;
+        tabStop.setAttribute("data-export-ignore", "");
+        figure.append(tabStop, live, still, note);
         el.replaceChildren(figure);
 
         let map: LiveMap | null = null;
@@ -76,22 +82,34 @@ export function createMapRenderer(
         registerCleanup(basemap.onChange(applyBasemap));
 
         // A live map is slow to build, and with the basemap on it names its
-        // area to the tile server, so a map waits for the reader to reach it.
-        // It then stays live: one scrolled past is not taken down again. A new
-        // source waits again, whatever its slot showed: blocks are matched by
-        // their place in the document, so that may have been another map.
-        const inView = new IntersectionObserver((entries) => {
-          // A report can be on its way when the block goes.
-          if (isDisposed || !entries.some((entry) => entry.isIntersecting)) return;
+        // area to the tile server, so a map waits for the reader to reach it,
+        // by scrolling or with the Tab key. It then stays live: one scrolled
+        // past is not taken down again. A new source waits again, whatever its
+        // slot showed: blocks are matched by their place in the document, so
+        // that may have been another map.
+        const stopWaiting = () => {
           inView.disconnect();
+          tabStop.removeEventListener("focus", goLive);
+        };
+        const goLive = () => {
+          stopWaiting();
           map = createLiveMap(leaflet, live, shapes);
           applyLabels();
           applyBasemap();
           live.hidden = false;
+          // The keyboard goes on to the map it came for.
+          if (document.activeElement === tabStop) map.focus();
+          tabStop.remove();
+        };
+        const inView = new IntersectionObserver((entries) => {
+          // A report can be on its way when the block goes.
+          if (!isDisposed && entries.some((entry) => entry.isIntersecting)) goLive();
         });
         inView.observe(figure);
+        tabStop.addEventListener("focus", goLive);
         registerCleanup(() => {
-          inView.disconnect();
+          stopWaiting();
+          tabStop.remove();
           map?.remove();
         });
       };
