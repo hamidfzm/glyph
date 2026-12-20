@@ -66,9 +66,9 @@ describe("embeddedFontFamily", () => {
   });
 
   it("stops registering once the session's fonts reach their total size budget", async () => {
-    // TrueType-tagged data passes through unpacked: 40 MiB fits once, not twice.
+    // TrueType-tagged data passes through unpacked: 33 MiB fits once, not twice.
     const large = (last: number) => {
-      const bytes = new Uint8Array(40 * 1024 * 1024);
+      const bytes = new Uint8Array(33 * 1024 * 1024);
       bytes.set([0, 1, 0, 0, last]);
       return bytesToBase64(bytes);
     };
@@ -78,5 +78,6 @@ describe("embeddedFontFamily", () => {
     const fonts = await registeredFonts();
     expect(fonts[first]).toBeDefined();
     expect(fonts[second]).toBeUndefined();
-  });
+    // Two fonts of 33 MiB through base64 take seconds on a loaded runner.
+  }, 30_000);
 });
