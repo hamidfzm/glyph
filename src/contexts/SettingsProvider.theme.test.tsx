@@ -226,6 +226,17 @@ describe("SettingsProvider appearance", () => {
       expect(root().getPropertyValue("--glyph-image-max-width")).toBe("100%");
     });
 
+    it("falls back to defaults for a stored value that names an Object member", async () => {
+      await renderWithUpdates([
+        ["appearance.lineHeight", "constructor"],
+        ["appearance.contentWidth", "toString"],
+        ["appearance.imageSize", "__proto__"],
+      ]);
+      expect(root().getPropertyValue("--glyph-line-height")).toBe("1.7");
+      expect(root().getPropertyValue("--glyph-content-width")).toBe("800px");
+      expect(root().getPropertyValue("--glyph-image-max-width")).toBe("100%");
+    });
+
     it.each([
       ["fit", "100%"],
       ["large", "75%"],

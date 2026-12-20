@@ -40,6 +40,11 @@ export const IMAGE_SIZE_MAP: Record<string, string> = {
   small: "min(100%, 320px)",
 };
 
+// Own keys only: a stored "constructor" would otherwise read Object's member.
+export function cssValueFor(map: Record<string, string>, key: string, fallback: string): string {
+  return Object.hasOwn(map, key) ? map[key] : fallback;
+}
+
 // Keyed by every provider, "none" included, so the model field can index it
 // without a fallback branch.
 export const MODEL_SUGGESTIONS: Record<AISettings["provider"], string[]> = {

@@ -196,13 +196,10 @@
   box-shadow: var(--glyph-shadow);
 }
 
-/* Without this, a height attribute stays fixed while the width cap shrinks the width. */
-.markdown-body img[width][height] {
-  height: auto;
-}
-
-/* A cell is sized to its image, so a percentage cap would apply twice. */
-.markdown-body :is(td, th) img {
+/* A cell is sized to its image, so a percentage cap would apply twice. Inline
+   style can fix any dimension, so a styled image keeps the column cap alone. */
+.markdown-body :is(td, th) img,
+.markdown-body img[style] {
   max-width: 100%;
 }
 
