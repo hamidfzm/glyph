@@ -35,7 +35,6 @@ fn accelerator_target<'a, R: Runtime>(
         "toggle-files-sidebar" => &refs.toggle_files_sidebar,
         "toggle-outline-sidebar" => &refs.toggle_outline_sidebar,
         "toggle-edit" => &refs.toggle_edit,
-        "open-graph" => &refs.open_graph,
         "ai-chat" => &refs.ai_chat,
         "zoom-in" => &refs.zoom_in,
         "zoom-out" => &refs.zoom_out,
@@ -122,9 +121,6 @@ pub fn apply_menu_state<R: Runtime>(
         .map_err(stringify)?;
     refs.toggle_edit
         .set_enabled(flags.has_file)
-        .map_err(stringify)?;
-    refs.open_graph
-        .set_enabled(flags.has_workspace)
         .map_err(stringify)?;
     // Chat works with or without an open document, so it only needs a provider.
     refs.ai_chat
@@ -222,7 +218,7 @@ fn replace_plugin_items<R: Runtime>(
 }
 
 /// Plugin exporters go after the built-in formats in File > Export, and
-/// plugin commands after New Workspace in File or after Open Graph in View, as
+/// plugin commands after New Workspace in File or after Toggle Edit Mode in View, as
 /// their `menu` names. Picking one emits `menu-plugin-item` with its menu and
 /// key. Returns how many entries were refused (see
 /// `listable_plugin_menu_entries`); the rest are listed. Fails when the window
@@ -256,7 +252,7 @@ pub fn set_plugin_menu_items(
             replace_plugin_items(
                 &window,
                 &refs.view_menu,
-                &refs.open_graph,
+                &refs.toggle_edit,
                 &mut refs.plugin_view,
                 "view",
                 &view,
@@ -350,7 +346,6 @@ pub fn apply_menu_labels<R: Runtime>(refs: &MenuItemRefs<R>, l: &MenuLabels) -> 
     refs.zoom_out.set_text(&l.zoom_out).map_err(s)?;
     refs.actual_size.set_text(&l.actual_size).map_err(s)?;
     refs.toggle_edit.set_text(&l.toggle_edit).map_err(s)?;
-    refs.open_graph.set_text(&l.open_graph).map_err(s)?;
     refs.ai_chat.set_text(&l.ai_chat).map_err(s)?;
     refs.ai_summarize.set_text(&l.ai_summarize).map_err(s)?;
     refs.ai_explain.set_text(&l.ai_explain).map_err(s)?;

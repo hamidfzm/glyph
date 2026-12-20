@@ -95,6 +95,30 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/plugins/core/**/*.test.ts", "src/plugins/core/**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../**"],
+                    "message": "A core plugin lives whole in its own folder."
+                  },
+                  {
+                    "group": ["@/**", "!@/lib/plugins/types", "!@/test/**"],
+                    "message": "A core plugin's tests import only its own folder, @/lib/plugins/types, the shared test helpers in @/test, and npm packages."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "formatter": {

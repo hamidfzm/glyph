@@ -126,6 +126,8 @@ export function startSandbox(
             menu: data.menu,
             shortcut: data.shortcut,
             when: data.when,
+            icon: data.icon,
+            actionBar: data.actionBar,
             run: () => worker.postMessage({ type: "run-command", id: data.id }),
           });
           break;

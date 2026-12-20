@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UnsavedChoice } from "@/components/modals/UnsavedChangesModal";
 import { useTabs } from "@/hooks/useTabs";
+import { createRegistry } from "@/lib/plugins/registry";
+import type { TabViewEntry } from "@/lib/plugins/types";
 import { EMPTY_SNAPSHOT } from "@/lib/vault";
+import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
+import { PluginsContext } from "./PluginsContext";
 import { TabsProvider } from "./TabsProvider";
 
 vi.mock("@/hooks/useTabs", () => ({ useTabs: vi.fn() }));
@@ -28,6 +32,32 @@ function renderProvider() {
 describe("TabsProvider", () => {
   beforeEach(() => {
     vi.mocked(useTabs).mockReset();
+  });
+
+  it("tells the tabs no plugin tab view exists when there are no plugins", () => {
+    const options = renderProvider();
+    expect(options.pluginsReady).toBe(true);
+    expect(options.tabViews).toEqual(new Set());
+  });
+
+  it("tells the tabs which plugin tab views are registered, and when plugins are loaded", () => {
+    vi.mocked(useTabs).mockReturnValue(tabsStub as unknown as ReturnType<typeof useTabs>);
+    const tabViews = createRegistry<TabViewEntry>();
+    tabViews.register({ pluginId: "notes", id: "board", title: () => "Board", mount: () => {} });
+    const plugins = pluginsContextValue({ tabViews, initialLoadDone: false });
+    render(
+      <PluginsContext.Provider value={plugins}>
+        <TabsProvider>{null}</TabsProvider>
+      </PluginsContext.Provider>,
+    );
+    const latest = () => vi.mocked(useTabs).mock.calls.at(-1)?.[0];
+    expect(latest()?.pluginsReady).toBe(false);
+    expect(latest()?.tabViews).toEqual(new Set(["notes/board"]));
+
+    act(() => {
+      tabViews.register({ pluginId: "slides", id: "deck", title: () => "Deck", mount: () => {} });
+    });
+    expect(latest()?.tabViews).toEqual(new Set(["notes/board", "slides/deck"]));
   });
 
   it("shows no prompt until a close asks for one", () => {

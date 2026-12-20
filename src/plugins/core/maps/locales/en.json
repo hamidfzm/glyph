@@ -1,0 +1,8 @@
+{
+  "label": "Map",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "basemapSetting": "Show an OpenStreetMap background behind maps (loads map images from openstreetmap.org)",
+  "basemapHint": "Shown without a background map. You can turn one on under Maps in Settings > Plugins.",
+  "attribution": "Background map © OpenStreetMap contributors (openstreetmap.org/copyright)"
+}

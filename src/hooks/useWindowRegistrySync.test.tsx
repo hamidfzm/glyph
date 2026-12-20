@@ -16,8 +16,8 @@ function fileTab(id: string, path: string, virtual = false): Tab {
   } as Tab;
 }
 
-function graphTab(id: string, root: string): Tab {
-  return { id, kind: "graph", root } as Tab;
+function pluginTab(id: string, root: string): Tab {
+  return { id, kind: "plugin", view: "notes/board", root, file: null };
 }
 
 function workspace(root: string): Workspace {
@@ -101,11 +101,11 @@ describe("useWindowRegistrySync", () => {
     expect(reportedRoots()).toEqual(["/ws", "/other", null]);
   });
 
-  it("skips virtual buffers and graph tabs, which have no path to route to", () => {
+  it("skips virtual buffers and plugin tabs, which have no path to route to", () => {
     renderHook(() =>
       useWindowRegistrySync(
         null,
-        [fileTab("a", "/ws/one.md"), fileTab("b", "Untitled-1", true), graphTab("c", "/ws")],
+        [fileTab("a", "/ws/one.md"), fileTab("b", "Untitled-1", true), pluginTab("c", "/ws")],
         false,
       ),
     );

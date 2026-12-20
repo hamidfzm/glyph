@@ -1,0 +1,8 @@
+{
+  "label": "地图",
+  "zoomIn": "放大",
+  "zoomOut": "缩小",
+  "basemapSetting": "在地图后显示 OpenStreetMap 底图（从 openstreetmap.org 加载地图图片）",
+  "basemapHint": "当前未显示底图。可在“设置 > 插件”的“地图”中开启。",
+  "attribution": "底图 © OpenStreetMap 贡献者 (openstreetmap.org/copyright)"
+}

@@ -67,7 +67,6 @@ describe("risk tier", () => {
     expect(tierOf(".claude/skills/run-glyph/SKILL.md")).toBe(1);
     expect(tierOf(".claude/rules/verification.md")).toBe(1);
     expect(tierOf("CLAUDE.md")).toBe(1);
-    expect(tierOf("docs/corrections.md")).toBe(1);
     expect(tierOf("scripts/corrections.test.mjs")).toBe(1);
   });
 
@@ -80,6 +79,7 @@ describe("risk tier", () => {
     expect(tierOf("scripts/check-pr-body.mjs")).toBe(2);
     expect(tierOf("src/components/markdown/sanitizeSchema.ts")).toBe(2);
     expect(tierOf("src-tauri/sentry.json")).toBe(2);
+    expect(tierOf("src/lib/sentry.ts")).toBe(2);
     expect(tierOf("DONATE.md", "docs/assets/donate/tron-usdt.svg")).toBe(2);
     expect(tierOf(".github/FUNDING.yml")).toBe(2);
   });
@@ -112,20 +112,13 @@ describe("risk tier", () => {
   });
 
   // Gutting an assertion in one of these at T0 kept an old proof current (review of #1130).
-  it("makes a test the invariants doc or the ledger cites T1, read at the fork and now", () => {
-    const texts = {
-      "docs/engineering-invariants.md": read("docs/engineering-invariants.md"),
-      "docs/corrections.md": read("docs/corrections.md"),
-    };
-    const now = (file) => texts[file] ?? "";
+  it("makes a test the invariants doc cites T1, read at the fork and now", () => {
+    const doc = read("docs/engineering-invariants.md");
+    const now = (file) => (file === "docs/engineering-invariants.md" ? doc : "");
     const edit = (file) => [{ status: "M", file }];
     expect(tierFrom(edit("src/hooks/useWriteQueue.test.ts"), () => "", now).tier).toBe(1);
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), () => "", now).reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("src/lib/autoSaveDocuments.test.ts"), now, () => "").reasons[0].why).toMatch(/cite/);
-    const ledgerOnly = (file) => (file === "docs/corrections.md" ? texts[file] : "");
-    expect(tierFrom(edit("scripts/risk-tier.test.mjs"), ledgerOnly, () => "").tier).toBe(1);
-    // A test only the ledger cites, testing no door, is T1 for the citation alone (review of #1130).
-    expect(tierFrom(edit("src/test/app/driveState.test.ts"), ledgerOnly, () => "").reasons[0].why).toMatch(/cite/);
     expect(tierFrom(edit("src/lib/wordCount.test.ts"), now, now).tier).toBe(0);
   });
 
@@ -437,7 +430,8 @@ describe("risk tier", () => {
   it("finds every command in the app, whatever folder it is in", () => {
     const sources = execFileSync("git", ["ls-files", "-z", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\0")
-      .filter((file) => file.endsWith(".rs"))
+      // A file the index still lists can be gone from disk, as under `git commit -a` after `rm`.
+      .filter((file) => file.endsWith(".rs") && existsSync(path.join(ROOT, file)))
       .map((file) => ({ status: "M", file }));
     const found = commandDoors(sources, read);
     expect(found.map(([file]) => file)).toEqual(expect.arrayContaining(["src-tauri/src/watcher.rs", "src-tauri/src/commands/file.rs"]));

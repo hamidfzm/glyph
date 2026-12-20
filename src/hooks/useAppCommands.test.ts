@@ -13,7 +13,6 @@ function makeActions(over: Partial<AppActions> = {}): AppActions {
     openFile: vi.fn(),
     openFolder: vi.fn(),
     newWorkspace: vi.fn(),
-    openGraph: vi.fn(),
     save: vi.fn(),
     toggleAutoSave: vi.fn(),
     closeTab: vi.fn(),
@@ -249,7 +248,6 @@ describe("useAppCommands", () => {
     find("Settings…").run();
     find("Find in Document").run();
     find("Toggle Edit Mode").run();
-    find("Open Graph").run();
     find("Print…").run();
     find("Zoom In").run();
     find("Zoom Out").run();
@@ -268,7 +266,6 @@ describe("useAppCommands", () => {
     expect(actions.openSettings).toHaveBeenCalledOnce();
     expect(actions.find).toHaveBeenCalledOnce();
     expect(actions.toggleEdit).toHaveBeenCalledOnce();
-    expect(actions.openGraph).toHaveBeenCalledOnce();
     expect(actions.print).toHaveBeenCalledOnce();
     expect(actions.zoomIn).toHaveBeenCalledOnce();
     expect(actions.zoomOut).toHaveBeenCalledOnce();
@@ -389,7 +386,7 @@ describe("useAppCommands", () => {
         actions,
       }),
     );
-    for (const id of ["cmd:openFile", "cmd:openGraph", "cmd:zoomIn", "cmd:exportPdf"]) {
+    for (const id of ["cmd:openFile", "cmd:toggleEdit", "cmd:zoomIn", "cmd:exportPdf"]) {
       expect(result.current.find((c) => c.id === id)?.icon).toBeTypeOf("function");
     }
   });

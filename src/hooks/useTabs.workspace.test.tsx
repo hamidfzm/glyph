@@ -87,7 +87,7 @@ describe("useTabs workspace lifecycle", () => {
       await result.current.openFile("/q/loose.md");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
     expect(result.current.tabs).toHaveLength(3);
 
@@ -100,8 +100,8 @@ describe("useTabs workspace lifecycle", () => {
     expect(invoke).toHaveBeenCalledWith("watch_directory", { path: "/p/b" });
     expect(invoke).toHaveBeenCalledWith("unwatch_file", { path: "/p/a/note.md" });
     // Only the loose external tab survives; the old workspace's file tab and
-    // the graph tab are gone.
-    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(graph)"));
+    // the plugin tab are gone.
+    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(plugin)"));
     expect(paths).toEqual(["/q/loose.md"]);
   });
 
@@ -126,7 +126,7 @@ describe("useTabs workspace lifecycle", () => {
     expect(result.current.workspace?.root).toBe("/p/b");
   });
 
-  it("closeWorkspace closes member tabs and the graph but keeps loose tabs", async () => {
+  it("closeWorkspace closes member tabs and plugin tabs but keeps loose tabs", async () => {
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
         list_markdown_files: async () => fileScan(["/p/ws/note.md"]),
@@ -144,7 +144,7 @@ describe("useTabs workspace lifecycle", () => {
       await result.current.openFile("/q/loose.md");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
     expect(result.current.tabs).toHaveLength(3);
 
@@ -156,7 +156,7 @@ describe("useTabs workspace lifecycle", () => {
     expect(result.current.workspaceFiles).toEqual([]);
     expect(invoke).toHaveBeenCalledWith("unwatch_directory", { path: "/p/ws" });
     expect(invoke).toHaveBeenCalledWith("unwatch_file", { path: "/p/ws/note.md" });
-    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(graph)"));
+    const paths = result.current.tabs.map((t) => (t.kind === "file" ? t.file.path : "(plugin)"));
     expect(paths).toEqual(["/q/loose.md"]);
   });
 

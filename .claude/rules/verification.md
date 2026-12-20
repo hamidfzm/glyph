@@ -1,6 +1,6 @@
 # Verification Rules
 
-Glyph ships fast by making proof cheap and review proportional, not by trusting a "done". Five rules, adapted from [How to Verify AI-Generated Code: 5 Rules](https://www.mindstudio.ai/blog/ai-coding-verification-rules-2027). Tools check what they can (`scripts/risk-tier.mjs`, CI's `Smoke / Proof` check, the corrections ledger's test); the `/verify` stage carries the rest.
+Glyph ships fast by making proof cheap and review proportional, not by trusting a "done". Five rules, adapted from [How to Verify AI-Generated Code: 5 Rules](https://www.mindstudio.ai/blog/ai-coding-verification-rules-2027). Tools check what they can (`scripts/risk-tier.mjs`, CI's `Smoke / Proof` check, the repo-wide checks in `scripts/corrections.test.mjs`); the `/verify` stage carries the rest.
 
 ## 1. Done means proof
 
@@ -40,7 +40,7 @@ The agent that wrote a change does not review it and does not certify its claims
 
 Reversible changes take the fast lane; one-way doors get the heavy gates. `node scripts/risk-tier.mjs` computes the tier from the changed paths, and it is a floor: an author may raise it (for example for a persisted-format change in a T1 file), never lower it.
 
-- **T0** is docs and source test files, except a deleted test, a test of a T2 file, a test the invariants doc or the corrections ledger cites, a test that names the CSP, a Markdown test fixture, and the files that decide what every change must prove (every rule in `.claude/rules/`, this file among them, CLAUDE.md with its gates, the invariants doc, the workflow's commands and skills, whose front matter can also grant their agents tools, the agents, and the corrections ledger with its test), which are T1.
+- **T0** is docs and source test files, except a deleted test, a test of a T2 file, a test the invariants doc cites, a test that names the CSP, a Markdown test fixture, and the files that decide what every change must prove (every rule in `.claude/rules/`, this file among them, CLAUDE.md with its gates, the invariants doc, the workflow's commands and skills, whose front matter can also grant their agents tools, the agents, and the repo-wide checks in `scripts/corrections.test.mjs`), which are T1.
 - **T2** is the owners named in [docs/engineering-invariants.md](../../docs/engineering-invariants.md), as the base had them or as the change has them, every Rust file that defines a Tauri command and the one that registers them, and the script's `ONE_WAY_DOORS` (capabilities and every Tauri config, CI and release, the proof check itself, sync, the plugin API, the Markdown sanitizer, the exports that mount a document's rendered HTML, telemetry, the donation addresses).
 - **T1** is everything else.
 
@@ -58,4 +58,4 @@ From T1 up, a change that touches an invariant also gets a counterexample attemp
 
 ## 5. Every correction becomes a permanent automated check
 
-When the user, a reviewer, CI or Codecov corrects a mistake that could recur, fixing the instance is half the job: the other half is a check that fails on the mistake, so no one has to catch it again. The codify skill (`.claude/skills/codify/SKILL.md`) picks the strongest layer that can express it (types, a lint rule, a test, a repo-wide check, a hook) and falls back to prose only when none can. A correction a check catches lands in the ledger, [docs/corrections.md](../../docs/corrections.md), whose own test fails when an entry points at a check that no longer exists; one that only prose can carry sharpens the rule it broke, as codify says.
+When the user, a reviewer, CI or Codecov corrects a mistake that could recur, fixing the instance is half the job: the other half is a check that fails on the mistake, so no one has to catch it again. The codify skill (`.claude/skills/codify/SKILL.md`) picks the strongest layer that can express it (types, a lint rule, a test, a repo-wide check, a hook) and falls back to prose only when none can. The check is its own record, so nothing else lists it; a correction that only prose can carry sharpens the rule it broke, as codify says.

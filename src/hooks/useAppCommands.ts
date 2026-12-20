@@ -7,7 +7,12 @@ import type { TocEntry } from "@/hooks/useTableOfContents";
 import { appPaletteCommands } from "@/lib/appPaletteCommands";
 import type { Command } from "@/lib/commands";
 import { basename } from "@/lib/paths";
-import { isCommandAvailable, paletteShortcut } from "@/lib/plugins/commandBindings";
+import {
+  commandIcon,
+  isCommandAvailable,
+  paletteShortcut,
+  pluginBindingId,
+} from "@/lib/plugins/commandBindings";
 import { contributionKey } from "@/lib/plugins/contributionKey";
 import type { ExporterContribution } from "@/lib/plugins/types";
 import { scrollToHeading } from "@/lib/scrollToHeading";
@@ -98,9 +103,10 @@ export function useAppCommands({
     for (const c of pluginCommands) {
       if (!isCommandAvailable(c, workspaceOpen)) continue;
       out.push({
-        id: `plugin:${contributionKey(c)}`,
+        id: pluginBindingId(c),
         title: c.title,
         section: "Commands",
+        iconSvg: commandIcon(c),
         shortcut: paletteShortcut(c),
         run: () => {
           void c.run();

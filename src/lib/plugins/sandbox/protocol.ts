@@ -32,6 +32,8 @@ export type WorkerMessage =
       menu?: "file" | "view";
       shortcut?: string;
       when?: "workspace";
+      icon?: string;
+      actionBar?: boolean;
     }
   | { type: "add-styles"; css: string }
   | { type: "register-color-scheme"; id: string; label: string; css: string }

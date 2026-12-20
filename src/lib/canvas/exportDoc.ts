@@ -18,9 +18,9 @@ import {
 } from "@/lib/export/themedDiagrams";
 import {
   BOARD_PADDING,
-  CHROME_SELECTOR,
   inlineImages,
   measureBoard,
+  removeChrome,
   syncCheckboxes,
 } from "./boardDom";
 
@@ -37,7 +37,7 @@ export async function buildCanvasBoardHtml(): Promise<string | null> {
   const clone = board.world.cloneNode(true) as HTMLElement;
   syncCheckboxes(board.world, clone);
   await drawDiagrams(pairDiagrams(board.world, clone), DIAGRAM_THEMES.html);
-  for (const el of clone.querySelectorAll(CHROME_SELECTOR)) el.remove();
+  removeChrome(clone);
   for (const el of clone.querySelectorAll("[data-selected]")) {
     el.removeAttribute("data-selected");
   }
@@ -123,6 +123,7 @@ export async function buildCanvasDocumentHtml(
   root.innerHTML = parts
     .map((part) => (typeof part === "string" ? part : `<section>${part.innerHTML}</section>`))
     .join("\n<hr />\n");
+  removeChrome(root);
   await inlineImages(root);
   return root.innerHTML;
 }

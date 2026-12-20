@@ -85,7 +85,7 @@ function siteDir(rel: string): string {
  * file (structure preserved; the root index.*, else the root README.*, owns
  * index.html), a shared style.css collected from the live document, per-page
  * nav and outline, rewritten wikilinks/relative links, copied images, media
- * and linked files, and plugin blocks (Mermaid, D2) inlined as their static
+ * and linked files, and plugin blocks (Mermaid, D2, maps) inlined as their static
  * render. Rendering is headless (no React mount), so every file exports with
  * the same fidelity regardless of what is open in the app.
  *
