@@ -42,6 +42,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.2
         version: 6.44.2
+      '@d2lang/d2':
+        specifier: 0.3.0
+        version: 0.3.0
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -78,12 +81,12 @@ importers:
       '@tauri-apps/plugin-window-state':
         specifier: 2.5.1
         version: 2.5.1
-      '@terrastruct/d2':
-        specifier: 0.1.33
-        version: 0.1.33
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
+      brotli:
+        specifier: 2.2.0
+        version: 2.2.0
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -262,6 +265,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
+      fontkit:
+        specifier: 3.0.0
+        version: 3.0.0
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -659,6 +665,10 @@ packages:
   '@csstools/css-tokenizer@4.0.2':
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
+
+  '@d2lang/d2@0.3.0':
+    resolution: {integrity: sha512-mG414SN8Xde3dmABoOaQGsxznp2W1Y5ScFI8NNASwUjMeVEo6/uZKRirv/pWV+Wa3tKLP5VWtLm2+3DRNKYEvg==}
+    hasBin: true
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1439,10 +1449,6 @@ packages:
 
   '@tauri-apps/plugin-window-state@2.5.1':
     resolution: {integrity: sha512-5/Iv4mFJ7gR5cUjTWd6irOoRohHqXO/DYMqj6C4WnBM52D7Cyc8LcKytol9gmrtYpYYLLDP4vdcg9BovFDwulw==}
-
-  '@terrastruct/d2@0.1.33':
-    resolution: {integrity: sha512-eK5hyfGIJFolC7sUsiKvWdY9xGFctTe3d+PSijo09IYDso8psztC+A4SammizXtlwYZpnnW0AtDjfBYauceSeA==}
-    deprecated: '@terrastruct/d2 has moved to @d2lang/d2. Please migrate to @d2lang/d2.'
 
   '@testing-library/dom@10.4.1':
     resolution: {integrity: sha512-o4PXJQidqJl82ckFaXUeoAW+XysPLauYI43Abki5hABd853iMhitooc6znOnczgbTYmEP6U6/y1ZyKAIsvMKGg==}
@@ -3922,6 +3928,8 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
+  '@d2lang/d2@0.3.0': {}
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -4557,8 +4565,6 @@ snapshots:
   '@tauri-apps/plugin-window-state@2.5.1':
     dependencies:
       '@tauri-apps/api': 2.13.0
-
-  '@terrastruct/d2@0.1.33': {}
 
   '@testing-library/dom@10.4.1':
     dependencies:

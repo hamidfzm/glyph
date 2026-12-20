@@ -27,7 +27,8 @@ describe("embeddedFontFamily", () => {
     expect(embeddedFontFamily(font(0, 1, 0, 0, 3))).not.toBe(embeddedFontFamily(data));
   });
 
-  it("leaves a WOFF2 font unregistered, so its text keeps the default font", async () => {
+  it("leaves a font it cannot unpack unregistered, so its text keeps the default font", async () => {
+    // A WOFF2 signature on six bytes: no header behind it.
     const family = embeddedFontFamily(font(0x77, 0x4f, 0x46, 0x32, 0, 0));
     await embeddedFontsReady();
     expect((await registeredFonts())[family]).toBeUndefined();

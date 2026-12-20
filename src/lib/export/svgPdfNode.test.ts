@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { bytesToBase64 } from "@/lib/base64";
 import { robotoFace } from "@/test/robotoVfs";
 import { buildWoff, type WoffTable } from "@/test/woff";
+import { ttfToWoff2 } from "@/test/woff2";
 import { embeddedFontsReady } from "./embeddedFonts";
 import { loadPdfEngine } from "./pdfEngine";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
@@ -103,7 +104,7 @@ describe("svgNode", () => {
   });
 });
 
-/** A TrueType font rewrapped as WOFF with every table deflated, as D2 embeds its fonts. */
+/** A TrueType font rewrapped as WOFF with every table deflated. */
 function ttfToWoff(ttf: Uint8Array): Uint8Array {
   const view = new DataView(ttf.buffer, ttf.byteOffset, ttf.byteLength);
   const tables = Array.from({ length: view.getUint16(4) }, (_, i): WoffTable => {
@@ -151,9 +152,14 @@ describe("svgNode embedded fonts", () => {
     expect(await drawingFonts("font/woff", ttfToWoff(robotoItalic))).toEqual(["Roboto-Italic"]);
   });
 
-  it("keeps the default font for a WOFF2 font, whose glyphs would draw empty", async () => {
-    const woff2 = robotoItalic.slice(0, 64);
-    woff2.set(new TextEncoder().encode("wOF2"));
-    expect(await drawingFonts("font/woff2", woff2)).toEqual(["Roboto-Regular"]);
+  // D2 embeds its fonts as WOFF2.
+  it("draws SVG text in a WOFF2 font the SVG embeds", async () => {
+    expect(await drawingFonts("font/woff2", ttfToWoff2(robotoItalic))).toEqual(["Roboto-Italic"]);
+  });
+
+  it("keeps the default font for a font it cannot unpack", async () => {
+    const broken = robotoItalic.slice(0, 64);
+    broken.set(new TextEncoder().encode("wOF2"));
+    expect(await drawingFonts("font/woff2", broken)).toEqual(["Roboto-Regular"]);
   });
 });

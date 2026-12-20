@@ -242,13 +242,15 @@ feature:
   D2 WASM renderers, and by app-context plugins that import their bundles
   from blob URLs and compile WebAssembly in the page (the Hunspell
   spell-check engine plugin).
-- `script-src 'unsafe-eval'` is required by D2 alone: its blob-URL worker
-  loads the ELK layout engine via `new Function(...)`, and WebKit (WebKitGTK
-  on Linux, WKWebView on macOS) enforces the page CSP inside blob workers, so
-  without it every D2 render fails there. CSP offers no way to grant eval to
-  one worker only. The practical loss is small: `script-src` already allows
-  `data:` and `blob:` scripts, so an attacker who can inject markup can
-  already run arbitrary script without `eval`.
+- `script-src 'unsafe-eval'` is no longer required by any bundled renderer:
+  D2 needed it until 0.3.0, whose blob-URL worker loaded the ELK layout
+  engine via `new Function(...)` under the page CSP that WebKit enforces
+  there. `src/test/e2e/d2Csp.spec.ts` renders D2 under the shipped CSP
+  without it. It stays in the policy until removing it is checked against
+  app-context plugins, which run in the page and may eval. The practical
+  loss is small: `script-src` already allows `data:` and `blob:` scripts,
+  so an attacker who can inject markup can already run arbitrary script
+  without `eval`.
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).

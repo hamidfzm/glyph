@@ -9,7 +9,7 @@ const renderSvg = vi.fn();
 // foreignObject-forbidding config before returning/caching.
 const sanitize = vi.fn((svg: string, _opts?: { FORBID_TAGS?: string[] }) => `CLEAN:${svg}`);
 
-vi.mock("@terrastruct/d2", () => ({
+vi.mock("@d2lang/d2", () => ({
   D2: class {
     compile = (...args: unknown[]) => compile(...args);
     render = (...args: unknown[]) => renderSvg(...args);
@@ -37,7 +37,7 @@ describe("renderD2", () => {
     renderSvg.mockResolvedValue("<svg><script>x</script></svg>");
     const out = await renderD2("wire-key", false);
     expect(sanitize).toHaveBeenCalledWith("<svg><script>x</script></svg>", {
-      FORBID_TAGS: ["foreignObject", "a"],
+      FORBID_TAGS: ["foreignObject", "a", "animateMotion"],
     });
     expect(out).toBe("CLEAN:<svg><script>x</script></svg>");
   });
@@ -49,7 +49,20 @@ describe("renderD2", () => {
       '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="https://attacker.example"><text>x</text></a></svg>';
     renderSvg.mockResolvedValue(linked);
     await renderD2("x: { link: https://attacker.example }", false);
-    expect(sanitize).toHaveBeenCalledWith(linked, { FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitize).toHaveBeenCalledWith(linked, {
+      FORBID_TAGS: ["foreignObject", "a", "animateMotion"],
+    });
+  });
+
+  // A document's animate-duration makes D2 build tween frames for every step,
+  // which only a multi-board render would show.
+  it("compiles with animation tweens turned off", async () => {
+    renderSvg.mockResolvedValue("<svg></svg>");
+    await renderD2("tween-key", false);
+    expect(compile).toHaveBeenCalledWith(
+      "tween-key",
+      expect.objectContaining({ animateDuration: 0 }),
+    );
   });
 
   it("serves an unchanged (source, theme) from cache without recompiling", async () => {
