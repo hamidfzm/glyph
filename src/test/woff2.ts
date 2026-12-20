@@ -16,11 +16,15 @@ class Writer {
     this.u16(v >>> 16);
     this.u16(v & 0xffff);
   };
+  // 255UInt16, in the shortest of its four forms.
   u255 = (v: number) => {
-    if (v >= 253) {
+    if (v < 253) this.u8(v);
+    else if (v < 506) this.bytes.push(255, v - 253);
+    else if (v < 762) this.bytes.push(254, v - 506);
+    else {
       this.u8(253);
       this.u16(v);
-    } else this.u8(v);
+    }
   };
   base128 = (v: number) => {
     const groups = [v & 0x7f];
@@ -51,8 +55,43 @@ function sfntTables(ttf: Uint8Array): SfntTable[] {
   });
 }
 
-/** The WOFF2 glyf transform of a TrueType glyf table, every point in the four-byte triplet form and every bounding box explicit. */
-function transformGlyf(glyf: Uint8Array, loca: number[], indexFormat: number): Uint8Array {
+/** A point's deltas in the four-byte triplet form, which holds any pair. */
+function wideTriplet(dx: number, dy: number): [number, number[]] {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  return [124 + (dx >= 0 ? 1 : 0) + (dy >= 0 ? 2 : 0), [ax >> 8, ax & 0xff, ay >> 8, ay & 0xff]];
+}
+
+/** A point's deltas in the smallest triplet form, as the reference encoder picks it. */
+function triplet(dx: number, dy: number): [number, number[]] {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const xSign = dx < 0 ? 0 : 1;
+  const ySign = dy < 0 ? 0 : 1;
+  const signs = xSign + 2 * ySign;
+  if (dx === 0 && ay < 1280) return [((ay & 0xf00) >> 7) + ySign, [ay & 0xff]];
+  if (dy === 0 && ax < 1280) return [10 + ((ax & 0xf00) >> 7) + xSign, [ax & 0xff]];
+  if (ax < 65 && ay < 65) {
+    const code = 20 + ((ax - 1) & 0x30) + (((ay - 1) & 0x30) >> 2) + signs;
+    return [code, [(((ax - 1) & 0xf) << 4) | ((ay - 1) & 0xf)]];
+  }
+  if (ax < 769 && ay < 769) {
+    const code = 84 + 12 * (((ax - 1) & 0x300) >> 8) + (((ay - 1) & 0x300) >> 6) + signs;
+    return [code, [(ax - 1) & 0xff, (ay - 1) & 0xff]];
+  }
+  if (ax < 4096 && ay < 4096) {
+    return [120 + signs, [ax >> 4, ((ax & 0xf) << 4) | (ay >> 8), ay & 0xff]];
+  }
+  return wideTriplet(dx, dy);
+}
+
+/** The WOFF2 glyf transform of a TrueType glyf table, with every bounding box explicit. */
+function transformGlyf(
+  glyf: Uint8Array,
+  loca: number[],
+  indexFormat: number,
+  wide: boolean,
+): Uint8Array {
   const view = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
   const numGlyphs = loca.length - 1;
   const [nContours, nPoints, flags, glyphs, composites, bboxes, instructions] = Array.from(
@@ -119,9 +158,9 @@ function transformGlyf(glyf: Uint8Array, loca: number[], indexFormat: number): U
     const dxs = deltas(0x02, 0x10);
     const dys = deltas(0x04, 0x20);
     pointFlags.forEach((flag, p) => {
-      flags.u8((flag & 0x01 ? 0 : 0x80) | (124 + (dxs[p] >= 0 ? 1 : 0) + (dys[p] >= 0 ? 2 : 0)));
-      glyphs.u16(Math.abs(dxs[p]));
-      glyphs.u16(Math.abs(dys[p]));
+      const [code, bytes] = wide ? wideTriplet(dxs[p], dys[p]) : triplet(dxs[p], dys[p]);
+      flags.u8((flag & 0x01 ? 0 : 0x80) | code);
+      glyphs.raw(bytes);
     });
     glyphs.u255(programLength);
     instructions.raw(program);
@@ -138,8 +177,15 @@ function transformGlyf(glyf: Uint8Array, loca: number[], indexFormat: number): U
   return new Uint8Array(out.bytes);
 }
 
-/** A TrueType font as a WOFF2 file with its glyf and loca tables transformed, as a browser font or D2 embeds one. */
-export function ttfToWoff2(ttf: Uint8Array): Uint8Array {
+/**
+ * A TrueType font as a WOFF2 file with its glyf and loca tables transformed, as
+ * a browser font or D2 embeds one. `wide` writes every point in the four-byte
+ * triplet form; `omit` leaves tables out.
+ */
+export function ttfToWoff2(
+  ttf: Uint8Array,
+  { wide = false, omit = [] as string[] } = {},
+): Uint8Array {
   const tables = sfntTables(ttf);
   const table = (tag: string) => tables.find((t) => t.tag === tag)!.data;
   const head = table("head");
@@ -150,9 +196,9 @@ export function ttfToWoff2(ttf: Uint8Array): Uint8Array {
   const loca = Array.from({ length: numGlyphs + 1 }, (_, i) =>
     indexFormat ? locaView.getUint32(4 * i) : 2 * locaView.getUint16(2 * i),
   );
-  const glyf = transformGlyf(table("glyf"), loca, indexFormat);
+  const glyf = transformGlyf(table("glyf"), loca, indexFormat, wide);
   // The transformed loca must follow glyf.
-  const order = tables.filter((t) => t.tag !== "loca");
+  const order = tables.filter((t) => t.tag !== "loca" && !omit.includes(t.tag));
   order.splice(
     order.findIndex((t) => t.tag === "glyf") + 1,
     0,

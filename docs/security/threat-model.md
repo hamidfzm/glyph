@@ -243,10 +243,10 @@ feature:
   from blob URLs and compile WebAssembly in the page (the Hunspell
   spell-check engine plugin).
 - `script-src 'unsafe-eval'` is no longer required by any bundled renderer:
-  D2 needed it until 0.3.0, whose blob-URL worker loaded the ELK layout
-  engine via `new Function(...)` under the page CSP that WebKit enforces
-  there. `src/test/e2e/d2Csp.spec.ts` renders D2 under the shipped CSP
-  without it. It stays in the policy until removing it is checked against
+  D2 versions before 0.3.0 loaded the ELK layout engine in their blob-URL
+  worker via `new Function(...)`, under the page CSP that WebKit enforces
+  there. `src/test/e2e/d2Csp.spec.ts` renders D2, with its default and its
+  ELK layout, under the shipped CSP without it. It stays in the policy until removing it is checked against
   app-context plugins, which run in the page and may eval. The practical
   loss is small: `script-src` already allows `data:` and `blob:` scripts,
   so an attacker who can inject markup can already run arbitrary script

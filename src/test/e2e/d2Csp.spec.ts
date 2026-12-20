@@ -18,9 +18,15 @@ const RUN_JS = `
 import { D2 } from "/d2.js";
 try {
   const d2 = new D2();
-  const result = await d2.compile("x -> y", { themeID: 0 });
-  const svg = await d2.render(result.diagram, { ...result.renderOptions, noXMLTag: true });
-  document.title = svg.includes("<svg") ? "D2_OK" : "D2_FAIL: no svg in output";
+  // The default layout and ELK, which a document can pick and which older
+  // D2 versions loaded with new Function(...).
+  const sources = ["x -> y", "vars: { d2-config: { layout-engine: elk } }\\nx -> y"];
+  const svgs = [];
+  for (const source of sources) {
+    const result = await d2.compile(source, { themeID: 0 });
+    svgs.push(await d2.render(result.diagram, { ...result.renderOptions, noXMLTag: true }));
+  }
+  document.title = svgs.every((svg) => svg.includes("<svg")) ? "D2_OK" : "D2_FAIL: no svg in output";
 } catch (err) {
   document.title = "D2_FAIL: " + (err instanceof Error ? err.message : String(err));
 }
@@ -51,5 +57,6 @@ test("D2 renders a diagram under the shipped CSP without 'unsafe-eval'", async (
 test("the harness catches a CSP whose script-src cannot compile WebAssembly", async ({ page }) => {
   const withoutWasm = shippedCsp.replace(" 'wasm-unsafe-eval'", "").replace(" 'unsafe-eval'", "");
   expect(withoutWasm).not.toContain("eval'");
-  expect(await renderUnderCsp(page, withoutWasm)).toMatch(/^D2_FAIL/);
+  // Failing for that reason, not another one.
+  expect(await renderUnderCsp(page, withoutWasm)).toMatch(/^D2_FAIL: .*WebAssembly/);
 });

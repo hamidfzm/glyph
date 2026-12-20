@@ -107,6 +107,9 @@
       "undici@6": "^6.29.1",
       "jsdom>undici": "^7.30.1",
       "katex": "$katex"
+    },
+    "patchedDependencies": {
+      "brotli@2.2.0": "patches/brotli@2.2.0.patch"
     }
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Node, for D2's Node build (a worker thread) and fontkit's.
-import { brotliCompressSync } from "node:zlib";
+import { brotliCompressSync, constants } from "node:zlib";
 import { D2 } from "@d2lang/d2";
 import { create, type Font } from "fontkit";
 import { describe, expect, it } from "vitest";
@@ -18,7 +18,9 @@ function expectSameGlyphs(actual: Font, expected: Font) {
 
 /** A WOFF2 header and directory, with a brotli stream, for the refusal cases. */
 function woff2(flavor: string, directory: number[], stream = new Uint8Array(0)): Uint8Array {
-  const compressed = brotliCompressSync(stream);
+  const compressed = brotliCompressSync(stream, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 4 },
+  });
   const file = new Uint8Array(48 + directory.length + compressed.length);
   const view = new DataView(file.buffer);
   file.set(new TextEncoder().encode("wOF2"));
@@ -57,9 +59,24 @@ describe("toSfnt on WOFF2", () => {
     }
   });
 
-  it("rebuilds composite and hinted glyphs", async () => {
+  it("rebuilds composite and hinted glyphs, in every point encoding", async () => {
     const ttf = robotoFace("Roboto-Italic.ttf");
     expectSameGlyphs(create(await toSfnt(ttfToWoff2(ttf))), create(ttf));
+    expectSameGlyphs(create(await toSfnt(ttfToWoff2(ttf, { wide: true }))), create(ttf));
+  });
+
+  it("refuses a transformed glyf without the head table its loca format lives in", async () => {
+    const font = ttfToWoff2(robotoFace("Roboto-Italic.ttf"), { omit: ["head"] });
+    await expect(toSfnt(font)).rejects.toThrow("no head table");
+  });
+
+  it("refuses a malformed directory number", async () => {
+    const data = [0x3f, ...new TextEncoder().encode("data")];
+    // A leading zero group, then six groups where five is the most.
+    await expect(toSfnt(woff2("\0\x01\0\0", [...data, 0x80, 4]))).rejects.toThrow("leading zero");
+    await expect(
+      toSfnt(woff2("\0\x01\0\0", [...data, 0x81, 0x81, 0x81, 0x81, 0x81, 1])),
+    ).rejects.toThrow("too long");
   });
 
   it("refuses a font collection", async () => {
@@ -83,7 +100,28 @@ describe("toSfnt on WOFF2", () => {
       0x80,
       0,
     ]);
-    await expect(toSfnt(font)).rejects.toThrow(RangeError);
+    await expect(toSfnt(font)).rejects.toThrow("over the size cap");
+  });
+
+  // Brotli would grow its output to whatever the stream holds: 16 MiB here,
+  // from a few hundred bytes, for a table declared as 4.
+  it("stops a stream that inflates past the tables it declares", async () => {
+    const font = woff2(
+      "\0\x01\0\0",
+      [0x3f, ...new TextEncoder().encode("data"), 4],
+      new Uint8Array(16 * 1024 * 1024),
+    );
+    expect(font.length).toBeLessThan(4096);
+    await expect(toSfnt(font)).rejects.toThrow("Output buffer is not large enough");
+  });
+
+  it("refuses a glyf and loca that are not transformed together", async () => {
+    // Known tag 10 (glyf) at version 0, transformed, with no loca.
+    await expect(toSfnt(woff2("\0\x01\0\0", [0x0a, 4, 4], new Uint8Array(4)))).rejects.toThrow(
+      "transformed together",
+    );
+    // Known tag 11 (loca) at version 0, transformed, with no glyf.
+    await expect(toSfnt(woff2("\0\x01\0\0", [0x0b, 4, 0]))).rejects.toThrow("transformed together");
   });
 
   it("refuses a table stream shorter than its tables", async () => {

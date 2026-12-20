@@ -1,0 +1,29 @@
+diff --git a/dec/decode.js b/dec/decode.js
+index 6a5c11aa1f01261185d2c5f125cc2b643fce2eee..c70b0c76a971695eaca3be961d46a2831a61a718 100644
+--- a/dec/decode.js	
++++ b/dec/decode.js	
+@@ -572,6 +572,8 @@ export function BrotliDecompressedSize(buffer) {
+ 
+ export function decompress(buffer, output_size) {
+   var input = new BrotliInput(buffer);
++  // A size the caller gives is a limit: the stream may not grow past it.
++  var limited = output_size != null;
+   
+   if (output_size == null) {
+     output_size = BrotliDecompressedSize(buffer);
+@@ -579,6 +581,7 @@ export function decompress(buffer, output_size) {
+   
+   var output_buffer = new Uint8Array(output_size);
+   var output = new BrotliOutput(output_buffer);
++  output.limited = limited;
+   
+   BrotliDecompress(input, output);
+   
+@@ -674,6 +677,7 @@ export function BrotliDecompress(input, output) {
+     var _out = DecodeMetaBlockLength(br);
+     meta_block_remaining_len = _out.meta_block_length;
+     if (pos + meta_block_remaining_len > output.buffer.length) {
++      if (output.limited) throw new Error('Output buffer is not large enough');
+       /* We need to grow the output buffer to fit the additional data. */
+       var tmp = new Uint8Array( pos + meta_block_remaining_len );
+       tmp.set( output.buffer );
