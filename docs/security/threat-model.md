@@ -294,6 +294,33 @@ feature:
   build runs with no CSP at all: its windows load the Vite server's pages,
   and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
   build should not open an untrusted document.
+- The maps core plugin loads OpenStreetMap tiles under the same `https:`
+  image allowance, only once the user turns the basemap on (off by default,
+  and only a stored `true` counts as on). A tile request names the area a
+  document's map shows, so `tile.openstreetmap.org` learns it along with the
+  viewer's IP. With the basemap off a map makes no request. An exported or
+  printed document holds the shapes alone (a Word document holds no map at
+  all, as it holds no diagram), never a tile, a control or the tile server's
+  address, and the in-app image lightbox does not count a tile among the
+  document's images: the live map is marked `data-export-ignore`, which every
+  export pass and the PDF's image captures leave out, and the plugin's print
+  styles hide it. Drawing a document for an export still draws the live map
+  first, in the command-line export's hidden window too, so with the basemap
+  on that render requests tiles as any other does. The choice applies at once
+  in the window it is made in. Turning the basemap off is also told to the
+  app's other windows over a `BroadcastChannel`, which stops their requests
+  too; turning it on is not, and reaches another window when it restarts. A
+  window acts on nothing but "off" from that channel: a sandboxed plugin's
+  worker shares the app's origin and can post there, so what the channel
+  says can stop tile requests and never start them. A window has one such
+  channel, open while the plugin is on and shared by every instance of it a
+  reload leaves behind, so none is cut off by another's teardown. A webview
+  without the channel (WebKit older than Safari 15.4) keeps each window's
+  copy until the window restarts. Nothing a map's source says becomes markup:
+  only its numbers are drawn, and its properties are ignored. A source naming more
+  than 100,000 positions or 10,000 shapes is shown as text instead, counted
+  for TopoJSON before its arcs are expanded, where a few kilobytes can name
+  millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the
@@ -978,7 +1005,11 @@ exist on desktop only, like `glyph mcp`.
   script to the exported page (EPUB and the website export write the
   styles to a separate `style.css`). A plugin of either kind may not register translations
   under one of the app's own namespaces, which the consent dialog and the
-  external-link prompt read; any other namespace is its to fill. A
+  external-link prompt read, nor under a core plugin's (named by its id,
+  under the reserved `glyph.core.` prefix), where the label of the maps
+  plugin's basemap switch lives, nor for a locale holding a dot, which the
+  translation library reads as a path into any namespace; any other
+  namespace is its to fill. A
   spell-check dictionary a plugin of either kind registers is untrusted text:
   it is refused unless both files are strings under 32 million characters
   together, then parsed by the built-in engine (nspell, plain JavaScript) on
@@ -1011,11 +1042,15 @@ exist on desktop only, like `glyph mcp`.
   `workspace_set_plugin_settings`, in the table above), and each holds its
   boundary itself: the first never replaces a file and refuses hidden paths
   such as `.git/hooks`, the second writes one size-capped block keyed by the
-  plugin's id. Sandboxed plugins get none of it. Core plugins (the compiled-in
-  `CORE_PLUGINS` list: D2, Mermaid, math, tags, backlinks, daily notes, theme
-  presets, and the English dictionary today) are app code shipped in the
-  signed binary: they load with full trust and no consent prompt, take the
-  permissions they need (`workspace:read` for tags and backlinks, and
+  plugin's id. Sandboxed plugins get none of it, nor tab views (a plugin
+  drawing a whole tab). An icon a plugin of either kind gives its command, or
+  a full-trust one its tab view, is drawn through a CSS mask: it loads as an
+  image, so it runs no script, fetches nothing, and is never parsed into the
+  page. Core plugins (the compiled-in
+  `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes, theme
+  presets, the English dictionary, and graph today) are app code shipped in
+  the signed binary: they load with full trust and no consent prompt, take the
+  permissions they need (`workspace:read` for tags, backlinks, and graph, and
   `workspace:write` as well for daily notes) from that same list rather than
   from disk, and only their on/off
   state lives in `settings.json`. The picked color scheme (theme presets
@@ -1042,7 +1077,8 @@ exist on desktop only, like `glyph mcp`.
   app settings it can straddle an import and push the older value next time.
 - **The remote shapes the portable settings.** Anyone who can write to the
   settings repo can change this machine's theme, hotkeys, editor and Markdown
-  options, AI provider and model, and which core plugins run. They can also
+  options, AI provider and model, which core plugins run, and whether maps
+  load their basemap. They can also
   uninstall or turn off every synced plugin on every machine, and rewrite an
   installed plugin's settings, an endpoint one keeps there included. The
   never-sync list keeps paths, secrets, the AI endpoint and capability

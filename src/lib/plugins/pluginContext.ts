@@ -5,6 +5,7 @@ import { PLUGIN_API_VERSION } from "./apiVersion";
 import { onPluginAppStateChange, pluginAppState } from "./appState";
 import { createAssetsApi } from "./assetsApi";
 import { colorSchemeEntry } from "./colorSchemes";
+import { contributionKey } from "./contributionKey";
 import type { Disposer, DisposerBag } from "./disposer";
 import { registerFileType } from "./fileTypes";
 import type { PluginSettingsBackend } from "./host";
@@ -13,6 +14,7 @@ import { showOverlay } from "./overlays";
 import type { Registry } from "./registry";
 import { prepareRenderedHtml } from "./renderedHtml";
 import { staticRenderers } from "./staticRenderers";
+import { findTabView, openPluginTabView } from "./tabViews";
 import type {
   ColorSchemeEntry,
   CommandEntry,
@@ -29,6 +31,8 @@ import type {
   SiteThemeContribution,
   StatusBarItemContribution,
   StyleContribution,
+  TabViewContribution,
+  TabViewEntry,
   WorkspaceSettingsPanelEntry,
 } from "./types";
 import { createVaultApi } from "./vaultApi";
@@ -44,6 +48,7 @@ export interface ContextRegistries {
   fencedRenderers: Registry<FencedRendererContribution>;
   sidebarPanels: Registry<SidebarPanelEntry>;
   fileTreeFilters: Registry<FileTreeFilter>;
+  tabViews: Registry<TabViewEntry>;
   settingsPanels: Registry<SettingsPanelContribution>;
   workspaceSettingsPanels: Registry<WorkspaceSettingsPanelEntry>;
   styles: Registry<StyleContribution>;
@@ -113,6 +118,18 @@ function checkedSidebarPanel(panel: SidebarPanelContribution): SidebarPanelContr
   return panel;
 }
 
+/** The tab bar calls `title` and draws `icon`, and the tab mounts the view, so each is checked here. */
+function checkedTabView(view: TabViewContribution): TabViewContribution {
+  const { id, title, mount, icon } = view ?? {};
+  if (typeof id !== "string" || typeof title !== "function" || typeof mount !== "function") {
+    throw new Error("a tab view needs an id, a title function, and a mount function");
+  }
+  if (icon !== undefined && typeof icon !== "string") {
+    throw new Error("a tab view's icon is SVG markup in a string");
+  }
+  return view;
+}
+
 function subscribeToLanguage(listener: () => void): Disposer {
   const handleLanguageChanged = () => listener();
   i18n.on("languageChanged", handleLanguageChanged);
@@ -138,6 +155,7 @@ export function buildPluginContext({
     fencedRenderers,
     sidebarPanels,
     fileTreeFilters,
+    tabViews,
     settingsPanels,
     workspaceSettingsPanels,
     styles,
@@ -165,6 +183,16 @@ export function buildPluginContext({
         const checked = checkedFileTreeFilter(filter, getWorkspaceRoot());
         return tracked(fileTreeFilters.register, bag)(checked);
       },
+      registerTabView(view) {
+        return tracked(tabViews.register, bag)({ ...checkedTabView(view), pluginId: plugin.id });
+      },
+      openTab(viewId) {
+        const key = contributionKey({ pluginId: plugin.id, id: viewId });
+        if (!findTabView(tabViews.list(), key)) {
+          throw new Error(`no tab view is registered as ${viewId}`);
+        }
+        openPluginTabView(key);
+      },
       addSettingsPanel(panel) {
         return tracked(settingsPanels.register, bag)({ ...panel, pluginId: plugin.id });
       },
@@ -178,6 +206,7 @@ export function buildPluginContext({
       addStyles(css) {
         return tracked(styles.register, bag)({ css });
       },
+      onThemeChange: tracked((listener) => onPluginAppStateChange("theme", listener), bag),
       openOverlay(overlay) {
         // Closed from Escape as often as from the disposer, so it leaves the
         // bag either way rather than piling up across slide shows.

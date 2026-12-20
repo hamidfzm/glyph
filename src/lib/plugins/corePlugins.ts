@@ -31,6 +31,11 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
     load: () => import("@/plugins/core/math/mathPlugin"),
   },
   {
+    id: "glyph.core.maps",
+    settingsKey: "maps",
+    load: () => import("@/plugins/core/maps/mapsPlugin"),
+  },
+  {
     id: "glyph.core.tags",
     settingsKey: "tags",
     permissions: ["workspace:read"],
@@ -57,6 +62,12 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
     id: "glyph.core.dictionary-en",
     settingsKey: "dictionaryEn",
     load: () => import("@/plugins/core/dictionary-en/dictionaryEnPlugin"),
+  },
+  {
+    id: "glyph.core.graph",
+    settingsKey: "graph",
+    permissions: ["workspace:read"],
+    load: () => import("@/plugins/core/graph/graphPlugin"),
   },
 ];
 

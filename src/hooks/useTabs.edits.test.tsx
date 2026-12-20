@@ -289,7 +289,7 @@ describe("useTabs programmatic edits", () => {
     });
   });
 
-  it("commitEdit is a no-op for a graph tab", async () => {
+  it("commitEdit is a no-op for a plugin tab", async () => {
     // Graph tabs have no document, so the activeFileOf read inside commitEdit
     // comes back null and nothing is written.
     const writeFile = vi.fn().mockResolvedValue(undefined);
@@ -301,12 +301,12 @@ describe("useTabs programmatic edits", () => {
       await result.current.openFolder("/p/ws");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
-    const graphId = result.current.tabs.find((t) => t.kind === "graph")?.id as string;
+    const pluginTabId = result.current.tabs.find((t) => t.kind === "plugin")?.id as string;
 
     await act(async () => {
-      await result.current.commitEdit(graphId, "X");
+      await result.current.commitEdit(pluginTabId, "X");
     });
     expect(writeFile).not.toHaveBeenCalled();
   });

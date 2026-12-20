@@ -20,7 +20,7 @@ export function exportableRoot(): Element | null {
   return documentBody() ?? document.querySelector(".glyph-canvas");
 }
 
-/** Plugin renders (diagrams) that mark themselves `aria-busy` while pending. */
+/** Plugin renders (diagrams, maps) that mark themselves `aria-busy` while pending. */
 function pendingDiagrams(root: ParentNode): number {
   return root.querySelectorAll('[aria-busy="true"]').length;
 }

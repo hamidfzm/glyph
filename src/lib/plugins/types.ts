@@ -193,6 +193,17 @@ export interface CommandContribution {
   shortcut?: string;
   /** 0.26.0: offer the command only while a folder workspace is open. */
   when?: "workspace";
+  /**
+   * 0.30.0: SVG markup shown beside the title in the palette and on the action
+   * bar. Drawn as a mask in the text color, so only its shape counts.
+   */
+  icon?: string;
+  /**
+   * 0.30.0: also show the command as a button on the action bar, beside the
+   * tabs. It needs an `icon`; without one it gets no button and the command
+   * stays.
+   */
+  actionBar?: boolean;
 }
 
 /** A command as the host holds it, stamped with the plugin that added it. */
@@ -266,6 +277,27 @@ export interface SidebarPanelContribution extends MountContribution {
 
 /** A sidebar panel as the host holds it, stamped with the plugin that added it. */
 export interface SidebarPanelEntry extends SidebarPanelContribution {
+  pluginId: string;
+}
+
+/**
+ * 0.30.0: a view that opens in a tab of its own, beside the document tabs. The
+ * tab belongs to the open workspace: it is restored with the workspace's
+ * session, joins back and forward history, and closes with the workspace or
+ * when the view is removed. Closing the window does not wait for its cleanup,
+ * so a view saves what it edits as it goes.
+ */
+export interface TabViewContribution extends MountContribution {
+  /** The tab's label, read whenever the tab bar draws. */
+  title: () => string;
+  /** SVG markup for the tab's icon; see {@link CommandContribution.icon}. */
+  icon?: string;
+  /** Run by View > Zoom In, Zoom Out, and Actual Size while the tab is in front. */
+  zoom?: { in: () => void; out: () => void; reset: () => void };
+}
+
+/** A tab view as the host holds it, stamped with the plugin that added it. */
+export interface TabViewEntry extends TabViewContribution {
   pluginId: string;
 }
 
@@ -376,6 +408,26 @@ export interface UiRegistryApi {
    * available to sandboxed plugins.
    */
   filterFileTree(filter: FileTreeFilter): Disposer;
+  /**
+   * 0.30.0: register a view that opens in a tab; see
+   * {@link TabViewContribution}. Throws without an id, a title function, and a
+   * mount function, or for an icon that is not a string. Not available to
+   * sandboxed plugins; see {@link addStatusBarItem}.
+   */
+  registerTabView(view: TabViewContribution): Disposer;
+  /**
+   * 0.30.0: open the tab of a view this plugin registered, or switch to it.
+   * Throws for a view it has not registered, and does nothing while no
+   * workspace is open. Not available to sandboxed plugins.
+   */
+  openTab(viewId: string): void;
+  /**
+   * 0.30.0: run `listener` after the app's colors change: light or dark, the
+   * picked color scheme, or a plugin stylesheet. For a view that draws with
+   * the CSS variables' values, such as a canvas; CSS follows by itself. Not
+   * available to sandboxed plugins.
+   */
+  onThemeChange(listener: () => void): Disposer;
   /**
    * 0.28.0: offer a color scheme in the Settings > Appearance picker. Only the
    * scheme the user picks is injected, after the app styles and before

@@ -192,50 +192,50 @@ describe("useTabs workspace interactions", () => {
     expect(subReads).toBe(1);
   });
 
-  it("setActiveTab leaving a graph tab keeps it unchanged", async () => {
+  it("setActiveTab leaving a plugin tab keeps it unchanged", async () => {
     const { result } = renderHook(() => useTabs(defaultOptions()));
     await waitFor(() => expect(result.current.initializing).toBe(false));
     await act(async () => {
       await result.current.openFolder("/p/ws");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
-    const graphId = result.current.tabs.find((t) => t.kind === "graph")?.id as string;
+    const pluginTabId = result.current.tabs.find((t) => t.kind === "plugin")?.id as string;
     await act(async () => {
       await result.current.openFile("/p/a.md");
     });
     const fileId = result.current.tabs.find((t) => t.kind === "file")?.id as string;
 
     act(() => {
-      result.current.setActiveTab(graphId);
+      result.current.setActiveTab(pluginTabId);
     });
-    // Leaving the graph tab: it has no file to stamp a scroll position on.
+    // Leaving the plugin tab: it has no file to stamp a scroll position on.
     act(() => {
       result.current.setActiveTab(fileId);
     });
 
-    const graph = result.current.tabs.find((t) => t.id === graphId);
-    expect(graph?.kind === "graph" ? graph.file : "set").toBeNull();
+    const pluginTab = result.current.tabs.find((t) => t.id === pluginTabId);
+    expect(pluginTab?.kind === "plugin" ? pluginTab.file : "set").toBeNull();
     expect(result.current.activeTabId).toBe(fileId);
   });
 
-  it("setTabMode on a graph tab is a no-op", async () => {
+  it("setTabMode on a plugin tab is a no-op", async () => {
     const { result } = renderHook(() => useTabs(defaultOptions()));
     await waitFor(() => expect(result.current.initializing).toBe(false));
     await act(async () => {
       await result.current.openFolder("/p/ws");
     });
     act(() => {
-      result.current.openGraph();
+      result.current.openPluginTab("notes/board");
     });
-    const graphId = result.current.tabs.find((t) => t.kind === "graph")?.id as string;
+    const pluginTabId = result.current.tabs.find((t) => t.kind === "plugin")?.id as string;
 
     act(() => {
-      result.current.setTabMode(graphId, "edit");
+      result.current.setTabMode(pluginTabId, "edit");
     });
 
-    const graph = result.current.tabs.find((t) => t.id === graphId);
-    expect(graph?.kind === "graph" ? graph.file : "set").toBeNull();
+    const pluginTab = result.current.tabs.find((t) => t.id === pluginTabId);
+    expect(pluginTab?.kind === "plugin" ? pluginTab.file : "set").toBeNull();
   });
 });

@@ -3,11 +3,25 @@
 // the same editor chrome, and need the same fixes for state that lives in DOM
 // properties rather than attributes.
 
+import { APP_ONLY_PART } from "@/lib/appOnlyParts";
+
 export const BOARD_PADDING = 48;
 
-/** Editor chrome that must never appear in an export. */
-export const CHROME_SELECTOR =
-  ".glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge";
+const CHROME_SELECTOR = `.glyph-canvas-connector, .glyph-canvas-resize, .glyph-canvas-node-editor, .glyph-canvas-edge-label-editor, .glyph-canvas-edge-hit, .glyph-canvas-temp-edge, ${APP_ONLY_PART}`;
+
+/** Remove what must never appear in an export: editor chrome, and the parts of
+ *  a plugin's block that only work in the app (a live map, which leaves its
+ *  still drawing), with the source every plugin block carries. A media file's
+ *  print name stays: unlike the document exports, these write no name of
+ *  their own in its place. */
+export function removeChrome(clone: Element): void {
+  for (const el of clone.querySelectorAll(CHROME_SELECTOR)) el.remove();
+  // A block's source rides along for the passes that redraw it. A file needs
+  // none of it, and a map's holds properties its drawing never shows.
+  for (const block of clone.querySelectorAll("[data-fenced-source]")) {
+    block.removeAttribute("data-fenced-source");
+  }
+}
 
 export interface Board {
   world: HTMLElement;

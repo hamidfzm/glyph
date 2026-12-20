@@ -14,6 +14,7 @@ export function pluginsContextValue(
     fencedRenderers: createRegistry(),
     sidebarPanels: createRegistry(),
     fileTreeFilters: createRegistry(),
+    tabViews: createRegistry(),
     settingsPanels: createRegistry(),
     workspaceSettingsPanels: createRegistry(),
     styles: createRegistry(),

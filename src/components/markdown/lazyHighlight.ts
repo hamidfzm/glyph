@@ -8,9 +8,9 @@ type RehypePlugin = NonNullable<Options["rehypePlugins"]>[number];
 const CODE_BLOCK_PATTERN = /^(```|~~~)/m;
 
 // Languages rendered by a component or core plugin (CSV tables, Mermaid
-// diagrams), so highlight.js must leave their code blocks untouched. Shared between the
-// live viewer's hook and the headless site exporter.
-export const HIGHLIGHT_OPTIONS = { plainText: ["mermaid", "csv", "tsv"] };
+// diagrams, maps), so highlight.js must leave their code blocks untouched. Shared between
+// the live viewer's hook and the headless site exporter.
+export const HIGHLIGHT_OPTIONS = { plainText: ["mermaid", "csv", "tsv", "geojson", "topojson"] };
 
 let highlightPromise: Promise<RehypePlugin> | null = null;
 

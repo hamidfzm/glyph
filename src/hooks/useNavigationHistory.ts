@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { OpenFileOptions } from "@/hooks/useOpenDocument";
 import {
+  dropPluginViews,
   emptyHistory,
   locationOf,
   type NavigationHistory,
+  type NavigationLocation,
   pushLocation,
   repointPaths,
   sameTab,
@@ -20,7 +22,7 @@ interface UseNavigationHistoryOptions {
   /** A different workspace is a different set of places; the history resets. */
   workspaceRoot: string | null;
   openFile: (path: string, options?: OpenFileOptions) => Promise<string | undefined>;
-  openGraph: (root: string) => void;
+  openPluginTab: (view: string, root: string) => void;
   getScrollPosition: (tabId: string) => number | undefined;
 }
 
@@ -34,7 +36,7 @@ export function useNavigationHistory({
   initializing,
   workspaceRoot,
   openFile,
-  openGraph,
+  openPluginTab,
   getScrollPosition,
 }: UseNavigationHistoryOptions) {
   // Nothing renders from the history, so a ref is its only home.
@@ -47,21 +49,24 @@ export function useNavigationHistory({
   const recordedRootRef = useRef(workspaceRoot);
 
   const activeLocation = activeTab ? locationOf(activeTab) : null;
-  const activeKind = activeLocation?.kind;
   const activePath = activeLocation?.path;
+  const activeView = activeLocation?.view;
   useEffect(() => {
     if (recordedRootRef.current !== workspaceRoot) {
       recordedRootRef.current = workspaceRoot;
       historyRef.current = emptyHistory();
     }
-    if (initializing || !activeKind || !activePath) return;
-    const location = { kind: activeKind, path: activePath };
+    if (initializing || !activePath) return;
+    const location: NavigationLocation =
+      activeView === undefined
+        ? { kind: "file", path: activePath }
+        : { kind: "plugin", path: activePath, view: activeView };
     // Arriving on the tab the current entry already names (a Back/Forward, or a
     // heading entry of this tab) is not a new place.
     const current = historyRef.current.entries[historyRef.current.index];
     if (current && sameTab(current, location)) return;
     historyRef.current = pushLocation(historyRef.current, location);
-  }, [activeKind, activePath, initializing, workspaceRoot]);
+  }, [activePath, activeView, initializing, workspaceRoot]);
 
   useEffect(
     () =>
@@ -81,6 +86,10 @@ export function useNavigationHistory({
     historyRef.current = repointPaths(historyRef.current, oldPath, newPath);
   }, []);
 
+  const forgetPluginViews = useCallback((hasView: (view: string) => boolean) => {
+    historyRef.current = dropPluginViews(historyRef.current, hasView);
+  }, []);
+
   const currentScroll = useCallback(() => {
     const tab = activeTabRef.current;
     return tab ? (getScrollPosition(tab.id) ?? 0) : 0;
@@ -98,8 +107,8 @@ export function useNavigationHistory({
         else scrollDocumentTo(entry.scrollTop);
         return;
       }
-      if (entry.kind === "graph") {
-        openGraph(entry.path);
+      if (entry.kind === "plugin") {
+        openPluginTab(entry.view, entry.path);
         return;
       }
       moveInFlightRef.current = true;
@@ -113,7 +122,7 @@ export function useNavigationHistory({
           moveInFlightRef.current = false;
         });
     },
-    [openFile, openGraph],
+    [openFile, openPluginTab],
   );
 
   const navigateBack = useCallback(() => {
@@ -128,5 +137,5 @@ export function useNavigationHistory({
     if (next) navigate(next);
   }, [currentScroll, navigate]);
 
-  return { navigateBack, navigateForward, repointHistory };
+  return { navigateBack, navigateForward, repointHistory, forgetPluginViews };
 }

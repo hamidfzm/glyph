@@ -1,0 +1,8 @@
+{
+  "open": "Abrir grafo",
+  "tabLabel": "Grafo: {{name}}",
+  "label": "Grafo del espacio de trabajo",
+  "reset": "Centrar y ajustar el grafo",
+  "resetView": "Restablecer vista",
+  "emptyState": "Aún no hay notas para el grafo. Añade archivos markdown a este espacio de trabajo."
+}

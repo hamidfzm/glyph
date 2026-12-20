@@ -69,13 +69,13 @@ export function useWorkspaceLifecycle({
   const folderOpenInFlight = useRef<string | null>(null);
 
   // Close every tab that belongs to the workspace at `root`: file tabs inside
-  // it plus graph tabs (they render its index). Loose external files survive.
+  // it plus plugin tabs (they belong to the workspace). Loose external files survive.
   const closeWorkspaceTabs = useCallback(
     (root: string) => {
       setState((prev) => {
         const removedIds = new Set<string>();
         for (const tab of prev.tabs) {
-          if (tab.kind === "graph") {
+          if (tab.kind === "plugin") {
             removedIds.add(tab.id);
           } else if (isPathInside(tab.file.path, root)) {
             invoke("unwatch_file", { path: tab.file.path }).catch(() => {});

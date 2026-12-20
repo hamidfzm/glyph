@@ -67,6 +67,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
         fencedRenderers: host.fencedRenderers,
         sidebarPanels: host.sidebarPanels,
         fileTreeFilters: host.fileTreeFilters,
+        tabViews: host.tabViews,
         settingsPanels: host.settingsPanels,
         workspaceSettingsPanels: host.workspaceSettingsPanels,
         styles: host.styles,

@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { useBoundShortcuts } from "./useBoundShortcuts";
 
 function setup(platform: Platform, overrides: Record<string, string> = {}) {
-  const onGraph = vi.fn();
+  const onPrint = vi.fn();
   const onEdit = vi.fn();
   const settings = { ...DEFAULT_SETTINGS, keybindings: { overrides } };
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -24,10 +24,10 @@ function setup(platform: Platform, overrides: Record<string, string> = {}) {
     </SettingsContext.Provider>
   );
   const hook = renderHook(
-    () => useBoundShortcuts(platform, { "open-graph": onGraph, "toggle-edit": onEdit }),
+    () => useBoundShortcuts(platform, { print: onPrint, "toggle-edit": onEdit }),
     { wrapper },
   );
-  return { onGraph, onEdit, unmount: hook.unmount };
+  return { onPrint, onEdit, unmount: hook.unmount };
 }
 
 function keydown(init: KeyboardEventInit) {
@@ -39,16 +39,16 @@ function keydown(init: KeyboardEventInit) {
 describe("useBoundShortcuts", () => {
   it("runs the handler whose binding matches and consumes the key", () => {
     const h = setup("macos");
-    const event = keydown({ code: "KeyG", key: "g", metaKey: true });
-    expect(h.onGraph).toHaveBeenCalledOnce();
+    const event = keydown({ code: "KeyP", key: "p", metaKey: true });
+    expect(h.onPrint).toHaveBeenCalledOnce();
     expect(h.onEdit).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
   });
 
   it("leaves unrelated keys alone", () => {
     const h = setup("windows");
-    const event = keydown({ code: "KeyG", key: "g" });
-    expect(h.onGraph).not.toHaveBeenCalled();
+    const event = keydown({ code: "KeyP", key: "p" });
+    expect(h.onPrint).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
 
@@ -63,21 +63,18 @@ describe("useBoundShortcuts", () => {
   it("ignores ids that have no binding", () => {
     const onNothing = vi.fn();
     renderHook(() => useBoundShortcuts("macos", { "not-a-command": onNothing }));
-    keydown({ code: "KeyG", key: "g", metaKey: true });
+    keydown({ code: "KeyP", key: "p", metaKey: true });
     expect(onNothing).not.toHaveBeenCalled();
   });
 
   it("runs the latest handler after a re-render without re-binding", () => {
     const first = vi.fn();
     const second = vi.fn();
-    const hook = renderHook(
-      ({ onGraph }) => useBoundShortcuts("macos", { "open-graph": onGraph }),
-      {
-        initialProps: { onGraph: first },
-      },
-    );
-    hook.rerender({ onGraph: second });
-    keydown({ code: "KeyG", key: "g", metaKey: true });
+    const hook = renderHook(({ onPrint }) => useBoundShortcuts("macos", { print: onPrint }), {
+      initialProps: { onPrint: first },
+    });
+    hook.rerender({ onPrint: second });
+    keydown({ code: "KeyP", key: "p", metaKey: true });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledOnce();
   });
@@ -85,7 +82,7 @@ describe("useBoundShortcuts", () => {
   it("stops listening after unmount", () => {
     const h = setup("macos");
     h.unmount();
-    keydown({ code: "KeyG", key: "g", metaKey: true });
-    expect(h.onGraph).not.toHaveBeenCalled();
+    keydown({ code: "KeyP", key: "p", metaKey: true });
+    expect(h.onPrint).not.toHaveBeenCalled();
   });
 });
