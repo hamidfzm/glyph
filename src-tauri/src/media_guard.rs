@@ -18,12 +18,12 @@ use tauri::{Manager, Runtime, WebviewWindowBuilder};
 #[cfg(target_os = "linux")]
 pub fn guard<'a, R: Runtime, M: Manager<R>>(
     app: &impl Manager<R>,
-    builder: WebviewWindowBuilder<'a, R, M>,
+    mut builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    match extensions_dir(app.path().resource_dir().ok()) {
-        Some(dir) => builder.extensions_path(dir),
-        None => builder,
+    if let Some(dir) = extensions_dir(app.path().resource_dir().ok()) {
+        builder = builder.extensions_path(dir);
     }
+    builder
 }
 
 /// The guard's directory under the resource directory, where
@@ -128,11 +128,7 @@ mod tests {
         let path = CString::new(env!("GLYPH_MEDIA_GUARD_BUILT")).unwrap();
         unsafe {
             let handle = dlopen(path.as_ptr(), RTLD_NOW | RTLD_GLOBAL);
-            assert!(
-                !handle.is_null(),
-                "{}",
-                CStr::from_ptr(dlerror()).to_string_lossy()
-            );
+            assert!(!handle.is_null(), "{:?}", CStr::from_ptr(dlerror()));
             Guard {
                 initialize: symbol(handle, "webkit_web_extension_initialize"),
                 gst_init: symbol(handle, "gst_init"),
