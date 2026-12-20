@@ -1,0 +1,8 @@
+{
+  "open": "Graph öffnen",
+  "tabLabel": "Graph: {{name}}",
+  "label": "Arbeitsbereich-Graph",
+  "reset": "Graph neu zentrieren und einpassen",
+  "resetView": "Ansicht zurücksetzen",
+  "emptyState": "Noch keine Notizen für den Graphen. Füge diesem Arbeitsbereich Markdown-Dateien hinzu."
+}

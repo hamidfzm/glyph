@@ -8,7 +8,7 @@ interface ActionBarButtonProps {
 }
 
 // The tab bar's icon button, shared by every action group in it (mode toggles,
-// AI chat, and the command palette and graph shortcuts).
+// AI chat, the command palette, and plugin commands).
 export function ActionBarButton({
   onClick,
   label,

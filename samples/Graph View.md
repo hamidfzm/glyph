@@ -47,9 +47,13 @@ the `samples/` folder and try it on this very workspace.
 The graph stays live: create or delete a note, or edit a wikilink, and the map
 re-shapes on the next save, with no manual refresh.
 
-Where you left the view is remembered for the session, so switching to a note
-and back returns to the same framing and layout instead of re-settling from
-scratch. Closing the graph tab forgets it, and so does restarting Glyph.
+Where you left the view is remembered while the workspace stays open, so
+switching to a note and back, or closing the graph tab and opening it again,
+returns to the same framing and layout instead of re-settling from scratch.
+Restarting Glyph starts fresh.
+
+The graph is a core plugin: turn it off in **Settings > Plugins** and its tab,
+menu item, shortcut, and action bar button all go with it.
 
 ## Related
 

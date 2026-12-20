@@ -441,6 +441,8 @@ With the `samples/` folder open, press `Cmd/Ctrl+G` (or View → Open Graph) to 
 
 This workspace is wired to make the graph worth a look: [[Index]] and [[Graph View]] act as hubs, the cooking notes ([[Notes/Cooking]], [[Ingredients]], [[Techniques]]) form a tight cluster, and `Scratchpad` sits off on its own as a muted orphan. The [[Graph View]] note is a full walkthrough of the feature.
 
+The graph is a core plugin: switch it off under **Settings → Plugins → Core plugins** and its tab, menu item, shortcut, and button leave with it, without loading its code.
+
 ### Daily notes
 
 With the `samples/` folder open, press `Cmd/Ctrl+Shift+T` (or File → Open Today's Note) to open today's note, creating it first when it does not exist yet. By default it lands in `daily/` as `YYYY-MM-DD.md`, so the notes sort by date. File → Workspace Settings… → Daily Notes changes the folder, the file name pattern (`YYYY`, `YY`, `MM`, `M`, `DD`, and `D` are filled from today's date; text in `[brackets]` is kept as written), and an optional template file that every new note starts as a copy of. The settings are saved to `.glyph/config.json`, so they travel with the workspace.

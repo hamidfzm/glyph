@@ -194,14 +194,6 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     nativeMenu: true,
   },
   {
-    id: "open-graph",
-    label: "Open Graph",
-    category: "View",
-    defaultAccelerator: "CmdOrCtrl+G",
-    event: "menu-open-graph",
-    nativeMenu: true,
-  },
-  {
     id: "ai-chat",
     label: "AI Chat",
     category: "View",

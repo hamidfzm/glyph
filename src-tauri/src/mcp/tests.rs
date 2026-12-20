@@ -472,15 +472,27 @@ fn vault_context_reports_what_is_open_while_the_app_runs() {
     let mut h = Harness::new("mcp_context");
     h.open.app_running = true;
     h.open.active_note = Some(h.path("Index.md"));
-    h.open.tabs = vec![OpenTab {
-        kind: "file".to_string(),
-        path: h.path("Index.md"),
-    }];
+    h.open.tabs = vec![
+        OpenTab {
+            kind: "file".to_string(),
+            path: h.path("Index.md"),
+            view: None,
+        },
+        OpenTab {
+            kind: "plugin".to_string(),
+            path: h.root.to_string_lossy().to_string(),
+            view: Some("glyph.core.graph/graph".to_string()),
+        },
+    ];
 
     let context = h.ok("vault_context", json!(null));
     assert_eq!(context["appRunning"], true);
     assert_eq!(context["activeNote"], json!(h.path("Index.md")));
-    assert_eq!(context["openTabs"]["total"], 1);
+    assert_eq!(context["openTabs"]["total"], 2);
+    let tabs = context["openTabs"]["items"].as_array().unwrap();
+    assert!(tabs[0].get("view").is_none());
+    assert_eq!(tabs[1]["kind"], "plugin");
+    assert_eq!(tabs[1]["view"], "glyph.core.graph/graph");
     assert_eq!(context["vaults"][0]["status"]["truncated"], false);
     assert!(context.get("note").is_none());
     // The active note's vault is the default for every other tool.

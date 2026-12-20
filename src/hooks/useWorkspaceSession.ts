@@ -29,7 +29,7 @@ interface UseWorkspaceSessionOptions {
   initializing: boolean;
   getScrollPosition: (id: string) => number | undefined;
   openFile: (path: string, options?: OpenFileOptions) => Promise<string | undefined>;
-  openGraph: (root?: string) => void;
+  openPluginTab: (view: string, root?: string) => void;
   activateTabByPath: (path: string) => Promise<void>;
 }
 
@@ -48,7 +48,7 @@ export function useWorkspaceSession({
   initializing,
   getScrollPosition,
   openFile,
-  openGraph,
+  openPluginTab,
   activateTabByPath,
 }: UseWorkspaceSessionOptions): WorkspaceSessionApi & {
   flushSessionForClose: () => Promise<void>;
@@ -84,8 +84,8 @@ export function useWorkspaceSession({
       const idByPath = new Map<string, string>();
       for (const entry of session.tabs) {
         if (!isCurrent()) return;
-        if (entry.kind === "graph") {
-          openGraph(root);
+        if (entry.kind === "plugin") {
+          openPluginTab(entry.view, root);
           continue;
         }
         const id = await openFile(entry.path, {
@@ -118,7 +118,7 @@ export function useWorkspaceSession({
       sessionSidebarBridge()?.applyVisibility(session.sidebar ?? null);
       if (session.activeTabPath) await activateTabByPath(session.activeTabPath);
     },
-    [activateTabByPath, openFile, openGraph, workspaceRef],
+    [activateTabByPath, openFile, openPluginTab, workspaceRef],
   );
 
   // Keep the snapshot current as the strip changes (open/close/reorder/

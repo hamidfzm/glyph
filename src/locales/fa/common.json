@@ -41,7 +41,6 @@
     "indexIncomplete": "نمایه ناقص"
   },
   "tabBar": {
-    "graphLabel": "گراف: {{name}}",
     "untitled": "بدون عنوان",
     "closeTab": "بستن {{label}}",
     "viewMode": "حالت نمایش",
@@ -52,7 +51,6 @@
     "split": "تقسیم",
     "aiChat": "گفتگو با هوش مصنوعی",
     "commandPalette": "پالت فرمان",
-    "openGraph": "باز کردن گراف",
     "contextMenu": {
       "close": "بستن",
       "closeOthers": "بستن بقیه",
@@ -245,12 +243,6 @@
   },
   "canvasViewer": {
     "error": "این بوم باز نشد."
-  },
-  "graph": {
-    "label": "گراف فضای کاری",
-    "reset": "بازگرداندن گراف به مرکز و اندازه مناسب",
-    "resetView": "بازنشانی نما",
-    "emptyState": "هنوز یادداشتی برای نمایش در گراف نیست. فایل‌های markdown را به این فضای کاری اضافه کنید."
   },
   "fileDialog": {
     "documents": "اسناد",

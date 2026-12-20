@@ -1,0 +1,8 @@
+{
+  "open": "Open Graph",
+  "tabLabel": "Graph: {{name}}",
+  "label": "Workspace graph",
+  "reset": "Re-center and fit the graph",
+  "resetView": "Reset view",
+  "emptyState": "No notes to graph yet. Add markdown files to this workspace."
+}

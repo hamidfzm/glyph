@@ -315,6 +315,23 @@ describe("worker bootstrap", () => {
     });
   });
 
+  it("relays a command's icon and its place on the action bar", async () => {
+    const w = bootWorker();
+    await w.send(
+      init(
+        `export default { activate(ctx) { ctx.commands.register({ id: "show", title: "Show", icon: "<svg/>", actionBar: true, run() {} }); } }`,
+      ),
+    );
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    expect(w.posted).toContainEqual({
+      type: "register-command",
+      id: "show",
+      title: "Show",
+      icon: "<svg/>",
+      actionBar: true,
+    });
+  });
+
   it("refuses to hand a sandboxed plugin the open document at will", async () => {
     const w = bootWorker();
     await w.send(
@@ -548,6 +565,9 @@ describe("worker bootstrap", () => {
     "addSettingsPanel",
     "addWorkspaceSettingsPanel",
     "openOverlay",
+    "registerTabView",
+    "openTab",
+    "onThemeChange",
   ])("refuses ui.%s by name instead of being undefined", async (method) => {
     const w = bootWorker();
     await w.send(init(`export default { activate(ctx) { ctx.ui.${method}({ id: "x" }); } }`));
@@ -564,6 +584,7 @@ describe("worker bootstrap", () => {
   // bare "is not a function" with nothing pointing at the sandbox.
   it.each([
     'ui.filterFileTree({ label: "x", paths: [], onClear() {} })',
+    'ui.openTab("board")',
     "documents.getActive()",
     "documents.onActiveChange(() => {})",
     "workspace.getRoot()",

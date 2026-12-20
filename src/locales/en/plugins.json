@@ -74,6 +74,10 @@
     "dictionaryEn": {
       "name": "English dictionary",
       "description": "US English for spell check in the editor. Turn on Check spelling and pick the languages in Settings > Editor."
+    },
+    "graph": {
+      "name": "Graph view",
+      "description": "Draw the workspace's notes and the links between them as a graph, in a tab of its own."
     }
   }
 }

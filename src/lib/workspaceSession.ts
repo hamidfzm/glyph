@@ -1,5 +1,6 @@
 import type { Store } from "@tauri-apps/plugin-store";
 import { openStore } from "@/lib/store";
+import { GRAPH_TAB_VIEW } from "@/lib/tabs";
 
 // Per-workspace session snapshots (#226), stored in a dedicated machine-local
 // store file, one key per workspace root path. Deliberately NOT in the
@@ -7,12 +8,16 @@ import { openStore } from "@/lib/store";
 // folder just because the user opened it (#458), and scroll/zoom/sidebar are
 // per-machine ergonomics anyway.
 
-/** One restorable tab: a document inside the workspace, or its graph view. */
-export interface WorkspaceSessionTab {
-  kind: "file" | "graph";
-  /** Absolute file path; the workspace root for graph entries. */
-  path: string;
-}
+/** One restorable tab: a document inside the workspace, or a plugin's tab view. */
+export type WorkspaceSessionTab =
+  | { kind: "file" /** Absolute file path. */; path: string }
+  | {
+      kind: "plugin";
+      /** The workspace root. */
+      path: string;
+      /** The `contributionKey` of the view that draws the tab. */
+      view: string;
+    };
 
 export interface SidebarVisibility {
   filesSidebarVisible: boolean;
@@ -67,14 +72,15 @@ function sessionStore(): Promise<Store | null> {
 // missing fields with empties and drop malformed tab entries rather than
 // throwing mid-restore (INV-7); the file is also user-editable, so entries
 // are untrusted (INV-5).
-function isSessionTab(entry: unknown): entry is WorkspaceSessionTab {
-  const tab = entry as Partial<WorkspaceSessionTab> | null;
-  return (
-    typeof tab === "object" &&
-    tab !== null &&
-    (tab.kind === "file" || tab.kind === "graph") &&
-    typeof tab.path === "string"
-  );
+function sessionTab(entry: unknown): WorkspaceSessionTab[] {
+  if (typeof entry !== "object" || entry === null) return [];
+  const { kind, path, view } = entry as Record<string, unknown>;
+  if (typeof path !== "string") return [];
+  if (kind === "file") return [{ kind, path }];
+  // Written before the graph became a plugin tab view.
+  if (kind === "graph") return [{ kind: "plugin", path, view: GRAPH_TAB_VIEW }];
+  if (kind === "plugin" && typeof view === "string") return [{ kind, path, view }];
+  return [];
 }
 
 function normalizeSession(
@@ -82,7 +88,7 @@ function normalizeSession(
 ): WorkspaceSession | null {
   if (typeof value !== "object" || value === null || !Array.isArray(value.tabs)) return null;
   return {
-    tabs: value.tabs.filter(isSessionTab),
+    tabs: value.tabs.flatMap(sessionTab),
     activeTabPath: typeof value.activeTabPath === "string" ? value.activeTabPath : "",
     expanded: Array.isArray(value.expanded) ? value.expanded : [],
     scroll: value.scroll ?? {},

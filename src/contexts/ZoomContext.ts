@@ -2,10 +2,10 @@ import { createContext, useContext } from "react";
 
 // Context + hooks for the temporary, per-tab zoom. Kept component-free so the
 // provider file stays Fast-Refresh-eligible. The provider lives in
-// `ZoomProvider.tsx`; the note-font layer, graph view, and status bar read this.
+// `ZoomProvider.tsx`; the note-font layer, plugin tabs, and status bar read this.
 //
 // Two contexts on purpose: the API (dispatch + register) is referentially
-// stable, so consumers that only drive zoom (AppShell, GraphView) don't
+// stable, so consumers that only drive zoom (AppShell, PluginTabView) don't
 // re-render when a multiplier changes; only the value's renderers (NoteZoomLayer,
 // StatusBar) subscribe to the reactive map.
 

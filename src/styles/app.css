@@ -114,7 +114,7 @@ body {
 /* One global opt-out, so stylesheets added later are covered without being
    touched. A surface that must keep moving opts back out with a class selector
    plus `!important`, which outranks the universal selector here. JS-driven
-   motion reads the preference through `useReducedMotion` instead. */
+   motion reads the preference itself (`src/lib/spring.ts`). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
