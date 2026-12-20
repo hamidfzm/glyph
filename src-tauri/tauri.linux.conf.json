@@ -10,6 +10,9 @@
     }
   },
   "bundle": {
-    "targets": ["deb", "rpm", "appimage"]
+    "targets": ["deb", "rpm", "appimage"],
+    "resources": {
+      "../dist-webkit-extensions/libglyph_media_guard.so": "webkit-extensions/libglyph_media_guard.so"
+    }
   }
 }

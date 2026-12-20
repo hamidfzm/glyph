@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { removeProfile } from "./appProcesses.ts";
+import { environHolds, removeProfile } from "./appProcesses.ts";
 import {
   appEnv,
   appProfile,
@@ -19,8 +21,9 @@ import {
 // launch under the production CSP: a CLI-arg document renders (cold start,
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
-// running window (#189, #494), and a launch naming several files opens every
-// supported one (#881). `pnpm test:app`; CI runs it on Linux under xvfb (see
+// running window (#189, #494), a launch naming several files opens every
+// supported one (#881), and on Linux every web process loads the media guard.
+// `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
 // second-instance cases.
@@ -99,6 +102,36 @@ test("opens every supported file passed as a CLI argument", { skip }, async () =
     return (await renderedHeading()).trim() === "Alpha smoke document";
   });
   assert.deepEqual(await openTabs(), ["gamma.md", "alpha.md"]);
+});
+
+// WebKit loads the media guard (src-tauri/src/media_guard.rs) into a web
+// process from the directory its window names; one that has not mapped it
+// lets a remote video redirect GStreamer to a local file.
+const skipNotLinux =
+  skip || (process.platform === "linux" ? false : "the media guard is Linux only");
+
+test("every web process of the app loads the media guard", { skip: skipNotLinux }, () => {
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const webProcesses = readdirSync("/proc").filter(
+    (pid) =>
+      /^\d+$/.test(pid) &&
+      path.basename(read(`/proc/${pid}/cmdline`).split("\0")[0]) === "WebKitWebProcess" &&
+      environHolds(read(`/proc/${pid}/environ`), appProfile()),
+  );
+  assert.ok(webProcesses.length > 0, "no web process runs with the app's profile");
+  for (const pid of webProcesses) {
+    assert.match(
+      read(`/proc/${pid}/maps`),
+      /\/webkit-extensions\/libglyph_media_guard\.so$/m,
+      `web process ${pid}`,
+    );
+  }
 });
 
 test("edit mode shows the document in the editor", { skip }, async () => {
