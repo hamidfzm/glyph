@@ -250,4 +250,18 @@ mod tests {
         assert!(outcome.unwrap_err().starts_with("Failed to delete"));
         let _ = fs::remove_dir_all(&dir);
     }
+
+    // The real Trash, never reached: the crate refuses a path whose folder is missing.
+    #[test]
+    fn the_trash_refuses_an_entry_it_cannot_find() {
+        let dir = unique_tmp("trash_missing");
+
+        let outcome = delete_entry(&dir.join("gone").join("note.md"), false, move_to_trash);
+
+        assert!(matches!(
+            outcome,
+            Ok(Deleted::TrashRefused { reason }) if !reason.is_empty()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
