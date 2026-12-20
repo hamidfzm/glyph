@@ -40,7 +40,7 @@ export function PluginFilesBlock({ panel }: { panel: SidebarPanelEntry }) {
           >
             <span
               aria-hidden="true"
-              className={`inline-block w-3 ${collapsed ? "rtl:-scale-x-100" : ""}`}
+              className={`inline-block w-3 ${collapsed ? "glyph-mirrored" : ""}`}
             >
               {collapsed ? "▸" : "▾"}
             </span>

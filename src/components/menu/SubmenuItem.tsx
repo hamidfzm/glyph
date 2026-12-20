@@ -2,7 +2,8 @@ import type { ContextMenuSubmenuItem } from "@/lib/contextMenuItems";
 import { ActionButton } from "./ActionButton";
 import { ITEM_CLASS, SURFACE_CLASS } from "./contextMenuStyles";
 
-// A menu row that opens a nested panel of action items to its right. The parent
+// A menu row that opens a nested panel of action items beside it, on the side
+// its arrow points to. The parent
 // owns the open/closed state so only one submenu is open at a time.
 export function SubmenuItem({
   item,
@@ -26,7 +27,7 @@ export function SubmenuItem({
         onClick={onToggle}
       >
         <span className="truncate">{item.label}</span>
-        <span aria-hidden="true" className="inline-block opacity-60 rtl:-scale-x-100">
+        <span aria-hidden="true" className="opacity-60">
           ›
         </span>
       </button>

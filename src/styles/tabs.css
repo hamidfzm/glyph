@@ -45,7 +45,9 @@
   gap: 9px;
   flex: 0 1 auto;
   min-width: 0;
-  margin-inline-end: auto;
+  /* Room for the name's hover ground and focus ring, which this box clips. */
+  margin-inline: -9px auto;
+  padding: 3px 9px;
   overflow: hidden;
   font-size: var(--glyph-text-base);
   color: var(--color-text-secondary);

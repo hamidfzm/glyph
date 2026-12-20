@@ -47,7 +47,8 @@ export interface FileTreeEntryProps {
 export function FileTreeEntry(props: FileTreeEntryProps) {
   const { entry, depth, nodes, expanded, activeFilePath, onToggle, onOpenFile, editing, dnd } =
     props;
-  const indentStyle = { paddingLeft: `${depth * INDENT_PX + 8}px` };
+  // The leading side, so nesting shows in a right-to-left locale too.
+  const indentStyle = { paddingInlineStart: `${depth * INDENT_PX + 8}px` };
 
   if (editing && editing.path === entry.path) {
     return (

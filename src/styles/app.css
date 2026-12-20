@@ -112,6 +112,19 @@ body {
   outline-offset: 1px;
 }
 
+/* An icon that points along the line flips where the text around it runs
+   right to left. `:dir()` reads that direction, so an icon in an English
+   document stays as drawn inside a Persian interface, and the reverse. */
+.glyph-mirrored:dir(rtl) {
+  scale: -1 1;
+}
+
+/* Mirrored, a chevron points left, so its quarter turn runs the other way to
+   point down. */
+.glyph-mirrored.rotate-90:dir(rtl) {
+  rotate: -90deg;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }

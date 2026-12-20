@@ -3,7 +3,7 @@ import { usePanelResize } from "@/hooks/usePanelResize";
 import { ResizeHandle } from "./ResizeHandle";
 
 // Keep at least this much of the sidebar's height for the rest of the column
-// when dragging a block divider up.
+// when dragging a block's divider.
 const TREE_RESERVE = 120;
 
 interface ResizableBlockProps {

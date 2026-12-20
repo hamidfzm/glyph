@@ -52,7 +52,7 @@ export function PluginDetail({
         <div className="flex-1 min-w-0 text-sm text-[var(--color-text-primary)] truncate">
           {entry.name} <span className="text-[var(--color-text-secondary)]">v{entry.version}</span>
           {entry.official && (
-            <span className="ml-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
+            <span className="ms-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
               {t("officialBadge")}
             </span>
           )}

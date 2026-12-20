@@ -21,14 +21,11 @@ import { ToolbarButton } from "./ToolbarButton";
 
 interface FilesPanelProps {
   workspace: Workspace;
-  /** Alone in its column, it takes the column's spare height, so the blank
-   *  space under a short tree still belongs to the tree. */
-  fill?: boolean;
 }
 
 /** The Files panel body: the tree's toolbar, the tree (or the list a plugin
  *  filters it to), and the resizable blocks plugins place below it. */
-export function FilesPanel({ workspace, fill = false }: FilesPanelProps) {
+export function FilesPanel({ workspace }: FilesPanelProps) {
   const { t } = useTranslation("common");
   const {
     activeFile,
@@ -75,7 +72,7 @@ export function FilesPanel({ workspace, fill = false }: FilesPanelProps) {
   );
 
   return (
-    <div className={`group/panel px-3.5 pb-3 shrink-0 flex flex-col ${fill ? "grow" : ""}`}>
+    <div className="group/panel px-3.5 pb-3 shrink-0 flex flex-col">
       <PanelHeader
         label={t("sidebar.files")}
         actions={

@@ -116,7 +116,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} fill />
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       ) : (
         filesEdge(primarySide)
@@ -152,7 +152,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} fill />
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       );
     }

@@ -10,7 +10,8 @@ import { PanelHeader } from "./PanelHeader";
 import { ToolbarButton } from "./ToolbarButton";
 
 interface OutlinePanelProps {
-  /** Physical side the panel sits on, so the hide button's chevron points out. */
+  /** The slot the panel sits in, as laid out left to right. The hide button's
+   *  chevron points out of it, and mirrors with the layout in a right-to-left locale. */
   headerSide: "left" | "right";
 }
 
