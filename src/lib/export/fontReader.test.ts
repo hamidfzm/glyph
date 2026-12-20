@@ -15,5 +15,6 @@ describe("Reader", () => {
   it("refuses to read past the end", () => {
     const r = new Reader(new Uint8Array([1]));
     expect(() => r.u16()).toThrow(RangeError);
+    expect(() => r.slice(2)).toThrow("out of bounds");
   });
 });

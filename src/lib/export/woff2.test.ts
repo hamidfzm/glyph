@@ -194,8 +194,9 @@ describe("toSfnt on WOFF2", () => {
   });
 
   it("stops at the end of a stream that reads past it", async () => {
-    // A data entry declaring 1.6 MB (base128 0xe1 0xd4 0x00): replaying its
-    // input, the stream would fill all of it, past the test's timeout.
+    // A data entry declaring 1.6 MB (base128 0xe1 0xd4 0x00), room for the
+    // block. Unpatched, brotli reads on past the end: this stream then fails
+    // on a bad code, and others replay their input ring for minutes.
     const font = woff2(TRUETYPE, [...DATA_ENTRY, 0xe1, 0xd4, 0x00], undefined, {
       compressed: streamPastItsEnd(),
     });

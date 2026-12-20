@@ -5,6 +5,24 @@ import { loadPdfEngine } from "./pdfEngine";
 
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
+// The real unpacker, counting how many fonts it unpacks at once.
+const unpacking = vi.hoisted(() => ({ now: 0, most: 0 }));
+vi.mock("./woff", async (importOriginal) => {
+  const woff = await importOriginal<typeof import("./woff")>();
+  return {
+    ...woff,
+    toSfnt: async (bytes: Uint8Array) => {
+      unpacking.most = Math.max(unpacking.most, ++unpacking.now);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return await woff.toSfnt(bytes);
+      } finally {
+        unpacking.now--;
+      }
+    },
+  };
+});
+
 const registeredFonts = async () => (await loadPdfEngine()).fonts;
 
 const font = (...bytes: number[]) => bytesToBase64(new Uint8Array(bytes));
@@ -38,6 +56,13 @@ describe("embeddedFontFamily", () => {
     const family = embeddedFontFamily("not base64!");
     await embeddedFontsReady();
     expect((await registeredFonts())[family]).toBeUndefined();
+  });
+
+  it("unpacks one font at a time", async () => {
+    unpacking.most = 0;
+    for (const last of [4, 5, 6]) embeddedFontFamily(font(0, 1, 0, 0, last));
+    await embeddedFontsReady();
+    expect(unpacking.most).toBe(1);
   });
 
   it("stops registering once the session's fonts reach their total size budget", async () => {
