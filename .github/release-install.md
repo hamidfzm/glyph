@@ -31,7 +31,7 @@ yay -S glyph-md-bin
 # Homebrew (Linuxbrew)
 brew tap glyph-md/tap && brew install glyph-md/tap/glyph
 
-# Debian/Ubuntu (PPA): x86-64 only; on arm64, use the apt repo below
+# Ubuntu 22.04/24.04 (PPA): x86-64 only; on arm64, Debian or other Ubuntu releases, use the apt repo below
 sudo add-apt-repository ppa:hamidfzm/glyph
 sudo apt update
 sudo apt install glyph
