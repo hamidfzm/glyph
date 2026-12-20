@@ -2,7 +2,7 @@
   "$comment": "Gzip byte budgets enforced by scripts/check-bundle-size.mjs in CI. Rationale and update process: docs/bundle-budgets.md",
   "startup": 365000,
   "chunks": {
-    "d2": { "prefix": "d2-", "budgetGzip": 4420000 },
+    "d2": { "prefix": "d2-", "budgetGzip": 6450000 },
     "pdfEngine": { "prefix": "pdfEngine-", "budgetGzip": 347000 },
     "pdfFonts": { "prefix": "Roboto-", "budgetGzip": 437000 },
     "MarkdownEditor": { "prefix": "MarkdownEditor-", "budgetGzip": 272000 },

@@ -4,14 +4,27 @@
 // import is fully self-contained and makes no network request: the diagram
 // renders offline.
 
-import type { D2 } from "@terrastruct/d2";
+import type { CompileOptions, Diagram, RenderOptions } from "@terrastruct/d2";
 import { RenderCache } from "./renderCache";
 
-let d2Promise: Promise<D2> | null = null;
+// The shipped `D2` class types `compile`'s second argument as
+// `Omit<CompileRequest, "fs">` ({ inputPath?, options }), but the runtime treats
+// it as a flat `CompileOptions` (it builds `{ fs, options: t }` from a string
+// input). We model that real contract here and cast the instance to it so our
+// call sites are correctly typed instead of matching the package's bug.
+interface D2Compiler {
+  compile(
+    input: string,
+    options?: CompileOptions,
+  ): Promise<{ diagram: Diagram; renderOptions: RenderOptions }>;
+  render(diagram: Diagram, options?: RenderOptions): Promise<string>;
+}
 
-function loadD2(): Promise<D2> {
+let d2Promise: Promise<D2Compiler> | null = null;
+
+function loadD2(): Promise<D2Compiler> {
   if (!d2Promise) {
-    d2Promise = import("@terrastruct/d2").then((m) => new m.D2());
+    d2Promise = import("@terrastruct/d2").then((m) => new m.D2() as unknown as D2Compiler);
   }
   return d2Promise;
 }
@@ -32,10 +45,11 @@ const cache = new RenderCache<Promise<string>>();
 // injected via innerHTML, so sanitize before it reaches the DOM. DOMPurify's
 // default config already drops <script>, on* handlers, and javascript:/external
 // href references while keeping SVG elements; we additionally forbid
-// <foreignObject>, the SVG-embedded-HTML XSS vector (D2 draws its markdown and
-// code blocks as plain SVG, so they stay). A shape's `link` becomes an anchor
-// that bypasses the link component's prompt and would navigate the webview
-// itself, so anchors go too; the shape and its label stay.
+// <foreignObject>, the SVG-embedded-HTML XSS vector. Note: this also strips D2's
+// foreignObject-based markdown/code blocks, an accepted trade-off: the XSS
+// guard outweighs those rare embeds. A shape's `link` becomes an anchor that
+// bypasses the link component's prompt and would navigate the webview itself,
+// so anchors go too; the shape and its label stay.
 // DOMPurify is imported on demand so it stays out of the startup bundle; a D2
 // render already awaits the multi-MB compiler, so the extra import is noise.
 async function sanitizeSvg(svg: string): Promise<string> {

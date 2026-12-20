@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { runCspProbe, shippedCsp } from "./cspPage";
 
-// Smoke test for the D2/CSP regression: the D2 engine compiles WebAssembly in
-// a blob-URL worker, and WebKit enforces the page CSP inside that worker, so a
-// script-src that blocks it fails every D2 render on Linux/macOS. This renders
-// a real diagram with the real d2 bundle under the CSP read from
-// tauri.conf.json.
+// Smoke test for the D2/CSP regression: the D2 engine runs in a blob-URL
+// worker whose init calls `new Function(...)`, and WebKit enforces the page
+// CSP inside that worker, so the shipped script-src must keep 'unsafe-eval'
+// or every D2 render fails on Linux/macOS. This renders a real diagram with
+// the real d2 bundle under the CSP read from tauri.conf.json.
 
 const d2Bundle = readFileSync(
   new URL("../../../node_modules/@terrastruct/d2/dist/browser/index.js", import.meta.url),
@@ -40,12 +40,8 @@ test("D2 renders a diagram under the shipped CSP", async ({ page }) => {
 
 // Calibration: prove this harness actually enforces CSP in the D2 worker. If
 // this stops failing, the positive test above has gone vacuous.
-test("the harness catches a CSP whose script-src blocks WebAssembly", async ({ page }) => {
-  let withoutWasm = shippedCsp;
-  // 'unsafe-eval' also allows a WebAssembly compile, so both go.
-  for (const source of [" 'wasm-unsafe-eval'", " 'unsafe-eval'"]) {
-    expect(withoutWasm).toContain(source);
-    withoutWasm = withoutWasm.replace(source, "");
-  }
-  expect(await renderUnderCsp(page, withoutWasm)).toMatch(/^D2_FAIL/);
+test("the harness catches a CSP whose script-src lacks 'unsafe-eval'", async ({ page }) => {
+  expect(shippedCsp).toContain(" 'unsafe-eval'");
+  const withoutEval = shippedCsp.replace(" 'unsafe-eval'", "");
+  expect(await renderUnderCsp(page, withoutEval)).toMatch(/^D2_FAIL/);
 });

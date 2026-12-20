@@ -53,7 +53,7 @@
     "@tauri-apps/plugin-os": "2.4.0",
     "@tauri-apps/plugin-store": "2.5.1",
     "@tauri-apps/plugin-window-state": "2.5.1",
-    "@terrastruct/d2": "0.3.0",
+    "@terrastruct/d2": "0.1.33",
     "@types/js-yaml": "^4.0.9",
     "codemirror": "^6.0.2",
     "d3-force": "^3.0.1",
