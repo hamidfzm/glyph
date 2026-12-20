@@ -11,11 +11,17 @@
 // pages and workers (BroadcastChannel, Web Locks, IndexedDB and the other
 // origin storage, service worker registration) is removed as well.
 //
+// The plugin's code runs in the same realm as this source and can replace any
+// global or prototype method. So the source is one function scope, with
+// nothing of its own on the global, and what the fence calls once that code
+// is loaded was captured before it and is never looked up by name.
+//
 // Kept as a template string rather than a bundled file so the loader can spawn
 // it from a blob URL without any build-time coordination.
 
 export function buildWorkerBootstrap(): string {
   return `
+(() => {
 "use strict";
 // Tests shim globalThis and run this source via new Function, where dynamic
 // import is unavailable; they inject an importer instead. In a real worker
@@ -51,10 +57,30 @@ function hostCall(message) {
   });
 }
 
+// Captured before any plugin code is loaded, and called as plain functions:
+// a method call would look the method up on a prototype the plugin can edit.
+const apply = Reflect.apply;
+const uncurry = (fn) => (target, ...args) => apply(fn, target, args);
+const startsWith = uncurry(String.prototype.startsWith);
+const endsWith = uncurry(String.prototype.endsWith);
+const slice = uncurry(String.prototype.slice);
+const toLowerCase = uncurry(String.prototype.toLowerCase);
+
+// The brand-checked getter \`name\` of a platform class, looked up along the
+// prototype chain (a wrapped class keeps it on its parent).
+function getterOf(RealClass, name) {
+  for (let proto = RealClass.prototype; proto; proto = Object.getPrototypeOf(proto)) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+    if (descriptor && descriptor.get) return uncurry(descriptor.get);
+  }
+  throw new Error("could not fence fetch: " + name + " getter not found");
+}
+
 // A trailing dot names the same host; without this, "evil.com." would match
 // an empty declaration and slip past a declared "evil.com" check alike.
 function hostName(name) {
-  return name.toLowerCase().replace(/\\.$/, "");
+  const lower = toLowerCase(name);
+  return endsWith(lower, ".") ? slice(lower, 0, -1) : lower;
 }
 
 // Network fence: http or https to the exact declared host or a subdomain of
@@ -62,18 +88,29 @@ function hostName(name) {
 // asset protocol serves every granted file from asset.localhost (http) or
 // asset://localhost, and ipc.localhost is the command bridge, so a plugin
 // declaring "network:localhost" for a local server reaches that server alone.
-function isNetworkAllowed(permissions, url) {
-  let parsed;
-  try { parsed = new URL(url); } catch { return false; }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-  const host = hostName(parsed.hostname);
-  if (host.endsWith(".localhost")) return false;
-  return permissions.some((p) => {
-    if (!p.startsWith("network:")) return false;
-    const allowed = hostName(p.slice("network:".length));
-    if (!allowed) return false;
-    return host === allowed || host.endsWith("." + allowed);
-  });
+function networkCheck(permissions) {
+  const RealURL = URL;
+  const protocolOf = getterOf(RealURL, "protocol");
+  const hostnameOf = getterOf(RealURL, "hostname");
+  const declared = [];
+  for (const permission of permissions) {
+    if (!startsWith(permission, "network:")) continue;
+    const host = hostName(slice(permission, "network:".length));
+    if (host) declared.push(host);
+  }
+  return (url) => {
+    let parsed;
+    try { parsed = new RealURL(url); } catch { return false; }
+    const protocol = protocolOf(parsed);
+    if (protocol !== "https:" && protocol !== "http:") return false;
+    const host = hostName(hostnameOf(parsed));
+    if (endsWith(host, ".localhost")) return false;
+    // By index: for-of would ask Array.prototype for its iterator.
+    for (let i = 0; i < declared.length; i++) {
+      if (host === declared[i] || endsWith(host, "." + declared[i])) return true;
+    }
+    return false;
+  };
 }
 
 // Pin \`name\` on \`root\` to \`value\`, non-writable and non-configurable, so
@@ -96,24 +133,15 @@ function lockGlobal(name, value) {
   lockProperty(globalThis, name, value);
 }
 
-// The brand-checked \`url\` getter of the real Request, looked up along the
-// prototype chain (a wrapped Request class keeps it on its parent).
-function requestUrlGetter(RealRequest) {
-  for (let proto = RealRequest.prototype; proto; proto = Object.getPrototypeOf(proto)) {
-    const descriptor = Object.getOwnPropertyDescriptor(proto, "url");
-    if (descriptor && descriptor.get) return descriptor.get;
-  }
-  throw new Error("could not fence fetch: Request.url getter not found");
-}
-
 function installNetworkFence(permissions) {
   const realFetch = globalThis.fetch.bind(globalThis);
-  // Captured before any plugin code runs. The host is read off a normalized
-  // Request through the brand-checked getter: fetch stringifies a non-Request
-  // input, so an object whose \`url\` and \`toString\` disagree would otherwise
-  // pass the check with one host and be sent to another.
+  // The host is read off a normalized Request through the brand-checked
+  // getter: fetch stringifies a non-Request input, so an object whose \`url\`
+  // and \`toString\` disagree would otherwise pass the check with one host and
+  // be sent to another.
   const RealRequest = Request;
-  const requestUrl = requestUrlGetter(RealRequest);
+  const requestUrl = getterOf(RealRequest, "url");
+  const isAllowed = networkCheck(permissions);
   lockGlobal("fetch", (input, init) => {
     let request;
     try {
@@ -123,8 +151,8 @@ function installNetworkFence(permissions) {
     } catch (err) {
       return Promise.reject(err);
     }
-    const url = requestUrl.call(request);
-    if (!isNetworkAllowed(permissions, url)) {
+    const url = requestUrl(request);
+    if (!isAllowed(url)) {
       return Promise.reject(
         new Error("network access to " + url + " is not covered by this plugin's permissions"),
       );
@@ -396,5 +424,6 @@ onmessage = async (event) => {
     postMessage({ type: "error", message: String(err) });
   }
 };
+})();
 `;
 }

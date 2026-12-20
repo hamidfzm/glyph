@@ -14,12 +14,18 @@ export const shippedCsp: string = Object.entries(conf.app.security.csp as Record
 export const ORIGIN = "http://glyph-csp-smoke.test";
 export const REMOTE = "https://glyph-remote-smoke.test";
 
+interface RoutedFile {
+  contentType: string;
+  body: string | Buffer;
+  headers?: Record<string, string>;
+}
+
 interface CspProbeOptions {
   csp: string;
   /** Module script that runs the probe and reports into document.title. */
   runJs: string;
   /** Extra routed files, keyed by absolute pathname (e.g. "/d2.js"). */
-  files?: Record<string, { contentType: string; body: string | Buffer }>;
+  files?: Record<string, RoutedFile>;
   /** Markup inserted before the probe script. */
   bodyHtml?: string;
   /** The title prefix the probe reports with (e.g. "D2_"). */
@@ -44,7 +50,7 @@ ${opts.bodyHtml ?? ""}
 </body>
 </html>`;
 
-  const files: Record<string, { contentType: string; body: string | Buffer }> = {
+  const files: Record<string, RoutedFile> = {
     "/run.js": { contentType: "text/javascript", body: opts.runJs },
     ...opts.files,
   };
@@ -54,7 +60,7 @@ ${opts.bodyHtml ?? ""}
       const url = new URL(route.request().url());
       const file = files[url.pathname];
       if (file) {
-        return route.fulfill({ contentType: file.contentType, body: file.body });
+        return route.fulfill(file);
       }
       return route.fulfill({ contentType: "text/html", body: html });
     });

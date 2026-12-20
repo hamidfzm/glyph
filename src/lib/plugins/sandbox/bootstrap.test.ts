@@ -503,6 +503,54 @@ describe("worker bootstrap", () => {
     expect(sent.url).toBe("https://api.example.com/x");
   });
 
+  // Plugin code shares the worker's realm: a check written with method calls
+  // would look each one up on a prototype the plugin can edit.
+  it.each([
+    ["Array.prototype.some", Array.prototype, "some", () => true],
+    [
+      "String.prototype.endsWith",
+      String.prototype,
+      "endsWith",
+      (suffix: string) => suffix !== ".localhost",
+    ],
+    ["Function.prototype.call", Function.prototype, "call", () => "https://example.com/"],
+  ])("keeps refusing an undeclared host with %s replaced", async (_name, target, key, value) => {
+    const realFetch = vi.fn().mockResolvedValue("response");
+    const w = bootWorker(realFetch as unknown as typeof fetch);
+    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    const fenced = w.fakeGlobal.fetch as typeof fetch;
+    // A Request made first, since happy-dom's constructor is itself JavaScript
+    // and runs on the replaced method (which is why toLowerCase is not in the
+    // list: the fence's own copy of the request fails on it here).
+    const request = new Request("https://evil.test/");
+
+    const original = Object.getOwnPropertyDescriptor(target, key) as PropertyDescriptor;
+    Object.defineProperty(target, key, { value });
+    let pending: Promise<Response>;
+    try {
+      pending = fenced(request);
+    } finally {
+      Object.defineProperty(target, key, original);
+    }
+    await expect(pending).rejects.toThrow("not covered");
+    expect(realFetch).not.toHaveBeenCalled();
+  });
+
+  it("leaves the first fence in place when init arrives a second time", async () => {
+    const realFetch = vi.fn().mockResolvedValue("response");
+    const w = bootWorker(realFetch as unknown as typeof fetch);
+    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    await w.send(init("export default { activate(){} }", { permissions: ["network:evil.test"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    await expect((w.fakeGlobal.fetch as typeof fetch)("https://evil.test/")).rejects.toThrow(
+      "not covered",
+    );
+    expect(realFetch).not.toHaveBeenCalled();
+  });
+
   it("denies all network access when no network permission is declared", async () => {
     const realFetch = vi.fn().mockResolvedValue("response");
     const w = bootWorker(realFetch as unknown as typeof fetch);
