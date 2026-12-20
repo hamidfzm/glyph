@@ -20,7 +20,8 @@ paths:
 
 ## WebKit smoke tests (Playwright)
 
-- `src/test/e2e/*.spec.ts` runs in Playwright's WebKit only (`pnpm test:e2e`, CI job `Smoke / WebKit` in `ci-smoke.yml`); Vitest ignores it (it only collects `*.test.*`). This suite exists for behavior that differs by engine, like CSP enforcement inside blob workers (the D2 renderer); a Chromium run would pass even when the app is broken on Linux/macOS.
+- `src/test/e2e/*.spec.ts` runs in Playwright's WebKit (`pnpm test:e2e`, CI job `Smoke / WebKit` in `ci-smoke.yml`); Vitest ignores it (it only collects `*.test.*`). This suite exists for behavior that differs by engine, like CSP enforcement inside blob workers (the D2 renderer); a Chromium run would pass even when the app is broken on Linux/macOS.
+- One spec also runs in Chromium, the engine of WebView2 and the Android WebView: the plugin sandbox's (`sandboxFence.spec.ts`), because Chromium sends a module import that WebKit refuses, so a WebKit run alone would pass with that hole open. A spec joins the `chromium` project in `playwright.config.ts` only for a difference like that. In Chromium, count what a routed host answered (`served` in `cspPage.ts`), not request events: it reports one for a load its CSP then blocks.
 - Keep it a smoke suite: a handful of engine-level checks, not app E2E coverage. It drives the bundled libraries directly, not the Tauri app, plus the built web viewer page, whose meta CSP is its only network control (`webViewer.spec.ts`; run `pnpm build:web` first).
 
 ## Built-app smoke tests (tauri-driver)

@@ -100,7 +100,7 @@ pnpm check:fix                  # Auto-fix all Biome issues
 pnpm test                       # Run frontend tests (Vitest)
 pnpm test:watch                 # Run frontend tests in watch mode
 pnpm test:coverage              # Run frontend tests with coverage
-pnpm test:e2e                   # WebKit smoke tests (Playwright; run `pnpm exec playwright install webkit` once first, and `pnpm build:web`)
+pnpm test:e2e                   # Engine smoke tests (Playwright; run `pnpm exec playwright install webkit chromium` once first, and `pnpm build:web`)
 pnpm test:app                   # Built-app smoke: drives the real binary over WebDriver (setup below)
 pnpm size:check                 # Bundle budget gate against dist/ (see docs/bundle-budgets.md)
 pnpm build:preview-handler      # Windows Explorer preview handler: page + DLL into dist-preview/

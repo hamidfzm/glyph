@@ -3,8 +3,8 @@ import type { Disposer, PluginSettingsApi } from "@/lib/plugins/types";
 const KEY = "basemap";
 // Each window of the app holds its own copy of a plugin's settings, so turning
 // the basemap off is told to the others too, which stops their requests. Only
-// "off" travels: a plugin's worker shares the app's origin and can post here,
-// and what it says must never start a request the user did not ask for.
+// "off" travels: whatever else runs in the app's origin can post here, and
+// what it says must never start a request the user did not ask for.
 const CHANNEL = "glyph.core.maps:basemap";
 
 /**

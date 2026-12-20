@@ -32,6 +32,12 @@ interface CspProbeOptions {
   titlePrefix: string;
   /** The page's origin, for a probe that needs a secure context (a loopback host). */
   origin?: string;
+  /**
+   * Filled with the URL of each request a routed host answered. Chromium
+   * reports a request event for a load its CSP then blocks, so an event is
+   * not proof that anything was sent.
+   */
+  served?: string[];
 }
 
 // The probe script is served as a separate file: the CSP under test has no
@@ -57,6 +63,7 @@ ${opts.bodyHtml ?? ""}
   const pageOrigin = opts.origin ?? ORIGIN;
   for (const origin of [pageOrigin, REMOTE]) {
     await page.route(`${origin}/**`, (route) => {
+      opts.served?.push(route.request().url());
       const url = new URL(route.request().url());
       const file = files[url.pathname];
       if (file) {

@@ -306,9 +306,9 @@ feature:
   in the window it is made in. Turning the basemap off is also told to the
   app's other windows over a `BroadcastChannel`, which stops their requests
   too; turning it on is not, and reaches another window when it restarts. A
-  window acts on nothing but "off" from that channel: a sandboxed plugin's
-  worker shares the app's origin and can post there, so what the channel
-  says can stop tile requests and never start them. A window has one such
+  window acts on nothing but "off" from that channel: anything else running
+  in the app's origin can post there, so what the channel says can stop tile
+  requests and never start them. A window has one such
   channel, open while the plugin is on and shared by every instance of it a
   reload leaves behind, so none is cut off by another's teardown. A webview
   without the channel (WebKit older than Safari 15.4) keeps each window's
@@ -318,7 +318,10 @@ feature:
   for TopoJSON before its arcs are expanded, where a few kilobytes can name
   millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
-  `form-action 'none'` close the remaining injection sinks.
+  `form-action 'none'` close the remaining injection sinks. The app's one
+  frame is the hidden `srcdoc` frame a sandboxed plugin's worker runs in
+  (see Plugins under Residual risks), which `frame-src` does not govern: a
+  `srcdoc` frame loads no URL, inherits this policy, and is sandboxed.
 - A link a document wrote opens in the system handler only behind the
   external-link prompt (when the setting asks for one), through one path for
   a markdown link and a canvas link card alike. A canvas card whose URL is
@@ -361,7 +364,16 @@ Two layers close this:
   `tauri.conf.json` names (`tauri::is_dev()` decides, so a release build
   allows no `localhost:1420`). Anything else that reaches the page
   (`https:`, `file:`, `data:`, `javascript:`) is cancelled before it loads,
-  so a stray anchor does nothing.
+  so a stray anchor does nothing. WebKit (Linux, macOS, iOS) asks the handler
+  about a frame's load too, and does not say which frame is loading, so on
+  those platforms it also allows `about:srcdoc`, exactly: the URL of the
+  frame a sandboxed plugin's worker runs in. A window sent there shows an
+  empty page (seen in WebKitGTK 2.52), with no content and no script, so
+  nothing is read; the window is lost until the app is restarted. The first
+  layer is what keeps a document from doing that: the sanitizer keeps a
+  link's `href` to `http`, `https`, `mailto` and the chat schemes, and
+  the diagram sanitizers forbid `<a>`. WebView2 asks about the window
+  alone, so on Windows, and on Android, the handler allows no `about:` URL.
 
 ## Windows Explorer preview handler
 
@@ -979,7 +991,7 @@ exist on desktop only, like `glyph mcp`.
 - **`style-src 'unsafe-inline'`.** CSS injection in rendered markdown remains
   possible; it cannot reach the filesystem.
 - **Plugins.** Plugins run sandboxed by default (issue #434): a manifest
-  without a `sandbox` flag is isolated in a worker, filesystem reads require
+  without a `sandbox` flag is isolated in a worker inside a sandboxed frame, filesystem reads require
   the declared-and-accepted `workspace:read` permission, the open document
   reaches it only through an export the user runs, and the worker's
   network is fenced to declared `network:` hosts: `http` and `https` to the
@@ -987,7 +999,7 @@ exist on desktop only, like `glyph mcp`.
   the webview's own hosts, whatever is declared, since the asset protocol
   serves every granted file from `asset.localhost` (or `asset://localhost`)
   and `ipc.localhost` is the command bridge; a plugin that declares
-  `network:localhost` for a local server reaches that server alone. These are removed from the worker's scope before the plugin's code runs: `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`. The worker is started from a blob URL and so has the app's origin, which is why what that origin shares between its pages and workers is removed too: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so the bootstrap keeps its functions and state in one function scope, off the worker's global, the fence's check calls only functions captured before that code is loaded, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
+  `network:localhost` for a local server reaches that server alone. Two walls hold that fence. The worker's own `fetch` is replaced by one that checks the host, and these are removed from the worker's scope before the plugin's code runs: `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`. That cannot cover `import()`, which is syntax: the page's policy refuses a remote JavaScript module, but an import with a type attribute (`import(url, { with: { type: "json" } })`, or `"text"`) is a GET the engine holds to `connect-src`, which the page leaves open to every `http` and `https` host, the webview's own included (WebView2 sends both forms, WebKit the text one). So the worker is started inside a hidden `srcdoc` frame, sandboxed with `allow-scripts` alone, whose own policy applies on top of the page's: scripts from `data:` and `blob:` only, and a `connect-src` that names the declared hosts and their subdomains, or `'none'`. The engine then refuses any request to another host, however the worker makes it. A host is written into that policy only if it is a plain lowercase name, the manifest parser's rule checked again where the policy is built, and a declared `localhost` is not widened to its subdomains, which are the webview's own hosts. The frame has an origin of its own, so the worker is outside the app's origin; what that origin shares between its pages and workers is removed from the worker's scope all the same: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so the bootstrap keeps its functions and state in one function scope, off the worker's global, the fence's check calls only functions captured before that code is loaded, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
   manifest parser refuses a `network:` host that is empty, not a plain
   lowercase name, or under `.localhost`. A stylesheet or color scheme a
   sandboxed plugin adds is dropped when it would make requests (`url()`,
