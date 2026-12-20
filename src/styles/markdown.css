@@ -188,16 +188,26 @@
 
 .markdown-body strong { font-weight: 600; }
 
-/* The caps come from the app's Image size setting; exports carry neither
-   variable, so they keep the column width and no height cap. */
+/* The caps come from the app's Image size setting; exports and PDF captures
+   carry neither variable, so they keep the column width and no height cap. */
 .markdown-body img {
   max-width: var(--glyph-image-max-width, 100%);
   border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow);
 }
 
+/* Without this, a height attribute stays fixed while the width cap shrinks the width. */
+.markdown-body img[width][height] {
+  height: auto;
+}
+
+/* A cell is sized to its image, so a percentage cap would apply twice. */
+.markdown-body :is(td, th) img {
+  max-width: 100%;
+}
+
 /* An author-set size keeps its width under a height cap, which would distort it. */
-.markdown-body img:not([width], [height]) {
+.markdown-body img:not([width], [height], [style]) {
   max-height: var(--glyph-image-max-height, none);
 }
 
