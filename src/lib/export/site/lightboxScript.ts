@@ -63,6 +63,7 @@ document.addEventListener('DOMContentLoaded',function(){
   var overlay,img,level,counter,prev,next,index=0,scale=1,fitted=true,natural={w:1,h:1};
   function clamp(s){return Math.min(MAX,Math.max(MIN,s))}
   function isSvg(el){return el.tagName.toLowerCase()==='svg'}
+  function drawingName(el){return el.getAttribute('aria-label')||L.diagram}
   function button(cls,label,icon,onClick){var b=document.createElement('button');b.type='button';b.className='lightbox-button '+cls;b.setAttribute('aria-label',label);b.title=label;b.innerHTML=icon;b.addEventListener('click',onClick);return b}
   function build(){
     overlay=document.createElement('div');overlay.className='lightbox-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('data-print-hide','true');overlay.tabIndex=-1;
@@ -105,7 +106,7 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   function show(i){
     var el=items[i];index=i;img.style.opacity='0';
-    var alt=isSvg(el)?L.diagram:el.getAttribute('alt')||'';
+    var alt=isSvg(el)?drawingName(el):el.getAttribute('alt')||'';
     img.alt=alt;overlay.setAttribute('aria-label',alt?L.image.replace('{{alt}}',alt):L.viewer);
     // Exported diagram SVGs are light-theme with a transparent background,
     // illegible on the dark backdrop without a light card behind them.
@@ -153,7 +154,7 @@ document.addEventListener('DOMContentLoaded',function(){
   // focus to the link.
   var triggers=items.map(function(el,i){
     var t=el;
-    if(isSvg(el)){t=el.parentNode;t.setAttribute('role','button');t.setAttribute('aria-label',L.diagram)}else t.setAttribute('data-zoomable','true');
+    if(isSvg(el)){t=el.parentNode;t.setAttribute('role','button');t.setAttribute('aria-label',drawingName(el))}else t.setAttribute('data-zoomable','true');
     if(!t.closest('a'))t.tabIndex=0;
     t.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open(i)});
     t.addEventListener('keydown',function(e){if(e.target===t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(i)}});

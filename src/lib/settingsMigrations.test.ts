@@ -177,6 +177,42 @@ describe("migrateLegacySettings", () => {
     expect(migrateLegacySettings(saved)).toBe(saved);
   });
 
+  it("carries a remapped Open Graph shortcut over to the graph plugin's command", () => {
+    const migrated = migrateLegacySettings({
+      keybindings: { overrides: { "open-graph": "CmdOrCtrl+Shift+G", open: "Alt+O" } },
+    });
+    expect(migrated.keybindings).toEqual({
+      overrides: { "plugin:glyph.core.graph/open": "CmdOrCtrl+Shift+G", open: "Alt+O" },
+    });
+    expect(migrateLegacySettings(migrated)).toBe(migrated);
+  });
+
+  it("keeps a graph plugin shortcut the store already has, and still drops the old key", () => {
+    const migrated = migrateLegacySettings({
+      keybindings: {
+        overrides: { "open-graph": "Alt+G", "plugin:glyph.core.graph/open": "Alt+H" },
+      },
+    });
+    expect(migrated.keybindings).toEqual({
+      overrides: { "plugin:glyph.core.graph/open": "Alt+H" },
+    });
+  });
+
+  it("drops a legacy Open Graph shortcut that is not a string", () => {
+    const migrated = migrateLegacySettings({ keybindings: { overrides: { "open-graph": 7 } } });
+    expect(migrated.keybindings).toEqual({ overrides: {} });
+  });
+
+  it("leaves keybindings without the legacy Open Graph shortcut unchanged", () => {
+    for (const saved of [
+      { keybindings: { overrides: { open: "Alt+O" } } },
+      { keybindings: { overrides: "nope" } },
+      { keybindings: 7 },
+    ]) {
+      expect(migrateLegacySettings(saved)).toBe(saved);
+    }
+  });
+
   it("applies the sidebar and spell-check migrations together", () => {
     const migrated = migrateLegacySettings({
       layout: { sidebarWidth: 200 },

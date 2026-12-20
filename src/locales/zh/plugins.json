@@ -55,6 +55,10 @@
       "name": "数学公式 (KaTeX)",
       "description": "使用 KaTeX 渲染 $行内$ 与 $$块级$$ 公式。"
     },
+    "maps": {
+      "name": "地图",
+      "description": "将 GeoJSON 和 TopoJSON 代码块渲染为地图。除非开启 OpenStreetMap 底图，否则完全离线绘制。"
+    },
     "tags": {
       "name": "标签",
       "description": "在文件侧边栏中浏览工作区的标签，并按标签筛选文件列表。"
@@ -74,6 +78,10 @@
     "dictionaryEn": {
       "name": "英语词典",
       "description": "编辑器拼写检查使用的美国英语词典。在设置 > 编辑器中打开“检查拼写”并选择语言。"
+    },
+    "graph": {
+      "name": "图谱视图",
+      "description": "在单独的标签页中，将工作区的笔记及其之间的链接绘制为图谱。"
     }
   }
 }

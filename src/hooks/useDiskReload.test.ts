@@ -29,7 +29,7 @@ const stateAt = (revision: number, file: Partial<FileState> = {}): TabsState => 
         ...file,
       },
     },
-    { id: "g", kind: "graph", root: "/p", file: null },
+    { id: "g", kind: "plugin", view: "notes/board", root: "/p", file: null },
   ],
 });
 

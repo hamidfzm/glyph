@@ -10,20 +10,40 @@ import type { HostMessage, WorkerMessage } from "./protocol";
  */
 function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
   const posted: WorkerMessage[] = [];
-  // Workers expose fetch and importScripts as own properties of the global;
-  // the fake keeps them on a prototype instead so the fence's prototype walk
-  // (defence in depth for engines that differ) is exercised too.
+  // Engines keep fetch and importScripts on WorkerGlobalScope.prototype, so
+  // the fake keeps them on a prototype too and the fence's walk is exercised.
   const scopePrototype: Record<string, unknown> = { fetch: fetchImpl, importScripts: vi.fn() };
+  // A worker's navigator carries these as getters on its prototype, where a
+  // plugin could still call one after the instance's own property is gone.
+  const navigatorPrototype = Object.defineProperties(
+    { userAgent: "test" },
+    Object.fromEntries(
+      ["locks", "serviceWorker", "storage", "storageBuckets"].map((name) => [
+        name,
+        { get: () => ({}), configurable: true },
+      ]),
+    ),
+  );
+  const importer = vi.fn((url: string) => import(/* @vite-ignore */ url));
   const fakeGlobal: Record<string, unknown> = Object.assign(Object.create(scopePrototype), {
     XMLHttpRequest: vi.fn(),
     WebSocket: vi.fn(),
+    WebSocketStream: vi.fn(),
     EventSource: vi.fn(),
+    WebTransport: vi.fn(),
     Worker: vi.fn(),
     SharedWorker: vi.fn(),
     caches: {},
+    BroadcastChannel: vi.fn(),
+    indexedDB: {},
+    webkitRequestFileSystem: vi.fn(),
+    webkitRequestFileSystemSync: vi.fn(),
+    webkitResolveLocalFileSystemURL: vi.fn(),
+    webkitResolveLocalFileSystemSyncURL: vi.fn(),
+    navigator: Object.create(navigatorPrototype),
     // new Function code has no dynamic-import callback under vitest's VM, so
     // hand the bootstrap this module's importer instead.
-    __glyphSandboxImport: (url: string) => import(/* @vite-ignore */ url),
+    __glyphSandboxImport: importer,
   });
   const run = new Function(
     "postMessage",
@@ -37,6 +57,8 @@ function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
     posted,
     fakeGlobal,
     scopePrototype,
+    navigatorPrototype,
+    importer,
     send: (data: HostMessage) => handler({ data }),
     typesPosted: () => posted.map((m) => m.type),
   };
@@ -315,6 +337,23 @@ describe("worker bootstrap", () => {
     });
   });
 
+  it("relays a command's icon and its place on the action bar", async () => {
+    const w = bootWorker();
+    await w.send(
+      init(
+        `export default { activate(ctx) { ctx.commands.register({ id: "show", title: "Show", icon: "<svg/>", actionBar: true, run() {} }); } }`,
+      ),
+    );
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    expect(w.posted).toContainEqual({
+      type: "register-command",
+      id: "show",
+      title: "Show",
+      icon: "<svg/>",
+      actionBar: true,
+    });
+  });
+
   it("refuses to hand a sandboxed plugin the open document at will", async () => {
     const w = bootWorker();
     await w.send(
@@ -379,7 +418,9 @@ describe("worker bootstrap", () => {
     for (const name of [
       "XMLHttpRequest",
       "WebSocket",
+      "WebSocketStream",
       "EventSource",
+      "WebTransport",
       "Worker",
       "SharedWorker",
       "importScripts",
@@ -396,6 +437,51 @@ describe("worker bootstrap", () => {
     expect(() => {
       w.fakeGlobal.Worker = vi.fn();
     }).toThrow(TypeError);
+  });
+
+  // The worker shares the app's origin: a channel reaches every page and
+  // plugin listening on it, and origin storage is the app's own.
+  it("removes same-origin messaging and storage from the worker scope", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    for (const name of [
+      "BroadcastChannel",
+      "indexedDB",
+      "webkitRequestFileSystem",
+      "webkitRequestFileSystemSync",
+      "webkitResolveLocalFileSystemURL",
+      "webkitResolveLocalFileSystemSyncURL",
+    ]) {
+      expect(w.fakeGlobal[name], name).toBeUndefined();
+    }
+    expect(() => {
+      w.fakeGlobal.BroadcastChannel = vi.fn();
+    }).toThrow(TypeError);
+
+    const navigator = w.fakeGlobal.navigator as Record<string, unknown>;
+    for (const name of ["locks", "serviceWorker", "storage", "storageBuckets"]) {
+      expect(navigator[name], name).toBeUndefined();
+      // The prototype's getter is gone too, so it cannot be called directly.
+      expect(Object.getOwnPropertyDescriptor(w.navigatorPrototype, name), name).toEqual({
+        value: undefined,
+        writable: false,
+        enumerable: false,
+        configurable: false,
+      });
+    }
+    expect(navigator.userAgent).toBe("test");
+  });
+
+  it("fails activation, before the plugin's code runs, when a pin does not take", async () => {
+    const w = bootWorker();
+    Object.defineProperty(w.navigatorPrototype, "locks", { configurable: false });
+    await w.send(init('export default { activate(ctx) { ctx.notify("ran"); } }'));
+
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.importer).not.toHaveBeenCalled();
+    expect(w.typesPosted()).not.toContain("activated");
   });
 
   it("reads the host off a normalized Request, so a lying input cannot slip past", async () => {
@@ -417,6 +503,61 @@ describe("worker bootstrap", () => {
     await expect(fenced(new URL("https://api.example.com/x"))).resolves.toBe("response");
     const sent = realFetch.mock.calls[0][0] as Request;
     expect(sent.url).toBe("https://api.example.com/x");
+  });
+
+  // Plugin code shares the worker's realm: a check written with method calls
+  // would look each one up on a prototype the plugin can edit.
+  it.each([
+    ["Array.prototype.some", Array.prototype, "some", () => true],
+    [
+      "String.prototype.endsWith",
+      String.prototype,
+      "endsWith",
+      (suffix: string) => suffix !== ".localhost",
+    ],
+    ["Function.prototype.call", Function.prototype, "call", () => "https://example.com/"],
+  ])("keeps refusing an undeclared host with %s replaced", async (_name, target, key, value) => {
+    const realFetch = vi.fn().mockResolvedValue("response");
+    const w = bootWorker(realFetch as unknown as typeof fetch);
+    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    const fenced = w.fakeGlobal.fetch as typeof fetch;
+    // A Request made first, since happy-dom's constructor is itself JavaScript
+    // and runs on the replaced method (which is why toLowerCase is not in the
+    // list: the fence's own copy of the request fails on it here).
+    const request = new Request("https://evil.test/");
+
+    const original = Object.getOwnPropertyDescriptor(target, key) as PropertyDescriptor;
+    Object.defineProperty(target, key, { value });
+    let pending: Promise<Response>;
+    try {
+      pending = fenced(request);
+    } finally {
+      Object.defineProperty(target, key, original);
+    }
+    await expect(pending).rejects.toThrow("not covered");
+    expect(realFetch).not.toHaveBeenCalled();
+  });
+
+  // The handler is readable through self.onmessage, so plugin code can send
+  // itself an init with wider permissions.
+  it("takes init once, and keeps the first fence", async () => {
+    const realFetch = vi.fn().mockResolvedValue("response");
+    const w = bootWorker(realFetch as unknown as typeof fetch);
+    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    await w.send(init("export default { activate(){} }", { permissions: ["network:evil.test"] }));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.posted).toContainEqual({
+      type: "error",
+      message: "Error: the sandbox is already initialized",
+    });
+    expect(w.importer).toHaveBeenCalledTimes(1);
+    await expect((w.fakeGlobal.fetch as typeof fetch)("https://evil.test/")).rejects.toThrow(
+      "not covered",
+    );
+    expect(realFetch).not.toHaveBeenCalled();
   });
 
   it("denies all network access when no network permission is declared", async () => {
@@ -548,6 +689,9 @@ describe("worker bootstrap", () => {
     "addSettingsPanel",
     "addWorkspaceSettingsPanel",
     "openOverlay",
+    "registerTabView",
+    "openTab",
+    "onThemeChange",
   ])("refuses ui.%s by name instead of being undefined", async (method) => {
     const w = bootWorker();
     await w.send(init(`export default { activate(ctx) { ctx.ui.${method}({ id: "x" }); } }`));
@@ -564,6 +708,7 @@ describe("worker bootstrap", () => {
   // bare "is not a function" with nothing pointing at the sandbox.
   it.each([
     'ui.filterFileTree({ label: "x", paths: [], onClear() {} })',
+    'ui.openTab("board")',
     "documents.getActive()",
     "documents.onActiveChange(() => {})",
     "workspace.getRoot()",

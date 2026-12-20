@@ -2,6 +2,7 @@ import { type ReactNode, useMemo, useSyncExternalStore } from "react";
 import { RelinkConfirmModal } from "@/components/modals/RelinkConfirmModal";
 import { UnsavedChangesModal, type UnsavedChoice } from "@/components/modals/UnsavedChangesModal";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { usePrompt } from "@/hooks/usePrompt";
 import { useSettings } from "@/hooks/useSettings";
 import { useTableOfContents } from "@/hooks/useTableOfContents";
@@ -9,6 +10,7 @@ import { useTabs } from "@/hooks/useTabs";
 import { useWindowRegistrySync } from "@/hooks/useWindowRegistrySync";
 import { useWorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import { displayContentFor, tocContentFor } from "@/lib/displayContent";
+import { contributionKey } from "@/lib/plugins/contributionKey";
 import { fileTypes } from "@/lib/plugins/fileTypes";
 import { EDITOR_MODE } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
@@ -17,7 +19,10 @@ import { TabsContext, type TabsContextValue } from "./TabsContext";
 
 export function TabsProvider({ children }: { children: ReactNode }) {
   const { settings, updateSettings } = useSettings();
-  const pluginsReady = usePluginsOptional()?.initialLoadDone ?? true;
+  const plugins = usePluginsOptional();
+  const pluginsReady = plugins?.initialLoadDone ?? true;
+  const tabViewEntries = useRegistryEntries(plugins?.tabViews);
+  const tabViews = useMemo(() => new Set(tabViewEntries.map(contributionKey)), [tabViewEntries]);
   const workspaceNotice = useWorkspaceNotice();
   const unsavedPrompt = usePrompt<string[], UnsavedChoice>("cancel");
   const relinkPrompt = usePrompt<RelinkRequest, boolean>(false);
@@ -34,6 +39,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     confirmUnsaved: unsavedPrompt.confirm,
     confirmRelink: relinkPrompt.confirm,
     pluginsReady,
+    tabViews,
   });
 
   // Report what this window shows so open requests route to the window already

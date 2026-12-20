@@ -3,7 +3,9 @@
 // types without pulling in the hook, and so the transforms stay testable.
 
 import type { TFunction } from "i18next";
-import { displayName, lastSegment } from "@/lib/paths";
+import { displayName } from "@/lib/paths";
+import { findTabView, tabViewTitle } from "@/lib/plugins/tabViews";
+import type { TabViewEntry } from "@/lib/plugins/types";
 import type { EditorMode } from "@/lib/settings";
 
 export interface DirEntry {
@@ -35,17 +37,23 @@ export interface FileTab {
   file: FileState;
 }
 
-export interface GraphTab {
+/** A tab drawn by a plugin's tab view (`ctx.ui.registerTabView`), such as the graph. */
+export interface PluginTab {
   id: string;
-  kind: "graph";
-  /** Workspace root this graph visualizes (always the window's workspace). */
+  kind: "plugin";
+  /** The `contributionKey` of the view that draws it. */
+  view: string;
+  /** Workspace root the tab belongs to (always the window's workspace). */
   root: string;
-  /** Graph tabs never display a document. Present so `activeFileOf` stays a
+  /** Plugin tabs never display a document. Present so `activeFileOf` stays a
    *  plain field read across all tab kinds. */
   file: null;
 }
 
-export type Tab = FileTab | GraphTab;
+export type Tab = FileTab | PluginTab;
+
+/** What a graph tab saved before the graph became a plugin tab view is restored as. */
+export const GRAPH_TAB_VIEW = "glyph.core.graph/graph";
 
 /**
  * The window's folder workspace. One per window (VS Code model): the sidebar
@@ -65,6 +73,7 @@ export interface TabsState {
 }
 
 export interface PersistedTab {
+  // "graph" is legacy: plugin tabs live in the workspace snapshot only.
   kind: "file" | "folder" | "graph";
   path: string; // workspace root for folder/graph entries, file path for file
   filePath?: string; // legacy: the single file once shown inside a folder tab
@@ -105,12 +114,18 @@ export function liveContentOf(file: FileState): string | null {
   return file.editContent ?? file.content;
 }
 
+// Every plugin tab of a workspace shares its root as the path, so a lookup by
+// path finds the first of them.
 export function tabPathOf(tab: Tab): string {
   return tab.kind === "file" ? tab.file.path : tab.root;
 }
 
-export function tabLabel(tab: Tab, t: TFunction<"common">): string {
-  if (tab.kind === "graph") return t("tabBar.graphLabel", { name: lastSegment(tab.root) });
+/** The tab's name. A plugin tab is untitled until its plugin registers the view. */
+export function tabLabel(tab: Tab, views: readonly TabViewEntry[], t: TFunction<"common">): string {
+  if (tab.kind === "plugin") {
+    const view = findTabView(views, tab.view);
+    return view ? tabViewTitle(view) : t("tabBar.untitled");
+  }
   return displayName(tab.file.path) || t("tabBar.untitled");
 }
 

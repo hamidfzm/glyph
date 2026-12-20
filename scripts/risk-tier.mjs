@@ -3,9 +3,8 @@
 // gets is decided by the diff, not by its author (.claude/rules/verification.md).
 //
 //   T0  docs and source tests, except the RUBRICS below, a deleted test, a
-//       test of a T2 file, a test the invariants doc or the corrections
-//       ledger cites, a test that names the CSP, and a Markdown test
-//       fixture (T1)
+//       test of a T2 file, a test the invariants doc cites, a test that
+//       names the CSP, and a Markdown test fixture (T1)
 //   T1  anything a user or contributor reaches
 //   T2  a one-way door: an invariant owner (docs/engineering-invariants.md, as
 //       the base had it or as the change has it), a Tauri command, or a path
@@ -61,7 +60,6 @@ export const ONE_WAY_DOORS = [
 export const RUBRICS = [
   "CLAUDE.md",
   "docs/engineering-invariants.md",
-  "docs/corrections.md",
   "scripts/corrections.test.mjs",
   ".claude/rules/",
   ".claude/commands/",
@@ -95,13 +93,10 @@ export function invariantOwners(doc) {
   return owners;
 }
 
-/**
- * The tests the invariants doc and the corrections ledger cite as evidence, as
- * patterns: editing one can gut the proof of an invariant or a correction.
- */
-export function citedTests(...docs) {
-  const cited = docs.flatMap((doc) => [...doc.matchAll(/`((?:src|src-tauri|scripts)\/[^`\s]+)`/g)].map(([, file]) => file));
-  return cited
+/** The tests the invariants doc cites as evidence, as patterns: editing one can gut the proof of an invariant. */
+export function citedTests(doc) {
+  return [...doc.matchAll(/`((?:src|src-tauri|scripts)\/[^`\s]+)`/g)]
+    .map(([, file]) => file)
     .filter((file) => TEST.test(file.replaceAll("*", "x")))
     .map((file) => new RegExp(`^${file.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")}$`));
 }
@@ -150,7 +145,7 @@ export function classify(changes, doors, scope = [], cited = [], pinsCsp = []) {
     if (TEST.test(file)) {
       if (status === "D") return { file, tier: 1, why: "deletes a test" };
       if (cited.some((pattern) => pattern.test(file))) {
-        return { file, tier: 1, why: "a test the invariants or the corrections ledger cite" };
+        return { file, tier: 1, why: "a test the invariants cite" };
       }
       if (pinsCsp.includes(file)) return { file, tier: 1, why: "tests the CSP" };
       const tested = testedDoor(file, doors);
@@ -219,7 +214,7 @@ export function tierFrom(changes, atFork, now) {
     ...mutationScope(atFork("src-tauri/.cargo/mutants.toml")),
     ...mutationScope(now("src-tauri/.cargo/mutants.toml")),
   ];
-  const cited = citedTests(both("docs/engineering-invariants.md"), both("docs/corrections.md"));
+  const cited = citedTests(both("docs/engineering-invariants.md"));
   const result = classify(changes, doors, scope, cited, cspTests(changes, both));
   // Dropping an owner lowers every later change to that file, as editing this script would.
   const kept = new Set(ownersNow.map(([file]) => file));

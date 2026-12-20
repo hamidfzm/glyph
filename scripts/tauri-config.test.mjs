@@ -1,36 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { cspDirectives, mergePatch } from "@/lib/devCsp";
 
 const resolve = (file) => path.join(import.meta.dirname, "..", file);
 const readJson = (file) => JSON.parse(readFileSync(resolve(file), "utf8"));
 
-const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-
-// RFC 7396, which Tauri applies to merge a platform config over tauri.conf.json.
-function mergePatch(target, patch) {
-  if (!isObject(patch)) return patch;
-  const merged = isObject(target) ? { ...target } : {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === null) delete merged[key];
-    else merged[key] = mergePatch(merged[key], value);
-  }
-  return merged;
-}
-
-// A policy as Tauri reads it: one header string, or an object of directives.
-function directives(policy) {
-  if (typeof policy === "string") {
-    const parsed = policy.split(";").map((directive) => directive.trim().split(/\s+/));
-    return Object.fromEntries(parsed.filter(([name]) => name).map(([name, ...sources]) => [name, sources]));
-  }
-  return Object.fromEntries(
-    Object.entries(policy).map(([name, sources]) => [name, Array.isArray(sources) ? sources : sources.split(/\s+/)]),
-  );
-}
-
 function withoutMediaSrc(policy) {
-  const rest = directives(policy);
+  const rest = cspDirectives(policy);
   delete rest["media-src"];
   return rest;
 }
@@ -69,7 +46,7 @@ describe.each(["csp", "devCsp"])("the Linux %s", (key) => {
   // asset:// files past the asset scope, out of the web processes, and this
   // keeps a document from asking for one at all.
   it("loads no media over the asset protocol", () => {
-    expect(directives(linux.app.security[key])["media-src"].filter(isAssetSource)).toEqual([]);
+    expect(cspDirectives(linux.app.security[key])["media-src"].filter(isAssetSource)).toEqual([]);
   });
 
   it("differs from the other platforms' in media-src alone", () => {

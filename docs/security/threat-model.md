@@ -291,9 +291,32 @@ feature:
   so local audio and video do not play on Linux, as before Tauri 2.13.
   `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
   policy drifts from the shared one in any other directive. A desktop dev
-  build runs with no CSP at all: its windows load the Vite server's pages,
-  and Tauri sends `devCsp` only with what it serves itself, so a Linux dev
-  build should not open an untrusted document.
+  build sends that policy too (below), but it keeps the plugin, and the policy does not cover every way there, so a Linux dev build should not open an untrusted document.
+- The maps core plugin loads OpenStreetMap tiles under the same `https:`
+  image allowance, only once the user turns the basemap on (off by default,
+  and only a stored `true` counts as on). A tile request names the area a
+  document's map shows, so `tile.openstreetmap.org` learns it along with the
+  viewer's IP. A map becomes live, and requests its tiles, only once it scrolls into view or the keyboard's focus reaches it, so opening a document names the areas of the maps on screen and not of every map in it. A map that is not live yet holds one tab stop, a part of the block the plugin makes and marks `data-export-ignore`: it carries no `id` and nothing of the document's, so a link or a fragment in a document cannot put the focus there, and a reader who moves the focus to a map, with the Tab key or a screen reader, has reached it as one who scrolls to it has. With the basemap off a map makes no request. An exported or
+  printed document holds the shapes alone (a Word document holds no map at
+  all, as it holds no diagram), never a tile, a control or the tile server's
+  address, and the in-app image lightbox does not count a tile among the
+  document's images: the live map is marked `data-export-ignore`, which every
+  export pass and the PDF's image captures leave out, and the plugin's print
+  styles hide it. An export waits for no live map, but a map in view of the window a document is drawn in for an export is live as in any other, the command-line export's hidden window included, so with the basemap on that render can request tiles. The choice applies at once
+  in the window it is made in. Turning the basemap off is also told to the
+  app's other windows over a `BroadcastChannel`, which stops their requests
+  too; turning it on is not, and reaches another window when it restarts. A
+  window acts on nothing but "off" from that channel: a sandboxed plugin's
+  worker shares the app's origin and can post there, so what the channel
+  says can stop tile requests and never start them. A window has one such
+  channel, open while the plugin is on and shared by every instance of it a
+  reload leaves behind, so none is cut off by another's teardown. A webview
+  without the channel (WebKit older than Safari 15.4) keeps each window's
+  copy until the window restarts. Nothing a map's source says becomes markup:
+  only its numbers are drawn, and its properties are ignored. A source naming more
+  than 100,000 positions or 10,000 shapes is shown as text instead, counted
+  for TopoJSON before its arcs are expanded, where a few kilobytes can name
+  millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
   `form-action 'none'` close the remaining injection sinks.
 - A link a document wrote opens in the system handler only behind the
@@ -308,8 +331,7 @@ feature:
   breadcrumbs, which name the clicked element by the document's own words,
   and the raw arguments of console breadcrumbs, which carry paths.
 
-The dev CSP is identical plus the Vite dev server and HMR websocket on
-`localhost:1420`.
+The dev CSP is identical plus the Vite dev server and HMR websocket on `localhost:1420`. Tauri attaches a policy only to the pages it serves itself, and a desktop dev window loads `build.devUrl` from the Vite server instead, so the dev server sends it (`src/lib/devCsp.ts`): `devCsp` after the platform's config is merged in, as Tauri merges it (RFC 7396), with its pages and not its scripts, as Tauri sends it. Its `script-src` also holds a nonce that Vite puts on every script tag of the page, the inline theme script and React's refresh preamble among them, where the shipped app allows the theme script by its hash. The nonce lasts for the server's run rather than one response: a document renders after the page loads, so nothing in it passes through Vite. An HTML file in the checkout opened from the dev server gets the nonce on its scripts too. `src/lib/devCsp.test.ts` starts the dev server from `vite.config.ts` and fails if its page arrives without the policy. A mobile dev build still runs without one: Tauri proxies the dev server's pages there and adds no policy, and the dev server sends none, since `devCsp` does not name the `TAURI_DEV_HOST` origin that HMR uses on a device.
 
 ## Navigation
 
@@ -965,7 +987,7 @@ exist on desktop only, like `glyph mcp`.
   the webview's own hosts, whatever is declared, since the asset protocol
   serves every granted file from `asset.localhost` (or `asset://localhost`)
   and `ipc.localhost` is the command bridge; a plugin that declares
-  `network:localhost` for a local server reaches that server alone. The
+  `network:localhost` for a local server reaches that server alone. These are removed from the worker's scope before the plugin's code runs: `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`. The worker is started from a blob URL and so has the app's origin, which is why what that origin shares between its pages and workers is removed too: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so the bootstrap keeps its functions and state in one function scope, off the worker's global, the fence's check calls only functions captured before that code is loaded, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
   manifest parser refuses a `network:` host that is empty, not a plain
   lowercase name, or under `.localhost`. A stylesheet or color scheme a
   sandboxed plugin adds is dropped when it would make requests (`url()`,
@@ -978,7 +1000,11 @@ exist on desktop only, like `glyph mcp`.
   script to the exported page (EPUB and the website export write the
   styles to a separate `style.css`). A plugin of either kind may not register translations
   under one of the app's own namespaces, which the consent dialog and the
-  external-link prompt read; any other namespace is its to fill. A
+  external-link prompt read, nor under a core plugin's (named by its id,
+  under the reserved `glyph.core.` prefix), where the label of the maps
+  plugin's basemap switch lives, nor for a locale holding a dot, which the
+  translation library reads as a path into any namespace; any other
+  namespace is its to fill. A
   spell-check dictionary a plugin of either kind registers is untrusted text:
   it is refused unless both files are strings under 32 million characters
   together, then parsed by the built-in engine (nspell, plain JavaScript) on
@@ -1011,11 +1037,15 @@ exist on desktop only, like `glyph mcp`.
   `workspace_set_plugin_settings`, in the table above), and each holds its
   boundary itself: the first never replaces a file and refuses hidden paths
   such as `.git/hooks`, the second writes one size-capped block keyed by the
-  plugin's id. Sandboxed plugins get none of it. Core plugins (the compiled-in
-  `CORE_PLUGINS` list: D2, Mermaid, math, tags, backlinks, daily notes, theme
-  presets, and the English dictionary today) are app code shipped in the
-  signed binary: they load with full trust and no consent prompt, take the
-  permissions they need (`workspace:read` for tags and backlinks, and
+  plugin's id. Sandboxed plugins get none of it, nor tab views (a plugin
+  drawing a whole tab). An icon a plugin of either kind gives its command, or
+  a full-trust one its tab view, is drawn through a CSS mask: it loads as an
+  image, so it runs no script, fetches nothing, and is never parsed into the
+  page. Core plugins (the compiled-in
+  `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes, theme
+  presets, the English dictionary, and graph today) are app code shipped in
+  the signed binary: they load with full trust and no consent prompt, take the
+  permissions they need (`workspace:read` for tags, backlinks, and graph, and
   `workspace:write` as well for daily notes) from that same list rather than
   from disk, and only their on/off
   state lives in `settings.json`. The picked color scheme (theme presets
@@ -1042,7 +1072,8 @@ exist on desktop only, like `glyph mcp`.
   app settings it can straddle an import and push the older value next time.
 - **The remote shapes the portable settings.** Anyone who can write to the
   settings repo can change this machine's theme, hotkeys, editor and Markdown
-  options, AI provider and model, and which core plugins run. They can also
+  options, AI provider and model, which core plugins run, and whether maps
+  load their basemap. They can also
   uninstall or turn off every synced plugin on every machine, and rewrite an
   installed plugin's settings, an endpoint one keeps there included. The
   never-sync list keeps paths, secrets, the AI endpoint and capability

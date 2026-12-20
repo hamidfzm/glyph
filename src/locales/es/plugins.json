@@ -55,6 +55,10 @@
       "name": "Matemáticas (KaTeX)",
       "description": "Muestra las fórmulas $inline$ y $$block$$ con KaTeX."
     },
+    "maps": {
+      "name": "Mapas",
+      "description": "Muestra los bloques de código GeoJSON y TopoJSON como mapas. Se dibujan sin conexión a menos que actives el fondo de OpenStreetMap."
+    },
     "tags": {
       "name": "Etiquetas",
       "description": "Muestra las etiquetas del espacio de trabajo en la barra de archivos y filtra la lista de archivos por una."
@@ -74,6 +78,10 @@
     "dictionaryEn": {
       "name": "Diccionario de inglés",
       "description": "Inglés de EE. UU. para la revisión ortográfica del editor. Activa Revisar ortografía y elige los idiomas en Ajustes > Editor."
+    },
+    "graph": {
+      "name": "Vista de grafo",
+      "description": "Dibuja las notas del espacio de trabajo y los enlaces entre ellas como un grafo, en una pestaña propia."
     }
   }
 }
