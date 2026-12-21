@@ -496,28 +496,26 @@ mod tests {
 
     #[test]
     fn read_file_success() {
-        let dir = std::env::temp_dir().join("glyph_test_read");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("test.md");
         let mut file = fs::File::create(&file_path).unwrap();
         file.write_all(b"# Hello\nWorld").unwrap();
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = read_file(
             file_path.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), "# Hello\nWorld");
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn read_file_not_found() {
-        let dir = std::env::temp_dir().join("glyph_test_read_missing");
-        let _ = fs::create_dir_all(&dir);
-        let app = app_with_workspace(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
+        let app = app_with_workspace(dir);
         let result = read_file(
             dir.join("nope.md").to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
@@ -528,14 +526,14 @@ mod tests {
 
     #[test]
     fn read_file_refuses_a_document_over_the_size_cap() {
-        let dir = std::env::temp_dir().join("glyph_test_read_huge");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         // A sparse file: the size is what is judged, not what it holds.
         let file_path = dir.join("huge.md");
         let file = fs::File::create(&file_path).unwrap();
         file.set_len(READ_MAX_FILE_BYTES + 1).unwrap();
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let err = read_file(
             file_path.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
@@ -545,14 +543,12 @@ mod tests {
             err,
             "File is too large to open: 64 MiB, the limit is 64 MiB"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn read_file_denied_without_a_grant() {
-        let dir = std::env::temp_dir().join("glyph_test_read_denied");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("secret.md");
         fs::write(&file_path, "top secret").unwrap();
 
@@ -566,13 +562,12 @@ mod tests {
             err.starts_with("path is outside the allowed workspaces and files:"),
             "got: {err}"
         );
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn read_file_traversal_out_of_the_workspace_is_denied() {
-        let outer = std::env::temp_dir().join(format!("glyph_test_trav_{}", std::process::id()));
+        let tmp = tempfile::TempDir::new().unwrap();
+        let outer = tmp.path();
         let root = outer.join("ws");
         let _ = fs::create_dir_all(&root);
         fs::write(outer.join("secret.md"), "x").unwrap();
@@ -584,51 +579,45 @@ mod tests {
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_err());
-
-        let _ = fs::remove_dir_all(&outer);
     }
 
     #[test]
     fn read_file_empty() {
-        let dir = std::env::temp_dir().join("glyph_test_read_empty");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("empty.md");
         fs::File::create(&file_path).unwrap();
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = read_file(
             file_path.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), "");
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn read_file_utf8_content() {
-        let dir = std::env::temp_dir().join("glyph_test_utf8");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("utf8.md");
         let mut file = fs::File::create(&file_path).unwrap();
         file.write_all("# 你好世界\nHello 🌍".as_bytes()).unwrap();
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = read_file(
             file_path.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_ok());
         assert!(result.unwrap().contains("你好世界"));
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn read_file_allows_a_granted_loose_file() {
-        let dir = std::env::temp_dir().join("glyph_test_read_loose");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("loose.md");
         fs::write(&file_path, "# loose").unwrap();
 
@@ -639,8 +628,6 @@ mod tests {
             app.state::<GrantRegistry>(),
         );
         assert_eq!(result.unwrap(), "# loose");
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
@@ -669,12 +656,12 @@ mod tests {
 
     #[test]
     fn write_binary_file_round_trips_bytes() {
-        let dir = std::env::temp_dir().join("glyph_test_write_binary");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("out.bin");
         let bytes = vec![0u8, 1, 2, 255, 254, 0, 42];
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = write_binary_file(
             file_path.to_string_lossy().to_string(),
             bytes.clone(),
@@ -682,14 +669,12 @@ mod tests {
         );
         assert!(result.is_ok());
         assert_eq!(fs::read(&file_path).unwrap(), bytes);
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn write_binary_file_denied_without_a_grant() {
-        let dir = std::env::temp_dir().join("glyph_test_write_binary_denied");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("out.bin");
 
         let app = app_with_grants();
@@ -704,8 +689,8 @@ mod tests {
 
     #[test]
     fn write_binary_file_allows_a_granted_export_file() {
-        let dir = std::env::temp_dir().join("glyph_test_write_binary_export");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let target = dir.join("doc.docx");
         let sibling = dir.join("other.docx");
 
@@ -725,32 +710,28 @@ mod tests {
             app.state::<GrantRegistry>(),
         )
         .is_err());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn check_path_exists_success() {
-        let dir = std::env::temp_dir().join("glyph_test_exists");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("there.md");
         fs::write(&file_path, "content").unwrap();
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = check_path_exists(
             file_path.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
         );
         assert_eq!(result, Ok(()));
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn check_path_exists_not_found() {
-        let dir = std::env::temp_dir().join("glyph_test_exists_missing");
-        let _ = fs::create_dir_all(&dir);
-        let app = app_with_workspace(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
+        let app = app_with_workspace(dir);
         let result = check_path_exists(
             dir.join("nope.md").to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
@@ -760,8 +741,8 @@ mod tests {
 
     #[test]
     fn check_path_exists_denied_without_a_grant() {
-        let dir = std::env::temp_dir().join("glyph_test_exists_denied");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("there.md");
         fs::write(&file_path, "x").unwrap();
 
@@ -779,8 +760,6 @@ mod tests {
                 "got: {err}"
             );
         }
-
-        let _ = fs::remove_file(&file_path);
     }
 
     /// A temp folder as its resolved, plain path: on Windows `temp_dir` can be
@@ -932,11 +911,11 @@ mod tests {
 
     #[test]
     fn write_file_round_trips_text() {
-        let dir = std::env::temp_dir().join("glyph_test_write_text");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("out.md");
 
-        let app = app_with_workspace(&dir);
+        let app = app_with_workspace(dir);
         let result = write_file(
             file_path.to_string_lossy().to_string(),
             "# Saved\n".to_string(),
@@ -944,14 +923,12 @@ mod tests {
         );
         assert!(result.is_ok());
         assert_eq!(fs::read_to_string(&file_path).unwrap(), "# Saved\n");
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
     fn write_file_denied_without_a_grant() {
-        let dir = std::env::temp_dir().join("glyph_test_write_denied");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("out.md");
 
         let app = app_with_grants();
@@ -967,8 +944,8 @@ mod tests {
 
     #[test]
     fn write_file_allows_autosave_of_a_granted_loose_file() {
-        let dir = std::env::temp_dir().join("glyph_test_write_loose");
-        let _ = fs::create_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         let file_path = dir.join("loose.md");
         fs::write(&file_path, "before").unwrap();
 
@@ -981,8 +958,6 @@ mod tests {
         )
         .is_ok());
         assert_eq!(fs::read_to_string(&file_path).unwrap(), "after");
-
-        let _ = fs::remove_file(&file_path);
     }
 
     #[test]
@@ -1020,9 +995,9 @@ mod tests {
     #[test]
     fn write_file_bad_path_errors() {
         // Granted but unwritable (parent directory missing): the fs error path.
-        let dir = std::env::temp_dir().join("glyph_test_write_bad");
-        let _ = fs::create_dir_all(&dir);
-        let app = app_with_workspace(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
+        let app = app_with_workspace(dir);
         let result = write_file(
             dir.join("missing")
                 .join("out.md")
@@ -1048,14 +1023,12 @@ mod tests {
 
     #[test]
     fn create_dir_all_creates_nested_directories() {
-        let root = std::env::temp_dir().join(format!("glyph_test_mkdir_{}", std::process::id()));
-        let _ = fs::create_dir_all(&root);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         let nested = root.join("a").join("b").join("c");
 
         let app = app_with_grants();
-        app.state::<GrantRegistry>()
-            .grant_export_dir(&root)
-            .unwrap();
+        app.state::<GrantRegistry>().grant_export_dir(root).unwrap();
         let result = create_dir_all(
             nested.to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
@@ -1068,14 +1041,12 @@ mod tests {
             app.state::<GrantRegistry>(),
         )
         .is_ok());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn create_dir_all_denied_without_a_grant() {
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_mkdir_denied_{}", std::process::id()));
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path().join("root");
         let nested = root.join("a").join("b");
 
         let app = app_with_grants();
@@ -1090,31 +1061,28 @@ mod tests {
     #[test]
     fn create_dir_all_bad_path_errors() {
         // A path whose parent is a *file* cannot become a directory.
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_mkdir_bad_{}", std::process::id()));
-        let _ = fs::create_dir_all(&root);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         let blocker = root.join("file.txt");
         fs::write(&blocker, "x").unwrap();
 
-        let app = app_with_workspace(&root);
+        let app = app_with_workspace(root);
         let result = create_dir_all(
             blocker.join("sub").to_string_lossy().to_string(),
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_err());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn copy_file_round_trips_bytes() {
-        let root = std::env::temp_dir().join(format!("glyph_test_copy_{}", std::process::id()));
-        let _ = fs::create_dir_all(&root);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         let src = root.join("src.png");
         let dest = root.join("dest.png");
         fs::write(&src, [0x89u8, 0x50, 0x4e, 0x47]).unwrap();
 
-        let app = app_with_workspace(&root);
+        let app = app_with_workspace(root);
         let result = copy_file(
             src.to_string_lossy().to_string(),
             dest.to_string_lossy().to_string(),
@@ -1122,20 +1090,17 @@ mod tests {
         );
         assert_eq!(result, Ok(true));
         assert_eq!(fs::read(&dest).unwrap(), vec![0x89u8, 0x50, 0x4e, 0x47]);
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn copy_file_copies_nothing_for_a_folder_and_does_not_fail() {
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_copy_folder_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         // What `[examples](./examples)` in a note leads to.
         fs::create_dir_all(root.join("examples")).unwrap();
         fs::create_dir_all(root.join("out")).unwrap();
 
-        let app = app_with_workspace(&root);
+        let app = app_with_workspace(root);
         let result = copy_file(
             root.join("examples").to_string_lossy().to_string(),
             root.join("out/examples").to_string_lossy().to_string(),
@@ -1144,14 +1109,12 @@ mod tests {
 
         assert_eq!(result, Ok(false));
         assert!(!root.join("out/examples").exists());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn copy_file_denied_when_source_is_not_granted() {
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_copy_nosrc_{}", std::process::id()));
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         let src_dir = root.join("outside");
         let out_dir = root.join("out");
         let _ = fs::create_dir_all(&src_dir);
@@ -1169,14 +1132,12 @@ mod tests {
             app.state::<GrantRegistry>(),
         );
         assert!(result.is_err());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn copy_file_denied_when_destination_is_not_granted() {
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_copy_nodest_{}", std::process::id()));
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
         let ws = root.join("ws");
         let elsewhere = root.join("elsewhere");
         let _ = fs::create_dir_all(&ws);
@@ -1192,17 +1153,14 @@ mod tests {
         );
         assert!(result.is_err());
         assert!(!elsewhere.join("img.png").exists());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn copy_file_missing_source_errors() {
-        let root =
-            std::env::temp_dir().join(format!("glyph_test_copy_miss_{}", std::process::id()));
-        let _ = fs::create_dir_all(&root);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
 
-        let app = app_with_workspace(&root);
+        let app = app_with_workspace(root);
         let result = copy_file(
             root.join("nope.png").to_string_lossy().to_string(),
             root.join("dest.png").to_string_lossy().to_string(),
@@ -1210,8 +1168,6 @@ mod tests {
         );
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Failed to copy file"));
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     fn app_with_export_dir(dir: &Path) -> tauri::App<MockRuntime> {
@@ -1220,17 +1176,18 @@ mod tests {
         app
     }
 
-    /// An output directory with a previous export's manifest already in place.
-    fn out_dir_with_manifest(name: &str, previous: &[&str]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("glyph_test_{name}_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+    /// An output directory with a previous export's manifest already in place,
+    /// removed when the `TempDir` is dropped.
+    fn out_dir_with_manifest(previous: &[&str]) -> (tempfile::TempDir, PathBuf) {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path().to_path_buf();
         fs::create_dir_all(dir.join(".glyph")).unwrap();
         fs::write(
             dir.join(SITE_MANIFEST_REL),
             serde_json::to_string(previous).unwrap(),
         )
         .unwrap();
-        dir
+        (tmp, dir)
     }
 
     fn prune(dir: &Path, written: &[&str]) -> Result<PruneReport, String> {
@@ -1382,7 +1339,7 @@ mod tests {
 
     #[test]
     fn prune_export_dir_removes_only_files_the_previous_export_wrote() {
-        let dir = out_dir_with_manifest("prune_stale", &["index.html", "guide.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["index.html", "guide.html"]);
         fs::write(dir.join("index.html"), "home").unwrap();
         fs::write(dir.join("guide.html"), "stale").unwrap();
         // Not Glyph's file: a static host's marker the user keeps beside the site.
@@ -1397,13 +1354,11 @@ mod tests {
         // it, and the copy it was staged in is not left beside it.
         assert_eq!(manifest_text(&dir), r#"["index.html"]"#);
         assert_eq!(glyph_folder(&dir), ["site-manifest.json"]);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_removes_directories_a_pruned_page_leaves_empty() {
-        let dir = out_dir_with_manifest("prune_dirs", &["guide/intro.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["guide/intro.html"]);
         fs::create_dir_all(dir.join("guide")).unwrap();
         fs::write(dir.join("guide/intro.html"), "gone").unwrap();
 
@@ -1411,29 +1366,23 @@ mod tests {
 
         assert!(!dir.join("guide").exists());
         assert!(dir.exists(), "the output directory itself is never removed");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_deletes_nothing_without_a_previous_manifest() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_prune_first_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("keep.txt"), "not ours").unwrap();
 
-        assert_eq!(prune(&dir, &["index.html"]).unwrap(), clean(0));
+        assert_eq!(prune(dir, &["index.html"]).unwrap(), clean(0));
 
         assert!(dir.join("keep.txt").exists());
         assert!(dir.join(SITE_MANIFEST_REL).exists());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_leaves_a_manifest_that_does_not_parse_as_it_is() {
-        let dir = out_dir_with_manifest("prune_bad", &[]);
+        let (_tmp, dir) = out_dir_with_manifest(&[]);
         // Cut short, empty, the wrong shape, and not text at all.
         let contents: [&[u8]; 4] = [b"{ not json", b"", br#"{"pages":[]}"#, &[0xff, 0xfe]];
         for content in contents {
@@ -1452,19 +1401,16 @@ mod tests {
             // Replacing it would orphan whatever it claimed, with no way back.
             assert_eq!(fs::read(dir.join(SITE_MANIFEST_REL)).unwrap(), content);
         }
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_fails_on_a_manifest_it_cannot_read() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_prune_unread_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         // A directory where the manifest goes: there, and not readable as a file.
         fs::create_dir_all(dir.join(SITE_MANIFEST_REL)).unwrap();
 
-        let err = prune(&dir, &["index.html"]).unwrap_err();
+        let err = prune(dir, &["index.html"]).unwrap_err();
 
         assert!(
             err.starts_with("Failed to read the manifest of the previous export ("),
@@ -1475,21 +1421,17 @@ mod tests {
             err.ends_with(".glyph/site-manifest.json was left as it is."),
             "got: {err}"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_reports_a_manifest_it_has_nowhere_to_write() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_prune_nowhere_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         // A file where the manifest's folder goes: no previous export to read,
         // and no place to record this one.
         fs::write(dir.join(".glyph"), "not a folder").unwrap();
 
-        let report = prune(&dir, &["index.html"]).unwrap();
+        let report = prune(dir, &["index.html"]).unwrap();
 
         assert_eq!(report.removed, 0);
         let error = report.error.expect("the unwritten manifest is reported");
@@ -1497,15 +1439,12 @@ mod tests {
             error.starts_with("Failed to write .glyph/site-manifest.json: "),
             "got: {error}"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_refuses_manifest_entries_that_escape_the_output_directory() {
-        let outer =
-            std::env::temp_dir().join(format!("glyph_test_prune_escape_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&outer);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let outer = tmp.path();
         let dir = outer.join("site");
         fs::create_dir_all(dir.join(".glyph")).unwrap();
         let victim = outer.join("secret.txt");
@@ -1527,8 +1466,6 @@ mod tests {
         assert_eq!(prune(&dir, &[]).unwrap(), clean(0));
 
         assert!(victim.exists());
-
-        let _ = fs::remove_dir_all(&outer);
     }
 
     #[test]
@@ -1536,10 +1473,8 @@ mod tests {
         // The output folder is a checkout of the site's repository, and a
         // manifest written by hand or by a compromised renderer claims its
         // repository files, in either case and either separator.
-        let dir = out_dir_with_manifest(
-            "prune_git",
-            &[".git/config", ".GIT/HEAD", ".git\\hooks\\pre-commit"],
-        );
+        let (_tmp, dir) =
+            out_dir_with_manifest(&[".git/config", ".GIT/HEAD", ".git\\hooks\\pre-commit"]);
         fs::create_dir_all(dir.join(".git/hooks")).unwrap();
         fs::create_dir_all(dir.join(".GIT")).unwrap();
         fs::write(dir.join(".git/config"), "[remote \"origin\"]").unwrap();
@@ -1553,13 +1488,11 @@ mod tests {
         assert!(dir.join(".git/hooks/pre-commit").is_file());
         // Dropped rather than carried: nothing of Glyph's is at those paths.
         assert_eq!(manifest_text(&dir), "[]");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_records_no_claim_below_git() {
-        let dir = out_dir_with_manifest("prune_git_claim", &["index.html", "stale.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["index.html", "stale.html"]);
         fs::write(dir.join("index.html"), "home").unwrap();
         fs::write(dir.join("stale.html"), "stale").unwrap();
         let before = manifest_text(&dir);
@@ -1572,33 +1505,19 @@ mod tests {
         // Refused before anything was removed or the manifest replaced.
         assert!(dir.join("stale.html").is_file());
         assert_eq!(manifest_text(&dir), before);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
-    #[cfg(windows)]
     #[test]
-    fn prune_export_dir_refuses_an_entry_reached_through_a_junction() {
-        let outer =
-            std::env::temp_dir().join(format!("glyph_test_prune_junc_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&outer);
+    fn prune_export_dir_refuses_an_entry_reached_through_a_linked_folder() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let outer = tmp.path();
         let dir = outer.join("site");
         let elsewhere = outer.join("elsewhere");
         fs::create_dir_all(dir.join(".glyph")).unwrap();
         fs::create_dir_all(&elsewhere).unwrap();
         let victim = elsewhere.join("secret.txt");
         fs::write(&victim, "keep").unwrap();
-        // Junctions are the Windows escape vector symlinks are on unix, and
-        // unlike symlinks they need no privilege to create.
-        let output = std::process::Command::new("cmd")
-            .arg("/C")
-            .arg("mklink")
-            .arg("/J")
-            .arg(dir.join("out"))
-            .arg(&elsewhere)
-            .output()
-            .expect("cmd should run");
-        assert!(output.status.success(), "mklink /J failed");
+        link_folder(&elsewhere, &dir.join("out"));
         fs::write(
             dir.join(SITE_MANIFEST_REL),
             serde_json::to_string(&["out/secret.txt"]).unwrap(),
@@ -1608,8 +1527,6 @@ mod tests {
         assert_eq!(prune(&dir, &[]).unwrap().removed, 0);
 
         assert!(victim.exists());
-
-        let _ = fs::remove_dir_all(&outer);
     }
 
     #[test]
@@ -1639,7 +1556,7 @@ mod tests {
     fn prune_export_dir_keeps_the_page_a_case_only_rename_rewrote() {
         // Windows and macOS write `Guide.html` and `guide.html` to one file,
         // so pruning the old spelling would delete the page just written.
-        let dir = out_dir_with_manifest("prune_case", &["Guide.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["Guide.html"]);
         fs::write(dir.join("guide.html"), "the current page").unwrap();
 
         assert_eq!(prune(&dir, &["guide.html"]).unwrap(), clean(0));
@@ -1648,8 +1565,6 @@ mod tests {
             fs::read_to_string(dir.join("guide.html")).unwrap(),
             "the current page"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     // Linux, not every Unix: macOS reads the two names as one file by
@@ -1657,7 +1572,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn prune_export_dir_removes_the_old_page_of_a_case_only_rename_where_case_tells_files_apart() {
-        let dir = out_dir_with_manifest("prune_case_apart", &["Guide.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["Guide.html"]);
         fs::write(dir.join("Guide.html"), "the old page").unwrap();
         fs::write(dir.join("guide.html"), "the current page").unwrap();
         assert_eq!(
@@ -1676,8 +1591,6 @@ mod tests {
             "the current page"
         );
         assert_eq!(manifest_text(&dir), r#"["guide.html"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]
@@ -1685,7 +1598,7 @@ mod tests {
     fn prune_export_dir_removes_a_stale_page_whose_name_only_folds_to_the_new_one() {
         // The Kelvin sign lowercases to `k`, and NTFS keeps the two apart all
         // the same: the fold only finds candidates, the volume has the answer.
-        let dir = out_dir_with_manifest("prune_fold", &["\u{212a}.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["\u{212a}.html"]);
         fs::write(dir.join("\u{212a}.html"), "the old page").unwrap();
         fs::write(dir.join("k.html"), "the current page").unwrap();
 
@@ -1696,15 +1609,13 @@ mod tests {
             fs::read_to_string(dir.join("k.html")).unwrap(),
             "the current page"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_keeps_the_page_a_recomposed_name_rewrote() {
         // macOS opens one file by either form of an accented name, so pruning
         // the old form would delete the page just written.
-        let dir = out_dir_with_manifest("prune_form", &[DECOMPOSED]);
+        let (_tmp, dir) = out_dir_with_manifest(&[DECOMPOSED]);
         fs::write(dir.join(COMPOSED), "the current page").unwrap();
 
         assert_eq!(prune(&dir, &[COMPOSED]).unwrap(), clean(0));
@@ -1713,8 +1624,6 @@ mod tests {
             fs::read_to_string(dir.join(COMPOSED)).unwrap(),
             "the current page"
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     // Not macOS: it reads the two forms as one file, which is the test above.
@@ -1722,7 +1631,7 @@ mod tests {
     #[test]
     fn prune_export_dir_removes_the_old_page_of_a_recomposed_name_where_the_form_tells_files_apart()
     {
-        let dir = out_dir_with_manifest("prune_form_apart", &[DECOMPOSED]);
+        let (_tmp, dir) = out_dir_with_manifest(&[DECOMPOSED]);
         fs::write(dir.join(DECOMPOSED), "the old page").unwrap();
         fs::write(dir.join(COMPOSED), "the current page").unwrap();
         assert_eq!(
@@ -1742,14 +1651,12 @@ mod tests {
             manifest_text(&dir),
             serde_json::to_string(&[COMPOSED]).unwrap()
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_keeps_the_page_an_entry_names_with_the_other_separator() {
         // A manifest edited by hand: the same path on every platform.
-        let dir = out_dir_with_manifest("prune_separator", &["guide\\intro.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["guide\\intro.html"]);
         fs::create_dir_all(dir.join("guide")).unwrap();
         fs::write(dir.join("guide/intro.html"), "the current page").unwrap();
 
@@ -1760,13 +1667,11 @@ mod tests {
             "the current page"
         );
         assert_eq!(manifest_text(&dir), r#"["guide/intro.html"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_leaves_a_page_it_cannot_tell_from_the_one_just_written() {
-        let dir = out_dir_with_manifest("prune_untold", &["Guide.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["Guide.html"]);
         fs::write(dir.join("Guide.html"), "the old page, or the current one").unwrap();
         fs::write(dir.join("guide.html"), "the current page").unwrap();
         // One file or two, the old spelling cannot be opened to find out.
@@ -1788,13 +1693,11 @@ mod tests {
             "got: {error}"
         );
         assert_eq!(manifest_text(&dir), r#"["guide.html","Guide.html"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_leaves_a_page_it_cannot_tell_from_its_recomposed_name() {
-        let dir = out_dir_with_manifest("prune_form_untold", &[DECOMPOSED]);
+        let (_tmp, dir) = out_dir_with_manifest(&[DECOMPOSED]);
         fs::write(dir.join(DECOMPOSED), "the old page, or the current one").unwrap();
         fs::write(dir.join(COMPOSED), "the current page").unwrap();
         // The two forms may be one file on any volume, and the old one cannot
@@ -1814,15 +1717,13 @@ mod tests {
             manifest_text(&dir),
             serde_json::to_string(&[COMPOSED, DECOMPOSED]).unwrap()
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_opens_only_the_namesakes_of_a_stale_page() {
         // A name that does not fold to the stale one is never a candidate, so
         // a file that cannot be opened is no obstacle to pruning another.
-        let dir = out_dir_with_manifest("prune_namesakes", &["old.html", "index.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["old.html", "index.html"]);
         fs::write(dir.join("old.html"), "stale").unwrap();
         fs::write(dir.join("index.html"), "home").unwrap();
         let sealed = seal(&dir.join("index.html"));
@@ -1832,13 +1733,11 @@ mod tests {
         drop(sealed);
         assert_eq!(report, clean(1));
         assert!(!dir.join("old.html").exists());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_keeps_the_previous_copy_of_a_file_the_export_failed_to_replace() {
-        let dir = out_dir_with_manifest("prune_unreplaced", &["index.html", "shot.png"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["index.html", "shot.png"]);
         fs::write(dir.join("shot.png"), "the previous copy").unwrap();
 
         // The page still points at `shot.png`, whose copy failed this time.
@@ -1853,15 +1752,13 @@ mod tests {
         assert_eq!(manifest_text(&dir), r#"["index.html","shot.png"]"#);
         assert_eq!(prune(&dir, &["index.html"]).unwrap(), clean(1));
         assert!(!dir.join("shot.png").exists());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_does_not_report_a_previous_copy_it_cannot_open() {
         // What often fails the copy in the first place: another program has
         // the file, so it cannot be opened here either.
-        let dir = out_dir_with_manifest("prune_unreplaced_held", &["shot.png"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["shot.png"]);
         fs::write(dir.join("shot.png"), "the previous copy").unwrap();
         let sealed = seal(&dir.join("shot.png"));
 
@@ -1871,15 +1768,13 @@ mod tests {
         assert_eq!(report, clean(0));
         assert!(dir.join("shot.png").exists());
         assert_eq!(manifest_text(&dir), r#"["shot.png"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_keeps_a_previous_copy_the_manifest_spells_another_way() {
         // The other separator names the same file on every platform, as
         // another case does where the volume ignores case.
-        let dir = out_dir_with_manifest("prune_unreplaced_spelled", &["img\\shot.png"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["img\\shot.png"]);
         fs::create_dir_all(dir.join("img")).unwrap();
         fs::write(dir.join("img/shot.png"), "the previous copy").unwrap();
 
@@ -1891,8 +1786,6 @@ mod tests {
             "the previous copy"
         );
         assert_eq!(manifest_text(&dir), r#"["img\\shot.png"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     // Linux, not every Unix: where the volume ignores case, `Docs` cannot
@@ -1920,7 +1813,7 @@ mod tests {
 
     #[test]
     fn prune_export_dir_claims_no_file_the_export_failed_to_write_for_the_first_time() {
-        let dir = out_dir_with_manifest("prune_never_copied", &["index.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["index.html"]);
         // Not Glyph's: the user's own file where the failed copy was headed.
         fs::write(dir.join("shot.png"), "theirs").unwrap();
 
@@ -1931,27 +1824,23 @@ mod tests {
         // Unclaimed, it outlives the export that stops asking for it.
         assert_eq!(prune(&dir, &["index.html"]).unwrap(), clean(0));
         assert!(dir.join("shot.png").exists());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_forgets_a_previous_copy_that_is_gone_before_its_replacement_failed() {
-        let dir = out_dir_with_manifest("prune_unreplaced_gone", &["shot.png"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["shot.png"]);
 
         let report = prune_with_unreplaced(&dir, &[], &["shot.png"]).unwrap();
 
         // A claim on nothing would later take whatever the user put there.
         assert_eq!(report, clean(0));
         assert_eq!(manifest_text(&dir), "[]");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_reports_a_file_it_could_not_remove_and_keeps_claiming_it() {
-        let dir = out_dir_with_manifest("prune_stuck", &["locked/old.html"]);
-        let stuck = stick(&dir, &["old.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["locked/old.html"]);
+        let _stuck = stick(&dir, &["old.html"]);
         let failure = failure_line(&dir, "locked/old.html");
 
         let report = prune(&dir, &[]).unwrap();
@@ -1962,9 +1851,6 @@ mod tests {
         assert!(dir.join("locked/old.html").exists());
         // Dropping the claim would orphan it in the output for good.
         assert_eq!(manifest_text(&dir), r#"["locked/old.html"]"#);
-
-        drop(stuck);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1973,8 +1859,8 @@ mod tests {
         // terminal: a control sequence and a text-direction override here.
         let hostile = "evil\u{9b}2J\u{202e}Exported";
         let rel = format!("locked/{hostile}");
-        let dir = out_dir_with_manifest("prune_quote", &[rel.as_str()]);
-        let stuck = stick(&dir, &[hostile]);
+        let (_tmp, dir) = out_dir_with_manifest(&[rel.as_str()]);
+        let _stuck = stick(&dir, &[hostile]);
 
         let error = prune(&dir, &[]).unwrap().error.expect("it is reported");
 
@@ -1983,14 +1869,11 @@ mod tests {
             "got: {error:?}"
         );
         assert!(!error.contains(['\u{9b}', '\u{202e}']), "got: {error:?}");
-
-        drop(stuck);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_removes_a_stuck_file_once_it_can() {
-        let dir = out_dir_with_manifest("prune_retry", &["locked/old.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["locked/old.html"]);
         let stuck = stick(&dir, &["old.html"]);
         assert!(prune(&dir, &[]).unwrap().error.is_some());
 
@@ -2000,8 +1883,6 @@ mod tests {
         assert_eq!(prune(&dir, &[]).unwrap(), clean(1));
         assert!(!dir.join("locked/old.html").exists());
         assert_eq!(manifest_text(&dir), "[]");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2012,8 +1893,8 @@ mod tests {
             "locked/b.html",
             "locked/c.html",
         ];
-        let dir = out_dir_with_manifest("prune_mixed", &previous);
-        let stuck = stick(&dir, &["a.html", "b.html", "c.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&previous);
+        let _stuck = stick(&dir, &["a.html", "b.html", "c.html"]);
         let first_failure = failure_line(&dir, "locked/a.html");
         fs::write(dir.join("old.html"), "stale").unwrap();
 
@@ -2031,22 +1912,17 @@ mod tests {
             manifest_text(&dir),
             r#"["index.html","locked/a.html","locked/b.html","locked/c.html"]"#
         );
-
-        drop(stuck);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_forgets_a_file_that_is_already_gone() {
         // Deleted by hand since the last export, one with its whole folder:
         // nothing is left behind, so it is neither a removal nor a failure.
-        let dir = out_dir_with_manifest("prune_gone", &["gone.html", "gone/page.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["gone.html", "gone/page.html"]);
 
         assert_eq!(prune(&dir, &[]).unwrap(), clean(0));
 
         assert_eq!(manifest_text(&dir), "[]");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2062,20 +1938,18 @@ mod tests {
             "zero\0byte.html",
             too_long.as_str(),
         ];
-        let dir = out_dir_with_manifest("prune_unholdable", &previous);
+        let (_tmp, dir) = out_dir_with_manifest(&previous);
 
         assert_eq!(prune(&dir, &[]).unwrap(), clean(0));
 
         assert_eq!(manifest_text(&dir), "[]");
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_forgets_a_claim_a_folder_now_stands_on() {
         // An extensionless file once exported to `docs/guide`, where the
         // workspace has since grown a folder: not Glyph's file, never removable.
-        let dir = out_dir_with_manifest("prune_folder", &["docs/guide"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["docs/guide"]);
         fs::create_dir_all(dir.join("docs/guide")).unwrap();
         fs::write(dir.join("docs/guide/intro.html"), "current").unwrap();
 
@@ -2083,8 +1957,6 @@ mod tests {
 
         assert!(dir.join("docs/guide/intro.html").exists());
         assert_eq!(manifest_text(&dir), r#"["docs/guide/intro.html"]"#);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
@@ -2092,7 +1964,7 @@ mod tests {
     fn prune_export_dir_keeps_claiming_pages_in_a_folder_it_cannot_look_into() {
         use std::os::unix::fs::PermissionsExt;
         let previous = ["sealed/old.html", "sealed/deep/older.html"];
-        let dir = out_dir_with_manifest("prune_sealed", &previous);
+        let (_tmp, dir) = out_dir_with_manifest(&previous);
         let sealed = dir.join("sealed");
         fs::create_dir_all(sealed.join("deep")).unwrap();
         fs::write(sealed.join("old.html"), "stale").unwrap();
@@ -2120,15 +1992,13 @@ mod tests {
             manifest_text(&dir),
             r#"["sealed/old.html","sealed/deep/older.html"]"#
         );
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_keeps_its_count_when_the_manifest_cannot_be_written() {
-        let dir = out_dir_with_manifest("prune_unrecorded", &["index.html", "guide.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["index.html", "guide.html"]);
         fs::write(dir.join("guide.html"), "stale").unwrap();
-        let blocked = block_manifest_write(&dir);
+        let _blocked = block_manifest_write(&dir);
 
         let report = prune(&dir, &["index.html"]).unwrap();
 
@@ -2143,17 +2013,14 @@ mod tests {
         // The previous manifest is whole, and the copy staged to replace it is gone.
         assert_eq!(manifest_text(&dir), r#"["index.html","guide.html"]"#);
         assert_eq!(glyph_folder(&dir), ["site-manifest.json"]);
-
-        drop(blocked);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn prune_export_dir_reports_a_stuck_file_and_an_unwritten_manifest_together() {
-        let dir = out_dir_with_manifest("prune_both", &["locked/old.html"]);
-        let stuck = stick(&dir, &["old.html"]);
+        let (_tmp, dir) = out_dir_with_manifest(&["locked/old.html"]);
+        let _stuck = stick(&dir, &["old.html"]);
         let failure = failure_line(&dir, "locked/old.html");
-        let blocked = block_manifest_write(&dir);
+        let _blocked = block_manifest_write(&dir);
 
         let error = prune(&dir, &[]).unwrap().error.expect("both are reported");
 
@@ -2163,16 +2030,12 @@ mod tests {
             )),
             "got: {error}"
         );
-
-        drop((stuck, blocked));
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn write_manifest_leaves_no_staging_file_when_it_cannot_replace_the_manifest() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_manifest_swap_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         // A folder with something in it where the manifest goes: the copy is
         // staged and written, and only the move into place can fail.
         let manifest = dir.join(SITE_MANIFEST_REL);
@@ -2182,64 +2045,28 @@ mod tests {
         let result = write_manifest(&manifest, &["index.html".to_string()]);
 
         assert!(result.is_err());
-        assert_eq!(glyph_folder(&dir), ["site-manifest.json"]);
-
-        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(glyph_folder(dir), ["site-manifest.json"]);
     }
 
     #[test]
     fn prune_export_dir_hands_its_manifest_to_the_next_export() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_prune_chain_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::write(dir.join("index.html"), "home").unwrap();
         fs::write(dir.join("guide.html"), "guide").unwrap();
 
-        assert_eq!(
-            prune(&dir, &["index.html", "guide.html"]).unwrap(),
-            clean(0)
-        );
+        assert_eq!(prune(dir, &["index.html", "guide.html"]).unwrap(), clean(0));
         // Second export: guide.md is gone, so its page is no longer written.
-        assert_eq!(prune(&dir, &["index.html"]).unwrap(), clean(1));
+        assert_eq!(prune(dir, &["index.html"]).unwrap(), clean(1));
 
         assert!(!dir.join("guide.html").exists());
         assert!(dir.join("index.html").exists());
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn prune_export_dir_refuses_an_entry_reached_through_a_symlinked_directory() {
-        let outer =
-            std::env::temp_dir().join(format!("glyph_test_prune_link_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&outer);
-        let dir = outer.join("site");
-        let elsewhere = outer.join("elsewhere");
-        fs::create_dir_all(dir.join(".glyph")).unwrap();
-        fs::create_dir_all(&elsewhere).unwrap();
-        let victim = elsewhere.join("secret.txt");
-        fs::write(&victim, "keep").unwrap();
-        std::os::unix::fs::symlink(&elsewhere, dir.join("out")).unwrap();
-        fs::write(
-            dir.join(SITE_MANIFEST_REL),
-            serde_json::to_string(&["out/secret.txt"]).unwrap(),
-        )
-        .unwrap();
-
-        assert_eq!(prune(&dir, &[]).unwrap().removed, 0);
-
-        assert!(victim.exists());
-
-        let _ = fs::remove_dir_all(&outer);
     }
 
     #[test]
     fn prune_export_dir_denied_without_a_grant() {
-        let dir =
-            std::env::temp_dir().join(format!("glyph_test_prune_denied_{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path();
         fs::create_dir_all(dir.join(".glyph")).unwrap();
         fs::write(dir.join(SITE_MANIFEST_REL), r#"["index.html"]"#).unwrap();
         fs::write(dir.join("index.html"), "home").unwrap();
@@ -2254,8 +2081,6 @@ mod tests {
 
         assert!(result.is_err());
         assert!(dir.join("index.html").exists());
-
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
