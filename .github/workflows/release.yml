@@ -602,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        series: [jammy, noble]
+        series: [jammy, noble, resolute]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -615,15 +615,21 @@ jobs:
       - name: Get version
         id: version
         uses: ./.github/actions/get-version
-      - name: Download deb and extract binary
+      - name: Download debs and extract binaries
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           gh release download "${{ github.ref_name }}" \
             --repo "${{ github.repository }}" \
-            --pattern "Glyph_${VERSION}_amd64.deb"
-          dpkg-deb -x "Glyph_${VERSION}_amd64.deb" /tmp/glyph-extracted
+            --pattern "Glyph_${VERSION}_amd64.deb" \
+            --pattern "Glyph_${VERSION}_arm64.deb"
+          # The pristine source tree (no debian/ yet), one directory per Debian
+          # architecture: debian/rules installs the build's own, so each
+          # Launchpad build ships its architecture's binary.
+          mkdir -p /tmp/glyph-${VERSION}
+          dpkg-deb -x "Glyph_${VERSION}_amd64.deb" /tmp/glyph-${VERSION}/amd64
+          dpkg-deb -x "Glyph_${VERSION}_arm64.deb" /tmp/glyph-${VERSION}/arm64
       - name: Import GPG key
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -638,10 +644,6 @@ jobs:
           SERIES="${{ matrix.series }}"
           DATE=$(date -R)
 
-          # Set up pristine source tree (no debian/ yet)
-          mkdir -p /tmp/glyph-${VERSION}
-          cp -r /tmp/glyph-extracted/* /tmp/glyph-${VERSION}/
-
           # Build orig tarball BEFORE adding debian/, with reproducible flags so
           # every series in the matrix produces a byte-identical file. Launchpad
           # rejects re-uploads of orig.tar.gz with differing contents.
@@ -653,7 +655,7 @@ jobs:
             | gzip -n > /tmp/glyph_${VERSION}.orig.tar.gz
 
           # Now add debian/ packaging (series-specific changelog lives here, but
-          # debuild ships it as the separate .debian.tar.xz, not in orig.tar.gz).
+          # debuild ships it as the separate .diff.gz, not in orig.tar.gz).
           mkdir -p /tmp/glyph-${VERSION}/debian
           HOMEPAGE=$(jq -r .homepage package.json)
           sed "s|{{HOMEPAGE}}|$HOMEPAGE|g" ppa/debian/control > /tmp/glyph-${VERSION}/debian/control
