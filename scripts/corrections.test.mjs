@@ -196,15 +196,23 @@ function leakyCheckouts(yaml) {
 
 const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "codecov/codecov-action"];
 
-/** The jobs of a workflow that upload to Codecov and also run a command or another action. */
-function busyUploaders(yaml) {
+/**
+ * The jobs of a workflow that upload to Codecov and also run a command or another action, or unpack an artifact
+ * anywhere but the runner's temp folder: in the checkout, one could write the .git config the uploader's git reads.
+ */
+function unsafeUploaders(yaml) {
   // GitHub reads an action's owner and name in any case.
   const action = (step) => step.uses?.split("@")[0].toLowerCase();
+  const intoCheckout = (step) => {
+    if (action(step) !== "actions/download-artifact") return false;
+    const path = String(step.with?.path ?? "");
+    return !/^\$\{\{\s*runner\.temp\s*\}\}/.test(path) || path.includes("..");
+  };
   return Object.entries(load(yaml)?.jobs ?? {})
     .filter(([, job]) => {
       const steps = job.steps ?? [];
       if (!steps.some((step) => action(step) === "codecov/codecov-action")) return false;
-      return steps.some((step) => step.run !== undefined || !UPLOADER_ACTIONS.includes(action(step)));
+      return steps.some((step) => step.run !== undefined || !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step));
     })
     .map(([id]) => id);
 }
@@ -282,11 +290,12 @@ describe("workflows", () => {
   });
 
   // The Codecov action writes its token to $GITHUB_ENV, where every later step reads it, and runs git and pip,
-  // which a package installed earlier in the job can shadow on $GITHUB_PATH (review of #1181).
+  // which a package installed earlier in the job can shadow on $GITHUB_PATH (review of #1181). An artifact unpacked
+  // into the checkout can write its .git (review of #1182).
   it("upload to Codecov from a job that runs nothing else", () => {
     expect(
-      yaml.flatMap((file) => busyUploaders(read(file)).map((job) => `${file}: ${job}`)),
-      "hand the reports over as an artifact to a job that only checks out, downloads them and runs the Codecov action",
+      yaml.flatMap((file) => unsafeUploaders(read(file)).map((job) => `${file}: ${job}`)),
+      "hand the reports over as an artifact to a job that only checks out, downloads them under ${{ runner.temp }} and runs the Codecov action",
     ).toEqual([]);
   });
 
@@ -466,19 +475,25 @@ describe("the detectors", () => {
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: # persist-credentials: false\n")).toEqual([2]);
   });
 
-  it("catch a Codecov upload in a job that runs a command or another action", () => {
+  it("catch a Codecov upload in a job that runs a command or another action, or downloads into the checkout", () => {
     const workflow = (steps) =>
       `on: push\njobs: # comment\n  test:\n    defaults: { run: { shell: bash } }\n    steps:\n${steps}  other:\n    steps:\n      - run: ls\n`;
     const upload = "      - uses: codecov/codecov-action@abc\n";
-    expect(busyUploaders(workflow(`      - uses: actions/checkout@abc\n      - uses: actions/download-artifact@abc\n${upload}`))).toEqual([]);
-    expect(busyUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
-    expect(busyUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
-    expect(busyUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
-    expect(busyUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
+    const download = (path) => `      - uses: actions/download-artifact@abc\n        with: { path: "${path}" }\n`;
+    const temp = "${{ runner.temp }}";
+    expect(unsafeUploaders(workflow(`      - uses: actions/checkout@abc\n${download(`${temp}/reports`)}${upload}`))).toEqual([]);
+    expect(unsafeUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
+    expect(unsafeUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
+    expect(unsafeUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
+    expect(unsafeUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
       "test",
     ]);
     // A job that reuses another's steps through a YAML alias.
-    expect(busyUploaders(`jobs:\n  a:\n    steps: &s\n      - run: ls\n${upload}  b:\n    steps: *s\n`)).toEqual(["a", "b"]);
+    expect(unsafeUploaders(`jobs:\n  a:\n    steps: &s\n      - run: ls\n${upload}  b:\n    steps: *s\n`)).toEqual(["a", "b"]);
+    for (const path of ["", ".", "${{ github.workspace }}", `${temp}/../work`]) {
+      expect(unsafeUploaders(workflow(`${download(path)}${upload}`)), path).toEqual(["test"]);
+    }
+    expect(unsafeUploaders(workflow(`      - uses: actions/download-artifact@abc\n${upload}`))).toEqual(["test"]);
   });
 
   it("catch secrets inherited in quotes", () => {
