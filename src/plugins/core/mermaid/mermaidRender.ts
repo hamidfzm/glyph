@@ -64,22 +64,28 @@ function renderWith(config: MermaidConfig, source: string): Promise<string> {
   return pending;
 }
 
-// A diagram's links (`click A href "..."`, an anchor in an HTML label) are not
-// routed through the link component, so a click would navigate the webview
-// itself to the target, with no prompt; the anchor goes and its label stays.
-const INERT_LINKS = ["a"];
+// A diagram's links (`click A href "..."`, an anchor or an image map in an HTML
+// label) are not routed through the link component, so a click would navigate
+// the webview itself to the target, with no prompt; the anchor or the map's
+// area goes and its label or image stays.
+const INERT_LINKS = ["a", "area"];
 
 // The on-screen render lands in the document through `innerHTML`, so it gets
 // the same pass the page renders get (see `renderTextLabels`); Mermaid's own
 // sanitizer is the first line, not the only. DOMPurify drops the HTML labels
 // unless `<foreignObject>` is both allowed and an HTML integration point, as
 // Mermaid's pass sets it; the label HTML inside is sanitized like any other.
+// `name` goes too: a named <img> or <form> in a label becomes a property of
+// `document`, and DOMPurify itself drops only the names this engine has there.
+// The `name` Mermaid writes on a sequence diagram's own shapes goes with it;
+// nothing reads it once the diagram is drawn.
 async function sanitizeLive(svg: string): Promise<string> {
   const fragment = await sanitizeToFragment(svg, {
     USE_PROFILES: { html: true, svg: true, svgFilters: true },
     ADD_TAGS: ["foreignObject"],
     HTML_INTEGRATION_POINTS: { foreignobject: true },
     FORBID_TAGS: INERT_LINKS,
+    FORBID_ATTR: ["name"],
   });
   return svgMarkup(fragment);
 }

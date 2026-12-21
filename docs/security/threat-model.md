@@ -270,7 +270,9 @@ feature:
   Any other image is shown as its alt text and URL. Mermaid's on-screen SVG goes through DOMPurify
   before it is put in the document, as the page renders already did. That pass keeps the
   `<foreignObject>` node labels by naming it an HTML integration point, as Mermaid's own pass
-  does, and sanitizes the label HTML inside like any other.
+  does, and sanitizes the label HTML inside like any other. It drops `name` as well, since a named
+  image or form in a label would become a property of the page's `document`. Of what D2's pass
+  sanitized, only the diagram's SVG is put in the page.
 - On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
   video by reading the file itself: the asset scope never sees the request,
   so any `asset://` URI that reaches GStreamer reads a file the user can
@@ -335,8 +337,12 @@ feature:
   as text and carries no link into an export. A wikilink opens only a file
   the workspace listing holds, since its target rides on a data attribute
   raw HTML can forge, the way embeds and previews are already gated. The
-  sanitizer drops `accesskey`, which would bind a document's link to a
-  keyboard accelerator. Sentry breadcrumbs (opt-in telemetry) drop DOM
+  Markdown sanitizer drops `accesskey`, which would bind a document's link
+  to a keyboard accelerator, and `name` on everything but a link and a
+  `<details>` group: a named image becomes a property of the page's
+  `document` and replaces the built-in one of that name, so
+  `<img name="createElement">` would stop the app's page from rendering
+  anything. Sentry breadcrumbs (opt-in telemetry) drop DOM
   breadcrumbs, which name the clicked element by the document's own words,
   and the raw arguments of console breadcrumbs, which carry paths.
 
@@ -348,14 +354,16 @@ The CSP says what the page may load; it says nothing about where the webview
 may go. Every link in a document goes through the link component, which
 prompts before it hands the URL to the system browser, but markup reaches the
 page by other routes too: Mermaid keeps a `click A href "..."` under its
-strict level as an SVG anchor, an HTML label can hold one, and a D2 shape's
-`link` renders as one. None of those passed through the link component, and
-wry allows any top-level navigation by default, so a click replaced the app
-with the remote page, in a window with no address bar, where the init script
-that hands a spawned window its path (`window.__GLYPH_OPEN__`) is readable.
+strict level as an SVG anchor, an HTML label can hold one or an image map,
+and a D2 shape's `link` renders as one. None of those passed through the
+link component, and wry allows any top-level navigation by default, so a
+click replaced the app with the remote page, in a window with no address
+bar, where the init script that hands a spawned window its path
+(`window.__GLYPH_OPEN__`) is readable.
 Two layers close this:
 
-- **Diagram links are inert.** The Mermaid and D2 sanitizers forbid `<a>`
+- **Diagram links are inert.** The Mermaid and D2 sanitizers forbid `<a>`,
+  and Mermaid's the `<area>` of an image map in a label
   (`src/plugins/core/mermaid/mermaidRender.ts`,
   `src/plugins/core/d2/d2Render.ts`), on screen and in the static renders
   the exports, the OS previews and the web viewer use, so a diagram link
@@ -378,9 +386,10 @@ Two layers close this:
   nothing is read; the window is lost until the app is restarted. The first
   layer is what keeps a document from doing that: the sanitizer keeps a
   link's `href` to `http`, `https`, `mailto` and the chat schemes, and
-  the diagram sanitizers forbid `<a>`. WebView2 asks about the window
-  alone, so on Windows the handler allows no `about:` URL, and on Android,
-  where the frame has not been tried, it is left as strict.
+  the diagram sanitizers forbid `<a>`, and Mermaid's an image map's
+  `<area>`. WebView2 asks about the window alone, so on Windows the handler
+  allows no `about:` URL, and on Android, where the frame has not been
+  tried, it is left as strict.
 
 ## Windows Explorer preview handler
 
