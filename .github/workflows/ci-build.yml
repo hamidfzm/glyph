@@ -66,11 +66,20 @@ jobs:
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Bundle analysis (the codecov Vite plugin) uploads from one leg:
-          # every platform ships the same frontend.
-          CODECOV_TOKEN: ${{ matrix.platform == 'ubuntu-22.04' && secrets.CODECOV_TOKEN || '' }}
+          # Bundle analysis (the codecov Vite plugin) writes its stats on one
+          # leg: every platform ships the same frontend.
+          CODECOV_BUNDLE_STATS: ${{ matrix.platform == 'ubuntu-22.04' && 'true' || '' }}
         with:
           args: ${{ github.event_name == 'pull_request' && matrix.args_pr || matrix.args_full }}
+      # The codecov job below uploads them.
+      - name: Upload the bundle stats
+        if: matrix.platform == 'ubuntu-22.04'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: bundle-stats
+          path: dist/*-stats.json
+          retention-days: 1
+          if-no-files-found: error
       # Installs the MSI, checks it registers the Explorer preview handler for
       # every markdown extension, uninstalls, and checks nothing is left behind.
       - name: Preview handler install smoke test
@@ -227,6 +236,53 @@ jobs:
             targets_pr: ""
     runs-on: ${{ matrix.platform }}
     steps: *build-steps
+
+  # The only job in this workflow that holds the Codecov token. build-linux's
+  # Vite build writes the bundle stats the Codecov plugin would send; this job
+  # sends them and installs and builds nothing, so no package the build loads
+  # ever sees the token. Codecov's action takes no bundle stats, so the two
+  # requests are the plugin's own (getPreSignedURL and uploadStats in
+  # @codecov/bundler-plugin-core 2.0.1): ask for an upload URL, then put the
+  # stats there. Not in the required-checks ruleset.
+  codecov:
+    name: Codecov
+    needs: build-linux
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: bundle-stats
+          path: ${{ runner.temp }}/bundle
+      - name: Upload bundle stats
+        shell: bash
+        env:
+          # Empty on a pull request from a fork, which Codecov then takes
+          # tokenless, by the fork's head label.
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.head.label || github.head_ref || github.ref_name }}
+          # A pull request's head, not the merge commit GitHub builds.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMPARE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(jq -n '{
+            branch: env.BRANCH,
+            build: env.GITHUB_RUN_ID,
+            buildURL: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)",
+            commit: env.COMMIT,
+            compareSha: env.COMPARE_SHA,
+            job: env.GITHUB_WORKFLOW,
+            pr: env.PR,
+            service: "github-actions",
+            slug: (env.GITHUB_REPOSITORY | sub("/"; "::::"))
+          } + if env.CODECOV_TOKEN == "" then {git_service: "github"} else {} end
+          | map_values(if . == "" then null else . end)')
+          url=$(curl --fail-with-body --silent --show-error --retry 3 \
+            -H "Content-Type: application/json" ${CODECOV_TOKEN:+-H "Authorization: token $CODECOV_TOKEN"} \
+            --data "$body" https://api.codecov.io/upload/bundle_analysis/v1 | jq -er .url)
+          curl --fail-with-body --silent --show-error --retry 3 \
+            -H "Content-Type: application/json" --upload-file "$RUNNER_TEMP"/bundle/*-stats.json "$url"
 
   build-android:
     name: Android
