@@ -71,9 +71,10 @@ jobs:
           CODECOV_BUNDLE_STATS: ${{ matrix.platform == 'ubuntu-22.04' && 'true' || '' }}
         with:
           args: ${{ github.event_name == 'pull_request' && matrix.args_pr || matrix.args_full }}
-      # The codecov job below uploads them.
+      # The codecov job below uploads them, also when the Rust build after
+      # the Vite one failed, as the plugin did when it uploaded them itself.
       - name: Upload the bundle stats
-        if: matrix.platform == 'ubuntu-22.04'
+        if: ${{ !cancelled() && matrix.platform == 'ubuntu-22.04' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: bundle-stats
@@ -249,18 +250,21 @@ jobs:
     needs: build-linux
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      # Empty on a pull request from a fork or from Dependabot, where the
+      # plugin uploaded nothing either.
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: bundle-stats
           path: ${{ runner.temp }}/bundle
       - name: Upload bundle stats
+        if: env.CODECOV_TOKEN != ''
         shell: bash
         env:
-          # Empty on a pull request from a fork, which Codecov then takes
-          # tokenless, by the fork's head label.
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-          BRANCH: ${{ github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.head.label || github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
           # A pull request's head, not the merge commit GitHub builds.
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           COMPARE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -276,12 +280,11 @@ jobs:
             pr: env.PR,
             service: "github-actions",
             slug: (env.GITHUB_REPOSITORY | sub("/"; "::::"))
-          } + if env.CODECOV_TOKEN == "" then {git_service: "github"} else {} end
-          | map_values(if . == "" then null else . end)')
-          url=$(curl --fail-with-body --silent --show-error --retry 3 \
-            -H "Content-Type: application/json" ${CODECOV_TOKEN:+-H "Authorization: token $CODECOV_TOKEN"} \
+          } | map_values(if . == "" then null else . end)')
+          url=$(curl --fail-with-body --silent --show-error --globoff --retry 3 \
+            -H "Content-Type: application/json" -H "Authorization: token $CODECOV_TOKEN" \
             --data "$body" https://api.codecov.io/upload/bundle_analysis/v1 | jq -er .url)
-          curl --fail-with-body --silent --show-error --retry 3 \
+          curl --fail-with-body --silent --show-error --globoff --retry 3 \
             -H "Content-Type: application/json" --upload-file "$RUNNER_TEMP"/bundle/*-stats.json "$url"
 
   build-android:

@@ -28,7 +28,7 @@ export default defineConfig(async ({ mode }) => ({
     devCsp(path.resolve(__dirname, "src-tauri")),
     // Bundle analysis, on in CI only. A dry run uploads nothing: the plugin writes the stats it would send to
     // dist/<bundle name>-esm-stats.json, and a CI job that builds nothing uploads them, so no package loaded
-    // here ever sees the Codecov token.
+    // here ever sees the Codecov token. That one CI build's app carries the file too; a release sets no flag.
     codecovVitePlugin({
       enableBundleAnalysis: Boolean(process.env.CODECOV_BUNDLE_STATS),
       dryRun: true,

@@ -195,24 +195,41 @@ function leakyCheckouts(yaml) {
 }
 
 const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "codecov/codecov-action"];
-// Bundle analysis has no Codecov action: ci-build.yml sends the stats with two HTTP requests.
-const UPLOADER_COMMANDS = ["curl", "jq"];
-// GitHub reads a secret's name in any case.
-const CODECOV_TOKEN = /\bsecrets\s*(\.\s*CODECOV_TOKEN\b|\[\s*['"]CODECOV_TOKEN['"]\s*\])/i;
+// Bundle analysis has no Codecov action: ci-build.yml sends the stats with two HTTP requests. Each command an
+// uploader may run, with the options that would read its config or program from a file, such as an artifact.
+const UPLOADER_COMMANDS = {
+  curl: /\s"?(-[a-zA-Z]*K|--config)\b/,
+  jq: /\s"?(-[a-zA-Z]*[fL]|--from-file|--library-path)\b/,
+};
+// GitHub reads a secret's name in any case, and toJSON(secrets) holds them all.
+const CODECOV_TOKEN = /\bsecrets\s*(\.\s*CODECOV_TOKEN\b|\[\s*['"]CODECOV_TOKEN['"]\s*\])|\btoJSON\(\s*secrets\s*\)/i;
 
-/** The commands a bash script starts: the first word of each line, pipeline stage, list item and substitution. */
+/** A bash script without what runs nothing: comments, single-quoted strings, escaped characters and line breaks. */
+function codeOf(script) {
+  // Left to right, as bash reads it: a quote or # inside another quote is text.
+  return script.replace(/\\\n|\\.|"(\\[\s\S]|[^"\\])*"|'[^']*'|(?<!\S)#.*/g, (token) => {
+    if (token === "\\\n" || token[0] === "#") return "";
+    if (token[0] === "\\") return "_";
+    if (token[0] === "'") return "''";
+    // A command substitution inside double quotes still runs, with quotes of its own.
+    return `"${codeOf(token.slice(1, -1))}"`;
+  });
+}
+
+/** The simple commands a bash script runs: each line, pipeline stage, list item and substitution. */
 function commandsOf(script) {
   return (
-    script
-      // A single-quoted string runs nothing, whatever it holds.
-      .replace(/'[^']*'/g, "''")
-      .replace(/\\\r?\n/g, " ")
-      .replace(/(^|\s)#.*/g, "$1")
-      .split(/\$\(|`|\|\|?|&&?|;|\r?\n/)
+    codeOf(script)
+      .split(/\$\(|[<>]\(|`|\|\|?|&&?|;|\n/)
       // Past the assignments in front of a command, and the one a substitution fills.
-      .map((part) => part.replace(/^[\s(){}!]*(\w+=\S*(\s+|$))*/, "").match(/^[^\s)]*/)[0])
+      .map((part) => part.replace(/^[\s(){}!]*(\w+=\S*(\s+|$))*/, "").trim())
       .filter(Boolean)
   );
+}
+
+function uploaderCommand(command) {
+  const name = command.split(/[\s)"]/)[0];
+  return Object.hasOwn(UPLOADER_COMMANDS, name) && !UPLOADER_COMMANDS[name].test(command);
 }
 
 /**
@@ -232,7 +249,7 @@ function unsafeUploaders(yaml) {
   const unsafe = (job, step) => {
     if (step.run === undefined) return !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step);
     const shell = step.shell ?? job.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
-    return shell !== "bash" || !commandsOf(String(step.run)).every((command) => UPLOADER_COMMANDS.includes(command));
+    return shell !== "bash" || !commandsOf(String(step.run)).every(uploaderCommand);
   };
   return Object.entries(workflow.jobs ?? {})
     .filter(([, job]) => {
@@ -545,7 +562,9 @@ describe("the detectors", () => {
     const bash = (run) => workflow({ shell: "bash", env: { TOKEN: token }, run });
     const upload = [
       `url=$(curl --fail -H "Authorization: token $TOKEN" --data "$(jq -n '{a: 1} | .a')" https://x | jq -er .url)`,
-      `curl --fail \\\n  --upload-file "$RUNNER_TEMP/s.json" "$url" # | sh`,
+      "# The PUT: it's the stats",
+      `curl --fail --globoff \\\n  --upload-file "$RUNNER_TEMP/s.json" "$url" # | sh`,
+      `curl -H "X-Note: it's #1" https://x/a\\ b`,
     ].join("\n");
     expect(unsafeUploaders(bash(upload))).toEqual([]);
     expect(unsafeUploaders(workflow({ env: { TOKEN: token }, run: upload }))).toEqual(["up"]);
@@ -558,6 +577,19 @@ describe("the detectors", () => {
       "FOO=1 make",
       "curl https://x; tar -x",
       "curl \\\n  https://x\nnpm ci",
+      // A quote, a # or an escape that bash reads as text (review of the bundle upload).
+      "curl --data @<(node evil.js) https://x",
+      `curl "x'"; node evil.js; jq "'"`,
+      "curl \\'; node evil.js; jq \\'",
+      'curl "a #" ; node evil.js',
+      "# it's\nnode evil.js\njq '.x'",
+      // A config or program read from a file, which an artifact could be.
+      'curl -K "$RUNNER_TEMP/bundle/x" https://x',
+      "curl -sSK x https://x",
+      "curl --config=x https://x",
+      "jq -f x",
+      "jq --from-file x",
+      "jq -L dir -n .",
     ]) {
       expect(unsafeUploaders(bash(run)), run).toEqual(["up"]);
     }
@@ -566,6 +598,7 @@ describe("the detectors", () => {
     expect(unsafeUploaders(workflow(build))).toEqual(["up"]);
     expect(unsafeUploaders(workflow({ run: "pnpm build", shell: "bash" }, 'env: { T: "${{ secrets.codecov_token }}" }\n'))).toEqual(["up"]);
     expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ secrets['CODECOV_TOKEN'] }}" } }))).toEqual(["up"]);
+    expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ toJSON(secrets) }}" } }))).toEqual(["up"]);
     expect(unsafeUploaders(workflow({ run: "pnpm build" }))).toEqual([]);
   });
 
