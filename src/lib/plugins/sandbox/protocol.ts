@@ -1,7 +1,7 @@
 // Message protocol between the host and a sandboxed plugin worker. The worker
 // only ever talks to the host through these messages; it has no DOM, no Tauri
-// invoke, and its network access is gated by declared `network:<host>`
-// permissions.
+// invoke, and no network of its own: the frame around it carries its fetches
+// to the declared `network:<host>` hosts (frame.ts).
 
 import type { ExportDocument } from "@/lib/plugins/types";
 
@@ -11,7 +11,6 @@ export type HostMessage =
       type: "init";
       source: string;
       apiVersion: string;
-      permissions: string[];
       settings: Record<string, unknown>;
     }
   | { type: "run-command"; id: string }
@@ -68,34 +67,30 @@ export type WorkerMessage =
   /** Read one of the plugin's own manifest-declared files; resolves to bytes. */
   | { type: "asset-read"; callId: number; path: string };
 
-/** A trailing dot names the same host. */
-function hostName(name: string): string {
-  return name.toLowerCase().replace(/\.$/, "");
-}
+/** Worker -> its frame, which makes the request (frame.ts); never seen by the host. */
+export type FetchRequest = {
+  type: "fetch";
+  id: number;
+  url: string;
+  method: string;
+  headers: [string, string][];
+  body?: ArrayBuffer;
+};
 
-/**
- * Is a URL reachable under the plugin's declared `network:<host>` permissions?
- * http or https to the exact declared host or a subdomain of it; no
- * declarations means no network at all. The webview's own hosts are never
- * covered: the asset protocol serves every granted file from `asset.localhost`
- * (or `asset://localhost`) and `ipc.localhost` is the command bridge, so a
- * plugin declaring `network:localhost` for a local server reaches that server
- * alone. The worker bootstrap carries the same rule in its own source.
- */
-export function isNetworkAllowed(permissions: readonly string[], url: string): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-  const host = hostName(parsed.hostname);
-  if (host.endsWith(".localhost")) return false;
-  return permissions.some((p) => {
-    if (!p.startsWith("network:")) return false;
-    const allowed = hostName(p.slice("network:".length));
-    if (!allowed) return false;
-    return host === allowed || host.endsWith(`.${allowed}`);
-  });
-}
+/** Worker -> its frame: stop request `id`, or the reading of its body. */
+export type FetchAbort = { type: "fetch-abort"; id: number };
+
+/** Frame -> worker: the response to a FetchRequest. A body that is not a
+ * stream is one the engine could not transfer as one. */
+export type FetchResult =
+  | {
+      type: "fetch-result";
+      id: number;
+      ok: true;
+      status: number;
+      statusText: string;
+      headers: [string, string][];
+      url: string;
+      body: ReadableStream<Uint8Array> | ArrayBuffer | null;
+    }
+  | { type: "fetch-result"; id: number; ok: false; error: string };

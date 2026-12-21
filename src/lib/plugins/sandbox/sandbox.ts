@@ -236,7 +236,6 @@ export function startSandbox(
       type: "init",
       source: plugin.mainSource,
       apiVersion: PLUGIN_API_VERSION,
-      permissions,
       settings,
     });
   });

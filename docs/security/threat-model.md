@@ -323,11 +323,11 @@ feature:
   for TopoJSON before its arcs are expanded, where a few kilobytes can name
   millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
-  `form-action 'none'` close the remaining injection sinks. The one frame
-  the app starts from a document of its own is the hidden `srcdoc` frame a
-  sandboxed plugin's worker runs in (see Plugins under Residual risks), which
-  `frame-src` does not govern: a `srcdoc` frame loads no URL, inherits this
-  policy, and is sandboxed.
+  `form-action 'none'` close the remaining injection sinks. The frames
+  the app starts from documents of its own are the two nested, hidden
+  `srcdoc` frames a sandboxed plugin's worker runs in (see Plugins under
+  Residual risks), which `frame-src` does not govern: a `srcdoc` frame loads
+  no URL, inherits its parent's policy, and is sandboxed.
 - A link a document wrote opens in the system handler only behind the
   external-link prompt (when the setting asks for one), through one path for
   a markdown link and a canvas link card alike. A canvas card whose URL is
@@ -373,7 +373,7 @@ Two layers close this:
   so a stray anchor does nothing. WebKit (Linux, macOS, iOS) asks the handler
   about a frame's load too, and does not say which frame is loading, so on
   those platforms it also allows `about:srcdoc`, exactly: the URL of the
-  frame a sandboxed plugin's worker runs in. A window sent there shows an
+  frames a sandboxed plugin's worker runs in. A window sent there shows an
   empty page (seen in WebKitGTK 2.52), with no content and no script, so
   nothing is read; the window is lost until the app is restarted. The first
   layer is what keeps a document from doing that: the sanitizer keeps a
@@ -1008,7 +1008,7 @@ exist on desktop only, like `glyph mcp`.
 - **`style-src 'unsafe-inline'`.** CSS injection in rendered markdown remains
   possible; it cannot reach the filesystem.
 - **Plugins.** Plugins run sandboxed by default (issue #434): a manifest
-  without a `sandbox` flag is isolated in a worker inside a sandboxed frame, filesystem reads require
+  without a `sandbox` flag is isolated in a worker inside sandboxed frames, filesystem reads require
   the declared-and-accepted `workspace:read` permission, the open document
   reaches it only through an export the user runs, and the worker's
   network is fenced to declared `network:` hosts: `http` and `https` to the
@@ -1016,7 +1016,7 @@ exist on desktop only, like `glyph mcp`.
   the webview's own hosts, whatever is declared, since the asset protocol
   serves every granted file from `asset.localhost` (or `asset://localhost`)
   and `ipc.localhost` is the command bridge; a plugin that declares
-  `network:localhost` for a local server reaches that server alone. Two walls hold that fence. The worker's own `fetch` is replaced by one that checks the host, and these are removed from the worker's scope before the plugin's code runs: `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`. That cannot cover `import()`, which is syntax: the page's policy refuses a remote JavaScript module, but an import with a type attribute (`import(url, { with: { type: "json" } })`, or `"text"`) is a GET the engine holds to `connect-src`, which the page leaves open to every `http` and `https` host, the webview's own included (to a remote host WebView2 sends both forms and WebKit the text one; to the app's own origin WebKit sends both). So the worker is started inside a hidden `srcdoc` frame, sandboxed with `allow-scripts` alone, whose own policy applies on top of the page's: scripts from `data:` and `blob:` only, and a `connect-src` that names the declared hosts and their subdomains, or `'none'`. The engine then refuses a request the worker addresses to another host, by whichever API or syntax it is made. A host is written into that policy only if it is a plain lowercase name, the manifest parser's rule checked again where the policy is built, and a declared `localhost` is not widened to its subdomains, which are the webview's own hosts. The frame has an origin of its own, so the worker is outside the app's origin and its requests to a declared host carry `Origin: null`. The worker is started from a `data:` URL, because Chromium takes a `blob:` worker of such an origin for an insecure context; from a `data:` worker WebKit does not import a `blob:` module the plugin builds itself (a `data:` one imports). What the app's origin shares between its pages and workers is removed from the worker's scope all the same: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so the bootstrap keeps its functions and state in one function scope, off the worker's global, the fence's check calls only functions captured before that code is loaded, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
+  `network:localhost` for a local server reaches that server alone. The worker connects nowhere itself. It runs two frames deep, in hidden `srcdoc` frames sandboxed with `allow-scripts` alone, each with a policy of its own applied on top of the one it inherits (scripts from `data:` and `blob:` only). The worker's frame, the inner one, has `connect-src 'none'` whatever the plugin declares, so the engine refuses every request the worker makes itself, by whichever API or syntax. That includes `import()`, which is syntax and cannot be removed: an import with a type attribute (`import(url, { with: { type: "json" } })`, or `"text"`) is a GET the engine holds to `connect-src`, and WebKit follows a redirect on one without holding the new host to `connect-src`, so a policy naming the declared hosts would let a declared host send the import on to any other, the local network included. The worker's `fetch` is replaced by one that posts the request to the outer frame, which checks the URL against the declared hosts, makes the request with no credentials and `redirect: "error"`, and hands back the response, its body as a transferred stream (or whole, where the engine cannot transfer one). The outer frame's own `connect-src` names the declared hosts and their subdomains, or `'none'`, so the engine holds that fetch to them as well, should the check be wrong. What crosses is the method, headers and body the plugin gave (the body read in full before it is sent) and an abort it signals; its other request options (cache, mode, keepalive) are not carried. A host is written into that policy only if it is a plain lowercase name, the manifest parser's rule checked again where the policy is built, and a declared `localhost` is not widened to its subdomains, which are the webview's own hosts. The frames have origins of their own, so the worker is outside the app's origin and its requests to a declared host carry `Origin: null`. The worker is started from a `data:` URL, because Chromium takes a `blob:` worker of such an origin for an insecure context; from a `data:` worker WebKit does not import a `blob:` module the plugin builds itself (a `data:` one imports). So that the wall does not rest on the frame's policy alone, the worker's other ways to the network or to a scope of its own are removed before the plugin's code runs (`XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`), and so is what the app's origin shares between its pages and workers: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so nothing there decides what is reachable; the bootstrap keeps its functions and state in one function scope, off the worker's global, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
   manifest parser refuses a `network:` host that is empty, not a plain
   lowercase name, or under `.localhost`. A stylesheet or color scheme a
   sandboxed plugin adds is dropped when it would make requests (`url()`,

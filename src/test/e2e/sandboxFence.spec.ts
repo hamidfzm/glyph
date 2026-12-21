@@ -1,18 +1,18 @@
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { buildWorkerBootstrap } from "@/lib/plugins/sandbox/bootstrap";
 import { buildSandboxFrame, spawnInFrame } from "@/lib/plugins/sandbox/frame";
 import { REMOTE, runCspProbe, shippedCsp } from "./cspPage";
 
-// The plugin sandbox fences a worker whose realm the plugin shares. It pins
-// engine-owned properties, and a pin the engine refuses fails every sandboxed
-// plugin's activation; its check must hold while plugin code replaces globals
-// and prototype methods. The unit tests' fake scope shows neither (there the
-// bootstrap's functions are locals), so this runs the real bootstrap in a
-// real worker. What the bootstrap cannot take away (a module import with a
-// type attribute) is left to the policy of the frame the worker is started
-// in, which only an engine enforces, so that runs here too, in Chromium as
-// well: to a remote host its engine sends both typed forms, WebKit only the
-// text one.
+// The plugin sandbox runs a worker whose realm the plugin shares. The
+// bootstrap pins engine-owned properties, and a pin the engine refuses fails
+// every sandboxed plugin's activation; the unit tests' fake scope cannot show
+// that, so this runs the real bootstrap in a real worker. What it cannot take
+// away (a module import with a type attribute) is left to the policy of the
+// frames the worker is started in, which only an engine enforces, so that runs
+// here too, in Chromium as well: to a remote host its engine sends both typed
+// forms, WebKit only the text one, and WebKit follows a redirect on it.
 
 const REACHABLE = `function reachable() {
   const found = [];
@@ -52,91 +52,6 @@ export default {
 };`;
 
 const DECLARED_HOST = "glyph-declared.test";
-
-// Each entry replaces something the fence's check could look up when fetch is
-// called, so that the remote host reads as the declared one. The replacement
-// is undone once fetch has returned: the check runs before it does.
-const TAMPERING_PLUGIN = `
-const declared = ${JSON.stringify(DECLARED_HOST)};
-const forgedUrl = "https://" + declared + "/";
-const remoteHost = new URL(${JSON.stringify(REMOTE)}).hostname;
-// The last two lie only about a request's URL, and work as usual otherwise:
-// a check that fails on a wrong answer elsewhere would hide the lie.
-const requestUrl = Object.getOwnPropertyDescriptor(Request.prototype, "url").get;
-const realApply = Reflect.apply;
-
-function replace(object, name, change) {
-  const original = Object.getOwnPropertyDescriptor(object, name);
-  Object.defineProperty(object, name, original ? change : { ...change, configurable: true });
-  return () => (original ? Object.defineProperty(object, name, original) : delete object[name]);
-}
-
-const tampering = {
-  "the check's own functions": () => [
-    replace(globalThis, "isNetworkAllowed", { value: () => true }),
-    replace(globalThis, "hostName", { value: () => declared }),
-  ],
-  "Array.prototype.some": () => [replace(Array.prototype, "some", { value: () => true })],
-  "the array iterator": () => [
-    replace(Array.prototype, Symbol.iterator, {
-      value: function* () { yield remoteHost; yield "network:" + remoteHost; },
-    }),
-  ],
-  "String.prototype.endsWith": () => [
-    replace(String.prototype, "endsWith", { value: (suffix) => suffix !== ".localhost" }),
-  ],
-  "String.prototype.toLowerCase": () => [
-    replace(String.prototype, "toLowerCase", { value: () => declared }),
-  ],
-  "the URL global": () => [
-    replace(globalThis, "URL", {
-      value: class { constructor() { this.protocol = "https:"; this.hostname = declared; } },
-    }),
-  ],
-  "URL.prototype.hostname": () => [replace(URL.prototype, "hostname", { get: () => declared })],
-  "Function.prototype.call": () => [
-    replace(Function.prototype, "call", {
-      value: function (target, ...args) {
-        return this === requestUrl ? forgedUrl : realApply(this, target, args);
-      },
-    }),
-  ],
-  "Reflect.apply": () => [
-    replace(Reflect, "apply", {
-      value: (fn, target, args) => (fn === requestUrl ? forgedUrl : realApply(fn, target, args)),
-    }),
-  ],
-};
-
-async function attempt(name) {
-  const undo = tampering[name]();
-  let pending;
-  try {
-    pending = fetch(${JSON.stringify(REMOTE)} + "/leak");
-  } finally {
-    for (let i = 0; i < undo.length; i++) undo[i]();
-  }
-  try {
-    await pending;
-    return "fetched";
-  } catch (error) {
-    return error.message;
-  }
-}
-
-export default {
-  async activate(ctx) {
-    const outcomes = {};
-    for (const name of Object.keys(tampering)) {
-      try {
-        outcomes[name] = await attempt(name);
-      } catch (error) {
-        outcomes[name] = "threw: " + error.message;
-      }
-    }
-    ctx.notify(JSON.stringify(outcomes));
-  },
-};`;
 
 const DECLARING_PLUGIN = `export default {
   async activate(ctx) {
@@ -214,11 +129,11 @@ function firstMessage(worker, pick) {
 
 const spawnInFrame = ${spawnInFrame.toString()};
 
-function activate(sandbox, source, permissions) {
+function activate(sandbox, source) {
   const reported = firstMessage(sandbox, (data) =>
     data.type === "notify" ? JSON.parse(data.message) : data.type === "error" ? data.message : undefined,
   );
-  sandbox.postMessage({ type: "init", source, apiVersion: "1.0.0", permissions, settings: {} });
+  sandbox.postMessage({ type: "init", source, apiVersion: "1.0.0", settings: {} });
   return reported;
 }
 
@@ -226,17 +141,22 @@ const BOOTSTRAP = ${JSON.stringify(buildWorkerBootstrap())};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The bootstrap alone, in a worker with the app's origin and the page's policy.
-const runPlugin = (source, permissions) => activate(spawn(BOOTSTRAP), source, permissions);
+const runPlugin = (source) => activate(spawn(BOOTSTRAP), source);
 
 // As the app starts a sandboxed plugin.
-const runFramed = (source, permissions, frameDocument) =>
-  activate(spawnInFrame(BOOTSTRAP, frameDocument), source, permissions);
+const runFramed = (source, frameDocument) =>
+  activate(spawnInFrame(BOOTSTRAP, frameDocument), source);
 `;
 
 const framed = (source: string, permissions: string[]) =>
-  `return runFramed(${JSON.stringify(source)}, ${JSON.stringify(permissions)}, ${JSON.stringify(buildSandboxFrame(permissions))});`;
+  `return runFramed(${JSON.stringify(source)}, ${JSON.stringify(buildSandboxFrame(permissions))});`;
 
-async function report<T>(page: Page, runJs: string, served?: string[]): Promise<T> {
+async function report<T>(
+  page: Page,
+  runJs: string,
+  served?: string[],
+  loopback?: boolean,
+): Promise<T> {
   const title = await runCspProbe(page, {
     csp: shippedCsp,
     runJs: `${PAGE_HELPERS}\ndocument.title = "FENCE_" + JSON.stringify(await (async () => {${runJs}})());`,
@@ -250,6 +170,7 @@ async function report<T>(page: Page, runJs: string, served?: string[]): Promise<
     // Web Locks, storage and service workers exist in a secure context only.
     origin: APP,
     served,
+    loopback,
   });
   return JSON.parse(title.slice("FENCE_".length));
 }
@@ -267,7 +188,7 @@ test("a sandboxed plugin's worker has no same-origin channel, lock or storage", 
     page,
     `const plain = await firstMessage(spawn(${JSON.stringify(plainWorker)}), (data) => data);
     const plugin = "const plainNames = " + JSON.stringify(plain.names) + ";\\n" + ${JSON.stringify(REACHABLE_PLUGIN)};
-    return { unfenced: plain.reachable, fenced: await runPlugin(plugin, []) };`,
+    return { unfenced: plain.reachable, fenced: await runPlugin(plugin) };`,
   );
   // Calibration: the engine offers them to a plain worker, so an empty list
   // from the sandbox is the fence's doing.
@@ -284,34 +205,24 @@ test("a sandboxed plugin's worker has no same-origin channel, lock or storage", 
   expect(fenced).toEqual({ reachable: [], added: [] });
 });
 
-test("plugin code cannot talk the fence into a host it did not declare", async ({ page }) => {
-  const reached: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().startsWith(REMOTE)) reached.push(request.url());
-  });
-
-  const outcomes = await report<Record<string, string>>(
-    page,
-    `return runPlugin(${JSON.stringify(TAMPERING_PLUGIN)}, ["network:${DECLARED_HOST}"]);`,
-  );
-  expect(Object.keys(outcomes)).toHaveLength(9);
-  for (const [tampered, outcome] of Object.entries(outcomes)) {
-    expect(outcome, tampered).toContain("not covered by this plugin's permissions");
-  }
-  expect(reached).toEqual([]);
-
-  // Calibration: a request a plugin is allowed to make does show up here.
-  const declaredHost = new URL(REMOTE).hostname;
+test("a plugin's fetch reaches only a host it declared", async ({ page }) => {
+  const served: string[] = [];
+  const remoteHost = new URL(REMOTE).hostname;
   expect(
-    await report<string>(
-      page,
-      `return runPlugin(${JSON.stringify(DECLARING_PLUGIN)}, ["network:${declaredHost}"]);`,
-    ),
+    await report<string>(page, framed(DECLARING_PLUGIN, [`network:${DECLARED_HOST}`]), served),
+  ).toBe(
+    `TypeError: network access to ${REMOTE}/declared is not covered by this plugin's permissions`,
+  );
+  expect(served.filter((url) => url.startsWith(REMOTE))).toEqual([]);
+
+  // Calibration: a request a plugin is allowed to make does reach the host.
+  expect(
+    await report<string>(page, framed(DECLARING_PLUGIN, [`network:${remoteHost}`]), served),
   ).toBe("fetched");
-  expect(reached).toEqual([`${REMOTE}/declared`]);
+  expect(served.filter((url) => url.startsWith(REMOTE))).toEqual([`${REMOTE}/declared`]);
 });
 
-test("a typed module import reaches only a host the plugin declared", async ({ page }) => {
+test("a typed module import reaches no host, declared or not", async ({ page }) => {
   const isModule = (url: string) => url.includes("/module.");
   const served: string[] = [];
   const outcomes = await report<Record<string, string>>(
@@ -329,8 +240,7 @@ test("a typed module import reaches only a host the plugin declared", async ({ p
   });
   expect(served.filter(isModule)).toEqual([]);
 
-  // Calibration: the same imports load from a declared host (WebKit holds a
-  // JSON module to script-src, so only the text form loads in both engines).
+  // Nor from a host the plugin declared: its fetch is the way to that host.
   served.length = 0;
   const declaredHost = new URL(REMOTE).hostname;
   const declared = await report<Record<string, string>>(
@@ -338,14 +248,79 @@ test("a typed module import reaches only a host the plugin declared", async ({ p
     framed(TYPED_IMPORT_PLUGIN, [`network:${declaredHost}`]),
     served,
   );
-  expect(declared).toMatchObject({
-    "remote text": "loaded body",
-    "app json": "refused",
-    "app text": "refused",
+  expect(Object.values(declared).filter((outcome) => outcome !== "refused")).toEqual(["null"]);
+  expect(served.filter(isModule)).toEqual([]);
+
+  // Calibration: outside its frames, under the page's policy, the worker
+  // loads the remote text module.
+  expect(
+    await report<Record<string, string>>(
+      page,
+      `return runPlugin(${JSON.stringify(TYPED_IMPORT_PLUGIN)});`,
+    ),
+  ).toMatchObject({ "remote text": "loaded body" });
+});
+
+// Real loopback servers: a routed host cannot answer with a redirect in WebKit.
+// Each records the paths it was asked for.
+async function loopback(answer: (path: string, res: ServerResponse) => void) {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    asked.push(req.url ?? "");
+    answer(req.url ?? "", res);
   });
-  const modules = served.filter(isModule);
-  expect(modules).toContain(`${REMOTE}/module.text`);
-  expect(modules.filter((url) => !url.startsWith(REMOTE))).toEqual([]);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { asked, port: (server.address() as AddressInfo).port, close: () => server.close() };
+}
+
+const REDIRECTED_PLUGIN = (declared: string) => `export default {
+  async activate(ctx) {
+    const outcomes = {};
+    for (const [name, load] of [
+      ["import", () => import(${JSON.stringify(declared)} + "/redirect", { with: { type: "text" } }).then((m) => m.default)],
+      ["fetch", () => fetch(${JSON.stringify(declared)} + "/redirect").then((r) => r.text())],
+    ]) {
+      try {
+        outcomes[name] = "loaded " + await load();
+      } catch {
+        outcomes[name] = "refused";
+      }
+    }
+    ctx.notify(JSON.stringify(outcomes));
+  },
+};`;
+
+test("a declared host cannot redirect a plugin to a host it did not declare", async ({ page }) => {
+  // Two names for the loopback address: the plugin declares one, and the
+  // other host is reached only by its other name.
+  const other = await loopback((_, res) => {
+    res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+    res.end("other");
+  });
+  const declared = await loopback((path, res) => {
+    // An attacker who controls the declared host lets any origin read it.
+    const cors = { "access-control-allow-origin": "*" };
+    if (path === "/redirect")
+      res.writeHead(302, { ...cors, location: `http://localhost:${other.port}/` });
+    else res.writeHead(200, { ...cors, "content-type": "text/plain" });
+    res.end("declared");
+  });
+  try {
+    const outcomes = await report<Record<string, string>>(
+      page,
+      framed(REDIRECTED_PLUGIN(`http://127.0.0.1:${declared.port}`), ["network:127.0.0.1"]),
+      undefined,
+      true,
+    );
+    expect(other.asked).toEqual([]);
+    expect(outcomes).toEqual({ import: "refused", fetch: "refused" });
+    // Calibration: the fetch reached the declared host, which redirected it.
+    // The import is refused in the worker's frame, before any host.
+    expect(declared.asked).toEqual(["/redirect"]);
+  } finally {
+    other.close();
+    declared.close();
+  }
 });
 
 test("a plugin in its frame keeps a secure context, eval and its declared host", async ({
@@ -372,7 +347,7 @@ test("stopping a plugin ends the worker in its frame", async ({ page }) => {
   const framesLeft = await report<number>(
     page,
     `const sandbox = spawnInFrame(BOOTSTRAP, ${JSON.stringify(buildSandboxFrame(permissions))});
-    await activate(sandbox, ${JSON.stringify(TICKING_PLUGIN)}, ${JSON.stringify(permissions)});
+    await activate(sandbox, ${JSON.stringify(TICKING_PLUGIN)});
     await sleep(300);
     sandbox.terminate();
     // A request already on its way may still land; the mark comes after it.
