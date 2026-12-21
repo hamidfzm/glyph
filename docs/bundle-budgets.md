@@ -80,11 +80,13 @@ explain why in the PR description.
 
 ## D2 delivery decision
 
-`@terrastruct/d2` ships as a single 8 MB browser file with the WASM compiler
-inlined as base64 (gzip ~5.9 MB); as of the latest upstream release (0.1.33)
-there is no split `.wasm` asset or slimmer browser build. Repackaging the WASM
-ourselves would mean patching upstream's blob-worker bootstrap, which is
-CSP-sensitive (see the WebKit smoke suite) and would break on every upgrade.
+`@d2lang/d2` (0.3.0) ships as a single 5.4 MB browser file with the WASM
+compiler inlined (gzip ~4.0 MB). It also exports its worker script as
+`./worker` and takes a `workerURL` option, but the WASM stays inlined in the
+main file and is handed to the worker on start, so hosting the worker
+ourselves would not shrink the chunk. Repackaging the WASM ourselves would
+mean patching upstream's blob-worker bootstrap, which is CSP-sensitive (see the
+WebKit smoke suite) and would break on every upgrade.
 
 Accepted tradeoff: the chunk stays lazy behind `d2Render.ts` in the D2 core
 plugin, so it is parsed only on the first D2 diagram render (never while the

@@ -1184,9 +1184,7 @@ mod tests {
     }
 
     // Each (directive, source) pair backs a shipped surface: WASM for
-    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval for
-    // the D2 blob worker's `new Function` ELK loader (WebKit enforces the page
-    // CSP inside blob workers, so without it D2 never renders there), remote
+    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, remote
     // schemes for document-embedded images/media, https for AI providers and
     // the marketplace, inline styles for theme injection. Linux replaces
     // `media-src` without the asset sources, so its remote media is checked too.
@@ -1209,7 +1207,6 @@ mod tests {
             let csp = &sec[key];
             for (directive, source) in [
                 ("script-src", "'wasm-unsafe-eval'"),
-                ("script-src", "'unsafe-eval'"),
                 ("script-src", "blob:"),
                 ("script-src", "data:"),
                 ("img-src", "https:"),
