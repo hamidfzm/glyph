@@ -569,7 +569,7 @@ mod tests {
         let tmp = tempfile::TempDir::new().unwrap();
         let outer = tmp.path();
         let root = outer.join("ws");
-        let _ = fs::create_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
         fs::write(outer.join("secret.md"), "x").unwrap();
 
         let app = app_with_workspace(&root);
@@ -1117,8 +1117,8 @@ mod tests {
         let root = tmp.path();
         let src_dir = root.join("outside");
         let out_dir = root.join("out");
-        let _ = fs::create_dir_all(&src_dir);
-        let _ = fs::create_dir_all(&out_dir);
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::create_dir_all(&out_dir).unwrap();
         let src = src_dir.join("img.png");
         fs::write(&src, [1u8]).unwrap();
 
@@ -1140,8 +1140,8 @@ mod tests {
         let root = tmp.path();
         let ws = root.join("ws");
         let elsewhere = root.join("elsewhere");
-        let _ = fs::create_dir_all(&ws);
-        let _ = fs::create_dir_all(&elsewhere);
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&elsewhere).unwrap();
         let src = ws.join("img.png");
         fs::write(&src, [1u8]).unwrap();
 

@@ -176,7 +176,7 @@ mod tests {
     fn scan_markdown_files_skips_symlinked_entries() {
         let dir = crate::vault::test_support::unique_tmp("walk_symlink");
         std::fs::write(dir.join("real.md"), "body").unwrap();
-        let _ = std::os::unix::fs::symlink(dir.join("real.md"), dir.join("link.md"));
+        std::os::unix::fs::symlink(dir.join("real.md"), dir.join("link.md")).unwrap();
 
         let (files, status) = collect_files(
             &dir,
