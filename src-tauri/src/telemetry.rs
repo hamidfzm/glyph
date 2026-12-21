@@ -551,6 +551,41 @@ mod tests {
         flush();
     }
 
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn flush_drains_the_client_before_the_process_ends() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        #[derive(Default)]
+        struct Outbox {
+            queued: AtomicUsize,
+            delivered: AtomicUsize,
+        }
+        impl sentry::Transport for Outbox {
+            fn send_envelope(&self, _: sentry::Envelope) {
+                self.queued.fetch_add(1, Ordering::SeqCst);
+            }
+            fn flush(&self, _: std::time::Duration) -> bool {
+                let queued = self.queued.load(Ordering::SeqCst);
+                self.delivered.store(queued, Ordering::SeqCst);
+                true
+            }
+        }
+
+        let transport = Arc::new(Outbox::default());
+        let client = sentry::Client::from(sentry::ClientOptions {
+            dsn: "https://key@glyph-test-host.invalid/1".parse().ok(),
+            transport: Some(Arc::new(transport.clone())),
+            ..Default::default()
+        });
+        let hub = sentry::Hub::new(Some(Arc::new(client)), Default::default());
+        sentry::Hub::run(Arc::new(hub), || {
+            sentry::capture_message("panic", sentry::Level::Fatal);
+            flush();
+        });
+        assert_eq!(transport.delivered.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn set_error_reporting_command_runs_through_managed_state() {
         use tauri::Manager;

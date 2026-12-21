@@ -54,13 +54,25 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     builder
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
-    use super::{extensions_dir, guard};
+    use super::guard;
+    use tauri::WebviewWindowBuilder;
+
+    #[test]
+    fn a_window_builds_with_the_guard() {
+        let app = tauri::test::mock_app();
+        let builder = WebviewWindowBuilder::new(&app, "main", Default::default());
+        assert!(guard(&app, builder).build().is_ok());
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
+    use super::extensions_dir;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     use std::fs;
     use std::ptr::{null, null_mut};
-    use tauri::WebviewWindowBuilder;
 
     #[test]
     fn names_the_bundled_directory_with_or_without_the_guard() {
@@ -78,13 +90,6 @@ mod tests {
             Some(dir)
         );
         assert_eq!(extensions_dir(None), None);
-    }
-
-    #[test]
-    fn a_window_builds_with_the_guard() {
-        let app = tauri::test::mock_app();
-        let builder = WebviewWindowBuilder::new(&app, "main", Default::default());
-        assert!(guard(&app, builder).build().is_ok());
     }
 
     extern "C" {
