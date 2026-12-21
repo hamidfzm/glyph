@@ -413,18 +413,29 @@ describe("worker bootstrap", () => {
     await w.send(init("export default { activate(){} }"));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
 
+    // The test DOM's Request drops these two; an engine's keeps them.
+    vi.stubGlobal(
+      "Request",
+      class extends Request {
+        integrity = "sha256-abc";
+        cache = "no-store" as const;
+      },
+    );
     const relayed = w.fakeGlobal.fetch as typeof fetch;
     const pending = relayed("https://example.com/x", {
       method: "POST",
       headers: { "x-plugin": "1" },
       body: "ping",
     });
+    vi.unstubAllGlobals();
     await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
     const request = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
     expect(request).toMatchObject({
       type: "fetch",
       url: "https://example.com/x",
       method: "POST",
+      integrity: "sha256-abc",
+      cache: "no-store",
     });
     expect(request.headers).toContainEqual(["x-plugin", "1"]);
     expect(new TextDecoder().decode(request.body)).toBe("ping");
@@ -500,6 +511,31 @@ describe("worker bootstrap", () => {
     await w.send(answer(one));
     expect((await first).url).toBe("https://example.com/1");
     expect((await second).url).toBe("https://example.com/2");
+  });
+
+  it("errors a body still being read when its fetch is aborted", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    const controller = new AbortController();
+    const pending = (w.fakeGlobal.fetch as typeof fetch)("https://example.com/", {
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
+    const { id } = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
+    // What the frame had sent before the abort, and a body it never ends.
+    const body = new ReadableStream({
+      start: (stream) => stream.enqueue(new TextEncoder().encode("first")),
+    });
+    await w.send(
+      fetchResult({ id, ok: true, status: 200, statusText: "", headers: [], url: "", body }),
+    );
+    const reader = (await pending).body?.getReader() as ReadableStreamDefaultReader;
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
+    controller.abort();
+    await expect(reader.read()).rejects.toThrow(/abort/i);
+    expect(w.posted).toContainEqual({ type: "fetch-abort", id });
   });
 
   it("rejects a fetch the frame refused, with the frame's reason", async () => {

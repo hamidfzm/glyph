@@ -54,6 +54,17 @@ export default {
 
 const DECLARED_HOST = "glyph-declared.test";
 
+// Skips its own fetch and asks the frame directly, as plugin code can.
+const FORGING_PLUGIN = `export default {
+  async activate(ctx) {
+    const answer = new Promise((resolve) =>
+      addEventListener("message", ({ data }) => data.type === "fetch-result" && data.id === -1 && resolve(data)),
+    );
+    postMessage({ type: "fetch", id: -1, url: ${JSON.stringify(REMOTE)} + "/leak", method: "GET", headers: [], integrity: "", cache: "default" });
+    ctx.notify(JSON.stringify((await answer).error));
+  },
+};`;
+
 const DECLARING_PLUGIN = `export default {
   async activate(ctx) {
     await fetch(${JSON.stringify(REMOTE)} + "/declared");
@@ -216,6 +227,9 @@ test("a plugin's fetch reaches only a host it declared", async ({ page }) => {
   ).toBe(
     `TypeError: network access to ${REMOTE}/declared is not covered by this plugin's permissions`,
   );
+  expect(
+    await report<string>(page, framed(FORGING_PLUGIN, [`network:${DECLARED_HOST}`]), served),
+  ).toBe(`network access to ${REMOTE}/leak is not covered by this plugin's permissions`);
   expect(served.filter((url) => url.startsWith(REMOTE))).toEqual([]);
 
   // Calibration: a request a plugin is allowed to make does reach the host.
@@ -333,6 +347,7 @@ const CARRIED_PLUGIN = (declared: string, integrity: string) => `export default 
     const outcomes = {};
     const echo = await fetch(base + "/echo", { method: "POST", headers: { "x-plugin": "1" }, body: "ping" });
     outcomes.echo = [echo.status, echo.statusText, echo.headers.get("x-host"), echo.url, await echo.json()];
+    outcomes.moved = await fetch(base + "/moved").then((r) => r.status, () => "refused");
     const empty = await fetch(base + "/empty");
     outcomes.empty = [empty.status, await empty.text()];
     const reader = (await fetch(base + "/pieces")).body.getReader();
@@ -370,6 +385,8 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
       );
     }
     if (path === "/empty") return res.writeHead(204, cors).end();
+    // Within the declared host, so only the fetch's own rule refuses it.
+    if (path === "/moved") return res.writeHead(301, { ...cors, location: "/target" }).end();
     res.writeHead(200, { ...cors, "content-type": "text/plain" });
     if (path === "/pieces") {
       res.write("first ");
@@ -394,6 +411,7 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
     );
     expect(outcomes).toEqual({
       echo: [201, "Made", "yes", `${base}/echo`, ["POST", "1", "ping", "null"]],
+      moved: "refused",
       empty: [204, ""],
       // Read before the host sent the rest: the body was not waited on.
       firstPiece: "first ",
@@ -401,6 +419,7 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
       integrity: "abc",
       wrongIntegrity: "refused",
     });
+    expect(declared.asked).not.toContain("/target");
     // The abort reached the frame's request, which let the connection go.
     await expect.poll(() => holdClosed).toBe(true);
   } finally {
@@ -433,11 +452,14 @@ const settle = (start) => new Promise((resolve) => {
     }),
     importScripts: await settle((ok) => { importScripts(remote + "/leak"); ok(); }),
     textImport: await settle((ok, no) => import(remote + "/module.text", { with: { type: "text" } }).then(ok, no)),
+    jsonImport: await settle((ok, no) => import(remote + "/module.json", { with: { type: "json" } }).then(ok, no)),
   };
   postMessage({ type: "notify", message: JSON.stringify(outcomes) });
 })();`;
 
-test("the worker's frame alone refuses every way to a host, declared or not", async ({ page }) => {
+test("the worker's frame alone refuses fetch, XHR, EventSource, importScripts and typed imports", async ({
+  page,
+}) => {
   const served: string[] = [];
   const fromRemote = () => served.filter((url) => url.startsWith(REMOTE));
   const permissions = [`network:${new URL(REMOTE).hostname}`];
@@ -447,7 +469,7 @@ test("the worker's frame alone refuses every way to a host, declared or not", as
     return firstMessage(worker, (data) => (data.type === "notify" ? JSON.parse(data.message) : undefined));`,
     served,
   );
-  expect(Object.values(outcomes)).toEqual(Array(5).fill("refused"));
+  expect(Object.values(outcomes)).toEqual(Array(6).fill("refused"));
   expect(fromRemote()).toEqual([]);
 
   // Calibration: the same worker outside the frames, under the page's policy.

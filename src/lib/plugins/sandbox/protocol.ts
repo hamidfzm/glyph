@@ -67,7 +67,8 @@ export type WorkerMessage =
   /** Read one of the plugin's own manifest-declared files; resolves to bytes. */
   | { type: "asset-read"; callId: number; path: string };
 
-/** Worker -> its frame, which makes the request (frame.ts); never seen by the host. */
+/** Worker -> the outer of its two frames, which makes the request (carryFetch.ts);
+ * never seen by the host. */
 export type FetchRequest = {
   type: "fetch";
   id: number;
@@ -79,10 +80,10 @@ export type FetchRequest = {
   cache: RequestCache;
 };
 
-/** Worker -> its frame: stop request `id`, or the reading of its body. */
+/** Worker -> the outer frame: stop request `id`, or the reading of its body. */
 export type FetchAbort = { type: "fetch-abort"; id: number };
 
-/** Frame -> worker: the response to a FetchRequest. A body that is not a
+/** Outer frame -> worker: the response to a FetchRequest. A body that is not a
  * stream is one the engine could not transfer as one. */
 export type FetchResult =
   | {

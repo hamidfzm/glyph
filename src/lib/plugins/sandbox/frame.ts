@@ -3,9 +3,9 @@
 // GET the engine makes itself, and import() is syntax the bootstrap cannot
 // remove. WebKit follows a redirect on such an import without holding the new
 // host to `connect-src`, so no policy naming the declared hosts can keep it
-// from another host. The worker's frame therefore connects nowhere, and its
-// fetch is carried by the frame around it, whose policy names the declared
-// hosts and which refuses a redirect. Both frames are sandboxed, so neither
+// from another host. The worker's frame, the inner one, therefore connects
+// nowhere, and its fetch is carried by the outer frame, whose policy names the
+// declared hosts and which refuses a redirect. Both frames are sandboxed, so neither
 // has the app's origin.
 import { carryFetch, isCovered } from "./carryFetch";
 import type { WorkerLike } from "./sandbox";
@@ -114,7 +114,7 @@ export function buildSandboxFrame(permissions: readonly string[]): string {
 
 /**
  * Start `bootstrapSource` as a worker inside a hidden sandboxed frame showing
- * `frameDocument`. Messages posted before the frame has loaded wait in the
+ * `frameDocument`, which starts it in a frame of its own. Messages posted before the frame has loaded wait in the
  * port. It reads nothing outside its own body: sandboxFence.spec.ts runs it
  * in a page from its source text.
  */

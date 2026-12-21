@@ -93,7 +93,14 @@ async function relayedFetch(input, init) {
     });
   });
   if (!result.ok) throw new TypeError(result.error);
-  const response = new Response(result.body, {
+  let answer = result.body;
+  if (answer instanceof ReadableStream) {
+    // An abort errors the body here, whatever the frame had already sent.
+    const pipe = new TransformStream();
+    answer.pipeTo(pipe.writable, { signal }).catch(() => {});
+    answer = pipe.readable;
+  }
+  const response = new Response(answer, {
     status: result.status,
     statusText: result.statusText,
     headers: result.headers,
