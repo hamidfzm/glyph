@@ -88,6 +88,8 @@ async function relayedFetch(input, init) {
       method: request.method,
       headers: [...request.headers],
       body,
+      integrity: request.integrity,
+      cache: request.cache,
     });
   });
   if (!result.ok) throw new TypeError(result.error);

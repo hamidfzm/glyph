@@ -421,7 +421,11 @@ describe("worker bootstrap", () => {
     });
     await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
     const request = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
-    expect(request).toMatchObject({ type: "fetch", url: "https://example.com/x", method: "POST" });
+    expect(request).toMatchObject({
+      type: "fetch",
+      url: "https://example.com/x",
+      method: "POST",
+    });
     expect(request.headers).toContainEqual(["x-plugin", "1"]);
     expect(new TextDecoder().decode(request.body)).toBe("ping");
 
@@ -466,6 +470,36 @@ describe("worker bootstrap", () => {
     expect(() => {
       w.fakeGlobal.Worker = vi.fn();
     }).toThrow(TypeError);
+  });
+
+  it("settles each fetch with its own answer, in whatever order they come", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    const relayed = w.fakeGlobal.fetch as typeof fetch;
+
+    const first = relayed("https://example.com/1");
+    const second = relayed("https://example.com/2");
+    await vi.waitFor(() =>
+      expect(w.typesPosted().filter((t: string) => t === "fetch")).toHaveLength(2),
+    );
+    const [one, two] = w.posted.filter(
+      (m) => m.type === ("fetch" as string),
+    ) as unknown as FetchRequest[];
+    const answer = (request: FetchRequest) =>
+      fetchResult({
+        id: request.id,
+        ok: true,
+        status: 200,
+        statusText: "",
+        headers: [],
+        url: request.url,
+        body: null,
+      });
+    await w.send(answer(two));
+    await w.send(answer(one));
+    expect((await first).url).toBe("https://example.com/1");
+    expect((await second).url).toBe("https://example.com/2");
   });
 
   it("rejects a fetch the frame refused, with the frame's reason", async () => {

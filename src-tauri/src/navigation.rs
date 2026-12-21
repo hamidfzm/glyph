@@ -26,10 +26,10 @@ pub(crate) fn is_app_url(url: &Url, dev_url: Option<&Url>) -> bool {
 /// window alone, and the Android WebView is left as strict as it was.
 const ASKS_ABOUT_FRAMES: bool = cfg!(not(any(windows, target_os = "android")));
 
-/// Whether the guard lets a webview load `url`. The app starts one frame from
-/// a document of its own, the `srcdoc` one a sandboxed plugin's worker runs in
-/// (`src/lib/plugins/sandbox/frame.ts`), and where the engine asks about it
-/// its URL is always `about:srcdoc`. The guard is not told which frame is
+/// Whether the guard lets a webview load `url`. The app starts frames from
+/// documents of its own, the two nested `srcdoc` ones a sandboxed plugin's
+/// worker runs in (`src/lib/plugins/sandbox/frame.ts`), and where the engine
+/// asks about them their URL is always `about:srcdoc`. The guard is not told which frame is
 /// loading, so there a window sent to that URL is let through as well: it
 /// shows an empty page, with no content and no script to read anything.
 pub(crate) fn may_load(url: &Url, dev_url: Option<&Url>) -> bool {

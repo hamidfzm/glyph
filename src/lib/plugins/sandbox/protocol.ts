@@ -75,6 +75,8 @@ export type FetchRequest = {
   method: string;
   headers: [string, string][];
   body?: ArrayBuffer;
+  integrity: string;
+  cache: RequestCache;
 };
 
 /** Worker -> its frame: stop request `id`, or the reading of its body. */

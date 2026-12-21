@@ -1,4 +1,5 @@
-import { createServer, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { buildWorkerBootstrap } from "@/lib/plugins/sandbox/bootstrap";
@@ -98,6 +99,8 @@ const KEEPING_PLUGIN = `export default {
       subtle: typeof crypto.subtle,
       randomUUID: typeof crypto.randomUUID,
       evaluated: new Function("return 6 * 7")(),
+      // The smallest module there is: the magic number and version 1.
+      wasm: (await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))).instance instanceof WebAssembly.Instance,
       fetched: await (await fetch(${JSON.stringify(REMOTE)} + "/declared")).text(),
     }));
   },
@@ -263,11 +266,11 @@ test("a typed module import reaches no host, declared or not", async ({ page }) 
 
 // Real loopback servers: a routed host cannot answer with a redirect in WebKit.
 // Each records the paths it was asked for.
-async function loopback(answer: (path: string, res: ServerResponse) => void) {
+async function loopback(answer: (path: string, res: ServerResponse, req: IncomingMessage) => void) {
   const asked: string[] = [];
   const server = createServer((req, res) => {
     asked.push(req.url ?? "");
-    answer(req.url ?? "", res);
+    answer(req.url ?? "", res, req);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { asked, port: (server.address() as AddressInfo).port, close: () => server.close() };
@@ -323,6 +326,139 @@ test("a declared host cannot redirect a plugin to a host it did not declare", as
   }
 });
 
+// Asks its declared host for each shape of answer the frame has to carry.
+const CARRIED_PLUGIN = (declared: string, integrity: string) => `export default {
+  async activate(ctx) {
+    const base = ${JSON.stringify(declared)};
+    const outcomes = {};
+    const echo = await fetch(base + "/echo", { method: "POST", headers: { "x-plugin": "1" }, body: "ping" });
+    outcomes.echo = [echo.status, echo.statusText, echo.headers.get("x-host"), echo.url, await echo.json()];
+    const empty = await fetch(base + "/empty");
+    outcomes.empty = [empty.status, await empty.text()];
+    const reader = (await fetch(base + "/pieces")).body.getReader();
+    outcomes.firstPiece = new TextDecoder().decode((await reader.read()).value);
+    const controller = new AbortController();
+    const held = (await fetch(base + "/hold", { signal: controller.signal })).body.getReader();
+    await held.read();
+    controller.abort();
+    outcomes.held = await held.read().then(() => "read on", (error) => error.name);
+    for (const [name, hash] of [["integrity", ${JSON.stringify(integrity)}], ["wrongIntegrity", "sha256-AAAA"]]) {
+      outcomes[name] = await fetch(base + "/plain", { integrity: hash }).then((r) => r.text(), () => "refused");
+    }
+    ctx.notify(JSON.stringify(outcomes));
+  },
+};`;
+
+test("a plugin's fetch carries its request and the declared host's answer, in pieces", async ({
+  page,
+}) => {
+  let holdClosed = false;
+  const cors = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "x-plugin",
+    "access-control-expose-headers": "x-host",
+  };
+  const declared = await loopback(async (path, res, req) => {
+    if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+    if (path === "/echo") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      res.writeHead(201, "Made", { ...cors, "x-host": "yes", "content-type": "application/json" });
+      // The frame is sandboxed, so the request comes from an opaque origin.
+      return res.end(
+        JSON.stringify([req.method, req.headers["x-plugin"], body, req.headers.origin]),
+      );
+    }
+    if (path === "/empty") return res.writeHead(204, cors).end();
+    res.writeHead(200, { ...cors, "content-type": "text/plain" });
+    if (path === "/pieces") {
+      res.write("first ");
+      setTimeout(() => res.end("second"), 1000);
+    } else if (path === "/hold") {
+      res.on("close", () => {
+        holdClosed = true;
+      });
+      res.write("start");
+    } else {
+      res.end("abc");
+    }
+  });
+  try {
+    const integrity = `sha256-${createHash("sha256").update("abc").digest("base64")}`;
+    const base = `http://127.0.0.1:${declared.port}`;
+    const outcomes = await report<Record<string, unknown>>(
+      page,
+      framed(CARRIED_PLUGIN(base, integrity), ["network:127.0.0.1"]),
+      undefined,
+      true,
+    );
+    expect(outcomes).toEqual({
+      echo: [201, "Made", "yes", `${base}/echo`, ["POST", "1", "ping", "null"]],
+      empty: [204, ""],
+      // Read before the host sent the rest: the body was not waited on.
+      firstPiece: "first ",
+      held: "AbortError",
+      integrity: "abc",
+      wrongIntegrity: "refused",
+    });
+    // The abort reached the frame's request, which let the connection go.
+    await expect.poll(() => holdClosed).toBe(true);
+  } finally {
+    declared.close();
+  }
+});
+
+// No bootstrap: what the worker's frame alone allows, with every API the
+// bootstrap removes still in place.
+const PLAIN_WORKER = `
+const remote = ${JSON.stringify(REMOTE)};
+const settle = (start) => new Promise((resolve) => {
+  try { start(() => resolve("reached"), () => resolve("refused")); } catch { resolve("refused"); }
+  setTimeout(() => resolve("refused"), 3000);
+});
+(async () => {
+  const outcomes = {
+    fetch: await settle((ok, no) => fetch(remote + "/leak").then(ok, no)),
+    xhr: await settle((ok, no) => {
+      const xhr = new XMLHttpRequest();
+      xhr.onload = ok;
+      xhr.onerror = no;
+      xhr.open("GET", remote + "/leak");
+      xhr.send();
+    }),
+    eventSource: await settle((ok, no) => {
+      const source = new EventSource(remote + "/leak");
+      source.onopen = ok;
+      source.onerror = () => { source.close(); no(); };
+    }),
+    importScripts: await settle((ok) => { importScripts(remote + "/leak"); ok(); }),
+    textImport: await settle((ok, no) => import(remote + "/module.text", { with: { type: "text" } }).then(ok, no)),
+  };
+  postMessage({ type: "notify", message: JSON.stringify(outcomes) });
+})();`;
+
+test("the worker's frame alone refuses every way to a host, declared or not", async ({ page }) => {
+  const served: string[] = [];
+  const fromRemote = () => served.filter((url) => url.startsWith(REMOTE));
+  const permissions = [`network:${new URL(REMOTE).hostname}`];
+  const outcomes = await report<Record<string, string>>(
+    page,
+    `const worker = spawnInFrame(${JSON.stringify(PLAIN_WORKER)}, ${JSON.stringify(buildSandboxFrame(permissions))});
+    return firstMessage(worker, (data) => (data.type === "notify" ? JSON.parse(data.message) : undefined));`,
+    served,
+  );
+  expect(Object.values(outcomes)).toEqual(Array(5).fill("refused"));
+  expect(fromRemote()).toEqual([]);
+
+  // Calibration: the same worker outside the frames, under the page's policy.
+  await report(
+    page,
+    `return firstMessage(spawn(${JSON.stringify(PLAIN_WORKER)}), (data) => JSON.parse(data.message));`,
+    served,
+  );
+  expect(fromRemote()).toContain(`${REMOTE}/leak`);
+});
+
 test("a plugin in its frame keeps a secure context, eval and its declared host", async ({
   page,
 }) => {
@@ -337,6 +473,7 @@ test("a plugin in its frame keeps a secure context, eval and its declared host",
     subtle: "object",
     randomUUID: "function",
     evaluated: 42,
+    wasm: true,
     fetched: "remote",
   });
 });

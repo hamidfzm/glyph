@@ -7,7 +7,7 @@
 // fetch is carried by the frame around it, whose policy names the declared
 // hosts and which refuses a redirect. Both frames are sandboxed, so neither
 // has the app's origin.
-import type { FetchRequest, FetchResult } from "./protocol";
+import { carryFetch, isCovered } from "./carryFetch";
 import type { WorkerLike } from "./sandbox";
 
 // The manifest parser's rule for a `network:` host (parse_permissions in
@@ -37,86 +37,6 @@ export function connectSources(permissions: readonly string[]): string {
   return sources.join(" ") || "'none'";
 }
 
-/**
- * Does `url` name a declared host or a subdomain of it, over http or https?
- * The same rule as `connectSources`. Runs in the frame from its source text,
- * so it names nothing outside itself.
- */
-export function isCovered(hosts: readonly string[], url: string): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-  const host = parsed.hostname;
-  return hosts.some(
-    (declared) => host === declared || (declared !== "localhost" && host.endsWith(`.${declared}`)),
-  );
-}
-
-/**
- * Make the fetch a plugin asked for, if `covered` allows its URL, and send the
- * worker the response with its body as a stream. A redirect is refused: the
- * check sees the first URL only. No credentials go with it. `controllers`
- * holds each request's AbortController until its body is read, for the
- * worker's abort. Runs in the frame from its source text, so it names nothing
- * outside itself.
- */
-export async function carryFetch(
-  covered: (url: string) => boolean,
-  request: FetchRequest,
-  controllers: Map<number, AbortController>,
-  reply: (message: FetchResult, transfer: Transferable[]) => void,
-): Promise<void> {
-  // The request is the plugin's: the check and the fetch get one string.
-  const { id } = request;
-  const url = String(request.url);
-  if (!covered(url)) {
-    const error = `network access to ${url} is not covered by this plugin's permissions`;
-    return reply({ type: "fetch-result", id, ok: false, error }, []);
-  }
-  const controller = new AbortController();
-  controllers.set(id, controller);
-  try {
-    const response = await fetch(url, {
-      method: request.method,
-      headers: request.headers,
-      body: request.body,
-      redirect: "error",
-      credentials: "omit",
-      signal: controller.signal,
-    });
-    // ponytail: a body the plugin cancels unread keeps its controller until
-    // the frame goes; a transformer cancel hook would free it.
-    const body =
-      response.body?.pipeThrough(
-        new TransformStream({ flush: () => void controllers.delete(id) }),
-      ) ?? null;
-    if (!body) controllers.delete(id);
-    const result: FetchResult = {
-      type: "fetch-result",
-      id,
-      ok: true,
-      status: response.status,
-      statusText: response.statusText,
-      headers: [...response.headers],
-      url: response.url,
-      body,
-    };
-    try {
-      reply(result, body ? [body] : []);
-    } catch {
-      // An engine that cannot transfer a stream gets the body whole.
-      reply({ ...result, body: await new Response(body).arrayBuffer() }, []);
-    }
-  } catch (error) {
-    controllers.delete(id);
-    reply({ type: "fetch-result", id, ok: false, error: String(error) }, []);
-  }
-}
-
 const policy = (connect: string) =>
   `default-src 'none'; script-src data: blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src ${connect}`;
 
@@ -143,7 +63,7 @@ onmessage = (event) => {
     worker.onmessage = (message) => port.postMessage(message.data);
     worker.onerror = (error) => failed(error.message);
     port.onmessage = ({ data }) =>
-      worker.postMessage(data, data && data.body instanceof ReadableStream ? [data.body] : []);
+      worker.postMessage(data, data && data.type === "fetch-result" && data.body ? [data.body] : []);
   } catch (error) {
     failed(String(error));
   }
