@@ -58,9 +58,8 @@ pub fn create_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::entries::test_support::{
-        create_canvas, create_folder, create_note, unique_tmp,
-    };
+    use crate::commands::entries::test_support::{create_canvas, create_folder, create_note};
+    use crate::vault::test_support::unique_tmp;
     use tauri::test::mock_app;
     use tauri::Manager;
 

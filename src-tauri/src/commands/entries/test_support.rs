@@ -4,7 +4,6 @@
 use super::*;
 use crate::vault::VaultStore;
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::async_runtime::block_on;
 use tauri::test::{mock_app, MockRuntime};
 use tauri::Manager;
@@ -101,20 +100,6 @@ pub(super) fn junction(link: &Path, target: &Path) {
         .output()
         .expect("cmd should run");
     assert!(output.status.success(), "mklink /J failed");
-}
-
-pub(super) fn unique_tmp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "glyph_create_{}_{}_{}",
-        name,
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir_all(&dir).unwrap();
-    dir
 }
 
 /// The names `dir` lists, as the disk spells them.

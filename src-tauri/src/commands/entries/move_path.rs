@@ -77,9 +77,8 @@ mod tests {
     use super::*;
     #[cfg(windows)]
     use crate::commands::entries::test_support::junction;
-    use crate::commands::entries::test_support::{app_with_root, listed, move_path, unique_tmp};
-    use crate::vault::test_support::in_vault;
-    use crate::vault::test_support::link_folder;
+    use crate::commands::entries::test_support::{app_with_root, listed, move_path};
+    use crate::vault::test_support::{in_vault, link_folder, unique_tmp};
     use std::fs;
     use tauri::async_runtime::block_on;
     use tauri::Manager;

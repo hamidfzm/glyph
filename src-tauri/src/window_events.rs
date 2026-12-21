@@ -81,6 +81,7 @@ pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) 
 mod tests {
     use super::*;
     use crate::grants::GrantRegistry;
+    use crate::vault::test_support::unique_tmp;
     use crate::windows::{DragSources, OpenKind, WindowRegistry};
     use std::path::PathBuf;
     use tauri::test::{mock_app, MockRuntime};
@@ -100,16 +101,6 @@ mod tests {
         app.manage(GrantRegistry::default());
         app.manage(DragSources::default());
         (app, window)
-    }
-
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_window_events_{}_{}",
-            name,
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     fn drop_of(paths: Vec<PathBuf>) -> WindowEvent {

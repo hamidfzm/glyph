@@ -75,8 +75,9 @@ mod tests {
     #[cfg(windows)]
     use crate::commands::entries::test_support::listed;
     use crate::commands::entries::test_support::{
-        create_folder, create_note, duplicate_path, rename_path, unique_tmp,
+        create_folder, create_note, duplicate_path, rename_path,
     };
+    use crate::vault::test_support::unique_tmp;
 
     #[cfg(unix)]
     #[test]

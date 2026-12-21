@@ -697,22 +697,8 @@ pub fn resolve_initial_path(path_str: &str, cwd: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_cli_test_{}_{}_{}",
-            name,
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos(),
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
 
     /// Each open as (kind, file name), so assertions do not depend on how the
     /// platform spells a canonical path.
