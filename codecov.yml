@@ -105,6 +105,14 @@ ignore:
   # sync/settings_repo/commands.rs is the same shape for the settings repo:
   # one-line async wrappers around `super::ops`, where the logic is tested.
   - "src-tauri/src/sync/settings_repo/commands.rs"
+  # The Explorer preview handler's view, which only the Windows job compiles:
+  # the Win32 host window, and the WebView2 controller and the thread that runs
+  # it, need a live WebView2 runtime and a window message loop that the unit
+  # tests do not start (examples/host.rs drives them by hand). The COM objects
+  # and DLL exports that wrap them stay measured.
+  - "src-tauri/crates/preview-handler/src/host_window.rs"
+  - "src-tauri/crates/preview-handler/src/webview.rs"
+  - "src-tauri/crates/preview-handler/src/worker.rs"
   # AppShell.tsx is the frontend wiring shell (the analog of lib.rs on the
   # Rust side): it only instantiates hooks, wires menu/command handlers, and
   # renders children. Exercising its branches means standing up a full-app
