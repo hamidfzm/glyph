@@ -16,7 +16,11 @@
     "relinkStranded": "Some links couldn't be updated and no longer lead to their target: {{files}}"
   },
   "confirmDelete": {
-    "message": "Delete \"{{name}}\"? This can't be undone.",
+    "message": "Move \"{{name}}\" to the Trash?",
+    "message_windows": "Move \"{{name}}\" to the Recycle Bin?",
+    "message_mobile": "Delete \"{{name}}\"? This can't be undone.",
+    "permanentMessage": "\"{{name}}\" couldn't be moved to the Trash. Delete it permanently instead? This can't be undone.",
+    "permanentMessage_windows": "\"{{name}}\" couldn't be moved to the Recycle Bin. Delete it permanently instead? This can't be undone.",
     "title": "Delete"
   },
   "unsavedChanges": {

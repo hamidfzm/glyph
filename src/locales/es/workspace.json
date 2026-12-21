@@ -16,7 +16,11 @@
     "relinkStranded": "Algunos enlaces no se pudieron actualizar y ya no llevan a su destino: {{files}}"
   },
   "confirmDelete": {
-    "message": "¿Eliminar \"{{name}}\"? Esto no se puede deshacer.",
+    "message": "¿Mover \"{{name}}\" a la papelera?",
+    "message_windows": "¿Mover \"{{name}}\" a la Papelera de reciclaje?",
+    "message_mobile": "¿Eliminar \"{{name}}\"? Esto no se puede deshacer.",
+    "permanentMessage": "No se pudo mover \"{{name}}\" a la papelera. ¿Eliminarlo definitivamente? Esto no se puede deshacer.",
+    "permanentMessage_windows": "No se pudo mover \"{{name}}\" a la Papelera de reciclaje. ¿Eliminarlo definitivamente? Esto no se puede deshacer.",
     "title": "Eliminar"
   },
   "unsavedChanges": {

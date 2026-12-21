@@ -350,7 +350,7 @@ mod tests {
             redact_paths("Not allowed to open url workflows/routing.md"),
             "Not allowed to open url [redacted-path]"
         );
-        // A bare file name, as produced by the symlink refusal in commands/create.rs.
+        // A bare file name, as produced by the symlink refusal in commands/entries/duplicate_path.rs.
         assert_eq!(
             redact_paths("diary.md is a symlink"),
             "[redacted-path] is a symlink"
