@@ -215,8 +215,9 @@ function codeOf(script) {
     if (token === "\\\n" || token[0] === "#") return "";
     if (token[0] === "\\") return "_";
     if (token[0] === "'") return "''";
-    // A command substitution inside double quotes still runs, with quotes of its own.
-    return `"${codeOf(token.slice(1, -1))}"`;
+    // A command substitution inside double quotes still runs. Its own quotes and comments read as text here, which
+    // can only show more commands.
+    return `"${codeOf(token.slice(1, -1).replace(/['#]/g, "_"))}"`;
   });
 }
 
@@ -237,14 +238,15 @@ function uploaderCommand(command) {
 }
 
 /**
- * The jobs of a workflow that upload to Codecov or hold its token and also run another action, a command other than
- * curl and jq in bash, or unpack an artifact anywhere but the runner's temp folder: in the checkout, one could write
- * the .git config the uploader's git reads.
+ * The jobs of a workflow that upload to Codecov or hold its token and also run another action, any command beside
+ * the Codecov action, a command other than curl and jq in bash, or unpack an artifact anywhere but the runner's temp
+ * folder: in the checkout, one could write the .git config the uploader's git reads.
  */
 function unsafeUploaders(yaml) {
   const workflow = load(yaml) ?? {};
   // GitHub reads an action's owner and name in any case.
   const action = (step) => step.uses?.split("@")[0].toLowerCase();
+  const codecovAction = (job) => (job.steps ?? []).some((step) => action(step) === "codecov/codecov-action");
   const intoCheckout = (step) => {
     if (action(step) !== "actions/download-artifact") return false;
     const path = String(step.with?.path ?? "");
@@ -252,15 +254,17 @@ function unsafeUploaders(yaml) {
   };
   const unsafe = (job, step) => {
     if (step.run === undefined) return !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step);
+    // The Codecov action runs git, which a GIT_CONFIG_* line in $GITHUB_ENV reconfigures.
+    if (codecovAction(job)) return true;
     const shell = step.shell ?? job.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
-    return shell !== "bash" || !commandsOf(String(step.run)).every(uploaderCommand);
+    const run = String(step.run);
+    // What a step writes to $GITHUB_ENV or $GITHUB_PATH reaches the steps after it.
+    return shell !== "bash" || /\bGITHUB_(ENV|PATH)\b/.test(run) || !commandsOf(run).every(uploaderCommand);
   };
   return Object.entries(workflow.jobs ?? {})
     .filter(([, job]) => {
-      const steps = job.steps ?? [];
-      const uploads =
-        steps.some((step) => action(step) === "codecov/codecov-action") || CODECOV_TOKEN.test(JSON.stringify([workflow.env, job]));
-      return uploads && steps.some((step) => unsafe(job, step));
+      const uploads = codecovAction(job) || CODECOV_TOKEN.test(JSON.stringify([workflow.env, job]));
+      return uploads && (job.steps ?? []).some((step) => unsafe(job, step));
     })
     .map(([id]) => id);
 }
@@ -546,6 +550,10 @@ describe("the detectors", () => {
     expect(unsafeUploaders(workflow(`      - uses: actions/checkout@abc\n${download(`${temp}/reports`)}${upload}`))).toEqual([]);
     expect(unsafeUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
     expect(unsafeUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
+    // Commands a token job without the action may run, which beside it could reconfigure its git.
+    for (const run of ["curl -o x https://x", `jq -r '"GIT_CONFIG_COUNT=1"' "$RUNNER_TEMP/r/x.json"`]) {
+      expect(unsafeUploaders(workflow(`      - ${JSON.stringify({ run })}\n${upload}`)), run).toEqual(["test"]);
+    }
     expect(unsafeUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
     expect(unsafeUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
       "test",
@@ -565,7 +573,8 @@ describe("the detectors", () => {
       `${top}jobs:\n  up:\n    steps:\n      - ${JSON.stringify(step)}\n  call:\n    uses: ./.github/workflows/x.yml\n    secrets: { CODECOV_TOKEN: "${token}" }\n`;
     const bash = (run) => workflow({ shell: "bash", env: { TOKEN: token }, run });
     const upload = [
-      `url=$(curl --fail -H "Authorization: token $TOKEN" --data "$(jq -n '{a: 1} | .a')" https://x | jq -er .url)`,
+      `body=$(jq -n '{a: 1} | .a')`,
+      `url=$(curl --fail -H "Authorization: token $TOKEN" --data "$body" https://x | jq -er .url)`,
       "# The PUT: it's the stats",
       `curl --fail --globoff \\\n  --upload-file "$RUNNER_TEMP/s.json" "$url" # | sh`,
       `curl -H "X-Note: it's #1" https://x/a\\ b`,
@@ -587,6 +596,10 @@ describe("the detectors", () => {
       "curl \\'; node evil.js; jq \\'",
       'curl "a #" ; node evil.js',
       "# it's\nnode evil.js\njq '.x'",
+      `curl -H "X-Note: it's $(node evil.js) and Bob's" https://x`,
+      'curl -H "X-Run: #$(node evil.js)" https://x',
+      // A value for the steps after this one, read from an artifact.
+      'jq -r .e "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_ENV"',
       // A config or program read from a file, which an artifact could be.
       'curl -K "$RUNNER_TEMP/bundle/x" https://x',
       "curl -sSK x https://x",
@@ -608,6 +621,8 @@ describe("the detectors", () => {
     expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ secrets['CODECOV_TOKEN'] }}" } }))).toEqual(["up"]);
     expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ toJSON(secrets) }}" } }))).toEqual(["up"]);
     expect(unsafeUploaders(workflow({ run: "pnpm build" }))).toEqual([]);
+    const download = { uses: "actions/download-artifact@abc", with: { path: "dist" } };
+    expect(unsafeUploaders(workflow(download, `env: { T: "${token}" }\n`))).toEqual(["up"]);
   });
 
   it("catch secrets inherited in quotes", () => {
