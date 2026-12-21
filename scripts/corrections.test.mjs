@@ -239,8 +239,10 @@ function uploaderCommand(command) {
 
 /**
  * The jobs of a workflow that upload to Codecov or hold its token and also run another action, any command beside
- * the Codecov action, a command other than curl and jq in bash, or unpack an artifact anywhere but the runner's temp
- * folder: in the checkout, one could write the .git config the uploader's git reads.
+ * the Codecov action, or unpack an artifact anywhere but the runner's temp folder (in the checkout, one could write
+ * the .git config the uploader's git reads). A token job's run step is bash and runs only curl and jq, neither reading
+ * its config or program from a file; it names none of $GITHUB_ENV, $GITHUB_PATH, $GITHUB_OUTPUT and $GITHUB_STATE,
+ * and holds no ${{ }} expression.
  */
 function unsafeUploaders(yaml) {
   const workflow = load(yaml) ?? {};
@@ -604,6 +606,7 @@ describe("the detectors", () => {
       'jq -r .e "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_ENV"',
       `jq -rn '"/tmp/x"' >> "$GITHUB_PATH"`,
       `jq -r '"n=\\(.n)"' "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_OUTPUT"`,
+      `jq -rn '"n=x"' >> "$GITHUB_STATE"`,
       'curl -H "X: ${{ github.event.pull_request.title }}" https://x',
       // A config or program read from a file, which an artifact could be.
       'curl -K "$RUNNER_TEMP/bundle/x" https://x',

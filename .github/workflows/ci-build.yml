@@ -74,6 +74,7 @@ jobs:
       # For the codecov job below, which runs after a green build only, so a
       # build that fails before Vite adds no second failure. A red build on
       # main sends no stats, where the plugin sent them before Rust built.
+      # A plugin bump that stops writing the file fails this leg, on purpose.
       - name: Upload the bundle stats
         if: matrix.platform == 'ubuntu-22.04'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -283,10 +284,13 @@ jobs:
             service: "github-actions",
             slug: (env.GITHUB_REPOSITORY | sub("/"; "::::"))
           } | map_values(if . == "" then null else . end)')
-          url=$(curl --fail-with-body --silent --show-error --globoff --retry 3 \
+          # Into a file, which curl empties before each retry: piped, a failed
+          # attempt's answer would run into the next one's.
+          curl --silent --show-error --globoff --retry 3 -o "$RUNNER_TEMP/upload-url.json" \
             -H "Content-Type: application/json" -H "Authorization: token $CODECOV_TOKEN" \
-            --data "$body" https://api.codecov.io/upload/bundle_analysis/v1 |
-            jq -Rser '(fromjson | .url | strings | select(. != ""))? // error')
+            --data "$body" https://api.codecov.io/upload/bundle_analysis/v1
+          # Anything but an upload URL (an error, a page) is printed and fails.
+          url=$(jq -Rser '(fromjson | .url | strings | select(. != ""))? // error' "$RUNNER_TEMP/upload-url.json")
           curl --fail-with-body --silent --show-error --globoff --retry 3 \
             -H "Content-Type: application/json" --upload-file "$RUNNER_TEMP"/bundle/*-stats.json "$url"
 
