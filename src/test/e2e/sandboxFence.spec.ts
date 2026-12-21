@@ -355,6 +355,8 @@ const CARRIED_PLUGIN = (declared: string, integrity: string) => `export default 
     const controller = new AbortController();
     const held = (await fetch(base + "/hold", { signal: controller.signal })).body.getReader();
     await held.read();
+    // "more" has crossed to the worker by now; the abort must still drop it.
+    await new Promise((resolve) => setTimeout(resolve, 800));
     controller.abort();
     outcomes.held = await held.read().then(() => "read on", (error) => error.name);
     for (const [name, hash] of [["integrity", ${JSON.stringify(integrity)}], ["wrongIntegrity", "sha256-AAAA"]]) {
@@ -396,6 +398,7 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
         holdClosed = true;
       });
       res.write("start");
+      setTimeout(() => res.write("more"), 200);
     } else {
       res.end("abc");
     }

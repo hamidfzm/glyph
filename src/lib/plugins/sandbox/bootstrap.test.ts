@@ -526,13 +526,18 @@ describe("worker bootstrap", () => {
     const { id } = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
     // What the frame had sent before the abort, and a body it never ends.
     const body = new ReadableStream({
-      start: (stream) => stream.enqueue(new TextEncoder().encode("first")),
+      start: (stream) => {
+        stream.enqueue(new TextEncoder().encode("first"));
+        stream.enqueue(new TextEncoder().encode("second"));
+      },
     });
     await w.send(
       fetchResult({ id, ok: true, status: 200, statusText: "", headers: [], url: "", body }),
     );
     const reader = (await pending).body?.getReader() as ReadableStreamDefaultReader;
     expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
+    // Give the worker's copy time to take the second chunk in before the abort.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     controller.abort();
     await expect(reader.read()).rejects.toThrow(/abort/i);
     expect(w.posted).toContainEqual({ type: "fetch-abort", id });

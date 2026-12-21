@@ -95,10 +95,24 @@ async function relayedFetch(input, init) {
   if (!result.ok) throw new TypeError(result.error);
   let answer = result.body;
   if (answer instanceof ReadableStream) {
-    // An abort errors the body here, whatever the frame had already sent.
-    const pipe = new TransformStream();
-    answer.pipeTo(pipe.writable, { signal }).catch(() => {});
-    answer = pipe.readable;
+    // An abort errors the body here at once, dropping what the frame had
+    // already sent, as a fetch of the worker's own would.
+    const carried = answer.getReader();
+    answer = new ReadableStream({
+      start(controller) {
+        signal.addEventListener("abort", () => {
+          controller.error(signal.reason);
+          carried.cancel(signal.reason).catch(() => {});
+        });
+        if (signal.aborted) controller.error(signal.reason);
+      },
+      async pull(controller) {
+        const { done, value } = await carried.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+      cancel: (reason) => carried.cancel(reason),
+    });
   }
   const response = new Response(answer, {
     status: result.status,
