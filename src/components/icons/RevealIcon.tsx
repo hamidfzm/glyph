@@ -1,12 +1,11 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Reveal in file explorer" — file-tree context menu icon.
-export function RevealIcon({ className }: { className?: string }) {
+export function RevealIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M1.5 4.25 V11 a1 1 0 0 0 1 1 H8" />
-      <path d="M1.5 4.25 V3.5 a1 1 0 0 1 1-1 H5 l1.25 1.5 H11 a1 1 0 0 1 1 1 V7" />
-      <path d="M9 12 12.5 12 M12.5 12 V8.5 M12.5 12 8.5 8" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M21 12V9.5a2 2 0 0 0-2-2h-8L9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6" />
+      <path d="M15 14l6 6" />
+      <path d="M21 15.5V20h-4.5" />
+    </IconBase>
   );
 }

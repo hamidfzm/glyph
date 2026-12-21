@@ -30,10 +30,21 @@ describe("ColorSchemeStyle", () => {
     expect(sheets()).toEqual([":root{--scheme:reef}"]);
   });
 
+  it("fills buttons with the scheme's own accent in dark, ahead of the scheme's sheet", () => {
+    const { wrapper, offer } = colorSchemeHarness({ saved: { id: "p:ocean", label: "Ocean" } });
+    offer("p", "ocean");
+    render(<ColorSchemeStyle />, { wrapper });
+
+    const [reset, scheme] = document.querySelectorAll("style");
+    expect(reset.textContent).toContain(":root.dark{--glyph-accent-fill:var(--color-accent);");
+    expect(scheme.textContent).toBe(":root{--scheme:ocean}");
+  });
+
   it("leaves the default palette while the scheme's plugin is missing, and applies it when it returns", () => {
     const { wrapper, offer } = colorSchemeHarness({ saved: { id: "p:ocean", label: "Ocean" } });
     render(<ColorSchemeStyle />, { wrapper });
     expect(sheets()).toEqual([]);
+    expect(document.querySelector("style")).toBeNull();
 
     let remove = () => {};
     act(() => {

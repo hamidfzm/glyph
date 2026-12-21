@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginsTab } from "@/components/plugins/PluginsTab";
 import { useSettings } from "@/hooks/useSettings";
 import { isMobilePlatform } from "@/lib/platform";
@@ -96,7 +96,7 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
             onClick={onClose}
             aria-label={t("modal.close")}
           >
-            <ModalCloseIcon />
+            <CloseIcon />
           </button>
         </div>
 
@@ -137,7 +137,7 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
             <button type="button" className="settings-reset-btn" onClick={resetSettings}>
               {t("modal.reset")}
             </button>
-            <span style={{ fontSize: 11, color: "var(--color-text-tertiary)" }}>
+            <span style={{ fontSize: "var(--glyph-text-xs)", color: "var(--color-text-tertiary)" }}>
               {t("modal.changesApply")}
             </span>
           </div>

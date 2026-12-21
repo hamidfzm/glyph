@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { EditModeIcon } from "@/components/icons/EditModeIcon";
-import { OpenIcon } from "@/components/icons/OpenIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { FolderIcon } from "@/components/icons/FolderIcon";
 import { OutlineIcon } from "@/components/icons/OutlineIcon";
+import { PencilIcon } from "@/components/icons/PencilIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { SplitModeIcon } from "@/components/icons/SplitModeIcon";
-import { TabCloseIcon } from "@/components/icons/TabCloseIcon";
 import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
 import { ContextMenu } from "@/components/menu/ContextMenu";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
@@ -130,7 +130,7 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
                 aria-label={t("tabBar.closeTab", { label })}
                 onClick={() => onClose(tab.id)}
               >
-                <TabCloseIcon />
+                <CloseIcon size={12} />
               </button>
             </div>
           );
@@ -148,7 +148,7 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
             </ActionBarButton>
           )}
           <ActionBarButton onClick={openFileDialog} label={t("emptyState.openFile")}>
-            <OpenIcon />
+            <FolderIcon />
           </ActionBarButton>
         </div>
       )}
@@ -168,7 +168,7 @@ export function TabBar({ onToggleAIChat, onOpenPalette }: TabBarProps) {
             title={t("tabBar.edit")}
             active={shownMode === EDITOR_MODE.edit}
           >
-            <EditModeIcon />
+            <PencilIcon />
           </ActionBarButton>
           {showSplit && (
             <ActionBarButton

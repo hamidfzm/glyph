@@ -7,7 +7,7 @@ import { type RegistryEntry, registryReadmeUrl } from "@/lib/plugins/marketplace
 import { PluginPermissionsLine } from "./PluginPermissionsLine";
 
 const btnClass =
-  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-secondary)]";
+  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)]";
 
 /**
  * Marketplace details view for one plugin: header with badges and actions,
@@ -52,7 +52,7 @@ export function PluginDetail({
         <div className="flex-1 min-w-0 text-sm text-[var(--color-text-primary)] truncate">
           {entry.name} <span className="text-[var(--color-text-secondary)]">v{entry.version}</span>
           {entry.official && (
-            <span className="ml-2 px-1.5 py-0.5 text-[10px] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
+            <span className="ml-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
               {t("officialBadge")}
             </span>
           )}

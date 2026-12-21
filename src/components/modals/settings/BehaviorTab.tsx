@@ -70,7 +70,11 @@ export function BehaviorTab() {
           {behavior.recentFiles.map((file) => (
             <div
               key={file}
-              style={{ fontSize: 12, color: "var(--color-text-secondary)", padding: "3px 0" }}
+              style={{
+                fontSize: "var(--glyph-text-sm)",
+                color: "var(--color-text-secondary)",
+                padding: "3px 0",
+              }}
             >
               {file}
             </div>

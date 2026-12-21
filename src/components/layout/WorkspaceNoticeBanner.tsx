@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 
 interface WorkspaceNoticeBannerProps {
@@ -34,7 +34,7 @@ export function WorkspaceNoticeBanner({ notice, onDismiss }: WorkspaceNoticeBann
         onClick={onDismiss}
         aria-label={t("workspaceBanner.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

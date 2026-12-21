@@ -1,0 +1,35 @@
+/* Tokens derived from the palette in app.css, plus the interface's type sizes.
+   They live apart from the palette because a color scheme has to set every
+   token app.css sets (presets.test.ts), and none of these are its business.
+   The canvas board must not use the color-mix() ones: see app.css. */
+:root {
+  /* The fill under white text. Separate from the accent, which is a text color
+     in the dark theme and far too light to carry white. */
+  --glyph-accent-fill: var(--color-accent);
+  --glyph-accent-fill-hover: var(--color-accent-hover);
+  --glyph-on-accent: #ffffff;
+  /* A selected row. */
+  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --glyph-hover: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --glyph-press: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+  /* The groove of a slider or a switch that is off. */
+  --glyph-track: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  /* Menus, popovers and toolbars that float over the page. */
+  --glyph-raised: var(--color-surface);
+  --glyph-scrollbar: color-mix(in srgb, var(--color-text-primary) 28%, transparent);
+
+  --glyph-text-xs: 11.5px;
+  --glyph-text-sm: 12px;
+  --glyph-text-base: 13px;
+  --glyph-text-md: 14px;
+  --glyph-text-lg: 20px;
+}
+
+/* A color scheme, or a plugin stylesheet that sets the accent, gets the fill
+   back on its own accent: ownAccentFill.ts. */
+:root.dark {
+  --glyph-accent-fill: #4263eb;
+  --glyph-accent-fill-hover: #3855d4;
+  --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --glyph-raised: color-mix(in srgb, var(--color-surface) 95%, #ffffff);
+}

@@ -1,11 +1,10 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Expand all" — chevrons pointing outward (away from each other).
-export function ExpandAllIcon({ className }: { className?: string }) {
+export function ExpandAllIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M4.5 6 7 3.5 9.5 6" />
-      <path d="M4.5 8 7 10.5 9.5 8" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M7 10l5-5 5 5" />
+      <path d="M7 14l5 5 5-5" />
+    </IconBase>
   );
 }

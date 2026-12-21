@@ -1,14 +1,14 @@
 import type { TFunction } from "i18next";
-import { CopyPathIcon } from "@/components/icons/CopyPathIcon";
 import { DeleteIcon } from "@/components/icons/DeleteIcon";
 import { DuplicateIcon } from "@/components/icons/DuplicateIcon";
+import { FolderIcon } from "@/components/icons/FolderIcon";
+import { LinkIcon } from "@/components/icons/LinkIcon";
 import { MoveIcon } from "@/components/icons/MoveIcon";
 import { NewCanvasIcon } from "@/components/icons/NewCanvasIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
 import { NewWindowIcon } from "@/components/icons/NewWindowIcon";
-import { OpenIcon } from "@/components/icons/OpenIcon";
-import { RenameIcon } from "@/components/icons/RenameIcon";
+import { PencilIcon } from "@/components/icons/PencilIcon";
 import { RevealIcon } from "@/components/icons/RevealIcon";
 import type { ContextMenuModel } from "@/components/menu/ContextMenu";
 import { type ContextMenuItem, joinGroups } from "@/lib/contextMenuItems";
@@ -52,7 +52,7 @@ export function buildFileTreeMenu(
       {
         kind: "action",
         label: t("fileTree.open"),
-        icon: <OpenIcon />,
+        icon: <FolderIcon />,
         onSelect: () => actions.onOpenFile(filePath),
       },
     ];
@@ -94,7 +94,7 @@ export function buildFileTreeMenu(
       {
         kind: "action",
         label: t("fileTree.rename"),
-        icon: <RenameIcon />,
+        icon: <PencilIcon />,
         onSelect: () => actions.onStartRename(entryPath, !!entryIsDir),
       },
       {
@@ -114,13 +114,13 @@ export function buildFileTreeMenu(
       {
         kind: "action",
         label: t("fileTree.copyPath"),
-        icon: <CopyPathIcon />,
+        icon: <LinkIcon />,
         onSelect: () => actions.onCopyPath(entryPath, false),
       },
       {
         kind: "action",
         label: t("fileTree.copyAbsolutePath"),
-        icon: <CopyPathIcon />,
+        icon: <LinkIcon />,
         onSelect: () => actions.onCopyPath(entryPath, true),
       },
       {

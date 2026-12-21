@@ -4,19 +4,19 @@ export function SortByCountIcon() {
   return (
     <svg
       className="inline-block shrink-0"
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.4"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M3 3.5h8" />
-      <path d="M3 7h5" />
-      <path d="M3 10.5h2.5" />
+      <path d="M4 6h16" />
+      <path d="M4 12h10" />
+      <path d="M4 18h5" />
     </svg>
   );
 }

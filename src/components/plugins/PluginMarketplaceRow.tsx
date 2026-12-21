@@ -5,7 +5,7 @@ import { PluginPermissionsLine } from "./PluginPermissionsLine";
 const rowClass =
   "flex items-start gap-3 py-3 border-b border-[var(--color-border)] last:border-b-0";
 const btnClass =
-  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-secondary)]";
+  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)]";
 
 /**
  * One marketplace listing: name, badges, description, and trust line, with
@@ -31,7 +31,7 @@ export function PluginMarketplaceRow({
         <div className="text-sm text-[var(--color-text-primary)]">
           {entry.name} <span className="text-[var(--color-text-secondary)]">v{entry.version}</span>
           {entry.official && (
-            <span className="ml-2 px-1.5 py-0.5 text-[10px] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
+            <span className="ml-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
               {t("officialBadge")}
             </span>
           )}

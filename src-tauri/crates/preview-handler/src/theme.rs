@@ -2,7 +2,7 @@
 // handler paints it before WebView2 and the page are up, so the pane never
 // flashes another color first; a test keeps the two in step.
 pub const SURFACE_LIGHT: u32 = 0xffffff;
-pub const SURFACE_DARK: u32 = 0x1c1c1e;
+pub const SURFACE_DARK: u32 = 0x1c1d20;
 
 pub fn surface(dark: bool) -> u32 {
     if dark {
@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn swaps_red_and_blue_for_a_colorref() {
         assert_eq!(colorref(0x123456), 0x00563412);
-        assert_eq!(colorref(SURFACE_DARK), 0x001e1c1c);
+        assert_eq!(colorref(SURFACE_DARK), 0x00201d1c);
         assert_eq!(colorref(SURFACE_LIGHT), 0x00ffffff);
     }
 }

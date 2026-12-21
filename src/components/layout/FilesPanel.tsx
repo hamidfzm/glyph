@@ -1,10 +1,10 @@
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { CollapseAllIcon } from "@/components/icons/CollapseAllIcon";
 import { ExpandAllIcon } from "@/components/icons/ExpandAllIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
-import { TabCloseIcon } from "@/components/icons/TabCloseIcon";
 import { PluginFilesBlocks } from "@/components/plugins/PluginFilesBlocks";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
@@ -112,7 +112,7 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
               </>
             )}
             <ToolbarButton title={t("sidebar.closeWorkspace")} onClick={closeWorkspace}>
-              <TabCloseIcon />
+              <CloseIcon size={14} />
             </ToolbarButton>
           </>
         }

@@ -1,3 +1,5 @@
+import { IconBase } from "./IconBase";
+
 export function ChevronRightIcon({
   className = "",
   expanded = false,
@@ -6,19 +8,11 @@ export function ChevronRightIcon({
   expanded?: boolean;
 }) {
   return (
-    <svg
-      className={`inline-block transition-transform ${expanded ? "rotate-90" : ""} ${className}`}
-      width="10"
-      height="10"
-      viewBox="0 0 10 10"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
+    <IconBase
+      className={`transition-transform ${expanded ? "rotate-90" : ""} ${className}`}
+      size={12}
     >
-      <path d="M3.5 2.5L6.5 5l-3 2.5" />
-    </svg>
+      <path d="M9.5 6l6 6-6 6" />
+    </IconBase>
   );
 }

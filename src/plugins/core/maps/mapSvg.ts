@@ -17,7 +17,7 @@ const MERCATOR_LATITUDE = 85.0511287798;
 // so maps.css leaves it alone. Inside a map block (the app's page, a print
 // from the light theme, HTML and EPUB exports) maps.css puts the theme's
 // colors over these.
-const GROUND = "#f5f5f7";
+const GROUND = "#f4f5f7";
 const ACCENT = "#2f4fe0";
 
 /** Web Mercator, the projection the live map uses, with the world one unit wide. */
