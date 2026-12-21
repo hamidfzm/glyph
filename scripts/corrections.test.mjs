@@ -355,24 +355,37 @@ const rubyCode = (line) => line.replace(/(^|\s)#(?!\{).*$/, "");
 const EXIT_STATUS = /\bshell_output[\s(]+"[^"]*"\s*,(?!\s*0\b)/;
 
 describe("package recipes", () => {
-  // Launchpad builds each declared architecture the PPA enables, every one around the same prebuilt files.
-  it("declare for the PPA only the architecture whose binary the source package carries", () => {
+  // Launchpad builds each declared architecture the PPA enables, and each build installs the directory named for it.
+  it("declare for the PPA exactly the architectures whose binaries the source package carries", () => {
     const job = (read(".github/workflows/release.yml").split(/^ {2}publish-ppa:$/m)[1] ?? "")
       .split(/^ {2}[\w-]+:$/m)[0]
       .split("\n")
       .map(uncommented)
       .join("\n");
-    const unpacked = new Set([...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb/g)].map(([, arch]) => arch));
+    const unpacks = [...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb"? (\S+)/g)];
+    // The orig tarball is made of /tmp/glyph-${VERSION}.
+    expect(
+      unpacks.filter(([, arch, dir]) => dir !== `/tmp/glyph-\${VERSION}/${arch}`).map(([line]) => line),
+      "each .deb must unpack into the source tree's directory for its architecture",
+    ).toEqual([]);
+    const unpacked = [...new Set(unpacks.map(([, arch]) => arch))].sort();
+    expect(
+      unpacked.filter((arch) => !job.includes(`--pattern "Glyph_\${VERSION}_${arch}.deb"`)),
+      "publish-ppa must download each .deb it unpacks",
+    ).toEqual([]);
     // Every package's field, in any case, continuation lines included and comments between them dropped.
     const declared = [
       ...read("ppa/debian/control")
         .replace(/^#.*\n/gm, "")
         .matchAll(/^Architecture:(.*(?:\n[ \t].*)*)/gim),
-    ].map(([, list]) => list.replace(/\s+/g, " ").trim());
-    expect([...unpacked], "publish-ppa must unpack the .deb of exactly one architecture").toHaveLength(1);
+    ].map(([, list]) => list.trim().split(/\s+/).sort());
+    expect(unpacked, "publish-ppa must spell out each .deb it unpacks").not.toEqual([]);
     expect(declared).not.toEqual([]);
-    expect(declared, "every package in ppa/debian/control must declare that architecture alone").toEqual(
-      declared.map(() => [...unpacked][0]),
+    expect(declared, "every package in ppa/debian/control must declare the architectures publish-ppa unpacks").toEqual(
+      declared.map(() => unpacked),
+    );
+    expect(read("ppa/debian/rules"), "debian/rules must install the build's own architecture's files").toMatch(
+      /^\tdh_install --sourcedir=\$\(DEB_HOST_ARCH\)$/m,
     );
   });
 

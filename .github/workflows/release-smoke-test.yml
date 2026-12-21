@@ -206,8 +206,10 @@ jobs:
           [ "$CODE" -eq 124 ] || { echo "launch check failed (exit $CODE)"; exit 1; }
           echo "status=verified" >> "$GITHUB_OUTPUT"
 
-  # Separate jobs per series: matrix jobs share one outputs map (last leg
-  # wins), which would let a pending leg report the other leg's status.
+  # One job per series and architecture: matrix jobs share one outputs map
+  # (last leg wins), which would let a pending leg report another leg's
+  # status. The runner picks the series and the architecture, and the jobs
+  # share their steps through the anchor.
   ppa-jammy:
     needs: resolve
     if: needs.resolve.outputs.run == 'true'
@@ -215,12 +217,11 @@ jobs:
     timeout-minutes: 15
     outputs:
       status: ${{ steps.check.outputs.status }}
-    steps:
+    steps: &ppa-steps
       - name: Install from PPA and verify
         id: check
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
-          SERIES: jammy
         run: |
           sudo add-apt-repository -y ppa:hamidfzm/glyph
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
@@ -230,7 +231,7 @@ jobs:
             "$VERSION"-*) ;;
             *)
               echo "status=pending" >> "$GITHUB_OUTPUT"
-              echo "PPA ($SERIES) serves $CANDIDATE, not $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
+              echo "PPA ($(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release), $(dpkg --print-architecture)) serves $CANDIDATE, not $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
               exit 0
               ;;
           esac
@@ -247,6 +248,15 @@ jobs:
           set -e
           [ "$CODE" -eq 124 ] || { echo "launch check failed (exit $CODE)"; exit 1; }
           echo "status=verified" >> "$GITHUB_OUTPUT"
+
+  ppa-jammy-arm64:
+    needs: resolve
+    if: needs.resolve.outputs.run == 'true'
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 15
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+    steps: *ppa-steps
 
   ppa-noble:
     needs: resolve
@@ -255,38 +265,34 @@ jobs:
     timeout-minutes: 15
     outputs:
       status: ${{ steps.check.outputs.status }}
-    steps:
-      - name: Install from PPA and verify
-        id: check
-        env:
-          VERSION: ${{ needs.resolve.outputs.version }}
-          SERIES: noble
-        run: |
-          sudo add-apt-repository -y ppa:hamidfzm/glyph
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
+    steps: *ppa-steps
 
-          CANDIDATE=$(apt-cache policy glyph | awk '/Candidate:/ {print $2}')
-          case "$CANDIDATE" in
-            "$VERSION"-*) ;;
-            *)
-              echo "status=pending" >> "$GITHUB_OUTPUT"
-              echo "PPA ($SERIES) serves $CANDIDATE, not $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-              ;;
-          esac
+  ppa-noble-arm64:
+    needs: resolve
+    if: needs.resolve.outputs.run == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+    steps: *ppa-steps
 
-          sudo apt-get install -y glyph xvfb
-          INSTALLED=$(dpkg-query -W -f='${Version}' glyph)
-          case "$INSTALLED" in "$VERSION"-*) ;; *) echo "installed $INSTALLED"; exit 1 ;; esac
-          # Catches a package that installs cleanly but ships no binary.
-          [ "$(glyph --version)" = "glyph $VERSION" ]
+  ppa-resolute:
+    needs: resolve
+    if: needs.resolve.outputs.run == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+    steps: *ppa-steps
 
-          set +e
-          WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a timeout 15 glyph
-          CODE=$?
-          set -e
-          [ "$CODE" -eq 124 ] || { echo "launch check failed (exit $CODE)"; exit 1; }
-          echo "status=verified" >> "$GITHUB_OUTPUT"
+  ppa-resolute-arm64:
+    needs: resolve
+    if: needs.resolve.outputs.run == 'true'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+    steps: *ppa-steps
 
   snap:
     needs: resolve
@@ -647,7 +653,11 @@ jobs:
       - homebrew-formula
       - apt
       - ppa-jammy
+      - ppa-jammy-arm64
       - ppa-noble
+      - ppa-noble-arm64
+      - ppa-resolute
+      - ppa-resolute-arm64
       - snap
       - dnf
       - aur
@@ -675,7 +685,11 @@ jobs:
             homebrew-formula direct ${{ needs.homebrew-formula.result }} ${{ needs.homebrew-formula.outputs.status }}
             apt direct ${{ needs.apt.result }} ${{ needs.apt.outputs.status }}
             ppa-jammy direct ${{ needs.ppa-jammy.result }} ${{ needs.ppa-jammy.outputs.status }}
+            ppa-jammy-arm64 direct ${{ needs.ppa-jammy-arm64.result }} ${{ needs.ppa-jammy-arm64.outputs.status }}
             ppa-noble direct ${{ needs.ppa-noble.result }} ${{ needs.ppa-noble.outputs.status }}
+            ppa-noble-arm64 direct ${{ needs.ppa-noble-arm64.result }} ${{ needs.ppa-noble-arm64.outputs.status }}
+            ppa-resolute direct ${{ needs.ppa-resolute.result }} ${{ needs.ppa-resolute.outputs.status }}
+            ppa-resolute-arm64 direct ${{ needs.ppa-resolute-arm64.result }} ${{ needs.ppa-resolute-arm64.outputs.status }}
             snap direct ${{ needs.snap.result }} ${{ needs.snap.outputs.status }}
             dnf direct ${{ needs.dnf.result }} ${{ needs.dnf.outputs.status }}
             aur direct ${{ needs.aur.result }} ${{ needs.aur.outputs.status }}
