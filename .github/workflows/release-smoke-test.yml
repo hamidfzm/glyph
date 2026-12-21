@@ -231,7 +231,7 @@ jobs:
             "$VERSION"-*) ;;
             *)
               echo "status=pending" >> "$GITHUB_OUTPUT"
-              echo "PPA ($(. /etc/os-release && echo "$VERSION_CODENAME"), $(dpkg --print-architecture)) serves $CANDIDATE, not $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
+              echo "PPA ($(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release), $(dpkg --print-architecture)) serves $CANDIDATE, not $VERSION yet." >> "$GITHUB_STEP_SUMMARY"
               exit 0
               ;;
           esac
