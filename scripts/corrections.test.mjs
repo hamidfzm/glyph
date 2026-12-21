@@ -198,8 +198,8 @@ const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "code
 // Bundle analysis has no Codecov action: ci-build.yml sends the stats with two HTTP requests. Each command an
 // uploader may run, with the options that would read its config or program from a file, such as an artifact.
 const UPLOADER_COMMANDS = {
-  curl: /\s"?(-[a-zA-Z]*K|--config\b)/,
-  jq: /\s"?(-[a-zA-Z]*[fL]|--from-file\b|--library-path\b)/,
+  curl: /\s"?(-[^\s-]*K|--config\b)/,
+  jq: /\s"?(-[^\s-]*[fL]|--from-file\b|--library-path\b)/,
 };
 // GitHub reads a secret's name in any case, and toJSON(secrets) holds them all.
 const CODECOV_TOKEN = /\bsecrets\s*(\.\s*CODECOV_TOKEN\b|\[\s*['"]CODECOV_TOKEN['"]\s*\])|\btoJSON\(\s*secrets\s*\)/i;
@@ -258,8 +258,10 @@ function unsafeUploaders(yaml) {
     if (codecovAction(job)) return true;
     const shell = step.shell ?? job.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
     const run = String(step.run);
-    // What a step writes to $GITHUB_ENV or $GITHUB_PATH reaches the steps after it.
-    return shell !== "bash" || /\bGITHUB_(ENV|PATH)\b/.test(run) || !commandsOf(run).every(uploaderCommand);
+    // What a step writes to these files reaches the steps after it, and GitHub writes a ${{ }} value into the script
+    // itself: a value goes through env.
+    const unsafeText = /\bGITHUB_(ENV|PATH|OUTPUT|STATE)\b|\$\{\{/;
+    return shell !== "bash" || unsafeText.test(run) || !commandsOf(run).every(uploaderCommand);
   };
   return Object.entries(workflow.jobs ?? {})
     .filter(([, job]) => {
@@ -598,19 +600,25 @@ describe("the detectors", () => {
       "# it's\nnode evil.js\njq '.x'",
       `curl -H "X-Note: it's $(node evil.js) and Bob's" https://x`,
       'curl -H "X-Run: #$(node evil.js)" https://x',
-      // A value for the steps after this one, read from an artifact.
+      // A value for the steps after this one, read from an artifact, or one GitHub writes into the script.
       'jq -r .e "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_ENV"',
+      `jq -rn '"/tmp/x"' >> "$GITHUB_PATH"`,
+      `jq -r '"n=\\(.n)"' "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_OUTPUT"`,
+      'curl -H "X: ${{ github.event.pull_request.title }}" https://x',
       // A config or program read from a file, which an artifact could be.
       'curl -K "$RUNNER_TEMP/bundle/x" https://x',
       "curl -sSK x https://x",
       "curl -Kx https://x",
       "curl -sSKx https://x",
+      "curl -#K x https://x",
+      "curl -sS1K x https://x",
       "curl --config=x https://x",
       "jq -f x",
       "jq -fr x",
       "jq --from-file x",
       "jq -L dir -n .",
       "jq -Ldir -n .",
+      "jq --library-path dir -n .",
     ]) {
       expect(unsafeUploaders(bash(run)), run).toEqual(["up"]);
     }

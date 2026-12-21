@@ -71,8 +71,9 @@ jobs:
           CODECOV_BUNDLE_STATS: ${{ matrix.platform == 'ubuntu-22.04' && 'true' || '' }}
         with:
           args: ${{ github.event_name == 'pull_request' && matrix.args_pr || matrix.args_full }}
-      # For the codecov job below. Codecov posts nothing while CI is red, so
-      # a failed build's stats would go unread.
+      # For the codecov job below, which runs after a green build only, so a
+      # build that fails before Vite adds no second failure. A red build on
+      # main sends no stats, where the plugin sent them before Rust built.
       - name: Upload the bundle stats
         if: matrix.platform == 'ubuntu-22.04'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -271,7 +272,7 @@ jobs:
           COMPARE_SHA: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          body=$(jq -n '{
+          body=$(jq -cn '{
             branch: env.BRANCH,
             build: env.GITHUB_RUN_ID,
             buildURL: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)",
