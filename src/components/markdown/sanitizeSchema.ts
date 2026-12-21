@@ -126,9 +126,9 @@ const svgAttributes: Record<string, string[]> = {
 
 // Allowlist for raw HTML in markdown, including documents opened from a shared
 // link in the web viewer. It strips <script>, on* handlers, and javascript:
-// URLs (defaultSchema's behaviour) and only widens the allowlist to the
-// GitHub-style elements/attributes README authors actually use, plus static
-// inline SVG (see `svgTagNames`).
+// URLs (defaultSchema's behaviour) and, `accessKey` and `name` aside, only
+// widens the allowlist to the GitHub-style elements/attributes README authors
+// actually use, plus static inline SVG (see `svgTagNames`).
 //
 // `style` is intentionally allowed: badges and centered headers in GitHub
 // READMEs frequently rely on inline style. Its reach in the web viewer is
@@ -174,10 +174,15 @@ export const markdownSanitizeSchema = {
   ],
   attributes: {
     ...defaultSchema.attributes,
-    // `accesskey` would bind a document's link to a keyboard accelerator.
+    // `accesskey` would bind a document's link to a keyboard accelerator. A
+    // named <img> replaces the `document` property of that name, and of its id
+    // (so a prefix on `name` would not do): `name` stays only on <a> and
+    // <details> below, which `document` does not expose.
     "*": [
       /* v8 ignore next -- the `?.`/`?? []` fallbacks only satisfy the optional types; rehype-sanitize's default schema always lists "*" */
-      ...(defaultSchema.attributes?.["*"] ?? []).filter((attribute) => attribute !== "accessKey"),
+      ...(defaultSchema.attributes?.["*"] ?? []).filter(
+        (attribute) => attribute !== "accessKey" && attribute !== "name",
+      ),
       "align",
       "style",
       "className",
@@ -185,10 +190,12 @@ export const markdownSanitizeSchema = {
     ],
     // Plain `className` (first entry wins in hast-util-sanitize) overrides the
     // default `[className, data-footnote-backref]` allowlist so wikilink
-    // classes survive sanitization.
+    // classes survive sanitization. `name` stays for `<a name="section">`
+    // anchors, which a browser still scrolls to in an exported page.
     a: [
       "className",
       ...(defaultSchema.attributes?.a ?? []),
+      "name",
       "dataWikilink",
       "dataWikilinkPath",
       "dataWikilinkHeading",
@@ -209,7 +216,8 @@ export const markdownSanitizeSchema = {
       "dataEmbedPending",
     ],
     img: [...(defaultSchema.attributes?.img ?? []), "align", "width", "height"],
-    details: [...(defaultSchema.attributes?.details ?? []), "open"],
+    // `name` groups <details> so that opening one closes the others.
+    details: [...(defaultSchema.attributes?.details ?? []), "open", "name"],
     // Neither `autoplay` nor `preload`: opening a document must never start
     // playback, or a remote fetch, without a user gesture. Both renderers set
     // `preload="none"` and `controls` themselves.
