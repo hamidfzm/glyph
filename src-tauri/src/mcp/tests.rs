@@ -1410,17 +1410,30 @@ fn launches_hand_the_note_to_the_child_and_pass_its_failure_through() {
     fs::remove_dir_all(&bin).unwrap();
 }
 
-// Started out of the client's job where the job allows it, inside it otherwise.
 #[cfg(windows)]
 #[test]
-fn a_launch_that_starts_reports_the_note() {
+fn a_launch_hands_the_note_to_the_child() {
+    use std::time::{Duration, Instant};
+
     let mut h = Harness::new("mcp_launch_windows");
-    // A console program that exits at once, whatever it is handed.
-    h.exe = PathBuf::from("where");
+    let index = h.path("Index.md");
+    // A stand-in for Glyph that records the path it was handed.
+    let log = h.root.join("args.txt");
+    h.exe = h.root.join("glyph.cmd");
+    fs::write(&h.exe, format!("@echo %~1> \"{}\"\r\n", log.display())).unwrap();
     assert_eq!(
         h.ok("open_in_glyph", json!({ "ref": "Index" }))["opened"],
-        json!(h.path("Index.md"))
+        json!(index)
     );
+
+    // Detached from this process, so nothing here waits for it to finish.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut recorded = String::new();
+    while recorded.trim() != index && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+        recorded = fs::read_to_string(&log).unwrap_or_default();
+    }
+    assert_eq!(recorded.trim(), index);
 }
 
 /// A client waits for its pipe to close, which it never does while a Glyph

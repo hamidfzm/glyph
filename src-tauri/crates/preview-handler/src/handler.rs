@@ -229,16 +229,17 @@ mod tests {
             right: 640,
             bottom: 480,
         };
+        // Only kept: nothing is drawn into it before the first preview.
+        let parent = HWND(0x1234 as *mut c_void);
         for refused in unsafe {
             [
-                handler.SetWindow(HWND::default(), std::ptr::null()),
+                handler.SetWindow(parent, std::ptr::null()),
                 handler.SetRect(std::ptr::null()),
             ]
         } {
             assert_eq!(refused.unwrap_err().code(), E_POINTER);
         }
-        // Only kept: nothing is drawn into it before the first preview.
-        let parent = HWND(0x1234 as *mut c_void);
+        assert_eq!(unsafe { window.GetWindow() }.unwrap_err().code(), E_FAIL);
         unsafe { handler.SetWindow(parent, &bounds) }.unwrap();
         unsafe { handler.SetRect(&bounds) }.unwrap();
         assert_eq!(unsafe { window.GetWindow() }.unwrap(), parent);
@@ -271,7 +272,7 @@ mod tests {
             unsafe { with_site.GetSite::<IUnknown>() }.unwrap(),
             explorer
         );
-        // Explorer lets go of the handler this way.
+        // The host takes its site back this way before it releases the handler.
         unsafe { with_site.SetSite(None::<&IUnknown>) }.unwrap();
         assert_eq!(get_site(&raw mut site), E_FAIL);
     }
