@@ -257,6 +257,7 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: env.CODECOV_TOKEN != ''
         with:
           name: bundle-stats
           path: ${{ runner.temp }}/bundle
@@ -283,7 +284,7 @@ jobs:
           } | map_values(if . == "" then null else . end)')
           url=$(curl --fail-with-body --silent --show-error --globoff --retry 3 \
             -H "Content-Type: application/json" -H "Authorization: token $CODECOV_TOKEN" \
-            --data "$body" https://api.codecov.io/upload/bundle_analysis/v1 | jq -er .url)
+            --data "$body" https://api.codecov.io/upload/bundle_analysis/v1 | jq -er '.url // error(tostring)')
           curl --fail-with-body --silent --show-error --globoff --retry 3 \
             -H "Content-Type: application/json" --upload-file "$RUNNER_TEMP"/bundle/*-stats.json "$url"
 

@@ -198,15 +198,19 @@ const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "code
 // Bundle analysis has no Codecov action: ci-build.yml sends the stats with two HTTP requests. Each command an
 // uploader may run, with the options that would read its config or program from a file, such as an artifact.
 const UPLOADER_COMMANDS = {
-  curl: /\s"?(-[a-zA-Z]*K|--config)\b/,
-  jq: /\s"?(-[a-zA-Z]*[fL]|--from-file|--library-path)\b/,
+  curl: /\s"?(-[a-zA-Z]*K|--config\b)/,
+  jq: /\s"?(-[a-zA-Z]*[fL]|--from-file\b|--library-path\b)/,
 };
 // GitHub reads a secret's name in any case, and toJSON(secrets) holds them all.
 const CODECOV_TOKEN = /\bsecrets\s*(\.\s*CODECOV_TOKEN\b|\[\s*['"]CODECOV_TOKEN['"]\s*\])|\btoJSON\(\s*secrets\s*\)/i;
 
-/** A bash script without what runs nothing: comments, single-quoted strings, escaped characters and line breaks. */
+/**
+ * A bash script without what runs nothing: comments, single-quoted strings, escaped characters and line breaks. It
+ * guards against a job growing an install or a build, not against a script written to slip past it: it knows the
+ * forms the detector test lists.
+ */
 function codeOf(script) {
-  // Left to right, as bash reads it: a quote or # inside another quote is text.
+  // Left to right, so a quote or # inside another quote is text.
   return script.replace(/\\\n|\\.|"(\\[\s\S]|[^"\\])*"|'[^']*'|(?<!\S)#.*/g, (token) => {
     if (token === "\\\n" || token[0] === "#") return "";
     if (token[0] === "\\") return "_";
@@ -577,7 +581,7 @@ describe("the detectors", () => {
       "FOO=1 make",
       "curl https://x; tar -x",
       "curl \\\n  https://x\nnpm ci",
-      // A quote, a # or an escape that bash reads as text (review of the bundle upload).
+      // A quote, a # or an escape that bash reads as text.
       "curl --data @<(node evil.js) https://x",
       `curl "x'"; node evil.js; jq "'"`,
       "curl \\'; node evil.js; jq \\'",
@@ -586,10 +590,14 @@ describe("the detectors", () => {
       // A config or program read from a file, which an artifact could be.
       'curl -K "$RUNNER_TEMP/bundle/x" https://x',
       "curl -sSK x https://x",
+      "curl -Kx https://x",
+      "curl -sSKx https://x",
       "curl --config=x https://x",
       "jq -f x",
+      "jq -fr x",
       "jq --from-file x",
       "jq -L dir -n .",
+      "jq -Ldir -n .",
     ]) {
       expect(unsafeUploaders(bash(run)), run).toEqual(["up"]);
     }
