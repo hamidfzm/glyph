@@ -2,12 +2,13 @@
 
 use super::test_support::{
     app_with_root, create_canvas, create_folder, create_note, delete_path, duplicate_path,
-    move_path, rename_path, unique_tmp,
+    move_path, rename_path,
 };
 #[cfg(windows)]
 use super::test_support::{junction, listed};
 use super::*;
 use crate::vault::test_support::link_folder;
+use crate::vault::test_support::unique_tmp;
 use crate::vault::VaultStore;
 use std::fs;
 use tauri::async_runtime::block_on;

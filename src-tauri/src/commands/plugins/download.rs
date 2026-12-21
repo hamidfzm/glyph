@@ -107,6 +107,7 @@ mod tests {
     use super::super::registry::sha256_hex;
     use super::super::test_support::*;
     use super::*;
+    use crate::vault::test_support::unique_tmp;
 
     fn local_only(url: &str) -> bool {
         url.starts_with("http://127.0.0.1:")
@@ -146,7 +147,7 @@ mod tests {
             ("/pkg.zip", ok(bytes)),
         ];
         server.serve(routes);
-        let root = temp_root("download_ok");
+        let root = unique_tmp("download_ok");
         let plugin = install_from_registry(&root, &marketplace, "com.x.pkg")
             .await
             .unwrap();
@@ -169,7 +170,7 @@ mod tests {
             ("/leave", redirect(&format!("{elsewhere}/pkg.zip"))),
         ];
         server.serve(routes);
-        let root = temp_root("download_redirect");
+        let root = unique_tmp("download_redirect");
         let plugin = install_from_registry(&root, &hopping, "com.x.pkg")
             .await
             .unwrap();
@@ -213,7 +214,7 @@ mod tests {
             ("/big.zip", ok(vec![0; MAX_PACKAGE_BYTES + 1])),
         ];
         server.serve(routes);
-        let root = temp_root("download_errors");
+        let root = unique_tmp("download_errors");
         for (marketplace, path, expected) in &cases {
             let err = install_from_registry(&root, marketplace, "com.x.pkg")
                 .await

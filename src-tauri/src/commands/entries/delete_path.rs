@@ -88,8 +88,9 @@ fn move_to_trash(target: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::commands::entries::test_support::{
-        app_with_root, create_folder, create_note, delete_path, unique_tmp,
+        app_with_root, create_folder, create_note, delete_path,
     };
+    use crate::vault::test_support::unique_tmp;
     use tauri::async_runtime::block_on;
     use tauri::Manager;
 

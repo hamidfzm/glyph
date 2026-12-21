@@ -21,7 +21,7 @@ pub(crate) fn fixtures_dir() -> PathBuf {
 /// An empty temp directory, unique per test.
 pub(crate) fn unique_tmp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "glyph_vault_{}_{}_{}",
+        "glyph_test_{}_{}_{}",
         name,
         std::process::id(),
         SystemTime::now()
