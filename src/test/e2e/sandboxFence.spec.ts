@@ -359,6 +359,9 @@ const CARRIED_PLUGIN = (declared: string, integrity: string) => `export default 
     await new Promise((resolve) => setTimeout(resolve, 800));
     controller.abort();
     outcomes.held = await held.read().then(() => "read on", (error) => error.name);
+    const dropped = (await fetch(base + "/drop")).body.getReader();
+    await dropped.read();
+    await dropped.cancel();
     for (const [name, hash] of [["integrity", ${JSON.stringify(integrity)}], ["wrongIntegrity", "sha256-AAAA"]]) {
       outcomes[name] = await fetch(base + "/plain", { integrity: hash }).then((r) => r.text(), () => "refused");
     }
@@ -370,6 +373,7 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
   page,
 }) => {
   let holdClosed = false;
+  let dropClosed = false;
   const cors = {
     "access-control-allow-origin": "*",
     "access-control-allow-headers": "x-plugin",
@@ -393,6 +397,11 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
     if (path === "/pieces") {
       res.write("first ");
       setTimeout(() => res.end("second"), 1000);
+    } else if (path === "/drop") {
+      res.on("close", () => {
+        dropClosed = true;
+      });
+      res.write("start");
     } else if (path === "/hold") {
       res.on("close", () => {
         holdClosed = true;
@@ -425,6 +434,8 @@ test("a plugin's fetch carries its request and the declared host's answer, in pi
     expect(declared.asked).not.toContain("/target");
     // The abort reached the frame's request, which let the connection go.
     await expect.poll(() => holdClosed).toBe(true);
+    // So did the plugin's cancel of a body it stopped reading.
+    await expect.poll(() => dropClosed).toBe(true);
   } finally {
     declared.close();
   }

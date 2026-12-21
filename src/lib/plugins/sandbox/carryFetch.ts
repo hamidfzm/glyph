@@ -69,10 +69,11 @@ export async function carryFetch(
   let body: ReadableStream<Uint8Array> | null = null;
   if (stream) {
     const pipe = new TransformStream<Uint8Array, Uint8Array>();
-    // Settles when the body ends, fails or is cancelled by the plugin.
+    // Settles when the body ends, fails or is cancelled by the plugin. A
+    // cancel also aborts the request: WebKit keeps the load going otherwise.
     stream
       .pipeTo(pipe.writable)
-      .catch(() => {})
+      .catch(() => controllers.get(id)?.abort())
       .finally(() => controllers.delete(id));
     body = pipe.readable;
   } else {

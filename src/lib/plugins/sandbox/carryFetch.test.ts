@@ -126,10 +126,12 @@ describe("carryFetch", () => {
     await vi.waitFor(() => expect(controllers.size).toBe(0));
   });
 
-  it("frees the abort of a body the plugin cancels unread", async () => {
+  it("aborts the request of a body the plugin cancels unread, then frees it", async () => {
     const { result, controllers } = await carry(new Response("pong"));
+    const controller = controllers.get(7) as AbortController;
     await ((result as Extract<FetchResult, { ok: true }>).body as ReadableStream).cancel();
     await vi.waitFor(() => expect(controllers.size).toBe(0));
+    expect(controller.signal.aborted).toBe(true);
   });
 
   it("sends the body whole to an engine that cannot transfer a stream", async () => {
