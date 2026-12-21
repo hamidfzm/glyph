@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { buildWorkerBootstrap } from "@/lib/plugins/sandbox/bootstrap";
+import { buildSandboxFrame, spawnInFrame } from "@/lib/plugins/sandbox/frame";
 import { REMOTE, runCspProbe, shippedCsp } from "./cspPage";
 
 // The plugin sandbox fences a worker whose realm the plugin shares. It pins
@@ -7,7 +8,11 @@ import { REMOTE, runCspProbe, shippedCsp } from "./cspPage";
 // plugin's activation; its check must hold while plugin code replaces globals
 // and prototype methods. The unit tests' fake scope shows neither (there the
 // bootstrap's functions are locals), so this runs the real bootstrap in a
-// real worker.
+// real worker. What the bootstrap cannot take away (a module import with a
+// type attribute) is left to the policy of the frame the worker is started
+// in, which only an engine enforces, so that runs here too, in Chromium as
+// well: to a remote host its engine sends both typed forms, WebKit only the
+// text one.
 
 const REACHABLE = `function reachable() {
   const found = [];
@@ -140,6 +145,49 @@ const DECLARING_PLUGIN = `export default {
   },
 };`;
 
+const APP = "http://localhost";
+
+// A module import with a type attribute is a GET the engine makes itself:
+// the bootstrap's fetch is never called. The app's own origin stands in for
+// the webview's hosts, which serve the user's files.
+const TYPED_IMPORT_PLUGIN = `export default {
+  async activate(ctx) {
+    const outcomes = { origin: self.origin };
+    for (const [host, base] of [["remote", ${JSON.stringify(REMOTE)}], ["app", ${JSON.stringify(APP)}]]) {
+      for (const type of ["json", "text"]) {
+        try {
+          const module = await import(base + "/module." + type, { with: { type } });
+          outcomes[host + " " + type] = "loaded " + module.default;
+        } catch {
+          outcomes[host + " " + type] = "refused";
+        }
+      }
+    }
+    ctx.notify(JSON.stringify(outcomes));
+  },
+};`;
+
+// Keeps asking its declared host until its worker is gone.
+const TICKING_PLUGIN = `export default {
+  activate(ctx) {
+    setInterval(() => fetch(${JSON.stringify(REMOTE)} + "/declared").catch(() => {}), 50);
+    ctx.notify(JSON.stringify("ticking"));
+  },
+};`;
+
+// What a plugin had before its worker moved into a frame.
+const KEEPING_PLUGIN = `export default {
+  async activate(ctx) {
+    ctx.notify(JSON.stringify({
+      secureContext: self.isSecureContext,
+      subtle: typeof crypto.subtle,
+      randomUUID: typeof crypto.randomUUID,
+      evaluated: new Function("return 6 * 7")(),
+      fetched: await (await fetch(${JSON.stringify(REMOTE)} + "/declared")).text(),
+    }));
+  },
+};`;
+
 // The remote host lets any origin read it, so a fetch the fence lets through
 // resolves instead of failing on CORS.
 const READABLE = {
@@ -160,28 +208,48 @@ function firstMessage(worker, pick) {
       const value = pick(event.data);
       if (value !== undefined) resolve(value);
     };
-    worker.onerror = (event) => resolve("worker error: " + event.message);
+    worker.onerror = (event) => resolve("worker error: " + (event.message ?? event));
   });
 }
 
-function runPlugin(source, permissions) {
-  const sandbox = spawn(${JSON.stringify(buildWorkerBootstrap())});
+const spawnInFrame = ${spawnInFrame.toString()};
+
+function activate(sandbox, source, permissions) {
   const reported = firstMessage(sandbox, (data) =>
     data.type === "notify" ? JSON.parse(data.message) : data.type === "error" ? data.message : undefined,
   );
   sandbox.postMessage({ type: "init", source, apiVersion: "1.0.0", permissions, settings: {} });
   return reported;
 }
+
+const BOOTSTRAP = ${JSON.stringify(buildWorkerBootstrap())};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The bootstrap alone, in a worker with the app's origin and the page's policy.
+const runPlugin = (source, permissions) => activate(spawn(BOOTSTRAP), source, permissions);
+
+// As the app starts a sandboxed plugin.
+const runFramed = (source, permissions, frameDocument) =>
+  activate(spawnInFrame(BOOTSTRAP, frameDocument), source, permissions);
 `;
 
-async function report<T>(page: Page, runJs: string): Promise<T> {
+const framed = (source: string, permissions: string[]) =>
+  `return runFramed(${JSON.stringify(source)}, ${JSON.stringify(permissions)}, ${JSON.stringify(buildSandboxFrame(permissions))});`;
+
+async function report<T>(page: Page, runJs: string, served?: string[]): Promise<T> {
   const title = await runCspProbe(page, {
     csp: shippedCsp,
     runJs: `${PAGE_HELPERS}\ndocument.title = "FENCE_" + JSON.stringify(await (async () => {${runJs}})());`,
     titlePrefix: "FENCE_",
-    files: { "/leak": READABLE, "/declared": READABLE },
+    files: {
+      "/leak": READABLE,
+      "/declared": READABLE,
+      "/module.json": { ...READABLE, contentType: "application/json", body: '"body"' },
+      "/module.text": { ...READABLE, body: "body" },
+    },
     // Web Locks, storage and service workers exist in a secure context only.
-    origin: "http://localhost",
+    origin: APP,
+    served,
   });
   return JSON.parse(title.slice("FENCE_".length));
 }
@@ -241,4 +309,83 @@ test("plugin code cannot talk the fence into a host it did not declare", async (
     ),
   ).toBe("fetched");
   expect(reached).toEqual([`${REMOTE}/declared`]);
+});
+
+test("a typed module import reaches only a host the plugin declared", async ({ page }) => {
+  const isModule = (url: string) => url.includes("/module.");
+  const served: string[] = [];
+  const outcomes = await report<Record<string, string>>(
+    page,
+    framed(TYPED_IMPORT_PLUGIN, []),
+    served,
+  );
+  expect(outcomes).toEqual({
+    // The frame's origin, not the app's.
+    origin: "null",
+    "remote json": "refused",
+    "remote text": "refused",
+    "app json": "refused",
+    "app text": "refused",
+  });
+  expect(served.filter(isModule)).toEqual([]);
+
+  // Calibration: the same imports load from a declared host (WebKit holds a
+  // JSON module to script-src, so only the text form loads in both engines).
+  served.length = 0;
+  const declaredHost = new URL(REMOTE).hostname;
+  const declared = await report<Record<string, string>>(
+    page,
+    framed(TYPED_IMPORT_PLUGIN, [`network:${declaredHost}`]),
+    served,
+  );
+  expect(declared).toMatchObject({
+    "remote text": "loaded body",
+    "app json": "refused",
+    "app text": "refused",
+  });
+  const modules = served.filter(isModule);
+  expect(modules).toContain(`${REMOTE}/module.text`);
+  expect(modules.filter((url) => !url.startsWith(REMOTE))).toEqual([]);
+});
+
+test("a plugin in its frame keeps a secure context, eval and its declared host", async ({
+  page,
+}) => {
+  const declaredHost = new URL(REMOTE).hostname;
+  expect(
+    await report<Record<string, unknown>>(
+      page,
+      framed(KEEPING_PLUGIN, [`network:${declaredHost}`]),
+    ),
+  ).toEqual({
+    secureContext: true,
+    subtle: "object",
+    randomUUID: "function",
+    evaluated: 42,
+    fetched: "remote",
+  });
+});
+
+test("stopping a plugin ends the worker in its frame", async ({ page }) => {
+  const permissions = [`network:${new URL(REMOTE).hostname}`];
+  const served: string[] = [];
+  const framesLeft = await report<number>(
+    page,
+    `const sandbox = spawnInFrame(BOOTSTRAP, ${JSON.stringify(buildSandboxFrame(permissions))});
+    await activate(sandbox, ${JSON.stringify(TICKING_PLUGIN)}, ${JSON.stringify(permissions)});
+    await sleep(300);
+    sandbox.terminate();
+    // A request already on its way may still land; the mark comes after it.
+    await sleep(200);
+    await fetch("/stopped");
+    await sleep(500);
+    return document.querySelectorAll("iframe").length;`,
+    served,
+  );
+  const stopped = served.indexOf(`${APP}/stopped`);
+  const asked = (urls: string[]) => urls.filter((url) => url === `${REMOTE}/declared`).length;
+  // Calibration: the plugin was asking until it was stopped.
+  expect(asked(served.slice(0, stopped))).toBeGreaterThan(0);
+  expect(asked(served.slice(stopped))).toBe(0);
+  expect(framesLeft).toBe(0);
 });

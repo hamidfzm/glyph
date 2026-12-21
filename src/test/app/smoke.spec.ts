@@ -22,7 +22,9 @@ import {
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
 // running window (#189, #494), a launch naming several files opens every
-// supported one (#881), and on Linux every web process loads the media guard.
+// supported one (#881), on Linux every web process loads the media guard, and
+// a sandboxed plugin's worker starts in its frame, which the navigation guard
+// and the page's policy both have to let load.
 // `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
@@ -195,6 +197,37 @@ test("a second instance opens every supported file it is given", { skip }, async
     return (await renderedHeading()).trim() === "Epsilon smoke document";
   });
   assert.deepEqual(await openTabs(), ["gamma.md", "alpha.md", "beta.md", "delta.md", "epsilon.md"]);
+});
+
+test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, async () => {
+  // node --test resolves no @/ alias, so the app's modules are found by path.
+  const sandboxModule = (name: string) =>
+    import(new URL(`../../lib/plugins/sandbox/${name}.ts`, import.meta.url).href);
+  const { buildSandboxFrame, spawnInFrame } = (await sandboxModule(
+    "frame",
+  )) as typeof import("@/lib/plugins/sandbox/frame");
+  const { buildWorkerBootstrap } = (await sandboxModule(
+    "bootstrap",
+  )) as typeof import("@/lib/plugins/sandbox/bootstrap");
+  const plugin = "export default { activate(ctx) { ctx.notify(self.origin); } };";
+
+  // The spawner, frame and bootstrap from the source tree, run in the app's
+  // page: what is under test is the built app's guard and policy.
+  await execute(
+    session,
+    `const worker = (${spawnInFrame.toString()})(${JSON.stringify(buildWorkerBootstrap())}, ${JSON.stringify(buildSandboxFrame([]))});
+    const said = (window.__sandboxSmoke = []);
+    worker.onmessage = ({ data }) => said.push(data.type === "notify" ? data.message : data.type);
+    worker.onerror = (message) => said.push("worker failed: " + message);
+    worker.postMessage({ type: "init", source: ${JSON.stringify(plugin)}, apiVersion: "1.0.0", permissions: [], settings: {} });`,
+  );
+  const said = await waitFor("the plugin to activate in its worker", async () => {
+    const messages = await execute<string[]>(session, "return window.__sandboxSmoke");
+    const settled = messages.length >= 2 || messages.some((m) => m.startsWith("worker failed"));
+    return settled && messages;
+  });
+  // The frame's origin, not the app's, then the bootstrap's report.
+  assert.deepEqual(said, ["null", "activated"]);
 });
 
 // Node cannot put a byte that is not UTF-8 into argv, so a shell builds the
