@@ -228,14 +228,7 @@ mod tests {
     fn a_root_named_like_a_skipped_directory_is_still_walked() {
         // The skip list is for folders inside a workspace; a workspace that is
         // itself called `target` or `node_modules` must index its files.
-        let parent = std::env::temp_dir().join(format!(
-            "glyph_walk_root_name_{}_{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let parent = crate::vault::test_support::unique_tmp("walk_root_name");
         let root = parent.join("target");
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
         std::fs::write(root.join("note.md"), "body").unwrap();

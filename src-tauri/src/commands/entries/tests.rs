@@ -7,8 +7,7 @@ use super::test_support::{
 #[cfg(windows)]
 use super::test_support::{junction, listed};
 use super::*;
-use crate::vault::test_support::link_folder;
-use crate::vault::test_support::unique_tmp;
+use crate::vault::test_support::{link_folder, unique_tmp};
 use crate::vault::VaultStore;
 use std::fs;
 use tauri::async_runtime::block_on;

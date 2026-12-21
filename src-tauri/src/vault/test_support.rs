@@ -2,10 +2,12 @@
 //! checked into the repo and copied into a temp directory per test, so a test
 //! may create, edit and delete inside it. `fixtures/vault-frontmatter.json`
 //! carries the frontmatter expectations that `src/lib/frontmatter.test.ts`
-//! asserts too, which is what keeps the two parsers in step.
+//! asserts too, which is what keeps the two parsers in step. The temp-folder
+//! and link helpers here serve the tests of the whole crate.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::test::{mock_app, MockRuntime};
@@ -18,12 +20,15 @@ pub(crate) fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures")
 }
 
-/// An empty temp directory, unique per test.
+/// An empty temp directory, unique per call: the counter keeps calls apart
+/// within a run, and the process id and time keep runs apart.
 pub(crate) fn unique_tmp(name: &str) -> PathBuf {
+    static CALLS: AtomicU64 = AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "glyph_test_{}_{}_{}",
+        "glyph_test_{}_{}_{}_{}",
         name,
         std::process::id(),
+        CALLS.fetch_add(1, Ordering::Relaxed),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
