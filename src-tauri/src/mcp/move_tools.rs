@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::edits::{refuse_open, refuse_unsaved};
 use super::refs::{capped, read_vault, ref_property, resolve_note, vault_property};
 use super::registry::{arguments, Effect, Session, ToolDef};
-use crate::commands::create::UNSAFE_NAME_CHARS;
+use crate::commands::entries::UNSAFE_NAME_CHARS;
 use crate::commands::walk::{WALK_MAX_DEPTH, WALK_SKIP_DIRS};
 use crate::vault::{relocate, respelled};
 

@@ -3,13 +3,18 @@
 // access is fenced to the plugin's declared `network:<host>` permissions by
 // replacing the worker's own fetch. Every other way to reach the network or a
 // fresh, unfenced scope (XHR, WebSocket, WebSocketStream, EventSource,
-// WebTransport, nested workers, importScripts) is removed outright. In
-// production builds the page CSP also blocks remote dynamic import inside the
-// worker, so the fetch fence is not the only wall.
+// WebTransport, nested workers, importScripts) is removed outright.
 //
-// A blob worker has the app's origin, so what that origin shares between its
-// pages and workers (BroadcastChannel, Web Locks, IndexedDB and the other
-// origin storage, service worker registration) is removed as well.
+// import() is syntax and cannot be removed. The page CSP refuses a remote
+// JavaScript module, but an import with a type attribute ("json", "text") is
+// held to connect-src, which the page leaves open. So the worker is started
+// inside a sandboxed frame whose own policy names the declared hosts alone
+// (frame.ts), and the engine refuses what this source cannot.
+//
+// That frame also gives the worker an origin of its own. What the app's
+// origin shares between its pages and workers (BroadcastChannel, Web Locks,
+// IndexedDB and the other origin storage, service worker registration) is
+// removed here as well, so that wall does not rest on the frame alone.
 //
 // The plugin's code runs in the same realm as this source and can replace any
 // global or prototype method. So the source is one function scope, which
@@ -17,8 +22,8 @@
 // calls once that code is loaded was captured before it. The message handler
 // stays reachable (self.onmessage), so init is taken once.
 //
-// Kept as a template string rather than a bundled file so the loader can spawn
-// it from a blob URL without any build-time coordination.
+// Kept as a template string rather than a bundled file so the loader can start
+// it from its source text without any build-time coordination.
 
 export function buildWorkerBootstrap(): string {
   return `

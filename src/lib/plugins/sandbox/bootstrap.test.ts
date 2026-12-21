@@ -439,8 +439,9 @@ describe("worker bootstrap", () => {
     }).toThrow(TypeError);
   });
 
-  // The worker shares the app's origin: a channel reaches every page and
-  // plugin listening on it, and origin storage is the app's own.
+  // Outside its frame the worker would share the app's origin: a channel
+  // reaches every page and plugin listening on it, and origin storage is the
+  // app's own.
   it("removes same-origin messaging and storage from the worker scope", async () => {
     const w = bootWorker();
     await w.send(init("export default { activate(){} }"));
