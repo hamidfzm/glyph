@@ -5,8 +5,8 @@ import type { FetchRequest, FetchResult } from "./protocol";
 
 /**
  * Does `url` name a declared host or a subdomain of it, over http or https?
- * A declared localhost or IPv4 address has no subdomains. The same rule as
- * `connectSources` in frame.ts.
+ * A declared localhost, IPv4 address or numeric end of one has no subdomains.
+ * The same rule as `connectSources` in frame.ts.
  */
 export function isCovered(hosts: readonly string[], url: string): boolean {
   let parsed: URL;

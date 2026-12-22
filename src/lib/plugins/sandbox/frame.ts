@@ -32,7 +32,7 @@ export function connectSources(permissions: readonly string[]): string {
   for (const host of declaredHosts(permissions)) {
     sources.push(`http://${host}:*`, `https://${host}:*`);
     // The webview's own hosts are subdomains of localhost, so a declared
-    // localhost is that name alone. A host whose last label is a number is an
+    // localhost is that name alone. A URL host that ends in a number is an
     // IPv4 address, which has no subdomains: `*.0.1` is other machines.
     const exact = host === "localhost" || /(^|\.)\d+$/.test(host);
     if (!exact) sources.push(`http://*.${host}:*`, `https://*.${host}:*`);

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isCovered } from "./carryFetch";
 import { buildSandboxFrame, connectSources, declaredHosts, spawnInFrame } from "./frame";
 
 describe("connectSources", () => {
@@ -52,6 +53,41 @@ describe("connectSources", () => {
     "[::1]",
   ])("leaves out the host %j, which the manifest parser refuses", (host) => {
     expect(connectSources([`network:${host}`])).toBe("'none'");
+  });
+});
+
+// The rule is written twice, since isCovered runs from its source text.
+describe("the policy and the frame's own check", () => {
+  const allowedBy = (sources: string, url: string) => {
+    const { hostname } = new URL(url);
+    return sources.split(" ").some((source) => {
+      const host = source.replace(/^http:\/\//, "").replace(/:\*$/, "");
+      return host.startsWith("*.") ? hostname.endsWith(host.slice(1)) : hostname === host;
+    });
+  };
+
+  it.each([
+    [["example.com"], ["http://example.com/", "http://api.example.com/"]],
+    [["localhost"], ["http://localhost/"]],
+    [["127.0.0.1"], ["http://127.0.0.1/"]],
+    [
+      ["0.1", "example.com"],
+      ["http://example.com/", "http://api.example.com/"],
+    ],
+    [["1", "0.1", "0.0.1", "168.0.1"], []],
+    [["127.1", "2130706433", "127.0.0.01", "0x7f000001", "0x1", "0.0x1"], []],
+  ])("cover the same hosts when %j are declared", (declared, covered) => {
+    const permissions = declared.map((host) => `network:${host}`);
+    const urls = [
+      "http://example.com/",
+      "http://api.example.com/",
+      "http://localhost/",
+      "http://asset.localhost/",
+      "http://127.0.0.1/",
+      "http://192.168.0.1/",
+    ];
+    expect(urls.filter((url) => allowedBy(connectSources(permissions), url))).toEqual(covered);
+    expect(urls.filter((url) => isCovered(declaredHosts(permissions), url))).toEqual(covered);
   });
 });
 
