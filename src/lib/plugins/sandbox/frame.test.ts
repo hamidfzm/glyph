@@ -23,6 +23,19 @@ describe("connectSources", () => {
     expect(connectSources(["network:localhost"])).toBe("http://localhost:* https://localhost:*");
   });
 
+  it.each(["127.0.0.1", "192.168.0.1", "0.0.1", "0.1", "1"])(
+    "gives %s no wildcard, which would cover other addresses",
+    (host) => {
+      expect(connectSources([`network:${host}`])).toBe(`http://${host}:* https://${host}:*`);
+    },
+  );
+
+  it("covers the subdomains of a name that only holds digits", () => {
+    for (const host of ["10.0.0.1.example.com", "host1", "node.lan2"]) {
+      expect(connectSources([`network:${host}`])).toContain(` https://*.${host}:*`);
+    }
+  });
+
   it.each([
     "",
     "*",

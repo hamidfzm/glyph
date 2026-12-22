@@ -25,14 +25,17 @@ export function declaredHosts(permissions: readonly string[]): string[] {
 }
 
 /** The `connect-src` sources for a plugin's permissions: `http` and `https`
- * to each declared host or a subdomain of it, on any port. */
+ * to each declared host or a subdomain of it, on any port. A declared IPv4
+ * address, or the numeric end of one, is that text alone. */
 export function connectSources(permissions: readonly string[]): string {
   const sources: string[] = [];
   for (const host of declaredHosts(permissions)) {
     sources.push(`http://${host}:*`, `https://${host}:*`);
     // The webview's own hosts are subdomains of localhost, so a declared
-    // localhost is that name alone.
-    if (host !== "localhost") sources.push(`http://*.${host}:*`, `https://*.${host}:*`);
+    // localhost is that name alone. A host whose last label is a number is an
+    // IPv4 address, which has no subdomains: `*.0.1` is other machines.
+    const exact = host === "localhost" || /(^|\.)\d+$/.test(host);
+    if (!exact) sources.push(`http://*.${host}:*`, `https://*.${host}:*`);
   }
   return sources.join(" ") || "'none'";
 }

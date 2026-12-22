@@ -340,6 +340,35 @@ test("a declared host cannot redirect a plugin to a host it did not declare", as
   }
 });
 
+const ADDRESS_PLUGIN = (url: string) => `export default {
+  async activate(ctx) {
+    ctx.notify(JSON.stringify(await fetch(${JSON.stringify(url)}).then((r) => r.text(), (error) => error.message)));
+  },
+};`;
+
+test("a declared piece of an IPv4 address covers no address that ends in it", async ({ page }) => {
+  const local = await loopback((_, res) => {
+    res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+    res.end("local");
+  });
+  const url = `http://127.0.0.1:${local.port}/`;
+  const fetched = (permissions: string[]) =>
+    report<string>(page, framed(ADDRESS_PLUGIN(url), permissions), undefined, true);
+  try {
+    for (const piece of ["1", "0.1", "0.0.1"]) {
+      expect(await fetched([`network:${piece}`]), piece).toBe(
+        `network access to ${url} is not covered by this plugin's permissions`,
+      );
+    }
+    expect(local.asked).toEqual([]);
+    // Calibration: the address itself, declared whole, is reached.
+    expect(await fetched(["network:127.0.0.1"])).toBe("local");
+    expect(local.asked).toEqual(["/"]);
+  } finally {
+    local.close();
+  }
+});
+
 // Asks its declared host for each shape of answer the frame has to carry.
 const CARRIED_PLUGIN = (declared: string, integrity: string) => `export default {
   async activate(ctx) {
