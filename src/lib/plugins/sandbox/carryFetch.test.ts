@@ -35,16 +35,20 @@ describe("isCovered", () => {
     }
   });
 
-  it.each(["1", "0.1", "0.0.1", "168.0.1"])(
+  it.each(["1", "0.1", "0.0.1", "168.0.1", "254", "169.254"])(
     "covers no address that ends in a declared %s",
     (host) => {
-      for (const url of ["http://192.168.0.1/", "http://127.0.0.1:11434/", "http://10.0.0.1/"]) {
+      for (const url of [
+        "http://192.168.0.1/",
+        "http://127.0.0.1:11434/",
+        "http://169.254.169.254/",
+      ]) {
         expect(isCovered([host], url), url).toBe(false);
       }
     },
   );
 
-  it("covers the subdomains of a name that only holds digits", () => {
+  it("covers the subdomains of a name that has digits but does not end in a number", () => {
     for (const host of ["10.0.0.1.example.com", "host1", "node.lan2"]) {
       expect(isCovered([host], `https://api.${host}/`), host).toBe(true);
     }
