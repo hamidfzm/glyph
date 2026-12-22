@@ -122,21 +122,22 @@ describe("buildSandboxFrame", () => {
   });
 
   // The one script of a frame document, which follows its policy.
-  const relayOf = (doc: Document) => {
+  const relayOf = (html: string) => {
+    const doc = parse(html);
     const [script, ...others] = doc.querySelectorAll("script");
     expect(others).toEqual([]);
     expect(doc.querySelector("meta + script")).toBe(script);
-    const prefix = "data:text/javascript;base64,";
-    expect(script.src.startsWith(prefix)).toBe(true);
-    return atob(script.src.slice(prefix.length));
+    const encoded = / src="data:text\/javascript;base64,([^"]+)"/.exec(html)?.[1] as string;
+    expect(script.src).toBe(`data:text/javascript;base64,${encoded}`);
+    return atob(encoded);
   };
 
   it("starts the worker in a frame of its own that connects nowhere, whatever is declared", () => {
-    const relay = relayOf(parse(buildSandboxFrame(["network:example.com"])));
+    const relay = relayOf(buildSandboxFrame(["network:example.com"]));
     expect(relay).toContain("carryFetch");
     const srcdoc = /frame\.srcdoc = (".*");\n/.exec(relay)?.[1] as string;
-    const inner = parse(JSON.parse(srcdoc));
-    expect(inner.querySelector("meta")?.content).toBe(
+    const inner = JSON.parse(srcdoc) as string;
+    expect(parse(inner).querySelector("meta")?.content).toBe(
       "default-src 'none'; script-src data: blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'none'",
     );
     expect(relayOf(inner)).toContain("new Worker(");
