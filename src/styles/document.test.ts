@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Vitest does not process CSS, so the stylesheets are read from disk.
 const read = (file: string) =>
-  readFileSync(path.join(process.cwd(), "src/styles", file), "utf-8").replace(
-    /\/\*[\s\S]*?\*\//g,
-    "",
-  );
+  readFileSync(path.join(process.cwd(), "src", file), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** The declarations of every rule one of whose selectors satisfies `matches`. */
 function declarationsFor(css: string, matches: (selector: string) => boolean): string {
@@ -17,8 +14,12 @@ function declarationsFor(css: string, matches: (selector: string) => boolean): s
     .join("\n");
 }
 
-const markdown = read("markdown.css");
-const everySheet = readdirSync(path.join(process.cwd(), "src/styles"))
+const markdown = read("styles/markdown.css");
+// Plugins, the OS preview and the web viewer keep their sheets beside their code.
+const everySheet = readdirSync(path.join(process.cwd(), "src"), {
+  recursive: true,
+  encoding: "utf-8",
+})
   .filter((file) => file.endsWith(".css"))
   .map(read)
   .join("\n");
@@ -67,7 +68,7 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 describe("default code theme", () => {
-  const theme = read("highlight.css");
+  const theme = read("styles/highlight.css");
   const grounds = [...theme.matchAll(/--glyph-code-bg:\s*(#[\da-f]{6})/gi)].map(([, hex]) => hex);
   const inks = [...new Set([...theme.matchAll(/color:\s*(#[\da-f]{6})/gi)].map(([, hex]) => hex))];
   const named = [...theme.matchAll(/--glyph-code-(?:fg|muted|ok):\s*(#[\da-f]{6})/gi)].map(
