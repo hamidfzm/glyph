@@ -5,9 +5,22 @@ use std::path::Path;
 
 use super::super::default_app::SNAP_NAME;
 
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Channel {
+/// Declares the channels once, so the tests that must cover every one of them
+/// cannot miss a new one.
+macro_rules! channels {
+    ($($name:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        pub enum Channel {
+            $($name),+
+        }
+
+        #[cfg(test)]
+        pub(super) const ALL: &[Channel] = &[$(Channel::$name),+];
+    };
+}
+
+channels! {
     HomebrewCask,
     HomebrewFormula,
     Winget,
@@ -20,21 +33,6 @@ pub enum Channel {
     Dnf,
     Direct,
 }
-
-#[cfg(test)]
-pub(super) const ALL: [Channel; 11] = [
-    Channel::HomebrewCask,
-    Channel::HomebrewFormula,
-    Channel::Winget,
-    Channel::Chocolatey,
-    Channel::Scoop,
-    Channel::Snap,
-    Channel::Aur,
-    Channel::Ppa,
-    Channel::Apt,
-    Channel::Dnf,
-    Channel::Direct,
-];
 
 pub(super) fn detect() -> Channel {
     let Ok(exe) = std::env::current_exe() else {
@@ -84,10 +82,15 @@ fn on_windows(exe: &Path, install_source: Option<&str>) -> Channel {
 /// `exe` belongs to.
 #[cfg(windows)]
 fn install_source(exe: &Path) -> Option<String> {
-    let installed_in = exe.parent()?.to_str()?;
     let uninstall = windows_registry::LOCAL_MACHINE
         .open(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
         .ok()?;
+    install_source_in(&uninstall, exe)
+}
+
+#[cfg(windows)]
+fn install_source_in(uninstall: &windows_registry::Key, exe: &Path) -> Option<String> {
+    let installed_in = exe.parent()?.to_str()?;
     uninstall.keys().ok()?.find_map(|name| {
         let entry = uninstall.open(name).ok()?;
         let location = entry.get_string("InstallLocation").ok()?;
@@ -198,10 +201,39 @@ fn enables(text: &str, repository: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_reads_the_source_of_the_install_the_app_runs_from() {
+        let path = format!(r"Software\glyph-test-{}", std::process::id());
+        let uninstall = windows_registry::CURRENT_USER.create(&path).unwrap();
+        for (name, location, source) in [
+            ("other", r"C:\Apps\Other\", r"C:\Temp\other\"),
+            (
+                "glyph",
+                r"C:\Apps\Glyph\",
+                r"C:\Temp\chocolatey\glyph\0.29.0\",
+            ),
+        ] {
+            let entry = uninstall.create(name).unwrap();
+            entry.set_string("InstallLocation", location).unwrap();
+            entry.set_string("InstallSource", source).unwrap();
+        }
+        let source = |exe: &str| install_source_in(&uninstall, Path::new(exe));
+        let installed = source(r"c:\apps\glyph\Glyph.exe");
+        let portable = source(r"C:\Downloads\Glyph.exe");
+        windows_registry::CURRENT_USER.remove_tree(&path).unwrap();
+
+        assert_eq!(
+            installed.as_deref(),
+            Some(r"C:\Temp\chocolatey\glyph\0.29.0\")
+        );
+        assert_eq!(portable, None);
+    }
+
     #[test]
     fn the_frontend_has_a_route_for_every_channel() {
         let routes = include_str!("../../../../src/lib/updateChannels.ts");
-        for channel in ALL {
+        for &channel in ALL {
             let name = serde_json::to_value(channel).unwrap();
             let key = format!("\n  {}: {{", name.as_str().unwrap());
             assert!(routes.contains(&key), "{channel:?} has no route");

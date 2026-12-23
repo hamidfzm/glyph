@@ -40,7 +40,7 @@ mod manifest;
 mod registry;
 mod store;
 #[cfg(test)]
-pub(super) mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
 

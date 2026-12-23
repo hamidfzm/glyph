@@ -12,11 +12,15 @@ use crate::http::fetch_capped;
 const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
 
 pub(super) async fn newest_on(channel: Channel) -> Result<String, String> {
-    let url = match channel {
-        Channel::Ppa => ppa_url(&std::fs::read_to_string("/etc/os-release").unwrap_or_default())?,
-        _ => source_url(channel),
-    };
-    newest_at(channel, &url).await
+    let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    newest_at(channel, &address(channel, &os_release)?).await
+}
+
+fn address(channel: Channel, os_release: &str) -> Result<String, String> {
+    match channel {
+        Channel::Ppa => ppa_url(os_release),
+        _ => Ok(source_url(channel)),
+    }
 }
 
 fn source_url(channel: Channel) -> String {
@@ -81,17 +85,23 @@ async fn newest_at(channel: Channel, url: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         // GitHub refuses a request that names no agent.
         .user_agent("glyph")
+        // Only the channel's own address is read, never one it points to.
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| format!("cannot build the HTTP client: {e}"))?;
-    let mut request = client.get(url);
-    if channel == Channel::Snap {
-        // The store refuses a request without it; 16 is the only series.
-        request = request.header("Snap-Device-Series", "16");
-    }
-    let reply = fetch_capped(request, MAX_REPLY_BYTES).await?;
+    let reply = fetch_capped(request(&client, channel, url), MAX_REPLY_BYTES).await?;
     newest_in(channel, &String::from_utf8_lossy(&reply))
         .ok_or_else(|| format!("no version of Glyph found at {url}"))
+}
+
+fn request(client: &reqwest::Client, channel: Channel, url: &str) -> reqwest::RequestBuilder {
+    let request = client.get(url);
+    match channel {
+        // The store refuses a request without it; 16 is the only series.
+        Channel::Snap => request.header("Snap-Device-Series", "16"),
+        _ => request,
+    }
 }
 
 fn newest_in(channel: Channel, reply: &str) -> Option<String> {
@@ -162,7 +172,7 @@ fn between(text: &str, start: &str, end: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::plugins::test_support::{ok, LocalServer};
+    use super::super::super::plugins::test_support::{ok, redirect, LocalServer};
     use super::*;
 
     /// Each channel's reply, cut down to the parts around the version.
@@ -254,7 +264,7 @@ mod tests {
 
     #[test]
     fn every_channel_is_read_over_https_from_its_own_service() {
-        for channel in super::super::channel::ALL {
+        for &channel in super::super::channel::ALL {
             let url = source_url(channel);
             let host = url
                 .strip_prefix("https://")
@@ -290,20 +300,77 @@ mod tests {
         assert!(failed.contains("404"), "{failed}");
     }
 
+    #[tokio::test]
+    async fn reads_only_the_channels_own_address() {
+        let elsewhere = LocalServer::bind();
+        let target = format!("{}/found", elsewhere.url());
+        elsewhere.serve(vec![("/found", ok(br#"{"version":"9.9.9"}"#.to_vec()))]);
+        let server = LocalServer::bind();
+        let moved = format!("{}/moved", server.url());
+        server.serve(vec![("/moved", redirect(&target))]);
+
+        let refused = newest_at(Channel::Scoop, &moved).await.unwrap_err();
+        assert!(refused.contains("302"), "{refused}");
+    }
+
+    #[tokio::test]
+    async fn reads_a_long_reply_but_not_an_endless_one() {
+        let reply = |padding: usize| {
+            let mut body = br#"{"version":"0.29.0"}"#.to_vec();
+            body.resize(body.len() + padding, b' ');
+            ok(body)
+        };
+        let server = LocalServer::bind();
+        let at = |path: &str| format!("{}{path}", server.url());
+        let (long, endless) = (at("/long"), at("/endless"));
+        server.serve(vec![
+            ("/long", reply(3 << 20)),
+            ("/endless", reply(4 << 20)),
+        ]);
+
+        assert_eq!(
+            newest_at(Channel::Scoop, &long).await,
+            Ok("0.29.0".to_string())
+        );
+        let refused = newest_at(Channel::Scoop, &endless).await.unwrap_err();
+        assert!(refused.contains("size limit"), "{refused}");
+    }
+
+    #[test]
+    fn asks_for_this_machines_series_and_architecture() {
+        let arch = if cfg!(target_arch = "x86_64") {
+            "amd64"
+        } else {
+            "arm64"
+        };
+        let url = |channel| address(channel, "VERSION_CODENAME=noble\n").unwrap();
+        assert!(url(Channel::Ppa).ends_with(&format!("/ubuntu/noble/{arch}")));
+        assert!(url(Channel::Apt).ends_with(&format!("/binary-{arch}/Packages")));
+    }
+
+    #[test]
+    fn names_the_device_series_to_the_snap_store_alone() {
+        let client = reqwest::Client::new();
+        let series = |channel| {
+            let request = request(&client, channel, &source_url(channel))
+                .build()
+                .unwrap();
+            request.headers().get("Snap-Device-Series").cloned()
+        };
+        assert_eq!(series(Channel::Snap).unwrap(), "16");
+        assert_eq!(series(Channel::Direct), None);
+    }
+
     /// Run by hand against the live services:
     /// `cargo test --lib every_channel_answers -- --ignored --nocapture`
     #[tokio::test]
     #[ignore = "needs the network"]
     async fn every_channel_answers() {
-        for channel in super::super::channel::ALL {
-            if channel == Channel::Ppa {
-                continue;
-            }
-            let version = newest_at(channel, &source_url(channel)).await;
+        for &channel in super::super::channel::ALL {
+            let url = address(channel, "VERSION_CODENAME=noble\n").unwrap();
+            let version = newest_at(channel, &url).await;
             println!("{channel:?}: {version:?}");
             assert!(version.is_ok(), "{channel:?}: {version:?}");
         }
-        let ppa = ppa_url("VERSION_CODENAME=noble\n").unwrap();
-        println!("Ppa: {:?}", newest_at(Channel::Ppa, &ppa).await);
     }
 }

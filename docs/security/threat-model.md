@@ -233,9 +233,10 @@ feature:
   and for plugins whose declared `network:` hosts serve plain `http`. The
   update check is not fetched from the page: `latest_release` takes no
   argument, reads which package manager installed Glyph, and asks that
-  manager's fixed HTTPS address (the PPA's carries the Ubuntu series and
-  architecture, letters only), reading no more than 4 MiB of the reply. It
-  returns a version number and never downloads or runs an update. The Ollama
+  manager's fixed HTTPS address (the PPA's carries the Ubuntu series, letters
+  only, and the architecture). It follows no redirect, reads no more than
+  4 MiB of the reply, returns a version number, and never downloads or runs an
+  update. The Ollama
   server, which the user can point at any LAN host, is not fetched from the
   page either: Ollama's default allowed origins refuse the Windows page
   origin (`http://tauri.localhost`), so the backend makes those requests
