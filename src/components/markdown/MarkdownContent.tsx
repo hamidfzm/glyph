@@ -16,7 +16,6 @@ import { useWikilinkResolutions } from "@/hooks/useWikilinkResolutions";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { parseFrontmatter } from "@/lib/frontmatter";
 import { buildRehypePlugins } from "@/lib/markdown/pipeline";
-import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
 import { resolveWorkspacePath } from "@/lib/relativePath";
 import { CodeBlockComponent } from "./CodeBlockComponent";
 import { DivComponent } from "./DivComponent";
@@ -115,10 +114,13 @@ export function MarkdownContent({
   );
 
   const rehypePlugins = useMemo(
-    () => [
-      ...buildRehypePlugins({ highlightPlugin, extra: pluginRehype, sourceLines }),
-      [rehypeDepthLimit, { start: depth }] as [typeof rehypeDepthLimit, { start: number }],
-    ],
+    () =>
+      buildRehypePlugins({
+        highlightPlugin,
+        extra: pluginRehype,
+        sourceLines,
+        mountDepth: depth,
+      }),
     [highlightPlugin, pluginRehype, sourceLines, depth],
   );
 

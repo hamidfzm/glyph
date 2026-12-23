@@ -88,7 +88,7 @@ beforeEach(() => {
   );
   expectConsole(
     /Maximum call stack size exceeded/,
-    /Nested more than 512 levels/,
+    /Nested more than 256 levels/,
     /board exploded/,
   );
 });

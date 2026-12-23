@@ -1,8 +1,10 @@
-// Where browsers stop nesting the HTML they parse, so no ordinary page is deeper.
-export const MAX_DEPTH = 512;
+// No ordinary document comes near it. A level can mount as three (a table and
+// its two wrappers), and Chromium's layout ends the page's process from about
+// 1,300, so this leaves room for both.
+export const MAX_DEPTH = 256;
 
 // What an embedded note is charged for the components mounted around it.
-export const EMBED_DEPTH = 16;
+export const EMBED_DEPTH = 8;
 
 interface HastNode {
   properties?: Record<string, unknown>;
@@ -14,8 +16,7 @@ interface HastNode {
  * over what is mounted, and an overflow there is past every error boundary: it
  * freezes the window or ends its process. An error here is an ordinary one.
  *
- * Runs last, over what every other plugin made, and level by level, since a
- * recursive walk would overflow too. `start` is the depth the tree is mounted
+ * Walks level by level, since a recursive walk would overflow too. `start` is the depth the tree is mounted
  * at. Each embed placeholder is told the depth its note will start at, so notes
  * that embed each other share one limit.
  */

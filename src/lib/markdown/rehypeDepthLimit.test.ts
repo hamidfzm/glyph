@@ -22,13 +22,13 @@ describe("rehypeDepthLimit", () => {
   });
 
   it("refuses one level more", () => {
-    expect(() => check(nested(MAX_DEPTH + 1))).toThrow(/Nested more than 512 levels/);
+    expect(() => check(nested(MAX_DEPTH + 1))).toThrow(/Nested more than 256 levels/);
   });
 
   it("counts from the depth the tree is mounted at", () => {
-    const embedded = rehypeDepthLimit({ start: 500 });
+    const embedded = rehypeDepthLimit({ start: 244 });
     expect(() => embedded(nested(12))).not.toThrow();
-    expect(() => embedded(nested(13))).toThrow(/Nested more than 512 levels/);
+    expect(() => embedded(nested(13))).toThrow(/Nested more than 256 levels/);
   });
 
   it("tells an embed placeholder where its note starts, over what the document says", () => {
@@ -43,6 +43,6 @@ describe("rehypeDepthLimit", () => {
   });
 
   it("refuses a tree that would overflow a recursive walk with the same error", () => {
-    expect(() => check(nested(200_000))).toThrow(/Nested more than 512 levels/);
+    expect(() => check(nested(200_000))).toThrow(/Nested more than 256 levels/);
   });
 });

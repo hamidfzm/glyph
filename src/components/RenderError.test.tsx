@@ -20,14 +20,22 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) 
 
 beforeEach(() => {
   invoke.mockReset().mockResolvedValue(undefined);
-  expectConsole(/Nested more than 512 levels/);
+  expectConsole(/Nested more than 256 levels/);
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("mounts a document nested up to the limit", () => {
-  render(<MarkdownContent content={`${"<div>".repeat(511)}deep`} />);
-  expect(screen.getByText("deep")).toBeInTheDocument();
+// Chromium's layout ends the page's process from about 1,300 levels.
+it.each([
+  ["plain elements", "<div>", 255],
+  ["code blocks", "<pre>", 255],
+  ["tables", "<table><tr><td>", 63],
+])("mounts %s nested up to the limit, well short of what a browser takes", (_what, tags, count) => {
+  render(<MarkdownContent content={`${tags.repeat(count)}deep`} />);
+  let levels = 0;
+  for (let el: Element | null = screen.getByText("deep"); el; el = el.parentElement) levels++;
+  expect(levels).toBeGreaterThan(255);
+  expect(levels).toBeLessThan(800);
 });
 
 describe("content that fails to render fails alone", () => {
@@ -76,7 +84,7 @@ describe("content that fails to render fails alone", () => {
 
   // Each note is under the limit alone; together they overflow React's commit.
   it.each([
-    ["deep notes", 480],
+    ["deep notes", 240],
     ["plain notes", 1],
   ])("in a long chain of %s that embed each other", async (_what, levels) => {
     const paths = Array.from({ length: 60 }, (_, i) => `/w/${i}.md`);
