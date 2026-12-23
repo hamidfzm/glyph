@@ -1,4 +1,9 @@
-import { D2_EXTENSIONS, hasExtension, USER_FILE_EXTENSIONS } from "@/lib/extensionConfig";
+import {
+  D2_EXTENSIONS,
+  hasExtension,
+  NOTEBOOK_EXTENSIONS,
+  USER_FILE_EXTENSIONS,
+} from "@/lib/extensionConfig";
 import type { Disposer } from "./disposer";
 import { createRegistry } from "./registry";
 import type { FileTypeContribution } from "./types";
@@ -7,11 +12,14 @@ import type { FileTypeContribution } from "./types";
 // pipeline are plain modules with no route to the plugins context.
 export const fileTypes = createRegistry<FileTypeContribution>();
 
-// Markdown, notebooks, canvases, images, and media have their own viewers; a
-// plugin claiming one would turn every such file into a code block. `.d2` is
-// the exception: it is a plugin-rendered type the app only associates.
+// Types the app always opens but leaves to a plugin to render: with that
+// plugin off, the file shows its source.
+export const DELEGATED_EXTENSIONS: readonly string[] = [...D2_EXTENSIONS, ...NOTEBOOK_EXTENSIONS];
+
+// Markdown, canvases, images, and media have their own viewers; a plugin
+// claiming one would turn every such file into a code block.
 export const BUILT_IN_EXTENSIONS: ReadonlySet<string> = new Set(
-  USER_FILE_EXTENSIONS.filter((ext) => !D2_EXTENSIONS.includes(ext)),
+  USER_FILE_EXTENSIONS.filter((ext) => !DELEGATED_EXTENSIONS.includes(ext)),
 );
 
 // The language becomes a fence info string, so anything beyond a plain word
@@ -19,6 +27,11 @@ export const BUILT_IN_EXTENSIONS: ReadonlySet<string> = new Set(
 // It must also survive the renderer lookup's `language-([\w-]+)` class match.
 const LANGUAGE = /^[\w-]+$/;
 const EXTENSION = /^[a-z0-9]+$/;
+
+/** An extension as a plugin may write it (`.D2`), in the form paths are matched against. */
+export function normalizeExtension(ext: string): string {
+  return String(ext).replace(/^\./, "").toLowerCase();
+}
 
 /**
  * Add a plugin file type; extensions are matched without the dot, ignoring
@@ -31,7 +44,7 @@ export function registerFileType({ extensions, language }: FileTypeContribution)
   if (!Array.isArray(extensions) || extensions.length === 0) {
     throw new Error("file type extensions must be a non-empty array");
   }
-  const normalized = extensions.map((ext) => String(ext).replace(/^\./, "").toLowerCase());
+  const normalized = extensions.map(normalizeExtension);
   for (const ext of normalized) {
     if (!EXTENSION.test(ext)) throw new Error(`invalid file type extension "${ext}"`);
     if (BUILT_IN_EXTENSIONS.has(ext)) {

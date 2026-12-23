@@ -1,0 +1,37 @@
+import { hasExtension } from "@/lib/extensionConfig";
+import type { Disposer } from "./disposer";
+import { normalizeExtension, registerFileType } from "./fileTypes";
+import { createRegistry } from "./registry";
+import type { DocumentViewEntry } from "./types";
+
+// Module-level beside the file types each view also registers.
+export const documentViews = createRegistry<DocumentViewEntry>();
+
+/**
+ * Add a view of a document type. It is also a file type, which is what makes
+ * its files open, list in the tree, and show as source. Throws, adding
+ * nothing, for a malformed view or an extension the app has a viewer for.
+ */
+export function registerDocumentView(view: DocumentViewEntry): Disposer {
+  const { id, extensions, language, title, mount } = view;
+  if (typeof id !== "string" || typeof title !== "function" || typeof mount !== "function") {
+    throw new Error("a document view needs an id, a title function, and a mount function");
+  }
+  const removeFileType = registerFileType({ extensions, language });
+  const removeView = documentViews.register({
+    ...view,
+    extensions: extensions.map(normalizeExtension),
+  });
+  return () => {
+    removeView();
+    removeFileType();
+  };
+}
+
+/** The view registered for `path`; the earliest registration wins, as for file types. */
+export function documentViewFor(
+  path: string,
+  registered: readonly DocumentViewEntry[] = documentViews.list(),
+): DocumentViewEntry | undefined {
+  return registered.find((view) => hasExtension(path, view.extensions));
+}

@@ -531,6 +531,8 @@ Glyph opens `.ipynb` files directly — no Jupyter required. Open `Notebook.ipyn
 
 Interactive outputs (Plotly, Vega, Jupyter widgets) aren't rendered yet — they show a short placeholder. Notebooks can't be edited in Glyph, so the mode toggle stays read-only: **view** shows the rendered cells, **edit** shows the raw `.ipynb` JSON as a syntax-highlighted source view, and **split** shows the JSON source and rendered cells side by side.
 
+Notebooks are a core plugin: switch it off under **Settings → Plugins → Core plugins** and `.ipynb` files show their JSON source instead, without loading the notebook viewer.
+
 ---
 
 ## Canvas

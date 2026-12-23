@@ -42,6 +42,7 @@ import { TabBar } from "./layout/TabBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/SearchPanel";
+import { MarkdownMounts } from "./plugins/MarkdownMounts";
 import { TabContent } from "./TabContent";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
@@ -275,6 +276,8 @@ export function AppShell() {
           onStopReading={tts.stop}
         />
       </div>
+
+      <MarkdownMounts />
 
       <ExportToasts
         exporting={exporters.exporting}

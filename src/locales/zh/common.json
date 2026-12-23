@@ -208,12 +208,9 @@
     "date": "日期",
     "tags": "标签"
   },
-  "notebook": {
-    "errorTitle": "无法渲染此 notebook",
-    "empty": "此 notebook 没有单元格。",
-    "sourceBanner": "只读源码视图，notebook 无法在 Glyph 中编辑。",
-    "unsupportedInteractive": "尚不支持交互式输出 ({{type}})",
-    "unsupported": "不支持的输出"
+  "sourceView": {
+    "banner": "只读源码视图，此文件无法在 Glyph 中编辑。",
+    "paneLabel": "源码（只读）"
   },
   "canvasToolbar": {
     "addCard": "添加卡片",
@@ -250,7 +247,6 @@
   "fileDialog": {
     "documents": "文档",
     "markdown": "Markdown",
-    "notebook": "Jupyter Notebook",
     "d2": "D2 图表",
     "newWorkspace": "未命名工作区"
   },

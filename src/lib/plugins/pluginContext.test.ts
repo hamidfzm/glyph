@@ -4,6 +4,8 @@ import { installed } from "@/test/fixtures/pluginHost";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { notifyPluginThemeChange, type PluginAppState, setPluginAppState } from "./appState";
 import { DisposerBag } from "./disposer";
+import { documentViews } from "./documentViews";
+import { markdownMounts } from "./markdownMounts";
 import { setPluginFileOpener } from "./navigationApi";
 import { overlays } from "./overlays";
 import { buildPluginContext, type ContextRegistries } from "./pluginContext";
@@ -463,5 +465,54 @@ describe("buildPluginContext documents", () => {
     document.body.innerHTML = "";
 
     expect(html).toBe("<p>Hi</p>");
+  });
+});
+
+describe("buildPluginContext document views and markdown mounts", () => {
+  const view = {
+    id: "cells",
+    extensions: ["cells"],
+    language: "json",
+    title: () => "Cells",
+    mount: vi.fn(),
+  };
+
+  it("stamps a document view with its plugin and takes it away on unload", () => {
+    const bag = new DisposerBag();
+    context(bag).documents.registerDocumentView(view);
+    expect(documentViews.list()).toEqual([{ ...view, pluginId: "com.x.demo" }]);
+    bag.dispose();
+    expect(documentViews.list()).toEqual([]);
+  });
+
+  it("cannot pose as another plugin's document view", () => {
+    const bag = new DisposerBag();
+    const posing = { ...view, pluginId: "glyph.core.notebook" };
+    context(bag).documents.registerDocumentView(posing);
+    expect(documentViews.list()[0].pluginId).toBe("com.x.demo");
+    bag.dispose();
+  });
+
+  it("mounts markdown until it is disposed or the plugin unloads", () => {
+    const bag = new DisposerBag();
+    const ctx = context(bag);
+    const dispose = ctx.markdown.mount(document.createElement("div"), "one");
+    ctx.markdown.mount(document.createElement("div"), "two", { filePath: "/p/a.md" });
+
+    dispose();
+    expect(markdownMounts.list()).toMatchObject([{ markdown: "two", filePath: "/p/a.md" }]);
+    expect(bag.size).toBe(1);
+    bag.dispose();
+    expect(markdownMounts.list()).toEqual([]);
+  });
+
+  it("keeps nothing a plugin registers or mounts after it unloaded", () => {
+    const bag = new DisposerBag();
+    const ctx = context(bag);
+    bag.dispose();
+    ctx.documents.registerDocumentView(view);
+    ctx.markdown.mount(document.createElement("div"), "late");
+    expect(documentViews.list()).toEqual([]);
+    expect(markdownMounts.list()).toEqual([]);
   });
 });

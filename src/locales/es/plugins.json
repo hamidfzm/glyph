@@ -82,6 +82,10 @@
     "graph": {
       "name": "Vista de grafo",
       "description": "Dibuja las notas del espacio de trabajo y los enlaces entre ellas como un grafo, en una pestaña propia."
+    },
+    "notebook": {
+      "name": "Notebooks de Jupyter",
+      "description": "Abre los archivos .ipynb como celdas, con código, salidas, matemáticas e imágenes. Si se desactiva, un notebook se abre como su código JSON."
     }
   }
 }

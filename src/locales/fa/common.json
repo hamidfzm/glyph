@@ -208,12 +208,9 @@
     "date": "تاریخ",
     "tags": "برچسب‌ها"
   },
-  "notebook": {
-    "errorTitle": "رندر این نوت‌بوک ممکن نبود",
-    "empty": "این نوت‌بوک هیچ سلولی ندارد.",
-    "sourceBanner": "نمای منبع فقط‌خواندنی؛ نوت‌بوک‌ها در Glyph قابل ویرایش نیستند.",
-    "unsupportedInteractive": "خروجی تعاملی ({{type}}) هنوز پشتیبانی نمی‌شود",
-    "unsupported": "خروجی پشتیبانی‌نشده"
+  "sourceView": {
+    "banner": "نمای منبع فقط‌خواندنی؛ این فایل در Glyph قابل ویرایش نیست.",
+    "paneLabel": "منبع (فقط‌خواندنی)"
   },
   "canvasToolbar": {
     "addCard": "افزودن کارت",
@@ -250,7 +247,6 @@
   "fileDialog": {
     "documents": "اسناد",
     "markdown": "Markdown",
-    "notebook": "نوت‌بوک Jupyter",
     "d2": "نمودار D2",
     "newWorkspace": "فضای کاری بدون عنوان"
   },
