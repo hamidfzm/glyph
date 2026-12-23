@@ -64,10 +64,11 @@ describe("ErrorBoundary", () => {
     expect(screen.getByText("fallback")).toBeInTheDocument();
   });
 
-  it("reports an error that keeps coming back once", () => {
+  it("reports an error that keeps coming back once, and tells its owner each time", () => {
     vi.mocked(captureException).mockClear();
+    const onError = vi.fn();
     const boundary = (text: string) => (
-      <ErrorBoundary fallback={<div>fallback</div>} resetKeys={[text]}>
+      <ErrorBoundary fallback={<div>fallback</div>} resetKeys={[text]} onError={onError}>
         <Bomb />
       </ErrorBoundary>
     );
@@ -76,6 +77,7 @@ describe("ErrorBoundary", () => {
     rerender(boundary("abc"));
     expect(screen.getByText("fallback")).toBeInTheDocument();
     expect(captureException).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(3);
   });
 
   it("reports an error again when the children rendered in between", () => {

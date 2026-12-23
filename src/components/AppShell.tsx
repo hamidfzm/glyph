@@ -43,6 +43,7 @@ import { TabBar } from "./layout/TabBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/SearchPanel";
+import { MarkdownMounts } from "./plugins/MarkdownMounts";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
 // controllers, native-menu enable state, zoom, context menu, autosave. The
@@ -262,6 +263,8 @@ export function AppShell() {
         />
       </div>
       <StatusBar onOpenSync={modals.openSyncSettings} />
+
+      <MarkdownMounts />
 
       <ExportToasts
         exporting={exporters.exporting}

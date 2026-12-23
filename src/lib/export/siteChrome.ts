@@ -3,6 +3,7 @@
 // outline columns, and the outline scroll spy. Kept apart from the document
 // builder in html.ts, which only assembles them into a page.
 
+import { DOCUMENT_VIEW_CLASS } from "@/lib/documentBody";
 import { type LightboxLabels, lightboxScript } from "./site/lightboxScript";
 
 // The app's base styles lock the shell to the viewport (`html, body, #root {
@@ -17,7 +18,7 @@ export const LAYOUT_OVERRIDES = `
 :root.dark { color-scheme: dark; }
 html, body { height: auto; min-height: 100%; overflow: visible; }
 body { margin: 0; padding: 2rem 1.25rem; }
-.markdown-body, .notebook-body { max-width: 820px; height: auto; margin: 0 auto; overflow: visible; }
+.markdown-body, .${DOCUMENT_VIEW_CLASS} { max-width: 820px; height: auto; margin: 0 auto; overflow: visible; }
 #glyph-theme-toggle { position: fixed; top: 1rem; right: 1rem; z-index: 1000; width: 2.4rem; height: 2.4rem; display: flex; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid var(--color-border, #d0d0d0); background: var(--color-surface, #fff); color: var(--color-text-primary, #1d1d1f); font-size: 1.1rem; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.15); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease; }
 #glyph-theme-toggle:hover { background: var(--color-hover, rgba(175, 184, 193, 0.2)); }
 #glyph-theme-toggle:active { transform: scale(0.92); }
@@ -29,7 +30,7 @@ body { margin: 0; padding: 2rem 1.25rem; }
 @media print {
   #glyph-theme-toggle { display: none; }
   /* On screen code blocks scroll; when printed they wrap so nothing is clipped. */
-  .markdown-body pre, .notebook-body pre, .markdown-body pre code, .notebook-body pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+  .markdown-body pre, .${DOCUMENT_VIEW_CLASS} pre, .markdown-body pre code, .${DOCUMENT_VIEW_CLASS} pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
 }`;
 
 // Theme handling for the standalone file. A stored choice (the toggle button)

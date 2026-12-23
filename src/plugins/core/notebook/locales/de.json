@@ -1,0 +1,7 @@
+{
+  "title": "Jupyter Notebook",
+  "errorTitle": "Dieses Notebook konnte nicht gerendert werden",
+  "empty": "Dieses Notebook hat keine Zellen.",
+  "unsupportedInteractive": "Interaktive Ausgabe ({{type}}) wird noch nicht unterstützt",
+  "unsupported": "Nicht unterstützte Ausgabe"
+}

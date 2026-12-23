@@ -3,6 +3,7 @@ import { captureException } from "@/lib/telemetry";
 
 interface ErrorBoundaryProps {
   fallback: ReactNode;
+  onError?: () => void;
   /** What the children render from. After an error, a change in any of these tries them again. */
   resetKeys?: readonly unknown[];
   children: ReactNode;
@@ -38,6 +39,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: unknown, errorInfo: ErrorInfo) {
+    this.props.onError?.();
     // Every edit of a broken document tries again; the same message is news once until it renders.
     const message = String(error);
     if (message === this.reported) return;

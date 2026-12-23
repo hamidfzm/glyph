@@ -8,7 +8,6 @@ import { CanvasViewer } from "./canvas/CanvasViewer";
 import { EmbedComponent } from "./markdown/EmbedComponent";
 import { MarkdownContent } from "./markdown/MarkdownContent";
 import { WikilinkPreviewBody } from "./markdown/WikilinkPreviewBody";
-import { NotebookViewer } from "./notebook/NotebookViewer";
 import { PluginDetail } from "./plugins/PluginDetail";
 
 const TOO_DEEP = "<div>".repeat(600);
@@ -46,25 +45,6 @@ it("shows a document nested only in tags the sanitizer drops, such as MDX compon
 });
 
 describe("content that fails to render fails alone", () => {
-  it("in a notebook, leaving the other cells and outputs", () => {
-    const cells = [
-      { cell_type: "markdown", source: "# First" },
-      { cell_type: "markdown", source: TOO_DEEP },
-      {
-        cell_type: "code",
-        source: "1 + 1",
-        outputs: [{ output_type: "display_data", data: { "text/html": TOO_DEEP } }],
-      },
-      { cell_type: "markdown", source: "# Last" },
-    ];
-    const content = JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells });
-    render(<NotebookViewer content={content} searchOpen={false} onSearchClose={vi.fn()} />);
-
-    expect(screen.getAllByText(MESSAGE)).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: "First" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Last" })).toBeInTheDocument();
-  });
-
   it("in a canvas card, leaving the other cards", () => {
     const box = { x: 0, y: 0, width: 100, height: 100 };
     const nodes = [

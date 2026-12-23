@@ -2,20 +2,25 @@
 // such as a `.d2` diagram. They open in the viewer and render as that block, so
 // the renderer comes from whichever plugin claims the extension.
 
-import { isD2File } from "@/lib/d2Extensions";
-import { extensionOf } from "@/lib/extensionConfig";
-import { BUILT_IN_EXTENSIONS, fileTypeFor, fileTypes } from "@/lib/plugins/fileTypes";
+import { extensionOf, hasExtension, NOTEBOOK_EXTENSIONS } from "@/lib/extensionConfig";
+import { documentViewFor } from "@/lib/plugins/documentViews";
+import {
+  BUILT_IN_EXTENSIONS,
+  DELEGATED_EXTENSIONS,
+  fileTypeFor,
+  fileTypes,
+} from "@/lib/plugins/fileTypes";
 import type { FileTypeContribution } from "@/lib/plugins/types";
 
 /**
- * A plugin file type, or a `.d2` file. `.d2` is an OS file association fixed
- * at build time, so it stays openable while the plugin that renders it is off.
+ * A plugin file type, or one the app itself opens (`.d2`, `.ipynb`), which
+ * stays openable while the plugin that renders it is off.
  */
 export function isSourceDocument(
   path: string,
   registered: readonly FileTypeContribution[] = fileTypes.list(),
 ): boolean {
-  return isD2File(path) || fileTypeFor(path, registered) !== undefined;
+  return hasExtension(path, DELEGATED_EXTENSIONS) || fileTypeFor(path, registered) !== undefined;
 }
 
 /**
@@ -31,6 +36,16 @@ export function isFencedDocument(
   if (isSourceDocument(path, registered)) return true;
   const ext = extensionOf(path);
   return ext !== null && !BUILT_IN_EXTENSIONS.has(ext);
+}
+
+/** The language a fenced document's source is tagged with; empty shows it plain. */
+export function sourceLanguage(
+  path: string,
+  registered: readonly FileTypeContribution[] = fileTypes.list(),
+): string {
+  // Whatever plugin claimed `.ipynb` as a file type, it is JSON.
+  if (hasExtension(path, NOTEBOOK_EXTENSIONS)) return "json";
+  return documentViewFor(path)?.language ?? fileTypeFor(path, registered)?.language ?? "";
 }
 
 function longestBacktickRun(text: string): number {

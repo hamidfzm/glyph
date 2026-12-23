@@ -1,5 +1,5 @@
 import type { TocEntry } from "@/hooks/useTableOfContents";
-import { documentBody } from "@/lib/documentBody";
+import { DOCUMENT_VIEW_CLASS, documentBody } from "@/lib/documentBody";
 import { type PackagedMedia, packageExportMedia } from "./mediaAssets";
 import {
   inlineCodeColors,
@@ -30,8 +30,8 @@ export interface PrepareOptions {
 export interface PreparedContent {
   // Cleaned inner HTML of the rendered body.
   html: string;
-  // The wrapper class to reuse so bundled styles apply (markdown vs notebook).
-  bodyClass: "markdown-body" | "notebook-body";
+  // The wrapper class to reuse so bundled styles apply (markdown vs a plugin's view).
+  bodyClass: "markdown-body" | typeof DOCUMENT_VIEW_CLASS;
   // Media files the caller must write into its container, keyed by the href
   // the rewritten elements now point at. Empty unless `mediaLimit` allowed it.
   media: PackagedMedia[];
@@ -70,7 +70,7 @@ async function embedAsset(el: Element, attr: "src" | "href"): Promise<void> {
 }
 
 /**
- * Clone the active document's rendered body (markdown or notebook), strip
+ * Clone the active document's rendered body (markdown or a plugin's view), strip
  * app-only UI, make task checkboxes non-interactive, inline images, and
  * optionally prepend a table of contents. Returns the cleaned inner HTML plus
  * its wrapper class, or `null` when no document is rendered.
@@ -90,7 +90,9 @@ export async function prepareContent({
   const body = documentBody();
   if (!body) return null;
   refuseRenderError(body);
-  const bodyClass = body.classList.contains("notebook-body") ? "notebook-body" : "markdown-body";
+  const bodyClass = body.classList.contains(DOCUMENT_VIEW_CLASS)
+    ? DOCUMENT_VIEW_CLASS
+    : "markdown-body";
 
   const clone = body.cloneNode(true) as HTMLElement;
   const diagrams = pairDiagrams(body, clone);

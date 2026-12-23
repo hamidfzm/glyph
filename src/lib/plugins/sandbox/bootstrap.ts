@@ -265,6 +265,7 @@ function buildContext(init) {
         });
         return () => {};
       },
+      registerDocumentView: sandboxUnavailable("documents.registerDocumentView"),
       getActive: sandboxUnavailable("documents.getActive", APP_CONTEXT_ONLY),
       onActiveChange: sandboxUnavailable("documents.onActiveChange", APP_CONTEXT_ONLY),
       // Document content reaches a sandboxed plugin only through an export
@@ -273,6 +274,12 @@ function buildContext(init) {
         "documents.getRenderedHtml",
         "it reads the open document without the user running an export",
       ),
+    },
+    markdown: {
+      registerRemarkPlugin: sandboxUnavailable("markdown.registerRemarkPlugin"),
+      registerRehypePlugin: sandboxUnavailable("markdown.registerRehypePlugin"),
+      registerFencedRenderer: sandboxUnavailable("markdown.registerFencedRenderer"),
+      mount: sandboxUnavailable("markdown.mount"),
     },
     workspace: {
       readFile(path) {

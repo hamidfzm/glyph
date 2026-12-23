@@ -66,10 +66,10 @@ describe("prepareContent", () => {
     );
   });
 
-  it("reads notebook bodies and reports the notebook class", async () => {
-    setBody("<div class='nb-cell'>cell</div>", "notebook-body");
+  it("reads a plugin view's body and reports its class", async () => {
+    setBody("<div class='nb-cell'>cell</div>", "glyph-document-view");
     const result = await prepareContent({ entries: ENTRIES, includeToc: false });
-    expect(result?.bodyClass).toBe("notebook-body");
+    expect(result?.bodyClass).toBe("glyph-document-view");
     expect(result?.html).toContain("cell");
   });
 
