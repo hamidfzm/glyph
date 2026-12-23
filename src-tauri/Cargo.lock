@@ -1628,6 +1628,7 @@ dependencies = [
  "tower-http",
  "trash",
  "walkdir",
+ "webkit2gtk",
  "windows-sys 0.61.2",
  "yaml-rust2",
  "zip",

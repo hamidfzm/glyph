@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { injectedOpen, isPrimaryWindow } from "./windowContext";
+import { injectedOpen, isPrimaryWindow, mediaKey } from "./windowContext";
 
 type Injectable = {
   __GLYPH_OPEN__?: unknown;
@@ -47,6 +47,7 @@ describe("windowContext", () => {
     try {
       expect(injectedOpen()).toBeNull();
       expect(isPrimaryWindow()).toBe(true);
+      expect(mediaKey()).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

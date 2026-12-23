@@ -90,6 +90,9 @@ tauri-plugin-single-instance = "2"
 # group in .github/dependabot.yml).
 [target."cfg(target_os = \"linux\")".dependencies]
 gtk = "0.19"
+# The channel the media guard asks the app for a file on (src/media_guard.rs).
+# Already in the tree through Tauri, and moves with it as `gtk` above does.
+webkit2gtk = { version = "3", features = ["v2_28"] }
 
 # `TerminateProcess` for the GUI exit path (see `exit_without_teardown` in
 # src/lib.rs). Already in the tree at this version with this feature enabled.

@@ -1,20 +1,48 @@
 //! The Linux media guard: `linux/media-guard.c`, a WebKit web extension that
-//! leaves GStreamer in Glyph's web processes a source only for the schemes
-//! WebKit hands it itself, none for a local URI. Without it a remote file a
-//! document embeds as media can switch GStreamer to a local URI (a QuickTime
-//! reference movie's redirect, an HLS segment), which it opens without WebKit
-//! or the CSP seeing it.
+//! leaves GStreamer in Glyph's web processes no source for a local file but its
+//! own, for `asset://`. Without it a remote file a document embeds as media can
+//! switch GStreamer to a local URI (a QuickTime reference movie's redirect, an
+//! HLS segment), which it opens without WebKit or the CSP seeing it.
+//!
+//! WebKit hands `asset://` media to GStreamer as well, never to Tauri's asset
+//! protocol handler, so the guard's source asks here for the file
+//! ([`answer`]): the asset scope decides, as it does for an image, and the web
+//! process gets the open file rather than a path. A remote redirect can name an
+//! `asset://` URI too, so only one that carries this launch's key is answered,
+//! which the page adds to the media URLs it writes (`mediaSrc` in
+//! src/components/markdown/resolveAssetRef.ts).
 //!
 //! WebKit reads a context's web-extensions directory when it starts a web
 //! process, so every webview Glyph builds names it, the main window included
 //! (`setup_app` builds that one instead of Tauri).
 
 #[cfg(target_os = "linux")]
-use std::path::{Path, PathBuf};
+use std::{
+    fs::{self, File},
+    io::Read,
+    os::fd::AsRawFd,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
 
-use tauri::{Manager, Runtime, WebviewWindowBuilder};
+use tauri::{Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
 
-/// Adds the guard's directory to a window about to be built.
+/// What a media URL has to carry for the app to open its file: 128 random
+/// bits, new at each launch. Without a random source there is none, and local
+/// media does not play.
+#[cfg(target_os = "linux")]
+static KEY: LazyLock<Option<String>> = LazyLock::new(|| {
+    let mut bytes = [0; 16];
+    File::open("/dev/urandom")
+        .and_then(|mut random| random.read_exact(&mut bytes))
+        .map_err(|e| eprintln!("No media key, so local media does not play: {e}"))
+        .ok()?;
+    Some(format!("{:032x}", u128::from_ne_bytes(bytes)))
+});
+
+/// Adds the guard's directory, and the key for the page, to a window about to
+/// be built. The script runs in the page's own frame alone, not in a sandboxed
+/// plugin's.
 #[cfg(target_os = "linux")]
 pub fn guard<'a, R: Runtime, M: Manager<R>>(
     app: &impl Manager<R>,
@@ -23,7 +51,61 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     if let Some(dir) = extensions_dir(app.path().resource_dir().ok()) {
         builder = builder.extensions_path(dir);
     }
+    if let Some(key) = KEY.as_deref() {
+        builder = builder.initialization_script(format!("window.__GLYPH_MEDIA_KEY__={key:?};"));
+    }
     builder
+}
+
+/// Answers the guard's requests for a file, from every window: they share the
+/// web context of the first one built, which lives as long as the app.
+#[cfg(target_os = "linux")]
+pub fn answer<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
+    use gtk::{gio, glib};
+    use webkit2gtk::{UserMessage, UserMessageExt, WebContextExt, WebViewExt};
+
+    let scope = window.asset_protocol_scope();
+    window.with_webview(move |webview| {
+        let Some(context) = webview.inner().context() else {
+            return;
+        };
+        context.connect_user_message_received(move |_, message| {
+            let uri = message.parameters().and_then(|uri| uri.get::<String>());
+            let (message, scope) = (message.clone(), scope.clone());
+            // Off the main thread, which a slow disk or share would hold up.
+            glib::spawn_future_local(async move {
+                let file = gio::spawn_blocking(move || open_media(&scope, KEY.as_deref()?, &uri?))
+                    .await
+                    .ok()
+                    .flatten();
+                let file = file.map(|file| gio::UnixFDList::from_array([file]));
+                let reply = UserMessage::with_fd_list("glyph-media", None, file.as_ref());
+                message.send_reply(&reply);
+            });
+            true
+        });
+    })
+}
+
+/// The file an `asset://` media URL names, open, when the URL carries `key` and
+/// the asset scope allows the file.
+#[cfg(target_os = "linux")]
+fn open_media(scope: &tauri::scope::fs::Scope, key: &str, uri: &str) -> Option<File> {
+    let path = uri
+        .strip_prefix("asset://localhost/")?
+        .strip_suffix(&format!("?key={key}"))?;
+    let path = percent_encoding::percent_decode_str(path)
+        .decode_utf8()
+        .ok()?;
+    // Asked before opening, since opening a device or a pipe is an effect.
+    if !scope.is_allowed(&*path) || !fs::metadata(&*path).ok()?.is_file() {
+        return None;
+    }
+    let file = File::open(&*path).ok()?;
+    // Asked again of the file that opened: a link on the way to it can have
+    // changed since.
+    let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()?;
+    (file.metadata().ok()?.is_file() && scope.is_allowed(opened)).then_some(file)
 }
 
 /// The guard's directory under the resource directory, where
@@ -38,7 +120,7 @@ fn extensions_dir(resources: Option<PathBuf>) -> Option<PathBuf> {
     let extension = resources.join(env!("GLYPH_MEDIA_GUARD"));
     if !extension.is_file() {
         eprintln!(
-            "The media guard is missing from {}: media may open local files",
+            "The media guard is missing from {}: remote media may open local files, and local media does not play",
             extension.display()
         );
     }
@@ -52,6 +134,11 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn answer<R: Runtime>(_window: &WebviewWindow<R>) -> tauri::Result<()> {
+    Ok(())
 }
 
 #[cfg(test)]
@@ -69,10 +156,15 @@ mod tests {
 
 #[cfg(all(test, target_os = "linux"))]
 mod linux_tests {
-    use super::extensions_dir;
+    use super::{extensions_dir, open_media, KEY};
+    use crate::grants;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     use std::fs;
+    use std::io::Read;
+    use std::os::unix::fs::symlink;
+    use std::path::Path;
     use std::ptr::{null, null_mut};
+    use tauri::Manager;
 
     #[test]
     fn names_the_bundled_directory_with_or_without_the_guard() {
@@ -90,6 +182,90 @@ mod linux_tests {
             Some(dir)
         );
         assert_eq!(extensions_dir(None), None);
+    }
+
+    /// The URL the page writes for `path`: `convertFileSrc`, then the key.
+    fn media_url(path: &Path, key: &str) -> String {
+        let path = path.to_str().unwrap();
+        let path = percent_encoding::utf8_percent_encode(path, percent_encoding::NON_ALPHANUMERIC);
+        format!("asset://localhost/{path}?key={key}")
+    }
+
+    #[test]
+    fn opens_a_granted_file_for_a_url_with_the_key() {
+        let app = tauri::test::mock_app();
+        let folder = tempfile::tempdir().unwrap();
+        grants::allow_asset_dir(app.handle(), folder.path());
+        let scope = app.asset_protocol_scope();
+        for name in ["clip.webm", "50% of é?key=x.webm"] {
+            let clip = folder.path().join(name);
+            fs::write(&clip, name).unwrap();
+            let mut read = String::new();
+            open_media(&scope, "k", &media_url(&clip, "k"))
+                .unwrap_or_else(|| panic!("{name} did not open"))
+                .read_to_string(&mut read)
+                .unwrap();
+            assert_eq!(read, name);
+        }
+    }
+
+    #[test]
+    fn opens_nothing_a_redirect_or_a_link_could_lead_to() {
+        let app = tauri::test::mock_app();
+        let folder = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let clip = folder.path().join("clip.webm");
+        let secret = outside.path().join("secret.webm");
+        fs::write(&clip, "").unwrap();
+        fs::write(&secret, "").unwrap();
+        symlink(&secret, folder.path().join("link.webm")).unwrap();
+        let pipe = folder.path().join("pipe.webm");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        grants::allow_asset_dir(app.handle(), folder.path());
+        let scope = app.asset_protocol_scope();
+        let opens = |uri: &str| open_media(&scope, "k", uri).is_some();
+
+        let url = media_url(&clip, "k");
+        assert!(opens(&url));
+        // A granted file, by every URL that lacks the key.
+        let bare = url.strip_suffix("?key=k").unwrap();
+        for uri in [
+            bare.to_string(),
+            format!("{bare}?key="),
+            format!("{bare}?key=other"),
+            format!("{url}k"),
+            format!("{url}#"),
+            url.replacen("asset:", "file:", 1),
+            url.replacen("localhost", "elsewhere", 1),
+        ] {
+            assert!(!opens(&uri), "{uri}");
+        }
+        // The key opens nothing but an existing regular file in the scope.
+        for path in [
+            secret.clone(),
+            folder.path().join("link.webm"),
+            // Both folders sit in the system's temp folder.
+            folder
+                .path()
+                .join("..")
+                .join(outside.path().file_name().unwrap())
+                .join("secret.webm"),
+            folder.path().join("missing.webm"),
+            folder.path().to_path_buf(),
+            pipe,
+        ] {
+            assert!(!opens(&media_url(&path, "k")), "{}", path.display());
+        }
+        assert!(!opens("asset://localhost/%FF?key=k"));
+    }
+
+    #[test]
+    fn the_key_is_128_random_bits() {
+        let key = KEY.as_deref().unwrap();
+        assert_eq!(key.len(), 32);
+        assert!(key.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_ne!(key.trim_matches('0'), "");
     }
 
     extern "C" {
@@ -178,7 +354,7 @@ mod linux_tests {
     /// GStreamer and the guard stay registered for the rest of the test
     /// process, which no other test uses.
     #[test]
-    fn local_uris_reach_only_the_guard_which_refuses_to_start() {
+    fn local_uris_reach_only_the_guards_sources_which_refuse_to_start() {
         let guard = load();
         unsafe { (guard.gst_init)(null_mut(), null_mut()) };
         let source = |uri| guard.source_for(uri).map(|(name, _)| name);
@@ -201,5 +377,14 @@ mod linux_tests {
             assert_eq!(guard.source_for(uri), refused, "{uri}");
         }
         assert_eq!(webkit.map(&source), before);
+
+        // Glyph's own source, which has no app to ask for the file here, and so
+        // does not start. WebKit hands it `asset` because the guard says so.
+        for uri in ["asset://localhost/x", "ASSET://localhost/x"] {
+            let unanswered = Some(("glyphassetsrc".to_string(), GST_STATE_CHANGE_FAILURE));
+            assert_eq!(guard.source_for(uri), unanswered, "{uri}");
+        }
+        let schemes = std::env::var("WEBKIT_GST_ALLOWED_URI_PROTOCOLS").unwrap();
+        assert!(schemes.split(',').any(|s| s == "asset"), "{schemes}");
     }
 }

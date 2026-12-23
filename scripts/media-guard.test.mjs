@@ -59,6 +59,6 @@ describe("Linux media guard", () => {
     // not to, and a list in the Linux config would replace this one.
     const configured = JSON.parse(read("src-tauri/tauri.conf.json")).app.windows;
     expect(configured.map(({ create }) => create)).toEqual([false]);
-    expect(linux.app.windows).toBeUndefined();
+    expect(linux.app?.windows).toBeUndefined();
   });
 });

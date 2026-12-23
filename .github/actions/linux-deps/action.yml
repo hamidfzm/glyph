@@ -47,10 +47,10 @@ runs:
           sudo apt-get remove -y libunwind-14-dev
         fi
         # Without the recommends, which are the GStreamer plugin, PipeWire and
-        # Sysprof trees: the build links none of them, the app smoke plays no
-        # media, and the AppImage does not bundle a media framework. GStreamer's
-        # core headers are the exception: build.rs compiles the media guard
-        # (src-tauri/linux/media-guard.c) against them.
+        # Sysprof trees: the build links none of them, the app smoke installs the
+        # plugins it plays media with, and the AppImage does not bundle a media
+        # framework. GStreamer's core headers are the exception: build.rs
+        # compiles the media guard (src-tauri/linux/media-guard.c) against them.
         read -ra extra <<< "$EXTRA_PACKAGES"
         sudo apt-get -o Dir::Cache::archives="$HOME/apt-cache" \
           -o Binary::apt::APT::Keep-Downloaded-Packages=true \

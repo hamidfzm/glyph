@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,9 +22,10 @@ import {
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
 // running window (#189, #494), a launch naming several files opens every
-// supported one (#881), on Linux every web process loads the media guard, and
-// a sandboxed plugin's worker starts in its frame, which the navigation guard
-// and the page's policy both have to let load.
+// supported one (#881), on Linux every web process loads the media guard and
+// a document's local audio plays through it, and a sandboxed plugin's worker
+// starts in its frame, which the navigation guard and the page's policy both
+// have to let load.
 // `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
@@ -244,4 +245,68 @@ test("a non-Unicode file name does not sink the launch", { skip: skipNonUnicode 
   await waitFor("the file named beside it to open", async () => {
     return (await renderedHeading()).trim() === "Zeta smoke document";
   });
+});
+
+/** Silence as a WAV file: 8 kHz, mono, one byte a sample. */
+function silentWav(seconds: number): Buffer {
+  const samples = 8000 * seconds;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + samples, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24);
+  header.writeUInt32LE(8000, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(samples, 40);
+  return Buffer.concat([header, Buffer.alloc(samples, 0x80)]);
+}
+
+// WebKit hands asset:// media to GStreamer, so on Linux a local file reaches
+// the player only through the media guard's own source and the app's answer to
+// it (src-tauri/src/media_guard.rs), a path no unit test runs whole.
+test("a document's local audio plays and seeks", { skip: skipNotLinux }, async () => {
+  const dir = path.join(appProfile(), "media");
+  mkdirSync(dir);
+  writeFileSync(path.join(dir, "tone.wav"), silentWav(30));
+  writeFileSync(path.join(dir, "media.md"), '# Media smoke\n\n<audio src="tone.wav"></audio>\n');
+  assert.equal(await launchAgain(resolveBinary(), [path.join(dir, "media.md")]), 0);
+  await waitFor("the player to get its file", () =>
+    execute<boolean>(session, "return !!document.querySelector('.markdown-body audio[src]')"),
+  );
+
+  const audio = "document.querySelector('.markdown-body audio')";
+  const state = () =>
+    execute<{ time: number; seeking: boolean; duration: number; error: string | null }>(
+      session,
+      `const a = ${audio}; return { time: a.currentTime, seeking: a.seeking, duration: a.duration, error: a.error && a.error.message };`,
+    );
+  await execute(session, `const a = ${audio}; a.muted = true; a.play().catch(() => {});`);
+  const playing = await waitFor("the audio to play", async () => {
+    const now = await state();
+    return (now.time > 0 || now.error !== null) && now;
+  });
+  assert.ok(playing);
+  assert.equal(playing.error, null);
+  assert.equal(Math.round(playing.duration), 30);
+  for (const target of [20, 5]) {
+    await execute(session, `${audio}.currentTime = ${target};`);
+    await waitFor(`playback to go on from ${target} s`, async () => {
+      const now = await state();
+      return !now.seeking && now.time > target && now.time < target + 10;
+    });
+  }
+
+  // The same file without the key, which is all a remote file's redirect can name.
+  await execute(
+    session,
+    `const a = (window.__mediaSmoke = new Audio(${audio}.src.split("?")[0])); a.muted = true; a.play().catch(() => {});`,
+  );
+  await waitFor("the URL without the key to be refused", () =>
+    execute<boolean>(session, "return window.__mediaSmoke.error !== null"),
+  );
 });
