@@ -123,7 +123,8 @@ describe("EmbedComponent", () => {
   it("shows an error placeholder when the read fails", async () => {
     vi.mocked(invoke).mockRejectedValueOnce(new Error("denied"));
     renderEmbed({ "data-embed-path": "/w/Note.md", "data-embed-target": "Note" });
-    expect(await screen.findByText(/Could not load embed/)).toBeInTheDocument();
+    // The note's name, not its path: an export carries this line as it stands.
+    expect(await screen.findByText("Could not load embed: Note.md")).toBeInTheDocument();
     expect(screen.queryByTestId("nested")).not.toBeInTheDocument();
   });
 

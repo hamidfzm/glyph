@@ -4,6 +4,13 @@
 // properties rather than attributes.
 
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
+import {
+  dropLocalPaths,
+  embedImage,
+  type ImageReference,
+  imageReferences,
+  isAssetUrl,
+} from "@/lib/export/localAssets";
 
 export const BOARD_PADDING = 48;
 
@@ -76,29 +83,23 @@ export function syncCheckboxes(live: Element, clone: Element): void {
   });
 }
 
-/** Replace local image sources with data URIs so the export stands alone. */
+// Everything local, Tauri's `asset.localhost` URLs included, gets embedded;
+// a remote image stays a link.
+function isPortable({ url }: ImageReference): boolean {
+  if (/^data:/i.test(url)) return true;
+  return /^https?:/i.test(url) && !isAssetUrl(url);
+}
+
+/** Replace local image sources with data URIs so the export stands alone, and
+ *  leave no other trace of where the local files are. */
 export async function inlineImages(root: HTMLElement): Promise<void> {
-  const images = root.querySelectorAll("img");
+  const local = imageReferences(root).filter((image) => image.url && !isPortable(image));
   await Promise.all(
-    Array.from(images).map(async (img) => {
-      const src = img.getAttribute("src");
-      // Already-portable sources stay; everything local — including Tauri's
-      // `asset.localhost` protocol URLs — gets embedded.
-      if (!src || /^data:/i.test(src)) return;
-      if (/^https?:/i.test(src) && !/^https?:\/\/asset\.localhost\//i.test(src)) return;
-      try {
-        const blob = await (await fetch(src)).blob();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(blob);
-        });
-        img.setAttribute("src", dataUrl);
-      } catch {
-        // Unreadable image: drop it rather than embedding a broken reference.
-        img.remove();
-      }
+    local.map(async (image) => {
+      const embedded = await embedImage(image);
+      // Unreadable image: drop it rather than embedding a broken reference.
+      if (!embedded && image.el.matches("img")) image.el.remove();
     }),
   );
+  dropLocalPaths(root);
 }

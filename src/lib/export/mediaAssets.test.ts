@@ -83,7 +83,8 @@ describe("packageExportMedia", () => {
     expect(packaged[0].bytes.byteLength).toBe(2 * MB);
     const video = el.querySelector("video");
     expect(video?.getAttribute("src")).toBe(packaged[0].href);
-    expect(video?.hasAttribute("poster")).toBe(false);
+    // Left for the image pass, which inlines it like any other image.
+    expect(video?.getAttribute("poster")).toBe("asset://localhost/notes/cover.png");
   });
 
   it("refuses a file over the limit before reading its body", async () => {
@@ -128,17 +129,6 @@ describe("packageExportMedia", () => {
     // The child would still point at an asset: URL the container cannot resolve.
     expect(el.querySelector("source")).toBeNull();
     expect(el.querySelector("video")?.getAttribute("src")).toBe(packaged[0].href);
-  });
-
-  it("strips the exporter-only path attribute from the output", async () => {
-    mockFetch(MB);
-    const el = body(
-      '<video src="asset://localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></video>',
-    );
-
-    await packageExportMedia(el, 10 * MB);
-
-    expect(el.innerHTML).not.toContain("data-media-path");
   });
 
   it("names a source child when the element itself has no src", async () => {

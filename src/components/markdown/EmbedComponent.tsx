@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { useEmbedContext } from "@/contexts/EmbedContext";
 import { extractHeadingSection } from "@/lib/headingSection";
+import { basename } from "@/lib/paths";
 import { MarkdownContent } from "./MarkdownContent";
 
 type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"; content: string };
@@ -106,7 +107,7 @@ function renderBody(
   if (state.status === "error") {
     return (
       <p className="markdown-embed__status markdown-embed--broken">
-        {t("embed.error", { target: path })}
+        {t("embed.error", { target: basename(path) })}
       </p>
     );
   }

@@ -216,6 +216,8 @@ open workspace (`![](../../private/diagram.png)`), are left in the page as
 written, so the reference is broken in the export rather than a file
 published by it, and nothing is copied for them.
 
+Nor does any export say where the exporter's files are. The page names a local file by its absolute path, in an asset protocol URL (an image, a poster, a player) or in an attribute the app reads back (a wikilink, an embed, a media file). A document or canvas export packs the images it can read, then `dropLocalPaths` (`src/lib/export/localAssets.ts`) removes every such URL and attribute that is left, and the site exporter's `rehypeSiteUrls` removes the attributes from its pages.
+
 This is a rule about documents, not about the renderer. A compromised
 renderer already reads every granted file through `read_file`, so `copy_file`
 keeps checking its source as readable and its destination as writable and

@@ -1,5 +1,6 @@
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { DOCUMENT_VIEW_CLASS, documentBody } from "@/lib/documentBody";
+import { dropLocalPaths, embedImage, imageReferences } from "./localAssets";
 import { type PackagedMedia, packageExportMedia } from "./mediaAssets";
 import {
   inlineCodeColors,
@@ -43,30 +44,6 @@ export interface PreparedContent {
 // allowlist), so this only removes our own affordances, never document content.
 // `[data-export-ignore]` covers non-button opt-outs.
 const STRIP_SELECTOR = "button, [data-export-ignore]";
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-// Inline an image asset as a base64 data URI so the export is portable and
-// offline. Already-inlined (data:) values are left alone; a fetch failure
-// leaves the original untouched rather than dropping the image.
-async function embedAsset(el: Element, attr: "src" | "href"): Promise<void> {
-  const value = el.getAttribute(attr);
-  if (!value || value.startsWith("data:")) return;
-  try {
-    const res = await fetch(value);
-    if (!res.ok) return;
-    el.setAttribute(attr, await blobToDataUrl(await res.blob()));
-  } catch {
-    // Leave the original; the reader may still resolve it.
-  }
-}
 
 /**
  * Clone the active document's rendered body (markdown or a plugin's view), strip
@@ -143,12 +120,11 @@ export async function prepareContent({
     }
   }
 
-  await Promise.all([
-    ...Array.from(clone.querySelectorAll("img")).map((el) => embedAsset(el, "src")),
-    // SVG <image> icons carry asset: URLs from the live DOM; inline them too
-    // or exported files leak absolute local paths that resolve nowhere.
-    ...Array.from(clone.querySelectorAll("image")).map((el) => embedAsset(el, "href")),
-  ]);
+  // A remote image that cannot be read keeps its URL: the reader may still
+  // resolve it.
+  const images = imageReferences(clone).filter(({ url }) => url && !url.startsWith("data:"));
+  await Promise.all(images.map(embedImage));
+  dropLocalPaths(clone);
 
   if (includeToc && entries.length > 0) {
     clone.insertBefore(buildTocElement(entries), clone.firstChild);

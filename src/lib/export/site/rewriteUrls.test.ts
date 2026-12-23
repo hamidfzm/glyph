@@ -93,6 +93,18 @@ describe("rehypeSiteUrls links", () => {
     expect(html).toContain('href="#"');
   });
 
+  it("publishes no absolute path of a linked or embedded note", async () => {
+    const ctx: SiteUrlContext = {
+      ...makeCtx("/ws/other.md", "other.html"),
+      pages: new Map([["/ws/other.md", "other.html"]]),
+    };
+    // `intro` has no page here, so its link stays at # and still names a file.
+    const html = await render("[[other]] and [[intro]]\n\n![[other]]", ctx);
+    expect(html).toContain('data-wikilink="other"');
+    expect(html).toContain('data-embed-target="other"');
+    expect(html).not.toContain("/ws/");
+  });
+
   it("matches pages case-insensitively when link casing differs from disk", async () => {
     const ctx = makeCtx("/ws/guide/intro.md", "guide/intro.html");
     const html = await render("Back to [readme](../readme.md)", ctx);

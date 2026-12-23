@@ -85,13 +85,42 @@ describe("buildCanvasBoardHtml", () => {
       '<img src="http://asset.localhost/pic.png" /><img src="https://x.dev/web.png" />';
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["img-bytes"])) }),
+      vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["img-bytes"]) }),
     );
 
     const html = await buildCanvasBoardHtml();
     expect(html).toContain('src="data:');
     expect(html).toContain('src="https://x.dev/web.png"');
   });
+
+  it.each([
+    ["board", buildCanvasBoardHtml],
+    ["document", buildCanvasDocumentHtml],
+  ])(
+    "packs a local poster and icon into the %s export, and drops one it cannot read",
+    async (_kind, build) => {
+      const node = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 100, 50]);
+      node.innerHTML =
+        '<div class="glyph-canvas-node-text">' +
+        '<video id="read" poster="asset://localhost/cover.png"></video>' +
+        '<video id="gone" poster="asset://localhost/gone.png"></video>' +
+        '<video id="remote" poster="https://x.dev/cover.png"></video>' +
+        '<svg><image href="asset://localhost/icon.png"></image></svg></div>';
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => ({
+          ok: !url.includes("gone"),
+          blob: async () => new Blob(["img-bytes"]),
+        })),
+      );
+
+      const page = new DOMParser().parseFromString((await build()) ?? "", "text/html");
+      expect(page.querySelector("#read")?.getAttribute("poster")).toMatch(/^data:/);
+      expect(page.querySelector("#gone")?.hasAttribute("poster")).toBe(false);
+      expect(page.querySelector("#remote")?.getAttribute("poster")).toBe("https://x.dev/cover.png");
+      expect(page.querySelector("image")?.getAttribute("href")).toMatch(/^data:/);
+    },
+  );
 
   it("leaves data URIs and srcless images untouched", async () => {
     const world = mountWorld();
@@ -111,7 +140,7 @@ describe("buildCanvasBoardHtml", () => {
     node.innerHTML = '<img src="http://asset.localhost/corrupt.png" />';
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["x"])) }),
+      vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) }),
     );
     class FailingReader {
       onload: (() => void) | null = null;

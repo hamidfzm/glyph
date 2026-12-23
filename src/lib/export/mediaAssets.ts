@@ -93,7 +93,8 @@ async function readUnderBudget(url: string, budget: number): Promise<Uint8Array 
  * a book of several near-limit recordings would be assembled in memory and
  * shipped over IPC as one array, so the total has to be bounded too. Files that
  * fit are packaged and their elements rewritten to the in-container href;
- * everything else, remote sources included, degrades to poster plus name.
+ * everything else, remote sources included, degrades to poster plus name. The
+ * posters are left for the image pass, and the paths for `dropLocalPaths`.
  */
 export async function packageExportMedia(
   clone: HTMLElement,
@@ -116,7 +117,6 @@ export async function packageExportMedia(
       budget -= file.bytes.byteLength;
     }
     el.setAttribute("src", file.href);
-    el.removeAttribute("poster");
     // Child sources would still point at asset: URLs the container cannot
     // resolve, and the packaged file is the one the reader should play.
     for (const source of Array.from(el.querySelectorAll("source"))) source.remove();
@@ -126,10 +126,6 @@ export async function packageExportMedia(
   // its children removed and a fallen-back one was replaced whole. It renders
   // nothing, but its asset: URL would carry an absolute local path into output.
   for (const el of Array.from(clone.querySelectorAll("source"))) el.remove();
-  // The absolute path is an app-side detail; it never belongs in output.
-  for (const el of Array.from(clone.querySelectorAll("[data-media-path]"))) {
-    el.removeAttribute("data-media-path");
-  }
   return packaged;
 }
 
