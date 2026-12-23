@@ -189,6 +189,14 @@ describe("NotebookView", () => {
     expect(view.container.querySelector(".nb-raw")?.textContent).toBe("fixed");
   });
 
+  it("shows what was thrown when a cell throws something other than an Error", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setUp(notebook([{ cell_type: "markdown", source: "x" }]), () => {
+      throw "mount refused";
+    });
+    expect(screen.getByText("mount refused")).toBeInTheDocument();
+  });
+
   it("follows the app's language", () => {
     const { setLanguage } = setUp(notebook([]));
     setLanguage("de: ");
