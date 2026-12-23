@@ -21,6 +21,21 @@ pub(crate) fn is_app_url(url: &Url, dev_url: Option<&Url>) -> bool {
     }
 }
 
+/// Whether the webview's engine asks the guard about a frame's load as well as
+/// the window's. WebKit does (WebKitGTK, WKWebView); WebView2 asks about the
+/// window alone, and the Android WebView is left as strict as it was.
+const ASKS_ABOUT_FRAMES: bool = cfg!(not(any(windows, target_os = "android")));
+
+/// Whether the guard lets a webview load `url`. The app starts frames from
+/// documents of its own, the two nested `srcdoc` ones a sandboxed plugin's
+/// worker runs in (`src/lib/plugins/sandbox/frame.ts`), and where the engine
+/// asks about them their URL is always `about:srcdoc`. The guard is not told which frame is
+/// loading, so there a window sent to that URL is let through as well: it
+/// shows an empty page, with no content and no script to read anything.
+pub(crate) fn may_load(url: &Url, dev_url: Option<&Url>) -> bool {
+    (ASKS_ABOUT_FRAMES && url.as_str() == "about:srcdoc") || is_app_url(url, dev_url)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,6 +86,27 @@ mod tests {
         ] {
             assert!(!allowed(url, None), "{url} in release");
             assert!(!allowed(url, Some(DEV_URL)), "{url} in dev");
+        }
+    }
+
+    #[test]
+    fn a_srcdoc_frame_loads_where_the_engine_asks_and_no_other_about_page_does() {
+        let load = |url: &str| may_load(&Url::parse(url).unwrap(), None);
+        // Spelled out per platform, so a wrong `ASKS_ABOUT_FRAMES` fails here.
+        #[cfg(any(windows, target_os = "android"))]
+        assert!(!load("about:srcdoc"));
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "ios"))]
+        assert!(load("about:srcdoc"));
+        assert!(load("tauri://localhost/index.html"));
+        for url in [
+            "about:blank",
+            "about:srcdoc#x",
+            "about:srcdoc?x",
+            "about:srcdoc/x",
+            "about://srcdoc",
+            "https://attacker.example/about:srcdoc",
+        ] {
+            assert!(!load(url), "{url}");
         }
     }
 

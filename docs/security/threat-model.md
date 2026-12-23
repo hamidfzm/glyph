@@ -180,7 +180,7 @@ looked up (see "Network paths" below).
 | `pick_save` | no starting folder: an export's dialog opens wherever the platform opens it. The grant it mints is for the file the user picks, to write only |
 | `watch_file`, `watch_directory` | readable (unwatch stays open; it only drops a watcher). A directory watch does not follow symbolic links, so a link to `/` or to the home folder inside a workspace puts no watch on the tree behind it; followed, it would take one watch per directory there and exhaust the user's quota. The `glyph serve` watch keeps the same rule |
 | `create_note`, `create_canvas`, `create_folder` | `root` must be a granted workspace and the target directory canonicalizes inside it; a network or device path is refused before that lookup. The entry takes the first default name nothing holds, and a link holds its name even when its target is missing, so creating never writes through one |
-| `rename_path`, `duplicate_path`, `move_path`, `delete_path` | `root` must be a granted workspace and the entry itself canonicalizes strictly inside it (a network or device path is refused before that lookup, for a move's destination too; a trailing `..`, the root itself, or a symlink resolving outside is refused; `duplicate_path` refuses a folder containing a symlink rather than copying its target). `rename_path` and `move_path` also rewrite links in the workspace's own indexed notes and canvases, each write passing `ensure_writable`; a link or canvas card target that resolves outside the workspace is never rewritten or probed on disk, a file changed since the plan read it is left as it is, and `dryRun` reads without writing. Planning also reads the files the entry brings into the index, under the walk's own gates: it follows no link, and reads no file the index would not read where it lands. `move_path` respells its destination under the workspace root with links and `..` resolved, and refuses it unless that spelling still leads to the folder that was checked. The name a copy, a rename, or a move lands on is picked the way a new entry's is, so it is never one a link holds. Neither the entry nor its destination may sit inside the workspace's `.git` directory, and the name a rename lands on may not be `.git` itself, in any case: a folder built with ordinary writes and renamed `.git` would make its `hooks` git's own, and a file so named is a gitfile that sends git to whatever directory it names (a note keeps its extension, so `.git.md` is what it lands on). `relink::plan` refuses both ends of a move that name `.git` as well, so no caller of `relocate` lands there. `rename_path` also takes the window's plugin file type extensions, judged after the grant and before the entry is looked up, and refused unless each is lowercase ASCII letters and digits. A typed name ending in one splits there like a document's, so a note renamed `drawing.excalidraw` lands on that name. The list widens nothing: the entry stays in its folder under the checks above, and every name it can land on is one `write_file` could already write there |
+| `rename_path`, `duplicate_path`, `move_path`, `delete_path` | `root` must be a granted workspace and the entry itself canonicalizes strictly inside it (a network or device path is refused before that lookup, for a move's destination too; a trailing `..`, the root itself, or a symlink resolving outside is refused; `duplicate_path` refuses a folder containing a symlink rather than copying its target). `delete_path` takes those checks before it asks the system Trash to take the entry, and erases it only when the renderer passes `permanent`, a power the renderer already had when delete always erased; where the Trash refuses, nothing changes and the answer says so. `rename_path` and `move_path` also rewrite links in the workspace's own indexed notes and canvases, each write passing `ensure_writable`; a link or canvas card target that resolves outside the workspace is never rewritten or probed on disk, a file changed since the plan read it is left as it is, and `dryRun` reads without writing. Planning also reads the files the entry brings into the index, under the walk's own gates: it follows no link, and reads no file the index would not read where it lands. `move_path` respells its destination under the workspace root with links and `..` resolved, and refuses it unless that spelling still leads to the folder that was checked. The name a copy, a rename, or a move lands on is picked the way a new entry's is, so it is never one a link holds. Neither the entry nor its destination may sit inside the workspace's `.git` directory, and the name a rename lands on may not be `.git` itself, in any case: a folder built with ordinary writes and renamed `.git` would make its `hooks` git's own, and a file so named is a gitfile that sends git to whatever directory it names (a note keeps its extension, so `.git.md` is what it lands on). `relink::plan` refuses both ends of a move that name `.git` as well, so no caller of `relocate` lands there. `rename_path` also takes the window's plugin file type extensions, judged after the grant and before the entry is looked up, and refused unless each is lowercase ASCII letters and digits. A typed name ending in one splits there like a document's, so a note renamed `drawing.excalidraw` lands on that name. The list widens nothing: the entry stays in its folder under the checks above, and every name it can land on is one `write_file` could already write there |
 | `request_open` | folders only; the path must already be a granted workspace root |
 | `open_in_new_window` | readable |
 | `reveal_path` | readable, checked before the file manager is asked to show the path. A file just exported holds only a grant to write, so it is not revealed. It stands in for the opener plugin's `reveal_item_in_dir`, which the capability does not grant (see [Plugin permissions](#plugin-permissions)) |
@@ -247,13 +247,15 @@ feature:
   D2 WASM renderers, and by app-context plugins that import their bundles
   from blob URLs and compile WebAssembly in the page (the Hunspell
   spell-check engine plugin).
-- `script-src 'unsafe-eval'` is required by D2 alone: its blob-URL worker
-  loads the ELK layout engine via `new Function(...)`, and WebKit (WebKitGTK
-  on Linux, WKWebView on macOS) enforces the page CSP inside blob workers, so
-  without it every D2 render fails there. CSP offers no way to grant eval to
-  one worker only. The practical loss is small: `script-src` already allows
-  `data:` and `blob:` scripts, so an attacker who can inject markup can
-  already run arbitrary script without `eval`.
+- `script-src 'unsafe-eval'` is no longer required by any bundled renderer:
+  D2 versions before 0.3.0 loaded the ELK layout engine in their blob-URL
+  worker via `new Function(...)`, under the page CSP that WebKit enforces
+  there. `src/test/e2e/d2Csp.spec.ts` renders D2, with its default and its
+  ELK layout, under the shipped CSP without it. It stays in the policy
+  until removing it is checked against app-context plugins, which run in
+  the page and may eval. The practical loss is small: `script-src` already
+  allows `data:` and `blob:` scripts, so an attacker who can inject markup
+  can already run arbitrary script without `eval`.
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
@@ -273,13 +275,17 @@ feature:
   Any other image is shown as its alt text and URL. Mermaid's on-screen SVG goes through DOMPurify
   before it is put in the document, as the page renders already did. That pass keeps the
   `<foreignObject>` node labels by naming it an HTML integration point, as Mermaid's own pass
-  does, and sanitizes the label HTML inside like any other.
+  does, and sanitizes the label HTML inside like any other. It drops `name` as well, since a named
+  image or form in a label would become a property of the page's `document`. Of what D2's pass
+  sanitized, only the diagram's SVG is put in the page.
 - On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
   video by reading the file itself: the asset scope never sees the request,
   so any `asset://` URI that reaches GStreamer reads a file the user can
   read, and its load or error shows whether a path exists. The plugin ships
   in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
-  the .deb (not the AppImage, PPA or Flatpak). The CSP does not cover every
+  the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages,
+  which take only the media guard from the .deb's `usr/lib`, as
+  `scripts/media-guard.test.mjs` checks). The CSP does not cover every
   way there: remote media that `media-src` allows can name one, as a
   QuickTime reference movie's redirect does, and so do HLS and DASH
   playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
@@ -296,7 +302,8 @@ feature:
   so local audio and video do not play on Linux, as before Tauri 2.13.
   `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
   policy drifts from the shared one in any other directive. A desktop dev
-  build sends that policy too (below), but it keeps the plugin, and the policy does not cover every way there, so a Linux dev build should not open an untrusted document.
+  build sends that policy too (below) but keeps the plugin, so there only the media guard (next item), which claims `asset` as well once the plugin is loaded, keeps a remote file's redirect off it.
+- The same redirects reach every other local source GStreamer has. `media-src` judges only the first URL of a video or audio element, and GStreamer, which plays media in the web process, follows a remote file's own redirects without asking WebKit (a QuickTime reference movie, a segment of an HLS playlist), so a remote file could point it at `file://` and a canvas could read the frames. Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit extension found through `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`, `data`, `appsrc`) at a rank above every plugin's, and refuses to start: a redirect to `file://`, `fd://`, a camera or any other local source plays nothing. A Linux build cannot compile without it. A package that leaves it out runs unguarded, with only a line on standard error at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check and the built-app smoke test (every web process maps the guard) keep from happening. An app whose files are removed while it runs, as a Homebrew upgrade removes the old version's, opens its next windows unguarded too, with the same line, until it restarts. The guard covers the sources GStreamer looks up by URI. From GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`, `mssdemux2`) open a `file://` URI themselves, and what keeps them out is WebKit, which never lets them be picked; look at the guard again if WebKit starts to use them.
 - The maps core plugin loads OpenStreetMap tiles under the same `https:`
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
@@ -311,9 +318,9 @@ feature:
   in the window it is made in. Turning the basemap off is also told to the
   app's other windows over a `BroadcastChannel`, which stops their requests
   too; turning it on is not, and reaches another window when it restarts. A
-  window acts on nothing but "off" from that channel: a sandboxed plugin's
-  worker shares the app's origin and can post there, so what the channel
-  says can stop tile requests and never start them. A window has one such
+  window acts on nothing but "off" from that channel: anything else running
+  in the app's origin can post there, so what the channel says can stop tile
+  requests and never start them. A window has one such
   channel, open while the plugin is on and shared by every instance of it a
   reload leaves behind, so none is cut off by another's teardown. A webview
   without the channel (WebKit older than Safari 15.4) keeps each window's
@@ -323,7 +330,11 @@ feature:
   for TopoJSON before its arcs are expanded, where a few kilobytes can name
   millions.
 - `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, and
-  `form-action 'none'` close the remaining injection sinks.
+  `form-action 'none'` close the remaining injection sinks. The frames
+  the app starts from documents of its own are the two nested, hidden
+  `srcdoc` frames a sandboxed plugin's worker runs in (see Plugins under
+  Residual risks), which `frame-src` does not govern: a `srcdoc` frame loads
+  no URL, inherits its parent's policy, and is sandboxed.
 - A link a document wrote opens in the system handler only behind the
   external-link prompt (when the setting asks for one), through one path for
   a markdown link and a canvas link card alike. A canvas card whose URL is
@@ -331,8 +342,12 @@ feature:
   as text and carries no link into an export. A wikilink opens only a file
   the workspace listing holds, since its target rides on a data attribute
   raw HTML can forge, the way embeds and previews are already gated. The
-  sanitizer drops `accesskey`, which would bind a document's link to a
-  keyboard accelerator. Sentry breadcrumbs (opt-in telemetry) drop DOM
+  Markdown sanitizer drops `accesskey`, which would bind a document's link
+  to a keyboard accelerator, and `name` on everything but a link and a
+  `<details>` group: a named image becomes a property of the page's
+  `document` and replaces the built-in one of that name, so
+  `<img name="createElement">` would stop the app's page from rendering
+  anything. Sentry breadcrumbs (opt-in telemetry) drop DOM
   breadcrumbs, which name the clicked element by the document's own words,
   and the raw arguments of console breadcrumbs, which carry paths.
 
@@ -344,14 +359,16 @@ The CSP says what the page may load; it says nothing about where the webview
 may go. Every link in a document goes through the link component, which
 prompts before it hands the URL to the system browser, but markup reaches the
 page by other routes too: Mermaid keeps a `click A href "..."` under its
-strict level as an SVG anchor, an HTML label can hold one, and a D2 shape's
-`link` renders as one. None of those passed through the link component, and
-wry allows any top-level navigation by default, so a click replaced the app
-with the remote page, in a window with no address bar, where the init script
-that hands a spawned window its path (`window.__GLYPH_OPEN__`) is readable.
+strict level as an SVG anchor, an HTML label can hold one or an image map,
+and a D2 shape's `link` renders as one. None of those passed through the
+link component, and wry allows any top-level navigation by default, so a
+click replaced the app with the remote page, in a window with no address
+bar, where the init script that hands a spawned window its path
+(`window.__GLYPH_OPEN__`) is readable.
 Two layers close this:
 
-- **Diagram links are inert.** The Mermaid and D2 sanitizers forbid `<a>`
+- **Diagram links are inert.** The Mermaid and D2 sanitizers forbid `<a>`,
+  and Mermaid's the `<area>` of an image map in a label
   (`src/plugins/core/mermaid/mermaidRender.ts`,
   `src/plugins/core/d2/d2Render.ts`), on screen and in the static renders
   the exports, the OS previews and the web viewer use, so a diagram link
@@ -366,7 +383,18 @@ Two layers close this:
   `tauri.conf.json` names (`tauri::is_dev()` decides, so a release build
   allows no `localhost:1420`). Anything else that reaches the page
   (`https:`, `file:`, `data:`, `javascript:`) is cancelled before it loads,
-  so a stray anchor does nothing.
+  so a stray anchor does nothing. WebKit (Linux, macOS, iOS) asks the handler
+  about a frame's load too, and does not say which frame is loading, so on
+  those platforms it also allows `about:srcdoc`, exactly: the URL of the
+  frames a sandboxed plugin's worker runs in. A window sent there shows an
+  empty page (seen in WebKitGTK 2.52), with no content and no script, so
+  nothing is read; the window is lost until the app is restarted. The first
+  layer is what keeps a document from doing that: the sanitizer keeps a
+  link's `href` to `http`, `https`, `mailto` and the chat schemes, and
+  the diagram sanitizers forbid `<a>`, and Mermaid's an image map's
+  `<area>`. WebView2 asks about the window alone, so on Windows the handler
+  allows no `about:` URL, and on Android, where the frame has not been
+  tried, it is left as strict.
 
 ## Windows Explorer preview handler
 
@@ -844,6 +872,16 @@ exist on desktop only, like `glyph mcp`.
 
 ## Residual risks
 
+- **A PDF export unpacks the fonts a document's SVGs embed, on the main
+  thread.** `src/lib/export/woff.ts` and `woff2.ts` turn WOFF and WOFF2
+  into the TrueType that pdfkit draws. They refuse a font whose tables
+  declare more than 32 MiB or whose WOFF2 stream is over 1 MiB, and
+  `patches/brotli@2.2.0.patch` stops brotli at the size the font declares
+  and at the end of its input. Fonts unpack one at a time, and those past
+  64 MiB in a session are not registered. Within those caps a font built to
+  decode slowly can still hold the page for a few tenths of a second per
+  font, and a document can embed many; registering one near the 32 MiB
+  cap adds about a second. A refused font keeps the default font.
 - **An MCP client reads everything in the vaults it is given.** Whatever a
   served vault holds can reach the model; `--vault` narrows it. Without
   `--vault` the server follows the vaults the app has open, including one
@@ -984,7 +1022,7 @@ exist on desktop only, like `glyph mcp`.
 - **`style-src 'unsafe-inline'`.** CSS injection in rendered markdown remains
   possible; it cannot reach the filesystem.
 - **Plugins.** Plugins run sandboxed by default (issue #434): a manifest
-  without a `sandbox` flag is isolated in a worker, filesystem reads require
+  without a `sandbox` flag is isolated in a worker inside sandboxed frames, filesystem reads require
   the declared-and-accepted `workspace:read` permission, the open document
   reaches it only through an export the user runs, and the worker's
   network is fenced to declared `network:` hosts: `http` and `https` to the
@@ -992,7 +1030,7 @@ exist on desktop only, like `glyph mcp`.
   the webview's own hosts, whatever is declared, since the asset protocol
   serves every granted file from `asset.localhost` (or `asset://localhost`)
   and `ipc.localhost` is the command bridge; a plugin that declares
-  `network:localhost` for a local server reaches that server alone. The
+  `network:localhost` for a local server reaches that server alone. The worker connects nowhere itself. It runs two frames deep, in hidden `srcdoc` frames sandboxed with `allow-scripts` alone, each with a policy of its own applied on top of the one it inherits (scripts from `data:` and `blob:` only). The worker's frame, the inner one, has `connect-src 'none'` whatever the plugin declares, so the engine refuses every request the worker makes itself, by whichever API or syntax. That includes `import()`, which is syntax and cannot be removed: an import with a type attribute (`import(url, { with: { type: "json" } })`, or `"text"`) is a GET the engine holds to `connect-src`, and WebKit follows a redirect on one without holding the new host to `connect-src`, so a policy naming the declared hosts would let a declared host send the import on to any other, the local network included. The worker's `fetch` is replaced by one that posts the request to the outer frame, which checks the URL against the declared hosts, makes the request with no credentials and `redirect: "error"`, and hands back the response, its body as a transferred stream (or whole, where the engine cannot transfer one). The outer frame's own `connect-src` names the declared hosts and their subdomains, or `'none'`, so the engine holds that fetch to them as well, should the check be wrong. What crosses is the method, headers and body the plugin gave (the body read in full before it is sent), its `integrity` and `cache` (so `force-cache` may hand it a stale copy of a declared host's answer that the app or another plugin cached, in an engine that shares its HTTP cache with them and where that host lets any origin read it; Chromium caches nothing for a sandboxed frame), and an abort it signals; its `mode`, `referrer`, `referrerPolicy`, `keepalive` and `priority` are not carried, and its `credentials` and `redirect` are replaced as above. A host is written into that policy only if it is a plain lowercase name, the manifest parser's rule checked again where the policy is built, and a declared `localhost` is not widened to its subdomains, which are the webview's own hosts. Nor is a declared host whose last label is a decimal number, in the policy or in the outer frame's own check: a URL host that ends in a number is always a whole IPv4 address, which has no subdomains, so a wildcard over `network:0.1` would cover `192.168.0.1`, `127.0.0.1` and every other address that ends the same way. An address is covered when it is declared whole, as four decimal numbers; a piece of one, or another spelling of one (`127.1`, `2130706433`), covers nothing. The frames have origins of their own, so the worker is outside the app's origin and its requests to a declared host carry `Origin: null`. The worker is started from a `data:` URL, because Chromium takes a `blob:` worker of such an origin for an insecure context; from a `data:` worker WebKit does not import a `blob:` module the plugin builds itself (a `data:` one imports). So that the wall does not rest on the frame's policy alone, the worker's other ways to the network or to a scope of its own are removed before the plugin's code runs (`XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `EventSource`, `WebTransport`, nested and shared workers, `importScripts` and `caches`), and so is what the app's origin shares between its pages and workers: `BroadcastChannel` and Web Locks (`navigator.locks`), which reach every page and plugin of the origin, IndexedDB and the other origin storage (`navigator.storage`, `navigator.storageBuckets`, the legacy `webkitRequestFileSystem` family), and service worker registration (`navigator.serviceWorker`). The plugin's code runs in the worker's own realm, where it can replace any global or prototype method, so nothing there decides what is reachable; the bootstrap keeps its functions and state in one function scope, off the worker's global, and the worker takes its `init` message once (its message handler stays readable through `self.onmessage`). The
   manifest parser refuses a `network:` host that is empty, not a plain
   lowercase name, or under `.localhost`. A stylesheet or color scheme a
   sandboxed plugin adds is dropped when it would make requests (`url()`,

@@ -27,10 +27,9 @@
   backdrop-filter: var(--glyph-sidebar-filter);
 }
 
-/* Docked bar: nothing scrolls behind it, so it gets the material tint
-   without a pointless blur pass. */
+/* Docked beside the sidebar, so it shares the sidebar's ground. */
 .status-bar {
-  background: var(--glyph-material-bg);
+  background: var(--color-surface-secondary);
 }
 
 /* --- Spring presence mappings ---------------------------------------------
@@ -97,8 +96,7 @@
   }
 
   .sidebar-panel,
-  .sidebar-drawer,
-  .status-bar {
+  .sidebar-drawer {
     background: var(--color-surface-secondary);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -129,7 +127,7 @@
 .settings-tab:active,
 .settings-segmented button:active,
 .tab-activate:active {
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-press);
 }
 
 .command-palette-item:active {

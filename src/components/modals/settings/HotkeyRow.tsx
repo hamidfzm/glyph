@@ -78,11 +78,11 @@ export function HotkeyRow({
             minWidth: 96,
             padding: "4px 10px",
             borderRadius: "var(--glyph-radius-sm)",
-            border: `1px solid ${isConflict ? "#e5484d" : "var(--color-border)"}`,
-            background: recording ? "var(--color-accent)" : "var(--color-surface-secondary)",
-            color: recording ? "#fff" : "var(--color-text-primary)",
+            border: `1px solid ${isConflict ? "var(--color-error)" : "var(--color-border)"}`,
+            background: recording ? "var(--glyph-accent-fill)" : "var(--color-surface-secondary)",
+            color: recording ? "var(--glyph-on-accent)" : "var(--color-text-primary)",
             fontFamily: "var(--glyph-code-font, ui-monospace, monospace)",
-            fontSize: 12,
+            fontSize: "var(--glyph-text-sm)",
           }}
         >
           {recording ? t("hotkeys.recording") : formatAccelerator(accelerator, platform)}

@@ -54,7 +54,7 @@ describe("FileTree rendering", () => {
       activeFilePath: "/root/photo.png",
     });
     const row = screen.getByTitle("/root/photo.png");
-    expect(row.className).toContain("bg-[var(--color-accent)]");
+    expect(row.className).toContain("bg-[var(--glyph-accent-soft)]");
     expect(row.querySelector("svg circle")).toBeTruthy();
   });
 
@@ -67,7 +67,7 @@ describe("FileTree rendering", () => {
       activeFilePath: "/root/board.canvas",
     });
     const row = screen.getByTitle("/root/board.canvas");
-    expect(row.className).toContain("bg-[var(--color-accent)]");
+    expect(row.className).toContain("bg-[var(--glyph-accent-soft)]");
     expect(row.querySelector("svg rect")).toBeTruthy();
   });
 

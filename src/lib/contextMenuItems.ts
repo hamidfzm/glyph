@@ -37,9 +37,7 @@ export interface ContextMenuSubmenuItem {
 }
 
 export type ContextMenuItem =
-  | ContextMenuActionItem
-  | { kind: "separator" }
-  | ContextMenuSubmenuItem;
+  ContextMenuActionItem | { kind: "separator" } | ContextMenuSubmenuItem;
 
 const SELECTION_PREVIEW_MAX = 30;
 // Link actions only apply to external web URLs. Internal targets (wikilinks

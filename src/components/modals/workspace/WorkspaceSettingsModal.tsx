@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginMountSlot } from "@/components/plugins/PluginMountSlot";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
@@ -89,7 +89,7 @@ export function WorkspaceSettingsModal({
             onClick={onClose}
             aria-label={t("modal.close")}
           >
-            <ModalCloseIcon />
+            <CloseIcon />
           </button>
         </div>
 

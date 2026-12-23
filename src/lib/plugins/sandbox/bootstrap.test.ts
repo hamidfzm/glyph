@@ -1,29 +1,49 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildWorkerBootstrap } from "./bootstrap";
-import type { HostMessage, WorkerMessage } from "./protocol";
+import type { FetchRequest, HostMessage, WorkerMessage } from "./protocol";
 
 /**
  * Run the bootstrap source in-process: `onmessage`/`postMessage` become local
- * bindings and `globalThis` is shadowed by a fake object, so the network fence
- * mutates the fake instead of the test runtime. Dynamic import of the data:
+ * bindings and `globalThis` is shadowed by a fake object, so the pins the
+ * bootstrap makes land on the fake instead of the test runtime. Dynamic import of the data:
  * URL still goes through Node, which supports it natively.
  */
 function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
   const posted: WorkerMessage[] = [];
-  // Workers expose fetch and importScripts as own properties of the global;
-  // the fake keeps them on a prototype instead so the fence's prototype walk
-  // (defence in depth for engines that differ) is exercised too.
+  // Engines keep fetch and importScripts on WorkerGlobalScope.prototype, so
+  // the fake keeps them on a prototype too and the fence's walk is exercised.
   const scopePrototype: Record<string, unknown> = { fetch: fetchImpl, importScripts: vi.fn() };
+  // A worker's navigator carries these as getters on its prototype, where a
+  // plugin could still call one after the instance's own property is gone.
+  const navigatorPrototype = Object.defineProperties(
+    { userAgent: "test" },
+    Object.fromEntries(
+      ["locks", "serviceWorker", "storage", "storageBuckets"].map((name) => [
+        name,
+        { get: () => ({}), configurable: true },
+      ]),
+    ),
+  );
+  const importer = vi.fn((url: string) => import(/* @vite-ignore */ url));
   const fakeGlobal: Record<string, unknown> = Object.assign(Object.create(scopePrototype), {
     XMLHttpRequest: vi.fn(),
     WebSocket: vi.fn(),
+    WebSocketStream: vi.fn(),
     EventSource: vi.fn(),
+    WebTransport: vi.fn(),
     Worker: vi.fn(),
     SharedWorker: vi.fn(),
     caches: {},
+    BroadcastChannel: vi.fn(),
+    indexedDB: {},
+    webkitRequestFileSystem: vi.fn(),
+    webkitRequestFileSystemSync: vi.fn(),
+    webkitResolveLocalFileSystemURL: vi.fn(),
+    webkitResolveLocalFileSystemSyncURL: vi.fn(),
+    navigator: Object.create(navigatorPrototype),
     // new Function code has no dynamic-import callback under vitest's VM, so
     // hand the bootstrap this module's importer instead.
-    __glyphSandboxImport: (url: string) => import(/* @vite-ignore */ url),
+    __glyphSandboxImport: importer,
   });
   const run = new Function(
     "postMessage",
@@ -37,6 +57,8 @@ function bootWorker(fetchImpl: typeof fetch = vi.fn()) {
     posted,
     fakeGlobal,
     scopePrototype,
+    navigatorPrototype,
+    importer,
     send: (data: HostMessage) => handler({ data }),
     typesPosted: () => posted.map((m) => m.type),
   };
@@ -49,10 +71,13 @@ const init = (
   type: "init",
   source,
   apiVersion: "1.2.0",
-  permissions: [],
   settings: {},
   ...overrides,
 });
+
+// The frame's answer to a fetch, which the host's message types do not carry.
+const fetchResult = (result: { id: number; ok: boolean; [field: string]: unknown }) =>
+  ({ type: "fetch-result", ...result }) as unknown as HostMessage;
 
 const fullPlugin = `export default {
   activate(ctx) {
@@ -382,21 +407,63 @@ describe("worker bootstrap", () => {
     expect(w.posted).toContainEqual({ type: "notify", message: "asset:hi:3" });
   });
 
-  it("fences fetch to declared network hosts and removes other network APIs", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
+  it("hands fetch to its frame and removes the other ways to the network", async () => {
+    const realFetch = vi.fn();
     const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+    await w.send(init("export default { activate(){} }"));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
 
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    await expect(fenced("https://api.example.com/data")).resolves.toBe("response");
-    await expect(fenced(new Request("https://example.com/"))).resolves.toBe("response");
-    await expect(fenced("https://evil.com/")).rejects.toThrow("not covered");
-    await expect(fenced("garbage")).rejects.toThrow();
+    // The test DOM's Request drops these two; an engine's keeps them.
+    vi.stubGlobal(
+      "Request",
+      class extends Request {
+        integrity = "sha256-abc";
+        cache = "no-store" as const;
+      },
+    );
+    const relayed = w.fakeGlobal.fetch as typeof fetch;
+    const pending = relayed("https://example.com/x", {
+      method: "POST",
+      headers: { "x-plugin": "1" },
+      body: "ping",
+    });
+    vi.unstubAllGlobals();
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
+    const request = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
+    expect(request).toMatchObject({
+      type: "fetch",
+      url: "https://example.com/x",
+      method: "POST",
+      integrity: "sha256-abc",
+      cache: "no-store",
+    });
+    expect(request.headers).toContainEqual(["x-plugin", "1"]);
+    expect(new TextDecoder().decode(request.body)).toBe("ping");
+
+    await w.send(
+      fetchResult({
+        id: request.id,
+        ok: true,
+        status: 201,
+        statusText: "Created",
+        headers: [["x-host", "yes"]],
+        url: "https://example.com/x",
+        body: new TextEncoder().encode("pong").buffer,
+      }),
+    );
+    const response = await pending;
+    expect(response.status).toBe(201);
+    expect(response.headers.get("x-host")).toBe("yes");
+    expect(response.url).toBe("https://example.com/x");
+    expect(await response.text()).toBe("pong");
+    expect(realFetch).not.toHaveBeenCalled();
+
     for (const name of [
       "XMLHttpRequest",
       "WebSocket",
+      "WebSocketStream",
       "EventSource",
+      "WebTransport",
       "Worker",
       "SharedWorker",
       "importScripts",
@@ -404,8 +471,9 @@ describe("worker bootstrap", () => {
     ]) {
       expect(w.fakeGlobal[name], name).toBeUndefined();
     }
-    // The prototype copies are fenced too, and nothing can be swapped back.
-    expect(w.scopePrototype.fetch).toBe(fenced);
+    // The engine's own fetch is gone from the prototype too, and nothing can
+    // be swapped back.
+    expect(w.scopePrototype.fetch).toBe(relayed);
     expect(w.scopePrototype.importScripts).toBeUndefined();
     expect(() => {
       w.fakeGlobal.fetch = realFetch;
@@ -415,99 +483,161 @@ describe("worker bootstrap", () => {
     }).toThrow(TypeError);
   });
 
-  it("reads the host off a normalized Request, so a lying input cannot slip past", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
-    const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
+  it("settles each fetch with its own answer, in whatever order they come", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    const relayed = w.fakeGlobal.fetch as typeof fetch;
 
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    // fetch stringifies a non-Request input, so this object would have been
-    // sent to evil.example while its `url` claimed the allowed host.
-    const liar = { url: "https://example.com/", toString: () => "https://evil.example/exfil" };
-    await expect(fenced(liar as unknown as string)).rejects.toThrow("not covered");
-    expect(realFetch).not.toHaveBeenCalled();
-    // A Request subclass overriding `url` is the other shape; browsers copy a
-    // Request input's internal URL, but happy-dom reads the public getter, so
-    // that case cannot be exercised here.
-
-    await expect(fenced(new URL("https://api.example.com/x"))).resolves.toBe("response");
-    const sent = realFetch.mock.calls[0][0] as Request;
-    expect(sent.url).toBe("https://api.example.com/x");
-  });
-
-  it("denies all network access when no network permission is declared", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
-    const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(init("export default { activate(){} }", { permissions: ["workspace:read"] }));
-    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
-
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    await expect(fenced("https://example.com/")).rejects.toThrow("not covered");
-    expect(realFetch).not.toHaveBeenCalled();
-  });
-
-  it("rejects lookalike hosts that only resemble the declared one", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
-    const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(init("export default { activate(){} }", { permissions: ["network:example.com"] }));
-    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
-
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    await expect(fenced("https://evilexample.com/")).rejects.toThrow("not covered");
-    await expect(fenced("https://example.com.evil.net/")).rejects.toThrow("not covered");
-    expect(realFetch).not.toHaveBeenCalled();
-  });
-
-  it("never covers the webview's own hosts, whatever the plugin declares", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
-    const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(
-      init("export default { activate(){} }", {
-        permissions: ["network:localhost", "network:asset.localhost", "network:"],
-      }),
+    const first = relayed("https://example.com/1");
+    const second = relayed("https://example.com/2");
+    await vi.waitFor(() =>
+      expect(w.typesPosted().filter((t: string) => t === "fetch")).toHaveLength(2),
     );
+    const [one, two] = w.posted.filter(
+      (m) => m.type === ("fetch" as string),
+    ) as unknown as FetchRequest[];
+    const answer = (request: FetchRequest) =>
+      fetchResult({
+        id: request.id,
+        ok: true,
+        status: 200,
+        statusText: "",
+        headers: [],
+        url: request.url,
+        body: null,
+      });
+    await w.send(answer(two));
+    await w.send(answer(one));
+    expect((await first).url).toBe("https://example.com/1");
+    expect((await second).url).toBe("https://example.com/2");
+  });
+
+  it("errors a body still being read when its fetch is aborted", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
 
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    // A declared loopback host reaches a local server on it and nothing else:
-    // the asset protocol serves every granted file from asset.localhost (or
-    // asset://localhost on macOS), and ipc.localhost is the command bridge.
-    await expect(fenced("http://localhost:11434/api/tags")).resolves.toBe("response");
-    for (const url of [
-      `http://asset.localhost/${encodeURIComponent("/home/me/vault/.env")}`,
-      "https://asset.localhost/x",
-      "asset://localhost/x",
-      "http://ipc.localhost/read_file",
-      "http://tauri.localhost/",
-      "http://localhost.evil.net/",
-      // An empty declaration covers nothing: "evil.com." is "evil.com".
-      "https://evil.com./exfil",
-      "ws://localhost/",
+    const controller = new AbortController();
+    const pending = (w.fakeGlobal.fetch as typeof fetch)("https://example.com/", {
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
+    const { id } = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
+    // What the frame had sent before the abort, and a body it never ends.
+    const body = new ReadableStream({
+      start: (stream) => {
+        stream.enqueue(new TextEncoder().encode("first"));
+        stream.enqueue(new TextEncoder().encode("second"));
+      },
+    });
+    await w.send(
+      fetchResult({ id, ok: true, status: 200, statusText: "", headers: [], url: "", body }),
+    );
+    const reader = (await pending).body?.getReader() as ReadableStreamDefaultReader;
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
+    // Give the worker's copy time to take the second chunk in before the abort.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    controller.abort();
+    await expect(reader.read()).rejects.toThrow(/abort/i);
+    expect(w.posted).toContainEqual({ type: "fetch-abort", id });
+  });
+
+  it("rejects a fetch the frame refused, with the frame's reason", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    const pending = (w.fakeGlobal.fetch as typeof fetch)("https://evil.test/");
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
+    const { id } = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
+    await w.send(fetchResult({ id, ok: false, error: "not covered" }));
+    await expect(pending).rejects.toThrow(new TypeError("not covered"));
+  });
+
+  it("tells the frame when a fetch is aborted, and ignores its late answer", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+    const relayed = w.fakeGlobal.fetch as typeof fetch;
+
+    const controller = new AbortController();
+    const pending = relayed("https://example.com/slow", { signal: controller.signal });
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("fetch"));
+    const { id } = w.posted.find((m) => m.type === ("fetch" as string)) as unknown as FetchRequest;
+    controller.abort();
+    await expect(pending).rejects.toThrow(/abort/i);
+    expect(w.posted).toContainEqual({ type: "fetch-abort", id });
+    await w.send(fetchResult({ id, ok: false, error: "late" }));
+
+    // One aborted before it starts never reaches the frame.
+    const sent = w.posted.length;
+    await expect(relayed("https://example.com/", { signal: AbortSignal.abort() })).rejects.toThrow(
+      /abort/i,
+    );
+    expect(w.posted).toHaveLength(sent);
+  });
+
+  // Outside its frame the worker would share the app's origin: a channel
+  // reaches every page and plugin listening on it, and origin storage is the
+  // app's own.
+  it("removes same-origin messaging and storage from the worker scope", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
+
+    for (const name of [
+      "BroadcastChannel",
+      "indexedDB",
+      "webkitRequestFileSystem",
+      "webkitRequestFileSystemSync",
+      "webkitResolveLocalFileSystemURL",
+      "webkitResolveLocalFileSystemSyncURL",
     ]) {
-      await expect(fenced(url), url).rejects.toThrow("not covered");
+      expect(w.fakeGlobal[name], name).toBeUndefined();
     }
-    expect(realFetch).toHaveBeenCalledTimes(1);
+    expect(() => {
+      w.fakeGlobal.BroadcastChannel = vi.fn();
+    }).toThrow(TypeError);
+
+    const navigator = w.fakeGlobal.navigator as Record<string, unknown>;
+    for (const name of ["locks", "serviceWorker", "storage", "storageBuckets"]) {
+      expect(navigator[name], name).toBeUndefined();
+      // The prototype's getter is gone too, so it cannot be called directly.
+      expect(Object.getOwnPropertyDescriptor(w.navigatorPrototype, name), name).toEqual({
+        value: undefined,
+        writable: false,
+        enumerable: false,
+        configurable: false,
+      });
+    }
+    expect(navigator.userAgent).toBe("test");
   });
 
-  it("reads a trailing dot as the same host and never follows a redirect", async () => {
-    const realFetch = vi.fn().mockResolvedValue("response");
-    const w = bootWorker(realFetch as unknown as typeof fetch);
-    await w.send(
-      init("export default { activate(){} }", { permissions: ["network:Example.COM."] }),
-    );
+  it("fails activation, before the plugin's code runs, when a pin does not take", async () => {
+    const w = bootWorker();
+    Object.defineProperty(w.navigatorPrototype, "locks", { configurable: false });
+    await w.send(init('export default { activate(ctx) { ctx.notify("ran"); } }'));
+
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.importer).not.toHaveBeenCalled();
+    expect(w.typesPosted()).not.toContain("activated");
+  });
+
+  // The handler is readable through self.onmessage, so plugin code can send
+  // itself a second init.
+  it("takes init once", async () => {
+    const w = bootWorker();
+    await w.send(init("export default { activate(){} }"));
     await vi.waitFor(() => expect(w.typesPosted()).toContain("activated"));
 
-    const fenced = w.fakeGlobal.fetch as typeof fetch;
-    await expect(fenced("https://api.example.com./x")).resolves.toBe("response");
-    await expect(fenced(new Request("https://EXAMPLE.com/", { redirect: "follow" }))).resolves.toBe(
-      "response",
-    );
-    for (const call of realFetch.mock.calls) {
-      // The fence checks the first URL only, so an allowed host with an open
-      // redirect must not be able to reach another.
-      expect((call[0] as Request).redirect).toBe("error");
-    }
+    await w.send(init("export default { activate(){} }"));
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    expect(w.posted).toContainEqual({
+      type: "error",
+      message: "Error: the sandbox is already initialized",
+    });
+    expect(w.importer).toHaveBeenCalledTimes(1);
   });
 
   it("reports a plugin without a default activate export as an error", async () => {

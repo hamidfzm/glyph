@@ -3,13 +3,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const compile = vi.fn();
 const renderSvg = vi.fn();
 // DOMPurify does not run faithfully under happy-dom (it leaves <script> intact
-// and drops the <svg> wrapper), so we can't assert real stripping here; that's
-// DOMPurify's own job and works in the Tauri webview's real Chromium. Instead we
-// mock it and assert renderD2 routes the rendered SVG through it with the
-// foreignObject-forbidding config before returning/caching.
-const sanitize = vi.fn((svg: string, _opts?: { FORBID_TAGS?: string[] }) => `CLEAN:${svg}`);
+// and drops the <svg> wrapper), so we can't assert real stripping here;
+// d2Render.purify.test.ts runs the real one under jsdom. Instead we mock it as a
+// pass-through that returns a fragment and marks its root, and assert renderD2
+// routes the rendered SVG through it with the foreignObject-forbidding config
+// before returning/caching.
+const sanitize = vi.fn((svg: string, _opts?: Record<string, unknown>) => {
+  const fragment = document.createDocumentFragment();
+  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const root = parsed.documentElement.cloneNode(true) as Element;
+  root.setAttribute("data-clean", "");
+  fragment.appendChild(root);
+  return fragment as DocumentFragment | null;
+});
+const SANITIZE_OPTIONS = {
+  FORBID_TAGS: ["foreignObject", "a", "animateMotion"],
+  RETURN_DOM_FRAGMENT: true,
+};
 
-vi.mock("@terrastruct/d2", () => ({
+vi.mock("@d2lang/d2", () => ({
   D2: class {
     compile = (...args: unknown[]) => compile(...args);
     render = (...args: unknown[]) => renderSvg(...args);
@@ -18,7 +30,7 @@ vi.mock("@terrastruct/d2", () => ({
 
 vi.mock("dompurify", () => ({
   default: {
-    sanitize: (svg: string, opts?: { FORBID_TAGS?: string[] }) => sanitize(svg, opts),
+    sanitize: (svg: string, opts?: Record<string, unknown>) => sanitize(svg, opts),
   },
 }));
 
@@ -36,10 +48,17 @@ describe("renderD2", () => {
   it("sanitizes the rendered SVG (forbidding foreignObject) before returning it", async () => {
     renderSvg.mockResolvedValue("<svg><script>x</script></svg>");
     const out = await renderD2("wire-key", false);
-    expect(sanitize).toHaveBeenCalledWith("<svg><script>x</script></svg>", {
-      FORBID_TAGS: ["foreignObject", "a"],
-    });
-    expect(out).toBe("CLEAN:<svg><script>x</script></svg>");
+    expect(sanitize).toHaveBeenCalledWith("<svg><script>x</script></svg>", SANITIZE_OPTIONS);
+    expect(out).toContain("data-clean");
+  });
+
+  it("rejects when the sanitizer returns no diagram", async () => {
+    renderSvg.mockResolvedValue("<p>not a diagram</p>");
+    sanitize.mockReturnValueOnce(document.createDocumentFragment());
+    await expect(renderD2("no-svg-key", false)).rejects.toThrow("no svg");
+    // DOMPurify returns null for markup it cannot parse.
+    sanitize.mockReturnValueOnce(null);
+    await expect(renderD2("unparsed-key", false)).rejects.toThrow("no svg");
   });
 
   // A shape's `link` renders as an SVG anchor that no link component sees, so
@@ -49,7 +68,18 @@ describe("renderD2", () => {
       '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="https://attacker.example"><text>x</text></a></svg>';
     renderSvg.mockResolvedValue(linked);
     await renderD2("x: { link: https://attacker.example }", false);
-    expect(sanitize).toHaveBeenCalledWith(linked, { FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitize).toHaveBeenCalledWith(linked, SANITIZE_OPTIONS);
+  });
+
+  // A document's animate-duration makes D2 build tween frames for every step,
+  // which only a multi-board render would show.
+  it("compiles with animation tweens turned off", async () => {
+    renderSvg.mockResolvedValue("<svg></svg>");
+    await renderD2("tween-key", false);
+    expect(compile).toHaveBeenCalledWith(
+      "tween-key",
+      expect.objectContaining({ animateDuration: 0 }),
+    );
   });
 
   it("serves an unchanged (source, theme) from cache without recompiling", async () => {
@@ -70,7 +100,7 @@ describe("renderD2", () => {
     renderSvg.mockRejectedValueOnce(new Error("boom"));
     renderSvg.mockResolvedValueOnce("<svg></svg>");
     await expect(renderD2("retry-key", false)).rejects.toThrow("boom");
-    await expect(renderD2("retry-key", false)).resolves.toBe("CLEAN:<svg></svg>");
+    await expect(renderD2("retry-key", false)).resolves.toContain("data-clean");
     expect(compile).toHaveBeenCalledTimes(2);
   });
 
@@ -94,7 +124,7 @@ describe("renderD2", () => {
     const second = renderD2("dup-key", false);
     rejectFirst(new Error("stale failure"));
     await expect(first).rejects.toThrow("stale failure");
-    await expect(second).resolves.toBe("CLEAN:<svg></svg>");
+    await expect(second).resolves.toContain("data-clean");
     const settled = compile.mock.calls.length;
     // The healthy promise must have survived the failed one's eviction.
     await renderD2("dup-key", false);

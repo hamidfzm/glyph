@@ -24,9 +24,11 @@ describe("OutlineSection", () => {
 
   it("highlights the active heading", () => {
     const { getByRole } = render(<OutlineSection entries={entries} activeId="usage" />);
-    expect(getByRole("button", { name: "Usage" }).className).toContain("bg-[var(--color-accent)]");
+    expect(getByRole("button", { name: "Usage" }).className).toContain(
+      "bg-[var(--glyph-accent-soft)]",
+    );
     expect(getByRole("button", { name: "Intro" }).className).not.toContain(
-      "bg-[var(--color-accent)]",
+      "bg-[var(--glyph-accent-soft)]",
     );
   });
 

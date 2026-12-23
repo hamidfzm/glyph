@@ -59,7 +59,7 @@
 
 .nb-prompt {
   font-family: var(--glyph-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.8rem;
+  font-size: var(--glyph-text-base);
   line-height: 1.5;
   text-align: end;
   color: var(--color-text-tertiary);
@@ -114,7 +114,7 @@
 .nb-raw {
   margin: 0;
   font-family: var(--glyph-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.82rem;
+  font-size: var(--glyph-text-base);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -139,7 +139,7 @@
 }
 
 .nb-output-unsupported {
-  font-size: 0.8rem;
+  font-size: var(--glyph-text-base);
   font-style: italic;
   color: var(--color-text-tertiary);
   padding: 0.4rem 0;
@@ -149,7 +149,7 @@
 .nb-source-banner {
   flex-shrink: 0;
   padding: 0.4rem 2rem;
-  font-size: 0.78rem;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   background: var(--color-surface-secondary);
   border-bottom: 1px solid var(--color-border);
@@ -171,7 +171,7 @@
 
 .nb-error-detail {
   font-family: var(--glyph-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.82rem;
+  font-size: var(--glyph-text-base);
 }
 
 /* ANSI colours for stream output and tracebacks. Named colours map to the

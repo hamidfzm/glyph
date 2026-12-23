@@ -7,11 +7,11 @@
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow), 0 4px 12px rgba(0, 0, 0, 0.08);
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   animation: search-slide-in 0.15s ease-out;
 }
 
@@ -25,7 +25,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 8px;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   color: var(--color-text-primary);
   width: 200px;
   font-family: inherit;
@@ -38,7 +38,7 @@
 }
 
 .search-match-count {
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   white-space: nowrap;
   min-width: 60px;
@@ -47,7 +47,7 @@
 }
 
 .search-match-count[data-no-results="true"] {
-  color: #e53e3e;
+  color: var(--color-error);
 }
 
 .search-nav-btn {
@@ -64,7 +64,7 @@
 }
 
 .search-nav-btn:hover {
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-hover);
   color: var(--color-text-primary);
 }
 
@@ -82,8 +82,8 @@ mark.search-highlight {
 }
 
 mark.search-highlight.search-highlight-active {
-  background: var(--color-accent);
-  color: white;
+  background: var(--glyph-accent-fill);
+  color: var(--glyph-on-accent);
   outline: 2px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   outline-offset: 1px;
 }

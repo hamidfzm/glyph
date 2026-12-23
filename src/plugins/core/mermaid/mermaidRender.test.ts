@@ -15,16 +15,18 @@ vi.mock("mermaid", () => ({
 // wrapper), so mock it as a pass-through that still returns a real fragment,
 // and assert the sanitize wiring instead; mermaidRender.purify.test.ts runs
 // the real one on the on-screen render under jsdom.
-const sanitizeMock = vi.fn((svg: string, _opts?: Record<string, unknown>) => {
-  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
-  const fragment = document.createDocumentFragment();
-  // Cloned rather than moved: happy-dom hands the same document back for a
-  // repeated string, and a root moved out of it would leave the next parse empty.
-  if (!parsed.querySelector("parsererror")) {
-    fragment.appendChild(parsed.documentElement.cloneNode(true));
-  }
-  return fragment;
-});
+const sanitizeMock = vi.fn(
+  (svg: string, _opts?: Record<string, unknown>): DocumentFragment | null => {
+    const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const fragment = document.createDocumentFragment();
+    // Cloned rather than moved: happy-dom hands the same document back for a
+    // repeated string, and a root moved out of it would leave the next parse empty.
+    if (!parsed.querySelector("parsererror")) {
+      fragment.appendChild(parsed.documentElement.cloneNode(true));
+    }
+    return fragment;
+  },
+);
 vi.mock("dompurify", () => ({
   default: {
     sanitize: (svg: string, opts?: Record<string, unknown>) => sanitizeMock(svg, opts),
@@ -242,7 +244,9 @@ describe("renderMermaidStatic", () => {
   it("sanitizes the rendered markup, anchors included, before any consumer sees it", async () => {
     renderSvg.mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
     await renderMermaidStatic('graph TD; A-->B; click A href "https://attacker.example"');
-    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({ FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({
+      FORBID_TAGS: ["foreignObject", "a", "area"],
+    });
   });
 
   it("clears the filled backdrop Mermaid puts behind edge and cluster labels", async () => {
@@ -262,6 +266,12 @@ describe("renderMermaidStatic", () => {
 
   it("rejects when sanitizing leaves no svg behind", async () => {
     renderSvg.mockResolvedValue({ svg: "<svg><unclosed></svg>" });
+    await expect(renderMermaidStatic("graph TD; A-->B")).rejects.toThrow("no svg");
+  });
+
+  it("rejects when the sanitizer cannot parse the markup", async () => {
+    renderSvg.mockResolvedValue({ svg: "<svg/>" });
+    sanitizeMock.mockReturnValueOnce(null);
     await expect(renderMermaidStatic("graph TD; A-->B")).rejects.toThrow("no svg");
   });
 
@@ -287,7 +297,9 @@ describe("renderMermaidPreview", () => {
     expect(initialize).toHaveBeenCalledWith(
       expect.objectContaining({ theme: "dark", htmlLabels: false }),
     );
-    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({ FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({
+      FORBID_TAGS: ["foreignObject", "a", "area"],
+    });
   });
 
   it("keeps the label backgrounds, which only paper drops", async () => {

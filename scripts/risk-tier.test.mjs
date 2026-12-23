@@ -488,10 +488,12 @@ describe("risk tier", () => {
         .filter((line) => line.startsWith(`- ${label}:`))
         .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map(([, token]) => token))
         .filter((token) => /\.(rs|tsx?|mjs|json|toml|swift|entitlements)$|\/$/.test(token));
-    const missing = (token) => !/^(src|src-tauri)\//.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token)));
+    const missing = (token, roots = /^(src|src-tauri)\//) =>
+      !roots.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token)));
     // The script skips a glob owner, and a wrapped Owners line hides the rest of its owners (review of #1130).
     expect(files("Owners").filter((token) => token.includes("*") || missing(token))).toEqual([]);
-    expect(files("Evidence").filter(missing)).toEqual([]);
+    // A cited test may also be one of the repo-wide checks in scripts/, which citedTests reads.
+    expect(files("Evidence").filter((token) => missing(token, /^(src|src-tauri|scripts)\//))).toEqual([]);
     const wrapped = lines.filter((line, at) => line.startsWith("- Owners:") && !lines[at + 1]?.startsWith("- Evidence:"));
     expect(wrapped).toEqual([]);
   });

@@ -122,6 +122,7 @@ pub(crate) fn install_verified(
 mod tests {
     use super::super::test_support::*;
     use super::*;
+    use crate::vault::test_support::unique_tmp;
 
     fn index_with(entries: &str) -> String {
         format!(r#"{{"plugins":[{entries}]}}"#)
@@ -206,7 +207,7 @@ mod tests {
 
     #[test]
     fn install_verified_installs_a_package_matching_its_entry() {
-        let root = temp_root("registry_ok");
+        let root = unique_tmp("registry_ok");
         let bytes = package();
         let plugin = install_verified(&root, &entry_for(&bytes), &bytes).unwrap();
         assert_eq!(plugin.id, "com.x.pkg");
@@ -222,7 +223,7 @@ mod tests {
 
     #[test]
     fn install_verified_writes_nothing_for_a_package_with_another_hash() {
-        let root = temp_root("registry_hash");
+        let root = unique_tmp("registry_hash");
         let bytes = package();
         let entry = RegistryEntry {
             sha256: "0".repeat(64),
@@ -236,7 +237,7 @@ mod tests {
 
     #[test]
     fn install_verified_writes_nothing_for_a_package_naming_another_plugin() {
-        let root = temp_root("registry_id");
+        let root = unique_tmp("registry_id");
         // The entry the user consented to is a different plugin, which is
         // already installed: the package must not land on it.
         write_plugin(
@@ -261,7 +262,7 @@ mod tests {
 
     #[test]
     fn install_verified_refuses_a_core_plugin_id_before_hashing() {
-        let root = temp_root("registry_core");
+        let root = unique_tmp("registry_core");
         let bytes = package();
         let entry = RegistryEntry {
             id: "glyph.core.mermaid".into(),

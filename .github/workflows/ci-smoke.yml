@@ -19,6 +19,8 @@ jobs:
     # opens hostile shared documents in the built web viewer, whose meta CSP
     # is the only network control a browser gives it, and checks that real
     # Mermaid renders in the two themes an exported page holds share no id.
+    # The plugin sandbox's spec runs in Chromium as well (WebView2, the Android
+    # WebView): that engine sends a module import WebKit refuses.
     name: WebKit
     runs-on: ubuntu-24.04
     steps:
@@ -27,8 +29,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-setup
       - run: pnpm install --frozen-lockfile
-      - name: Install Playwright WebKit
-        run: pnpm exec playwright install --with-deps webkit
+      - name: Install Playwright WebKit and Chromium
+        run: pnpm exec playwright install --with-deps webkit chromium
       - run: pnpm build:web
       - run: pnpm test:e2e
 

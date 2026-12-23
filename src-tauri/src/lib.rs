@@ -12,6 +12,7 @@ mod http;
 mod image;
 mod launch_args;
 mod markdown;
+mod media_guard;
 // `glyph mcp`, served before any Tauri builder exists.
 #[cfg(desktop)]
 mod mcp;
@@ -391,13 +392,13 @@ pub fn run() {
             commands::ollama::ollama_cancel,
             commands::directory::read_directory,
             commands::directory::list_markdown_files,
-            commands::create::create_note,
-            commands::create::create_canvas,
-            commands::create::create_folder,
-            commands::create::rename_path,
-            commands::create::duplicate_path,
-            commands::create::move_path,
-            commands::create::delete_path,
+            commands::entries::create::create_note,
+            commands::entries::create::create_canvas,
+            commands::entries::create::create_folder,
+            commands::entries::rename_path::rename_path,
+            commands::entries::duplicate_path::duplicate_path,
+            commands::entries::move_path::move_path,
+            commands::entries::delete_path::delete_path,
             commands::create_file::create_workspace_file,
             commands::reveal::reveal_path,
             vault::commands::vault_snapshot,
@@ -543,9 +544,9 @@ fn exit_without_teardown() -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
     use tauri::test::{mock_app, MockRuntime};
     use tauri::WebviewWindowBuilder;
 
@@ -611,20 +612,6 @@ mod tests {
             .build()
             .expect("mock main window should build");
         app
-    }
-
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_lib_test_{}_{}_{}",
-            name,
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos(),
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     // handle_second_instance is thin glue over `cli::launch_opens`
@@ -1185,9 +1172,7 @@ mod tests {
     }
 
     // Each (directive, source) pair backs a shipped surface: WASM for
-    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, eval for
-    // the D2 blob worker's `new Function` ELK loader (WebKit enforces the page
-    // CSP inside blob workers, so without it D2 never renders there), remote
+    // Mermaid/D2, blob/data scripts for the plugin worker sandbox, remote
     // schemes for document-embedded images/media, https for AI providers and
     // the marketplace, inline styles for theme injection. Linux replaces
     // `media-src` without the asset sources, so its remote media is checked too.
@@ -1210,7 +1195,6 @@ mod tests {
             let csp = &sec[key];
             for (directive, source) in [
                 ("script-src", "'wasm-unsafe-eval'"),
-                ("script-src", "'unsafe-eval'"),
                 ("script-src", "blob:"),
                 ("script-src", "data:"),
                 ("img-src", "https:"),

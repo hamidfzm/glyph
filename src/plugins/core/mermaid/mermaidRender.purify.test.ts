@@ -74,6 +74,33 @@ describe("renderMermaid with the real sanitizer", () => {
     expect(labelTexts(svg)).toEqual(["Open", "Check"]);
   });
 
+  // A named <img> or <form> becomes a property of the page's `document`.
+  // DOMPurify drops only the names that document already has, here jsdom's.
+  it("strips name from inside a label and keeps what carried it", async () => {
+    const named = [
+      '<img name="chart" src="https://example.com/a.png" alt="one">',
+      '<img id="total" name="sum" src="https://example.com/b.png" alt="two">',
+      '<form name="survey">Three</form>',
+    ].join("");
+    renderSvg.mockResolvedValue({ svg: flowchart(named, "<p>Check</p>") });
+    const svg = await renderMermaid("flowchart TD; A[named] --> B{Check}", false);
+    const page = parse(svg);
+    expect(page.querySelector("[name]")).toBeNull();
+    expect(Array.from(page.querySelectorAll("img"), (img) => img.alt)).toEqual(["one", "two"]);
+    expect(page.querySelector("img#total")).not.toBeNull();
+    expect(labelTexts(svg)).toEqual(["Three", "Check"]);
+  });
+
+  // An image map is a link too: a click on the image follows its area.
+  it("drops an image map's link and keeps its image", async () => {
+    const mapped =
+      '<img usemap="#m" src="https://example.com/a.png" alt="one"><map id="m"><area shape="rect" coords="0,0,40,40" href="https://attacker.example"></map>';
+    renderSvg.mockResolvedValue({ svg: flowchart(mapped, "<p>Check</p>") });
+    const svg = await renderMermaid("flowchart TD; A[mapped] --> B{Check}", false);
+    expect(parse(svg).querySelector("area, [href]")).toBeNull();
+    expect(parse(svg).querySelector("img")?.getAttribute("alt")).toBe("one");
+  });
+
   // Mermaid keeps `click A href "..."` under its strict level as an SVG anchor
   // around the node. It does not go through the link component, so a click
   // would navigate the webview itself; the anchor goes and the node stays.

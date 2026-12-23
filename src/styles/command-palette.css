@@ -14,13 +14,13 @@
 .command-palette {
   /* Background and box-shadow come from the material rules in motion.css. */
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius);
+  border-radius: var(--glyph-radius-lg);
   width: 640px;
   max-width: 92vw;
   max-height: 60vh;
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   overflow: hidden;
 }
 
@@ -30,9 +30,13 @@
   background: transparent;
   color: var(--color-text-primary);
   padding: 14px 16px;
-  font-size: 15px;
+  font-size: var(--glyph-text-md);
   outline: none;
   font-family: inherit;
+}
+
+.command-palette-input:focus-visible {
+  border-bottom-color: var(--color-accent);
 }
 
 .command-palette-input::placeholder {
@@ -54,7 +58,7 @@
 }
 
 .command-palette-section {
-  font-size: 10px;
+  font-size: var(--glyph-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -80,7 +84,7 @@
 }
 
 .command-palette-item[data-selected="true"] {
-  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  background: var(--glyph-accent-soft);
 }
 
 .command-palette-icon {
@@ -92,7 +96,13 @@
   color: var(--color-text-tertiary);
 }
 
-.command-palette-item[data-selected="true"] .command-palette-icon {
+/* Tertiary and accent text are too faint on the selected row's tint. */
+.command-palette-item[data-selected="true"] .command-palette-mark {
+  color: inherit;
+}
+
+.command-palette-item[data-selected="true"]
+  :is(.command-palette-icon, .command-palette-subtitle, .command-palette-shortcut) {
   color: var(--color-text-secondary);
 }
 
@@ -112,7 +122,7 @@
 
 .command-palette-subtitle {
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -121,7 +131,7 @@
 
 .command-palette-shortcut {
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: var(--glyph-text-xs);
   font-family: -apple-system, "SF Mono", "Roboto Mono", monospace;
   padding: 1px 6px;
   border: 1px solid var(--color-border);

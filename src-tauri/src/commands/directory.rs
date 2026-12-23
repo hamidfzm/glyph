@@ -136,6 +136,7 @@ fn list_markdown_files_capped(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use tauri::test::{mock_app, MockRuntime};
     use tauri::Manager;
 
@@ -144,20 +145,6 @@ mod tests {
         app.manage(GrantRegistry::default());
         app.state::<GrantRegistry>().grant_workspace(dir).unwrap();
         app
-    }
-
-    fn unique_tmp(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_test_{}_{}_{}",
-            name,
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let _ = fs::create_dir_all(&dir);
-        dir
     }
 
     #[test]

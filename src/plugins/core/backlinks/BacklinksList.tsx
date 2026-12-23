@@ -23,7 +23,7 @@ export function BacklinksList({ store, emptyLabel, onOpen }: BacklinksListProps)
           <button
             type="button"
             onClick={() => onOpen(row.source, row.line)}
-            className="block w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)] hover:text-[var(--color-text-primary)] transition-colors"
+            className="block w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] hover:bg-[var(--glyph-hover)] active:bg-[var(--glyph-press)] hover:text-[var(--color-text-primary)] transition-colors"
             title={`${row.source}:${row.line}`}
           >
             <div className="truncate font-medium">{relativePath(row.source, root)}</div>

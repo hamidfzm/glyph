@@ -1,14 +1,13 @@
 /* Arabic-script faces, one @font-face family per platform. They lead every
-   stack rather than trailing it: Calibri and the Noto/Apple text faces carry
-   their own cramped Arabic, so a fallback appended at the end never runs. The
+   stack rather than trailing it: the Noto and Apple text faces carry their
+   own cramped Arabic, so a fallback appended at the end never runs. The
    unicode-range keeps them off Latin, which still resolves to the platform
    face behind them (Persian digits, Arabic-Indic digits and ZWNJ are inside
    the ranges, so a Persian paragraph shapes in one face).
    size-adjust is the calibration knob: Arabic body height is not the em box,
    so an Arabic face swapped in at the same font-size reads a different size
-   than the Latin it replaced. Measured on Windows at 100px: Calibri's own
-   Arabic body is 52 against a 47 Latin x-height, Segoe UI's is 54, so 96%
-   holds Persian at the size readers see today while gaining Segoe's shaping.
+   than the Latin it replaced. Measured on Windows at 100px: Segoe UI's Arabic
+   body is 54, and 96% of it holds Persian at the 52 readers are used to.
    The Apple and Noto faces are unmeasured (no macOS/Linux box here), so they
    stay at 100%; measure and set them the same way if Persian reads off there. */
 @font-face {
@@ -35,12 +34,13 @@
      reading stack, including the ones built in settingsDisplay.ts. */
   --glyph-arabic-font: GlyphArabicNoto;
   --glyph-font: var(--glyph-arabic-font), system-ui, -apple-system, sans-serif;
-  /* Long-form reading face, per platform: whichever face that OS ships that
-     is designed for reading at body size, not the UI face. Overridden by the
-     document-font setting; see docs/brand.md. */
+  /* Long-form reading face, per platform: a face that OS ships that reads
+     well at body size. Overridden by the document-font setting; see
+     docs/brand.md. */
   --glyph-reading-font: var(--glyph-arabic-font), Georgia, serif;
-  --glyph-radius: 6px;
-  --glyph-radius-sm: 4px;
+  --glyph-radius: 8px;
+  --glyph-radius-sm: 6px;
+  --glyph-radius-lg: 12px;
   --glyph-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   --glyph-material-blur: 20px;
   --glyph-sidebar-filter: none;
@@ -70,25 +70,21 @@
     BlinkMacSystemFont, system-ui, sans-serif;
   --glyph-reading-font: var(--glyph-arabic-font), -apple-system,
     BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --glyph-radius: 8px;
-  --glyph-radius-sm: 6px;
   --glyph-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   --glyph-sidebar-filter: blur(20px) saturate(180%);
-  --glyph-sidebar-bg: rgba(245, 245, 247, 0.8);
+  --glyph-sidebar-bg: rgba(244, 245, 247, 0.8);
 }
 
 .dark[data-platform="macos"] {
-  --glyph-sidebar-bg: rgba(44, 44, 46, 0.8);
+  --glyph-sidebar-bg: rgba(20, 21, 24, 0.8);
 }
 
 [data-platform="windows"] {
   --glyph-arabic-font: GlyphArabic;
-  --glyph-font: var(--glyph-arabic-font), "Segoe UI Variable", "Segoe UI",
-    system-ui, sans-serif;
-  --glyph-reading-font: var(--glyph-arabic-font), Calibri, Constantia, Cambria,
-    Georgia, sans-serif;
-  --glyph-radius: 4px;
-  --glyph-radius-sm: 2px;
+  --glyph-font: var(--glyph-arabic-font), "Segoe UI Variable Text",
+    "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --glyph-reading-font: var(--glyph-arabic-font), "Segoe UI Variable Text",
+    "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --glyph-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
@@ -98,9 +94,6 @@
     sans-serif;
   --glyph-reading-font: var(--glyph-arabic-font), "Noto Serif", "DejaVu Serif",
     "Liberation Serif", serif;
-  --glyph-radius: 6px;
-  --glyph-radius-sm: 4px;
-  --glyph-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* Comfortable tap targets on touch platforms (phone + tablet): the toolbar

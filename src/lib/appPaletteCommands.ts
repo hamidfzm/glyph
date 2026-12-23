@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { ActualSizeIcon } from "@/components/icons/ActualSizeIcon";
-import { EditModeIcon } from "@/components/icons/EditModeIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { ExternalLinkIcon } from "@/components/icons/ExternalLinkIcon";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FitIcon } from "@/components/icons/FitIcon";
@@ -9,10 +9,9 @@ import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
 import { LinkIcon } from "@/components/icons/LinkIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
-import { OpenIcon } from "@/components/icons/OpenIcon";
 import { OutlineIcon } from "@/components/icons/OutlineIcon";
+import { PencilIcon } from "@/components/icons/PencilIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
-import { TabCloseIcon } from "@/components/icons/TabCloseIcon";
 import { ZoomInIcon } from "@/components/icons/ZoomInIcon";
 import { ZoomOutIcon } from "@/components/icons/ZoomOutIcon";
 import type { AppActions } from "@/hooks/useAppCommands";
@@ -43,7 +42,7 @@ export function appPaletteCommands(
       id: "cmd:openFile",
       title: t("openFile"),
       section: "Commands",
-      icon: OpenIcon,
+      icon: FolderIcon,
       shortcut: "Cmd/Ctrl+O",
       run: actions.openFile,
     },
@@ -66,7 +65,7 @@ export function appPaletteCommands(
       id: "cmd:closeTab",
       title: t("closeTab"),
       section: "Commands",
-      icon: TabCloseIcon,
+      icon: CloseIcon,
       shortcut: "Cmd/Ctrl+W",
       run: actions.closeTab,
     },
@@ -117,7 +116,7 @@ export function appPaletteCommands(
       id: "cmd:toggleEdit",
       title: t("toggleEdit"),
       section: "Commands",
-      icon: EditModeIcon,
+      icon: PencilIcon,
       shortcut: "Cmd/Ctrl+E",
       run: actions.toggleEdit,
     },

@@ -1,12 +1,11 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Move to…" — file-tree context menu icon (folder with arrow).
-export function MoveIcon({ className }: { className?: string }) {
+export function MoveIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M1.5 4.25 V11 a1 1 0 0 0 1 1 H11 a1 1 0 0 0 1-1 V5.75 a1 1 0 0 0-1-1 H6.25 L5 3.25 H2.5 a1 1 0 0 0-1 1Z" />
-      <path d="M5 8.25 H9" />
-      <path d="M7.5 6.75 9 8.25 7.5 9.75" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M8 13.25h7" />
+      <path d="M12.5 10.75l2.5 2.5-2.5 2.5" />
+    </IconBase>
   );
 }

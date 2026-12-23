@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { TFunction } from "i18next";
 import { type ComponentPropsWithoutRef, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { OpenIcon } from "@/components/icons/OpenIcon";
+import { FolderIcon } from "@/components/icons/FolderIcon";
 import { useEmbedContext } from "@/contexts/EmbedContext";
 import { extractHeadingSection } from "@/lib/headingSection";
 import { MarkdownContent } from "./MarkdownContent";
@@ -82,7 +82,7 @@ export function EmbedComponent(props: ComponentPropsWithoutRef<"div">) {
           aria-label={t("embed.openSource")}
           onClick={() => path && onOpenWikilink(path, heading)}
         >
-          <OpenIcon />
+          <FolderIcon />
         </button>
       )}
       <div className="markdown-embed__body">

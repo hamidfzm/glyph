@@ -526,6 +526,7 @@ mod tests {
             r"\\attacker.invalid\share\x.md",
             r"\\?\UNC\attacker.invalid\share\x.md",
             r"\\.\pipe\glyph",
+            r"\\?\pipe\glyph",
             // `Path` finds no prefix in the rest; Windows resolves them all the same.
             r"\??\UNC\attacker.invalid\share\x.md",
             r"\??\pipe\glyph",

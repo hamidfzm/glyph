@@ -1,11 +1,10 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Open in new window" — a second window offset in front of the first.
-export function NewWindowIcon({ className }: { className?: string }) {
+export function NewWindowIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M2 2.5h6a1 1 0 0 1 1 1V5H6a1 1 0 0 0-1 1v3H2a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1Z" />
-      <path d="M6 6h6a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z" />
-    </MenuIconBase>
+    <IconBase>
+      <rect x="8" y="8" width="13" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
+    </IconBase>
   );
 }

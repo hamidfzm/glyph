@@ -33,6 +33,12 @@ export const glyphEditorTheme = EditorView.theme({
     backgroundColor: "var(--color-surface)",
     color: "var(--color-text-primary)",
   },
+  // CodeMirror's own focus outline is near-black, so it vanishes in dark, and
+  // it sits outside the editor, where the pane clips it.
+  "&.cm-focused": {
+    outline: "1px dotted var(--color-text-tertiary)",
+    outlineOffset: "-1px",
+  },
   ".cm-scroller": { overflow: "auto" },
   ".cm-content": {
     padding: "24px 32px",

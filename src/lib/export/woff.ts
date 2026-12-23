@@ -1,22 +1,22 @@
 // pdfkit reads fonts with fontkit, whose WOFF inflater rejects some valid
-// streams (D2's italic font is one), so a WOFF font is unpacked to the plain
-// TrueType/OpenType font it wraps with the browser's own inflate first.
+// streams, and whose subsetter copies a WOFF2 font's transformed glyf table as
+// is, drawing every glyph empty. So a WOFF or WOFF2 font (D2 embeds WOFF2) is
+// unpacked to the plain TrueType/OpenType font it wraps first.
 
 import { chunked, collect } from "@/lib/byteStreams";
 
 const WOFF_SIGNATURE = 0x774f4646; // "wOFF"
-// TrueType ("\0\1\0\0", "true") and CFF ("OTTO") outlines. Not WOFF2: pdfkit's
-// subsetter copies its transformed glyf table as is, drawing every glyph empty,
-// and rebuilding it would need a brotli decoder, which DecompressionStream lacks.
+const WOFF2_SIGNATURE = 0x774f4632; // "wOF2"
+// TrueType ("\0\1\0\0", "true") and CFF ("OTTO") outlines.
 const SFNT_VERSIONS = new Set([0x00010000, 0x74727565, 0x4f54544f]);
 const WOFF_HEADER_BYTES = 44;
 const WOFF_ENTRY_BYTES = 20;
 const SFNT_HEADER_BYTES = 12;
 const SFNT_ENTRY_BYTES = 16;
 // The font comes from the document: refuse one that claims to unpack past this.
-const MAX_FONT_BYTES = 32 * 1024 * 1024;
+export const MAX_FONT_BYTES = 32 * 1024 * 1024;
 
-interface Table {
+export interface Table {
   tag: number;
   checksum: number;
   data: Uint8Array;
@@ -41,12 +41,24 @@ async function readTable(woff: Uint8Array, view: DataView, entry: number): Promi
 const signatureOf = (font: Uint8Array) =>
   font.length < 4 ? 0 : new DataView(font.buffer, font.byteOffset, 4).getUint32(0);
 
+async function unpack(font: Uint8Array): Promise<Uint8Array> {
+  switch (signatureOf(font)) {
+    case WOFF_SIGNATURE:
+      return unpackWoff(font);
+    case WOFF2_SIGNATURE:
+      // On demand: the brotli decoder is only needed for a WOFF2 font.
+      return (await import("./woff2")).unpackWoff2(font);
+    default:
+      return font;
+  }
+}
+
 /**
- * The TrueType or OpenType font pdfkit can draw: a WOFF font unpacked, a plain
- * one as it is. Throws on anything else, WOFF2 included, and on a malformed WOFF.
+ * The TrueType or OpenType font pdfkit can draw: a WOFF or WOFF2 font unpacked,
+ * a plain one as it is. Throws on anything else and on a malformed WOFF or WOFF2.
  */
 export async function toSfnt(font: Uint8Array): Promise<Uint8Array> {
-  const sfnt = signatureOf(font) === WOFF_SIGNATURE ? await unpackWoff(font) : font;
+  const sfnt = await unpack(font);
   if (!SFNT_VERSIONS.has(signatureOf(sfnt))) throw new TypeError("not a TrueType or OpenType font");
   return sfnt;
 }
@@ -61,13 +73,19 @@ async function unpackWoff(font: Uint8Array): Promise<Uint8Array> {
   const tables: Table[] = [];
   for (const entry of entries) tables.push(await readTable(font, view, entry));
 
+  return buildSfnt(view.getUint32(4), tables);
+}
+
+/** An sfnt font file holding these tables under the given sfnt version. */
+export function buildSfnt(version: number, tables: Table[]): Uint8Array {
+  const count = tables.length;
   let offset = SFNT_HEADER_BYTES + count * SFNT_ENTRY_BYTES;
   const size = tables.reduce((sum, table) => sum + padded(table.data.length), offset);
   const sfnt = new Uint8Array(size);
   const out = new DataView(sfnt.buffer);
   const entrySelector = Math.floor(Math.log2(Math.max(count, 1)));
   const searchRange = SFNT_ENTRY_BYTES << entrySelector;
-  out.setUint32(0, view.getUint32(4)); // the wrapped font's sfnt version
+  out.setUint32(0, version);
   out.setUint16(4, count);
   out.setUint16(6, searchRange);
   out.setUint16(8, entrySelector);

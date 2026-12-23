@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { TabCloseIcon } from "@/components/icons/TabCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
 import { relativeToRoot } from "@/lib/paths";
 import { ToolbarButton } from "./ToolbarButton";
 
@@ -31,7 +32,7 @@ export function FilteredFileList({
           {label}
         </h3>
         <ToolbarButton title={t("sidebar.clearFilter")} onClick={onClear}>
-          <TabCloseIcon />
+          <CloseIcon size={14} />
         </ToolbarButton>
       </div>
       <ul className="space-y-0.5">
@@ -41,9 +42,7 @@ export function FilteredFileList({
               type="button"
               onClick={() => onOpen(path)}
               className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${
-                activeFilePath === path
-                  ? "bg-[var(--color-accent)] text-white font-medium"
-                  : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)]"
+                activeFilePath === path ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}
               title={path}
             >

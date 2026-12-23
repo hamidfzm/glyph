@@ -1,17 +1,30 @@
 // Source text of the sandbox worker. It runs with no DOM and no Tauri invoke;
-// everything reaches the host through the protocol messages, and network
-// access is fenced to the plugin's declared `network:<host>` permissions by
-// replacing the worker's own fetch. Every other way to reach the network or a
-// fresh, unfenced scope (XHR, WebSocket, EventSource, WebTransport, nested
-// workers, importScripts) is removed outright. In production builds the page
-// CSP also blocks remote dynamic import inside the worker, so the fetch fence
-// is not the only wall.
+// everything reaches the host through the protocol messages.
 //
-// Kept as a template string rather than a bundled file so the loader can spawn
-// it from a blob URL without any build-time coordination.
+// The worker's frame lets it connect nowhere (frame.ts), so its fetch is
+// replaced by one that asks the frame around it, which checks the URL against
+// the plugin's declared `network:<host>` permissions and makes the request.
+// Nothing this source does decides what is reachable: the plugin's code runs
+// in this realm and can replace anything in it. Every other way to reach the
+// network or start a scope (XHR, WebSocket, WebSocketStream, EventSource,
+// WebTransport, nested workers, importScripts) is removed as well, so that
+// wall does not rest on the frame's policy alone.
+//
+// That frame also gives the worker an origin of its own. What the app's
+// origin shares between its pages and workers (BroadcastChannel, Web Locks,
+// IndexedDB and the other origin storage, service worker registration) is
+// removed here too, for the same reason.
+//
+// The source is one function scope, which keeps its functions and state off
+// the global. The message handler stays reachable (self.onmessage), so init
+// is taken once.
+//
+// Kept as a template string rather than a bundled file so the loader can start
+// it from its source text without any build-time coordination.
 
 export function buildWorkerBootstrap(): string {
   return `
+(() => {
 "use strict";
 // Tests shim globalThis and run this source via new Function, where dynamic
 // import is unavailable; they inject an importer instead. In a real worker
@@ -23,6 +36,7 @@ const commands = new Map();    // id -> run
 const exporters = new Map();   // id -> build
 const dictionaries = new Map(); // language -> load
 let settings = {};
+let initialized = false;
 
 // A ctx method the sandbox cannot implement. Named explicitly so the plugin
 // author sees which API is unavailable and why, instead of a TypeError.
@@ -47,85 +61,97 @@ function hostCall(message) {
   });
 }
 
-// A trailing dot names the same host; without this, "evil.com." would match
-// an empty declaration and slip past a declared "evil.com" check alike.
-function hostName(name) {
-  return name.toLowerCase().replace(/\\.$/, "");
-}
+// fetch, made by the frame around the worker (frame.ts). The response is
+// rebuilt here from what the frame sends; its body is the frame's stream.
+const pendingFetch = new Map(); // id -> settle
+let fetchSeq = 0;
 
-// Network fence: http or https to the exact declared host or a subdomain of
-// it. The webview's own hosts are never covered, whatever is declared: the
-// asset protocol serves every granted file from asset.localhost (http) or
-// asset://localhost, and ipc.localhost is the command bridge, so a plugin
-// declaring "network:localhost" for a local server reaches that server alone.
-function isNetworkAllowed(permissions, url) {
-  let parsed;
-  try { parsed = new URL(url); } catch { return false; }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-  const host = hostName(parsed.hostname);
-  if (host.endsWith(".localhost")) return false;
-  return permissions.some((p) => {
-    if (!p.startsWith("network:")) return false;
-    const allowed = hostName(p.slice("network:".length));
-    if (!allowed) return false;
-    return host === allowed || host.endsWith("." + allowed);
+async function relayedFetch(input, init) {
+  const request = new Request(input, init);
+  const signal = request.signal;
+  signal.throwIfAborted();
+  const body = request.body ? await request.arrayBuffer() : undefined;
+  signal.throwIfAborted();
+  const id = ++fetchSeq;
+  const result = await new Promise((resolve, reject) => {
+    pendingFetch.set(id, resolve);
+    // Heard after the response too: the frame then ends the body's stream.
+    signal.addEventListener("abort", () => {
+      pendingFetch.delete(id);
+      postMessage({ type: "fetch-abort", id });
+      reject(signal.reason);
+    }, { once: true });
+    postMessage({
+      type: "fetch",
+      id,
+      url: request.url,
+      method: request.method,
+      headers: [...request.headers],
+      body,
+      integrity: request.integrity,
+      cache: request.cache,
+    });
   });
+  if (!result.ok) throw new TypeError(result.error);
+  let answer = result.body;
+  if (answer instanceof ReadableStream) {
+    // An abort errors the body here at once, dropping what the frame had
+    // already sent, as a fetch of the worker's own would.
+    const carried = answer.getReader();
+    answer = new ReadableStream({
+      start(controller) {
+        signal.addEventListener("abort", () => {
+          controller.error(signal.reason);
+          carried.cancel(signal.reason).catch(() => {});
+        });
+        if (signal.aborted) controller.error(signal.reason);
+      },
+      async pull(controller) {
+        const { done, value } = await carried.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+      cancel: (reason) => carried.cancel(reason),
+    });
+  }
+  const response = new Response(answer, {
+    status: result.status,
+    statusText: result.statusText,
+    headers: result.headers,
+  });
+  // A Response built here has no URL; with redirects refused, it is the one asked for.
+  Object.defineProperty(response, "url", { value: result.url });
+  return response;
 }
 
-// Pin a global to \`value\`, non-writable and non-configurable, so plugin code
-// can neither delete the pin nor swap the original back in. Workers expose
-// these as own properties of the global; the prototype walk covers an engine
-// that puts them on WorkerGlobalScope.prototype instead. A pin that does not
-// take throws, which fails activation rather than leaving a hole.
-function lockGlobal(name, value) {
-  for (let obj = globalThis; obj; obj = Object.getPrototypeOf(obj)) {
-    if (obj === globalThis || Object.prototype.hasOwnProperty.call(obj, name)) {
+// Pin \`name\` on \`root\` to \`value\`, non-writable and non-configurable, so
+// plugin code can neither delete the pin nor swap the original back in. The
+// walk pins every prototype that carries the name too: a getter left there
+// could still be called on the object. A pin that does not take throws, which
+// fails activation rather than leaving a hole.
+function lockProperty(root, name, value) {
+  for (let obj = root; obj; obj = Object.getPrototypeOf(obj)) {
+    if (obj === root || Object.prototype.hasOwnProperty.call(obj, name)) {
       Object.defineProperty(obj, name, { value, writable: false, configurable: false });
     }
   }
-  if (globalThis[name] !== value) throw new Error("could not fence " + name);
+  if (root[name] !== value) throw new Error("could not fence " + name);
 }
 
-// The brand-checked \`url\` getter of the real Request, looked up along the
-// prototype chain (a wrapped Request class keeps it on its parent).
-function requestUrlGetter(RealRequest) {
-  for (let proto = RealRequest.prototype; proto; proto = Object.getPrototypeOf(proto)) {
-    const descriptor = Object.getOwnPropertyDescriptor(proto, "url");
-    if (descriptor && descriptor.get) return descriptor.get;
-  }
-  throw new Error("could not fence fetch: Request.url getter not found");
+// Engines keep the constructors on the global itself and fetch, importScripts,
+// caches and indexedDB on WorkerGlobalScope.prototype.
+function lockGlobal(name, value) {
+  lockProperty(globalThis, name, value);
 }
 
-function installNetworkFence(permissions) {
-  const realFetch = globalThis.fetch.bind(globalThis);
-  // Captured before any plugin code runs. The host is read off a normalized
-  // Request through the brand-checked getter: fetch stringifies a non-Request
-  // input, so an object whose \`url\` and \`toString\` disagree would otherwise
-  // pass the check with one host and be sent to another.
-  const RealRequest = Request;
-  const requestUrl = requestUrlGetter(RealRequest);
-  lockGlobal("fetch", (input, init) => {
-    let request;
-    try {
-      // The check sees the first URL only, so a redirect is never followed:
-      // an allowed host that redirects would otherwise reach any other.
-      request = new RealRequest(input, { ...init, redirect: "error" });
-    } catch (err) {
-      return Promise.reject(err);
-    }
-    const url = requestUrl.call(request);
-    if (!isNetworkAllowed(permissions, url)) {
-      return Promise.reject(
-        new Error("network access to " + url + " is not covered by this plugin's permissions"),
-      );
-    }
-    return realFetch(request);
-  });
-  // A nested worker would start with an unfenced fetch of its own; the rest
-  // reach the network without going through fetch at all (Cache.add fetches).
+function installNetwork() {
+  lockGlobal("fetch", relayedFetch);
+  // Each reaches the network without the frame (Cache.add fetches), or starts
+  // a scope of its own.
   for (const name of [
     "XMLHttpRequest",
     "WebSocket",
+    "WebSocketStream",
     "EventSource",
     "WebTransport",
     "Worker",
@@ -134,6 +160,24 @@ function installNetworkFence(permissions) {
     "caches",
   ]) {
     lockGlobal(name, undefined);
+  }
+}
+
+// Each of these is shared with every page and plugin of the app's origin,
+// and the host sees none of what crosses it.
+function removeSameOriginApis() {
+  for (const name of [
+    "BroadcastChannel",
+    "indexedDB",
+    "webkitRequestFileSystem",
+    "webkitRequestFileSystemSync",
+    "webkitResolveLocalFileSystemURL",
+    "webkitResolveLocalFileSystemSyncURL",
+  ]) {
+    lockGlobal(name, undefined);
+  }
+  for (const name of ["locks", "serviceWorker", "storage", "storageBuckets"]) {
+    lockProperty(globalThis.navigator, name, undefined);
   }
 }
 
@@ -309,7 +353,10 @@ onmessage = async (event) => {
   const msg = event.data;
   try {
     if (msg.type === "init") {
-      installNetworkFence(msg.permissions);
+      if (initialized) throw new Error("the sandbox is already initialized");
+      initialized = true;
+      installNetwork();
+      removeSameOriginApis();
       const url = "data:text/javascript;base64," +
         btoa(String.fromCharCode(...new TextEncoder().encode(msg.source)));
       const module = await importModule(url);
@@ -354,6 +401,12 @@ onmessage = async (event) => {
           error: String(err),
         });
       }
+    } else if (msg.type === "fetch-result") {
+      const settle = pendingFetch.get(msg.id);
+      if (settle) {
+        pendingFetch.delete(msg.id);
+        settle(msg);
+      }
     } else if (msg.type === "host-result") {
       const pending = pendingHost.get(msg.callId);
       if (pending) {
@@ -366,5 +419,6 @@ onmessage = async (event) => {
     postMessage({ type: "error", message: String(err) });
   }
 };
+})();
 `;
 }

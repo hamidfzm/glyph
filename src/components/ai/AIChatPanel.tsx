@@ -1,7 +1,7 @@
 import { type UIEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ClearChatIcon } from "@/components/icons/ClearChatIcon";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { DeleteIcon } from "@/components/icons/DeleteIcon";
 import { ResizeHandle } from "@/components/layout/ResizeHandle";
 import { usePanelResize } from "@/hooks/usePanelResize";
 import { useSettings } from "@/hooks/useSettings";
@@ -108,7 +108,7 @@ export function AIChatPanel({
               aria-label={t("clear")}
               title={t("clear")}
             >
-              <ClearChatIcon />
+              <DeleteIcon />
             </button>
           )}
           <button
@@ -118,7 +118,7 @@ export function AIChatPanel({
             aria-label={t("close")}
             title={t("close")}
           >
-            <ModalCloseIcon />
+            <CloseIcon />
           </button>
         </div>
       </div>

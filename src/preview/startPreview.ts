@@ -11,9 +11,7 @@ export interface PreviewHost {
 
 /** A host's message, or from the web viewer a document with no folder behind it or a link it could not decode. */
 export type PreviewMessage =
-  | HostMessage
-  | { kind: "document"; content: string; baseUrl: null }
-  | { kind: "invalidLink" };
+  HostMessage | { kind: "document"; content: string; baseUrl: null } | { kind: "invalidLink" };
 
 export interface StartPreviewOptions {
   root: HTMLElement;

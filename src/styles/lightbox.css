@@ -171,14 +171,14 @@
 .lightbox-zoom-level {
   min-width: 48px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.85);
   user-select: none;
 }
 
 .lightbox-counter {
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.7);
   padding: 0 6px;

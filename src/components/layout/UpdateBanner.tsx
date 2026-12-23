@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Trans, useTranslation } from "react-i18next";
-import { BannerCloseIcon } from "@/components/icons/BannerCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
 import type { AvailableUpdate } from "@/lib/updateCheck";
 import { CopyUpdateCommandButton } from "./CopyUpdateCommandButton";
 
@@ -9,10 +10,9 @@ interface UpdateBannerProps {
   onDismiss: () => void;
 }
 
-const PRIMARY_BUTTON =
-  "shrink-0 whitespace-nowrap cursor-pointer rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]";
+const PRIMARY_BUTTON = `shrink-0 whitespace-nowrap ${BANNER_PRIMARY_BUTTON_CLASS}`;
 const SECONDARY_BUTTON =
-  "shrink-0 whitespace-nowrap cursor-pointer rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--color-surface-secondary)]";
+  "shrink-0 whitespace-nowrap cursor-pointer rounded-[var(--glyph-radius-sm)] border border-[var(--color-border)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--color-surface-secondary)]";
 
 /**
  * Thin notification bar shown at the top of the app when the channel Glyph was
@@ -56,7 +56,7 @@ export function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
         onClick={onDismiss}
         aria-label={t("updateBanner.dismiss")}
       >
-        <BannerCloseIcon />
+        <CloseIcon size={14} />
       </button>
     </div>
   );

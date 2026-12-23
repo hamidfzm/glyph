@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { SearchCloseIcon } from "@/components/icons/SearchCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
 import { SearchNextIcon } from "@/components/icons/SearchNextIcon";
 import { SearchPrevIcon } from "@/components/icons/SearchPrevIcon";
 
@@ -88,7 +88,7 @@ export function SearchBar({
         onClick={onClose}
         aria-label={t("search.close")}
       >
-        <SearchCloseIcon />
+        <CloseIcon />
       </button>
     </search>
   );
