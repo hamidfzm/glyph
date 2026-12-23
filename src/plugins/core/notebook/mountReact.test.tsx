@@ -25,17 +25,17 @@ function Subscriber({ onGone }: { onGone: () => void }) {
   return <p>Hello</p>;
 }
 
-/** The host's mount slot in miniature: cleanup runs in an effect teardown, inside a commit. */
+/** The host's document view in miniature: cleanup runs in an effect teardown, inside a commit. */
 function Slot({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const el = document.createElement("div");
+    ref.current?.append(el);
     const disposers: Disposer[] = [];
     mountReact(el, children, (cleanup) => disposers.push(cleanup));
     return () => {
       for (const cleanup of disposers) cleanup();
-      el.replaceChildren();
+      el.remove();
     };
   }, [children]);
   return <div ref={ref} />;
@@ -48,13 +48,9 @@ afterEach(() => {
 });
 
 describe("mountReact", () => {
-  it("renders into a child of the mount element that takes no box", () => {
+  it("renders into the mount element", () => {
     const el = mount(<p>Hello</p>);
-
-    const container = el.firstElementChild as HTMLElement;
-    expect(el.children).toHaveLength(1);
-    expect(container.style.display).toBe("contents");
-    expect(within(container).getByText("Hello")).toBeInTheDocument();
+    expect(within(el).getByText("Hello").parentElement).toBe(el);
   });
 
   it("registers one cleanup, which empties the render and releases its components", () => {

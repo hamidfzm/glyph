@@ -13,7 +13,7 @@ export function ReadOnlySource({
     <div className="flex flex-col flex-1 min-h-0 min-w-0">
       <div
         data-print-hide="true"
-        className="shrink-0 px-8 py-[0.4rem] text-[0.78rem] text-[var(--color-text-secondary)] bg-[var(--color-surface-secondary)] border-b border-[var(--color-border)]"
+        className="shrink-0 px-8 py-[0.4rem] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)] bg-[var(--color-surface-secondary)] border-b border-[var(--color-border)]"
       >
         {label}
       </div>

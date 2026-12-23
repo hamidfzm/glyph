@@ -3,6 +3,7 @@ import { captureException } from "@/lib/telemetry";
 
 interface ErrorBoundaryProps {
   fallback: ReactNode;
+  onError?: () => void;
   children: ReactNode;
 }
 
@@ -25,6 +26,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     captureException(error, {
       contexts: { react: { componentStack: errorInfo.componentStack } },
     });
+    this.props.onError?.();
   }
 
   render() {

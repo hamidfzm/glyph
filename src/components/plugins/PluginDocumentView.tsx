@@ -33,10 +33,14 @@ export function PluginDocumentView({
   useEffect(() => viewed.setText(content), [viewed, content]);
 
   useEffect(() => {
-    const el = bodyRef.current;
+    const body = bodyRef.current;
     /* v8 ignore start -- the ref is set whenever this effect runs */
-    if (!el) return;
+    if (!body) return;
     /* v8 ignore stop */
+    // Fresh per mount and removed whole: React clears a `ctx.markdown.mount`
+    // after this cleanup, and must still find what it drew.
+    const el = document.createElement("div");
+    body.append(el);
     const bag = new DisposerBag();
     try {
       view.mount(el, viewed.document, (cleanup) => bag.add(cleanup));
@@ -46,7 +50,7 @@ export function PluginDocumentView({
     }
     return () => {
       bag.dispose();
-      el.replaceChildren();
+      el.remove();
     };
   }, [view, viewed, onError]);
 

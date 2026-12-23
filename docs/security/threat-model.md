@@ -1076,9 +1076,9 @@ exist on desktop only, like `glyph mcp`.
   boundary itself: the first never replaces a file and refuses hidden paths
   such as `.git/hooks`, the second writes one size-capped block keyed by the
   plugin's id. Sandboxed plugins get none of it, nor tab or document views (a
-  plugin drawing a whole tab or a whole document), nor `ctx.markdown.mount`, which hands its text
-  to the app's own sanitized Markdown renderer. An icon a plugin of either kind gives its command, or
-  a full-trust one its tab view, is drawn through a CSS mask: it loads as an
+  plugin drawing a whole tab or a whole document), nor `ctx.markdown.mount`,
+  which hands its text to the app's own sanitized Markdown renderer. An icon a
+  plugin of either kind gives its command, or a full-trust one its tab view, is drawn through a CSS mask: it loads as an
   image, so it runs no script, fetches nothing, and is never parsed into the
   page. Core plugins (the compiled-in
   `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes, theme

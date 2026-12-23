@@ -8,7 +8,8 @@ import { registerTranslations } from "@/lib/i18n";
 import { CORE_PLUGINS, coreInstalledPlugin } from "@/lib/plugins/corePlugins";
 import { registerDocumentView } from "@/lib/plugins/documentViews";
 import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
-import { markdownMounts } from "@/lib/plugins/markdownMounts";
+import { markdownMounts, mountMarkdown } from "@/lib/plugins/markdownMounts";
+import type { DocumentViewContribution } from "@/lib/plugins/types";
 import type { EditorMode } from "@/lib/settings";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
 import { DocumentViewPane } from "./DocumentViewPane";
@@ -186,6 +187,58 @@ describe("a notebook tab as the plugin comes and goes", () => {
     expect(screen.queryByRole("heading", { name: "Hello" })).toBeNull();
     expect(document.querySelector("code.language-json")?.textContent).toContain("cell_type");
     expect(markdownMounts.list()).toEqual([]);
+  });
+});
+
+describe("a plugin view that misuses ctx.markdown.mount", () => {
+  function register(mount: DocumentViewContribution["mount"]) {
+    return registerDocumentView({
+      pluginId: "p",
+      id: "misuse",
+      extensions: ["ipynb"],
+      language: "json",
+      title: () => "Misuse",
+      mount,
+    });
+  }
+
+  it("closes cleanly when it mounted into the view's own element", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const remove = register((el, _doc, registerCleanup) =>
+      registerCleanup(mountMarkdown({ el, markdown: "# Direct" })),
+    );
+    await open(<Tab content={notebook("x")} />);
+    expect(screen.getByRole("heading", { name: "Direct" })).toBeInTheDocument();
+
+    await act(async () => remove());
+    expect(screen.queryByRole("heading", { name: "Direct" })).toBeNull();
+    expect(screen.getByText(/read-only source view/i)).toBeInTheDocument();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the window and the other mounts when it empties an element first", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const other = document.createElement("div");
+    document.body.append(other);
+    const removeOther = mountMarkdown({ el: other, markdown: "# Other" });
+    const remove = register((el, _doc, registerCleanup) => {
+      const child = document.createElement("div");
+      el.append(child);
+      const dispose = mountMarkdown({ el: child, markdown: "# Emptied" });
+      registerCleanup(() => {
+        child.replaceChildren();
+        dispose();
+      });
+    });
+    try {
+      await open(<Tab content={notebook("x")} />);
+      await act(async () => remove());
+      expect(screen.getByText(/read-only source view/i)).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { name: "Other" })).toHaveLength(1);
+    } finally {
+      act(() => removeOther());
+      other.remove();
+    }
   });
 });
 
