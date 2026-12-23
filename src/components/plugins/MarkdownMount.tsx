@@ -8,7 +8,7 @@ import type { KeyedMarkdownMount } from "@/lib/plugins/markdownMounts";
 /**
  * One `ctx.markdown.mount` render. Memoized: a view can mount hundreds, one by
  * one. Markdown that throws, as in another plugin's step, shows the error in its
- * place until the element is mounted again, and an export refuses it.
+ * place, and an export refuses it.
  */
 export const MarkdownMount = memo(function MarkdownMount({ mount }: { mount: KeyedMarkdownMount }) {
   return createPortal(

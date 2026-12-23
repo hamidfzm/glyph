@@ -125,6 +125,28 @@ describe("a notebook tab with the plugin on", () => {
     await expect(prepareContent({ entries: [], includeToc: false })).rejects.toThrow(message);
   });
 
+  it.each([
+    [
+      "an output throws",
+      // JSON allows half a surrogate pair, which an SVG's data URL cannot hold.
+      '{"nbformat":4,"cells":[{"cell_type":"code","source":"1","outputs":[{"output_type":"display_data","data":{"image/svg+xml":"\\ud800"}}]}]}',
+    ],
+    ["the file is not a notebook", "{"],
+  ])(
+    "refuses an export while an error stands in for the notebook because %s",
+    async (_what, content) => {
+      expectConsole(/URI malformed/);
+      await turnOn();
+      render(<Tab content={content} />);
+
+      const title = await screen.findByText("Couldn't render this notebook");
+      expect(title).toBeInTheDocument();
+      await expect(prepareContent({ entries: [], includeToc: false })).rejects.toThrow(
+        /^Couldn't render this notebook$/,
+      );
+    },
+  );
+
   it("follows the file on disk without redrawing the cells it left alone", async () => {
     await turnOn();
     const { rerender } = render(<Tab content={notebook("# First", "# Second")} />);
