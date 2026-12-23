@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { load } from "js-yaml";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -181,6 +182,25 @@ function plainEntryGuard(text) {
   return SCRIPT_PATH.test(rest) || MODULE.test(rest) || !EXISTS.test(code) || !code.match(REAL_MODULE);
 }
 
+/**
+ * What a TypeScript file imports at run time, as it names it: `from "x"`, `import "x"`, `import("x")` or
+ * `import(new URL("x", ...))`. A path an `import()` computes is undefined.
+ */
+function runtimeImports(text) {
+  const { outputText } = ts.transpileModule(text, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ESNext,
+      verbatimModuleSyntax: true,
+      removeComments: true,
+    },
+  });
+  return [
+    ...outputText.matchAll(/\b(?:from|import)\s*"([^"]+)"/g),
+    ...outputText.matchAll(/\bimport\(\s*(?:new URL\(\s*)?(?:"([^"]+)"\s*[,)])?/g),
+  ].map(([, name]) => name);
+}
+
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
 function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
@@ -331,16 +351,14 @@ describe("tests", () => {
   // Plain Node runs that suite and resolves neither an import without its extension nor the @/ alias. A pull request
   // only warns when the suite fails, so an import missing its extension reached main (#1191).
   it("load every module of the built-app smoke in plain Node", () => {
-    const spec = withoutComments(read("src/test/app/smoke.spec.ts"));
-    expect(spec, "write the path out in full, or this check cannot load the module").not.toMatch(
-      /(?<!\btypeof\s+)\bimport\(\s*(?!\s|"|new URL\(\s*")/,
-    );
-    const modules = [...spec.matchAll(/\b(?:from|import|import\(|import\(\s*new URL\()\s*"(\.[^"]+)"/g)].map(
-      ([, module]) => pathToFileURL(path.join(ROOT, "src/test/app", module)).href,
-    );
-    expect(modules).toContain(pathToFileURL(path.join(ROOT, "src/lib/plugins/sandbox/frame.ts")).href);
-    const loads = modules.map((module) => `await import(${JSON.stringify(module)});`).join("\n");
-    const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", loads], {
+    const names = runtimeImports(read("src/test/app/smoke.spec.ts"));
+    expect(names, "write each path out in full, or this check cannot load the module").not.toContain(undefined);
+    const loads = names.map((name) => {
+      const module = name.startsWith(".") ? pathToFileURL(path.join(ROOT, "src/test/app", name)).href : name;
+      return `await import(${JSON.stringify(module)});`;
+    });
+    const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", loads.join("\n")], {
+      cwd: ROOT,
       encoding: "utf8",
     });
     expect(status, `give a relative import its .ts extension, and use no @/ alias:\n${stderr}`).toBe(0);
@@ -563,6 +581,28 @@ describe("the detectors", () => {
       expect(SNAPSHOT.test(call)).toBe(true);
     }
     expect(SNAPSHOT.test("expect(x).toEqual(vaultSnapshot(y))")).toBe(false);
+  });
+
+  it("find what a TypeScript file imports at run time, and a path it computes", () => {
+    const code = [
+      'import { type A, b } from "./b.ts";',
+      'import type { C } from "./c";',
+      'import "@/side";',
+      'const d = (await import("@/d")) as typeof import("./types");',
+      "const e = await import(",
+      '  new URL("../e.ts", import.meta.url).href',
+      ");",
+      '// import("./comment")',
+    ];
+    expect(runtimeImports(code.join("\n"))).toEqual(["./b.ts", "@/side", "@/d", "../e.ts"]);
+    for (const computed of [
+      "import(name)",
+      'import("./b.ts" + name)',
+      "import(`./${name}.ts`)",
+      "import(new URL(`./${name}.ts`, base).href)",
+    ]) {
+      expect(runtimeImports(computed)).toEqual([undefined]);
+    }
   });
 
   it("catch a temp-folder helper or its recipe however rustfmt wraps it", () => {
