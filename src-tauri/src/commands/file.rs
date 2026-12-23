@@ -585,13 +585,14 @@ mod tests {
         let tmp = tempfile::TempDir::new().unwrap();
         let clip = tmp.path().join("clip.mp4");
         let note = tmp.path().join("note.md");
-        let bytes = vec![0u8, 255, 1, 254];
+        // Not UTF-8, and large enough that a limit in KiB would refuse it.
+        let bytes: Vec<u8> = (0..1 << 20).map(|i| i as u8).collect();
         fs::write(&clip, &bytes).unwrap();
         fs::write(&note, "# note").unwrap();
 
         assert!(read_media(&app_with_grants(), &clip, None).is_err());
         let app = app_with_workspace(tmp.path());
-        assert_eq!(read_media(&app, &clip, None), Ok(bytes));
+        assert!(read_media(&app, &clip, None) == Ok(bytes));
         assert!(read_media(&app, &note, None).is_err());
     }
 
