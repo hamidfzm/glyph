@@ -371,12 +371,11 @@ describe("startWebViewer", () => {
   });
 
   it("writes nothing to the browser's storage", async () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
     const { root, fileInput } = await start(`#${await encodeDocument("# Stored?")}`);
     await vi.waitFor(() => expect(root.textContent).toBe("# Stored?"));
     pick(fileInput, new File(["# Still not"], "file.md"));
     await vi.waitFor(() => expect(root.textContent).toBe("# Still not"));
-    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
     expect(document.cookie).toBe("");
   });
 });

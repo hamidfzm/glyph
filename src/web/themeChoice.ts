@@ -31,7 +31,6 @@ function storeChoice(dark: boolean) {
  * Whether the page is dark: the system's preference until the reader switches,
  * then theirs, on this visit and later ones.
  */
-// ponytail: the page paints in the system's theme until this module runs; a blocking script in the head if that flash matters.
 export function createThemeChoice(system: DarkSource): ThemeChoice {
   let chosen = storedChoice();
   const listeners: (() => void)[] = [];

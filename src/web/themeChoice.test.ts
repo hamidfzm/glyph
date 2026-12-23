@@ -70,25 +70,28 @@ describe("createThemeChoice", () => {
     expect(createThemeChoice(system(true).source).matches).toBe(false);
   });
 
-  it("follows the system when the stored value is not one it wrote", () => {
-    createThemeChoice(system(false).source).toggle();
-    const key = localStorage.key(0) as string;
-    localStorage.setItem(key, "<script>");
+  it.each(["<script>", "DARK", "dark ", ""])(
+    "follows the system when the stored value is %j, not a word it wrote",
+    (foreign) => {
+      createThemeChoice(system(false).source).toggle();
+      const key = localStorage.key(0) as string;
+      localStorage.setItem(key, foreign);
 
-    expect(createThemeChoice(system(false).source).matches).toBe(false);
-    expect(createThemeChoice(system(true).source).matches).toBe(true);
-  });
+      expect(createThemeChoice(system(false).source).matches).toBe(false);
+      expect(createThemeChoice(system(true).source).matches).toBe(true);
+    },
+  );
 
+  // A sandboxed frame throws on the property itself, before any method of it.
   it("still switches for the visit where the browser blocks storage", () => {
-    const blocked = () => {
+    const blocked = vi.spyOn(globalThis, "localStorage", "get").mockImplementation(() => {
       throw new DOMException("blocked", "SecurityError");
-    };
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+    });
 
     const theme = createThemeChoice(system(false).source);
     expect(theme.matches).toBe(false);
     theme.toggle();
     expect(theme.matches).toBe(true);
+    expect(blocked).toHaveBeenCalledTimes(2);
   });
 });

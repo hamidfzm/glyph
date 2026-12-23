@@ -24,7 +24,7 @@ interface ImageOffer {
 
 /** The preview page in a browser: documents come from a picked or dropped file, or from the URL fragment. */
 export async function startWebViewer({ root, darkQuery, language }: WebViewerOptions) {
-  // The system's theme until the reader uses the switch in the toolbar.
+  // The system's theme, or the one the reader picked with the switch in the toolbar.
   const theme = createThemeChoice(darkQuery);
   const preview = startPreview({ root, darkQuery: theme, language });
   await preview.ready;

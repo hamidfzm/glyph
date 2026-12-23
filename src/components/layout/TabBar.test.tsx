@@ -261,6 +261,15 @@ describe("TabBar", () => {
     expect(container.querySelector(".tab-dirty-dot")).toBeInTheDocument();
   });
 
+  it("shows the dirty dot in the strip for a tab that is not the active one", () => {
+    const tab = makeFileTab(0);
+    const dirtyTab: FileTab = { ...tab, file: { ...tab.file, dirty: true } };
+    const { container } = renderTabBar({ tabs: [dirtyTab, makeFileTab(1)], activeTabId: "tab-1" });
+    const dots = container.querySelectorAll(".tab-dirty-dot");
+    expect(dots).toHaveLength(1);
+    expect(dots[0].closest(".tab-item")).toHaveAttribute("data-tab-index", "0");
+  });
+
   it.each([
     ["a Windows path", "C:\\Users\\me\\notes\\Trip.md", "Trip.md"],
     ["a name with a colon", "/ws/Standup 10:30.md", "Standup 10:30.md"],
@@ -488,6 +497,11 @@ describe("TabBar", () => {
 describe("TabBar with one document open", () => {
   const workspace = { root: "/path", expanded: new Set<string>(), nodes: new Map() };
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.dir = "";
+  });
+
   it("names where the document lives instead of showing a strip", () => {
     const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace });
     const crumb = container.querySelector(".tab-breadcrumb");
@@ -535,6 +549,21 @@ describe("TabBar with one document open", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
     expect(closeTabs).toHaveBeenCalledWith(["tab-0"]);
     expect(name).toHaveFocus();
+  });
+
+  it("drops the name's menu from the button's right edge in a right-to-left locale", () => {
+    document.documentElement.dir = "rtl";
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 100,
+      right: 500,
+      bottom: 40,
+      width: 200,
+      height: 60,
+    } as DOMRect);
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for file0.md" }));
+    expect(screen.getByRole("menu")).toHaveStyle({ left: "300px", top: "40px" });
   });
 
   it("keeps naming the active document once a second tab brings the strip", () => {
