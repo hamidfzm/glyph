@@ -10,6 +10,7 @@ afterEach(() => {
   const g = window as unknown as Injectable;
   g.__GLYPH_OPEN__ = undefined;
   g.__GLYPH_PRIMARY__ = undefined;
+  vi.unstubAllGlobals();
 });
 
 describe("windowContext", () => {
@@ -47,7 +48,6 @@ describe("windowContext", () => {
     expect(mediaKey()).toBe("c0ffee");
     vi.stubGlobal("__GLYPH_MEDIA_KEY__", document.createElement("p"));
     expect(mediaKey()).toBeUndefined();
-    vi.unstubAllGlobals();
   });
 
   it("degrades gracefully when there is no window (SSR guard)", () => {

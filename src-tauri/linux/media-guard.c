@@ -327,16 +327,23 @@ glyph_asset_src_fill (GstBaseSrc * base, guint64 offset, guint length,
   return GST_FLOW_OK;
 }
 
-/* Offers push mode alone, without the base class's look at the started source:
- * that waits for the start, on the thread the start may need. */
+/* Offers both modes without the base class's look at the started source: that
+ * waits for the start, on the thread the start may need. A demuxer seeks well
+ * only when it pulls. What pulls first, typefind, asks for the length before it
+ * reads, on its own thread, so that is where the file is waited for: never on
+ * the main thread, which the answer arrives on. */
 static gboolean
 glyph_asset_src_query (GstBaseSrc * base, GstQuery * query)
 {
   if (GST_QUERY_TYPE (query) == GST_QUERY_SCHEDULING) {
     gst_query_set_scheduling (query, GST_SCHEDULING_FLAG_SEEKABLE, 1, -1, 0);
+    gst_query_add_scheduling_mode (query, GST_PAD_MODE_PULL);
     gst_query_add_scheduling_mode (query, GST_PAD_MODE_PUSH);
     return TRUE;
   }
+  if (GST_QUERY_TYPE (query) == GST_QUERY_DURATION
+      && !g_main_context_is_owner (NULL))
+    gst_base_src_start_wait (base);
   return GST_BASE_SRC_CLASS (glyph_asset_src_parent_class)->query (base, query);
 }
 

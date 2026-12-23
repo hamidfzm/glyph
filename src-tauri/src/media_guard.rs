@@ -312,6 +312,7 @@ mod linux_tests {
     const GST_STATE_NULL: c_int = 1;
     const GST_STATE_PAUSED: c_int = 3;
     const GST_STATE_CHANGE_FAILURE: c_int = 0;
+    const GST_PAD_MODE_PULL: c_int = 2;
 
     type Element = *mut c_void;
 
@@ -326,6 +327,9 @@ mod linux_tests {
         find_factory: unsafe extern "C" fn(*const c_char) -> *mut c_void,
         object_get_name: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
         set_state: unsafe extern "C" fn(Element, c_int) -> c_int,
+        new_scheduling: unsafe extern "C" fn() -> *mut c_void,
+        query: unsafe extern "C" fn(Element, *mut c_void) -> c_int,
+        has_scheduling: unsafe extern "C" fn(*mut c_void, c_int) -> c_int,
         object_unref: unsafe extern "C" fn(*mut c_void),
         free: unsafe extern "C" fn(*mut c_void),
     }
@@ -351,6 +355,9 @@ mod linux_tests {
                 find_factory: symbol(handle, "gst_element_factory_find"),
                 object_get_name: symbol(handle, "gst_object_get_name"),
                 set_state: symbol(handle, "gst_element_set_state"),
+                new_scheduling: symbol(handle, "gst_query_new_scheduling"),
+                query: symbol(handle, "gst_element_query"),
+                has_scheduling: symbol(handle, "gst_query_has_scheduling_mode"),
                 object_unref: symbol(handle, "gst_object_unref"),
                 free: symbol(handle, "g_free"),
             }
@@ -364,6 +371,17 @@ mod linux_tests {
                 let name = CStr::from_ptr(raw).to_string_lossy().into_owned();
                 (self.free)(raw.cast());
                 name
+            }
+        }
+
+        /// Whether a demuxer can pull from the source GStreamer builds for
+        /// `uri`. Pushed to instead, the Ogg one seeks seconds off.
+        fn can_pull_from(&self, uri: &CStr) -> bool {
+            unsafe {
+                let source = (self.make_from_uri)(GST_URI_SRC, uri.as_ptr(), null(), null_mut());
+                let query = (self.new_scheduling)();
+                (self.query)(source, query) != 0
+                    && (self.has_scheduling)(query, GST_PAD_MODE_PULL) != 0
             }
         }
 
@@ -466,6 +484,7 @@ mod linux_tests {
             let unanswered = Some(("glyphassetsrc".to_string(), GST_STATE_CHANGE_FAILURE));
             assert_eq!(guard.source_for(uri), unanswered, "{uri}");
         }
+        assert!(guard.can_pull_from(c"asset://localhost/x"));
         let schemes = std::env::var("WEBKIT_GST_ALLOWED_URI_PROTOCOLS").unwrap();
         assert!(schemes.split(',').any(|s| s == "asset"), "{schemes}");
     }
