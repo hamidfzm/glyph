@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Disposer } from "./disposer";
+import { documentViewFor, documentViews, registerDocumentView } from "./documentViews";
+import { fileTypeFor, fileTypes } from "./fileTypes";
+import type { DocumentViewEntry } from "./types";
+
+const disposers: Disposer[] = [];
+afterEach(() => {
+  for (const dispose of disposers.splice(0)) dispose();
+});
+
+function register(overrides: Partial<DocumentViewEntry> = {}) {
+  const dispose = registerDocumentView({
+    pluginId: "demo",
+    id: "board",
+    extensions: [".Board"],
+    language: "json",
+    title: () => "Board",
+    mount: vi.fn(),
+    ...overrides,
+  });
+  disposers.push(dispose);
+  return dispose;
+}
+
+describe("registerDocumentView", () => {
+  it("claims the files of its extension, which then open and show as source too", () => {
+    register();
+    expect(documentViewFor("/ws/Plan.BOARD")?.id).toBe("board");
+    expect(documentViewFor("/ws/plan.md")).toBeUndefined();
+    expect(fileTypeFor("/ws/plan.board")?.language).toBe("json");
+  });
+
+  it("takes the view and its file type away together", () => {
+    const dispose = register();
+    dispose();
+    expect(documentViews.list()).toEqual([]);
+    expect(fileTypes.list()).toEqual([]);
+  });
+
+  it("keeps the earliest view for a shared extension until it goes", () => {
+    const dispose = register({ id: "first" });
+    register({ id: "second" });
+    expect(documentViewFor("a.board")?.id).toBe("first");
+    dispose();
+    expect(documentViewFor("a.board")?.id).toBe("second");
+  });
+
+  it.each([
+    ["no id", { id: undefined }],
+    ["a title that is not a function", { title: "Board" }],
+    ["no mount", { mount: undefined }],
+    ["no extensions", { extensions: [] }],
+    ["a language that could break out of its fence", { language: "x\n```" }],
+    ["a markdown extension", { extensions: ["md"] }],
+    ["a canvas extension", { extensions: ["canvas"] }],
+    ["an image extension beside its own", { extensions: ["board", "png"] }],
+  ])("refuses %s, adding nothing", (_, bad) => {
+    expect(() => register(bad as unknown as Partial<DocumentViewEntry>)).toThrow();
+    expect(documentViews.list()).toEqual([]);
+    expect(fileTypes.list()).toEqual([]);
+  });
+});

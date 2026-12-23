@@ -82,6 +82,10 @@
     "graph": {
       "name": "图谱视图",
       "description": "在单独的标签页中，将工作区的笔记及其之间的链接绘制为图谱。"
+    },
+    "notebook": {
+      "name": "Jupyter notebook",
+      "description": "以单元格形式打开 .ipynb 文件，包括代码、输出、数学公式和图片。关闭后，notebook 以 JSON 源码打开。"
     }
   }
 }

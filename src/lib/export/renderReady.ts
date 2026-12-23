@@ -20,9 +20,9 @@ export function exportableRoot(): Element | null {
   return documentBody() ?? document.querySelector(".glyph-canvas");
 }
 
-/** Plugin renders (diagrams, maps) that mark themselves `aria-busy` while pending. */
-function pendingDiagrams(root: ParentNode): number {
-  return root.querySelectorAll('[aria-busy="true"]').length;
+/** Plugin renders (diagrams, maps, document views) that mark themselves `aria-busy` while pending. */
+function hasPendingRender(root: Element): boolean {
+  return root.querySelector('[aria-busy="true"]') !== null;
 }
 
 /**
@@ -60,7 +60,7 @@ export function waitForRenderIdle(timeoutMs = 15_000): Promise<{ settled: boolea
         // diagram is between frames; keep waiting for the deadline to decide.
         const isComplete =
           root !== null &&
-          pendingDiagrams(root) === 0 &&
+          !hasPendingRender(root) &&
           pendingPluginLoads() === 0 &&
           pendingDocumentAssets() === 0;
         if (isComplete) finish(true);

@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Disposer } from "@/lib/plugins/disposer";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
 import { registerFileType } from "@/lib/plugins/fileTypes";
-import { fenceSource, isFencedDocument, isSourceDocument } from "./sourceDocuments";
+import { fenceSource, isFencedDocument, isSourceDocument, sourceLanguage } from "./sourceDocuments";
 
 let dispose: Disposer | undefined;
+const disposers: Disposer[] = [];
 afterEach(() => {
   dispose?.();
   dispose = undefined;
+  for (const remove of disposers.splice(0)) remove();
 });
 
 describe("isSourceDocument", () => {
@@ -30,12 +33,42 @@ describe("isFencedDocument", () => {
     ["an untitled document", "Untitled-1", false],
     ["an Android content id", "content://com.android.providers.downloads/document/msf%3A12", false],
     ["a markdown note", "/p/notes.md", false],
-    ["a notebook's source view", "/p/analysis.ipynb", false],
+    ["a notebook, whatever plugin is on", "/p/analysis.ipynb", true],
     ["a canvas", "/p/board.canvas", false],
     ["a .d2 diagram", "/p/arch.d2", true],
     ["a file whose plugin is off", "/p/seq.puml", true],
   ])("%s: %s", (_, path, fenced) => {
     expect(isFencedDocument(path)).toBe(fenced);
+  });
+});
+
+describe("sourceLanguage", () => {
+  const view = (language: string, extensions: string[]) => ({
+    pluginId: "p",
+    id: `v-${language}`,
+    extensions,
+    language,
+    title: () => "View",
+    mount: () => {},
+  });
+
+  it("is JSON for a notebook, whatever plugin claimed .ipynb", () => {
+    expect(sourceLanguage("/p/a.ipynb")).toBe("json");
+    disposers.push(registerFileType({ extensions: ["ipynb"], language: "mermaid" }));
+    expect(sourceLanguage("/p/a.ipynb")).toBe("json");
+  });
+
+  it("takes a document view's language over another plugin's file type", () => {
+    disposers.push(registerFileType({ extensions: ["recipe"], language: "mermaid" }));
+    disposers.push(registerDocumentView(view("yaml", ["recipe", "dish"])));
+    expect(sourceLanguage("/p/a.recipe")).toBe("yaml");
+    expect(sourceLanguage("/p/a.dish")).toBe("yaml");
+  });
+
+  it("takes a file type's language, or none for a file no plugin claims", () => {
+    disposers.push(registerFileType({ extensions: ["puml"], language: "plantuml" }));
+    expect(sourceLanguage("/p/a.puml")).toBe("plantuml");
+    expect(sourceLanguage("/p/a.d2")).toBe("");
   });
 });
 

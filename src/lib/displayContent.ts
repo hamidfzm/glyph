@@ -4,18 +4,17 @@
 
 import { canvasDisplayText } from "./canvas/canvasText";
 import { isCanvasFile } from "./canvasExtensions";
-import { isNotebookFile } from "./notebookExtensions";
 import { fileTypes } from "./plugins/fileTypes";
 import type { FileTypeContribution } from "./plugins/types";
 import { isFencedDocument } from "./sourceDocuments";
 
 /**
- * Markdown passes through as-is. Notebooks suppress entirely — their raw
- * `.ipynb` JSON is worse than nothing. Source documents (a `.d2` diagram, a
- * plugin file type) are one block of source (D2's `#` comments would otherwise
- * read as headings), so they suppress too: no word count, read-aloud, AI text,
- * or outline. Canvases are JSON too, but their boards carry real prose, so the
- * text cards, group labels, and link URLs are projected instead of the syntax.
+ * Markdown passes through as-is. Source documents (a `.d2` diagram, a
+ * notebook's JSON, a plugin file type) are one block of source (D2's `#`
+ * comments would otherwise read as headings), so they suppress: no word count,
+ * read-aloud, AI text, or outline. Canvases are JSON too, but their boards
+ * carry real prose, so the text cards, group labels, and link URLs are
+ * projected instead of the syntax.
  */
 export function displayContentFor(
   path: string | undefined,
@@ -23,7 +22,6 @@ export function displayContentFor(
   registered: readonly FileTypeContribution[] = fileTypes.list(),
 ): string | null {
   if (!path) return live;
-  if (isNotebookFile(path)) return null;
   if (isFencedDocument(path, registered)) return null;
   if (isCanvasFile(path)) return live ? canvasDisplayText(live) : null;
   return live;

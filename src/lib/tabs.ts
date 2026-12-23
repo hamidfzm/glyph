@@ -4,7 +4,8 @@
 
 import type { TFunction } from "i18next";
 import { displayName } from "@/lib/paths";
-import { findTabView, tabViewTitle } from "@/lib/plugins/tabViews";
+import { contributionTitle } from "@/lib/plugins/contributionKey";
+import { findTabView } from "@/lib/plugins/tabViews";
 import type { TabViewEntry } from "@/lib/plugins/types";
 import type { EditorMode } from "@/lib/settings";
 
@@ -124,7 +125,7 @@ export function tabPathOf(tab: Tab): string {
 export function tabLabel(tab: Tab, views: readonly TabViewEntry[], t: TFunction<"common">): string {
   if (tab.kind === "plugin") {
     const view = findTabView(views, tab.view);
-    return view ? tabViewTitle(view) : t("tabBar.untitled");
+    return view ? contributionTitle(view) : t("tabBar.untitled");
   }
   return displayName(tab.file.path) || t("tabBar.untitled");
 }

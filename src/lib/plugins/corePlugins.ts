@@ -69,6 +69,11 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
     permissions: ["workspace:read"],
     load: () => import("@/plugins/core/graph/graphPlugin"),
   },
+  {
+    id: "glyph.core.notebook",
+    settingsKey: "notebook",
+    load: () => import("@/plugins/core/notebook/notebookPlugin"),
+  },
 ];
 
 /** The host entry for a core plugin: bundled, so there is no folder or source text. */

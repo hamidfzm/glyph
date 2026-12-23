@@ -82,6 +82,10 @@
     "graph": {
       "name": "Graph-Ansicht",
       "description": "Zeichnet die Notizen des Arbeitsbereichs und ihre Verknüpfungen als Graph in einem eigenen Tab."
+    },
+    "notebook": {
+      "name": "Jupyter Notebooks",
+      "description": ".ipynb-Dateien mit ihren Zellen öffnen, samt Code, Ausgaben, Mathematik und Bildern. Ausgeschaltet öffnet sich ein Notebook als JSON-Quelltext."
     }
   }
 }
