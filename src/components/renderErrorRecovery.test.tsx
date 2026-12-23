@@ -27,7 +27,7 @@ const rehypeTooDeep: MarkdownPlugin = () => (tree: unknown) => {
 };
 
 beforeEach(() => {
-  expectConsole(/Nested more than 256 levels/, /plugin exploded/);
+  expectConsole(/Nested more than 160 levels/, /plugin exploded/);
 });
 
 describe("a render error", () => {

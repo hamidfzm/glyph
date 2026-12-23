@@ -1,7 +1,8 @@
 // How many levels deep a document may be mounted. Chromium's layout ends the
-// page's process from about 500 levels of inline blocks (1,300 of plain ones),
-// and React overflows later, so this leaves room for the app around it.
-export const MAX_DEPTH = 256;
+// page's process from 230 levels in the worst styles found (1,300 of plain
+// elements), and React overflows later. src/test/e2e/nestingDepth.spec.ts
+// mounts those styles at this depth in a real engine.
+export const MAX_DEPTH = 160;
 
 // What an embedded note is charged for the components mounted around it.
 export const EMBED_DEPTH = 8;

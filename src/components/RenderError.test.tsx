@@ -21,7 +21,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) 
 
 beforeEach(() => {
   invoke.mockReset().mockResolvedValue(undefined);
-  expectConsole(/Nested more than 256 levels/);
+  expectConsole(/Nested more than 160 levels/);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,14 +29,14 @@ afterEach(() => vi.unstubAllGlobals());
 // A wrapper added to a component must be charged for in `rehypeDepthLimit`: the
 // limit is on what is mounted, plus the few elements around the document here.
 it.each([
-  ["plain elements", "<div>", 255],
-  ["code blocks", "<pre>", 127],
-  ["tables", "<table><tr><td>", 42],
+  ["plain elements", "<div>", 159],
+  ["code blocks", "<pre>", 79],
+  ["tables", "<table><tr><td>", 26],
 ])("mounts %s nested up to the limit, and no deeper", (_what, tags, count) => {
   render(<MarkdownContent content={`${tags.repeat(count)}deep`} />);
   let levels = 0;
   for (let el: Element | null = screen.getByText("deep"); el; el = el.parentElement) levels++;
-  expect(levels).toBeGreaterThan(245);
+  expect(levels).toBeGreaterThan(MAX_DEPTH - 10);
   expect(levels).toBeLessThan(MAX_DEPTH + 5);
 });
 
@@ -91,7 +91,7 @@ describe("content that fails to render fails alone", () => {
 
   // Each note is under the limit alone; together they overflow React's commit.
   it.each([
-    ["deep notes", 240],
+    ["deep notes", 150],
     ["plain notes", 1],
   ])("in a long chain of %s that embed each other", async (_what, levels) => {
     const paths = Array.from({ length: 60 }, (_, i) => `/w/${i}.md`);
