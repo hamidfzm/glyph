@@ -2,13 +2,15 @@ import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { embeddedFontsReady } from "./embeddedFonts";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import { loadPdfEngine } from "./pdfEngine";
-import { buildWithRepairs, type PdfEngine } from "./pdfRepairs";
+import { buildWithRepairs } from "./pdfRepairs";
 import { BODY_FONT_SIZE } from "./svgPdfNode";
 
 export interface PdfMetadata {
   title: string;
   author?: string;
 }
+
+type PdfEngine = Awaited<ReturnType<typeof loadPdfEngine>>;
 
 // Width of the off-screen host, wide enough that a diagram sized to its
 // container is laid out at its natural width rather than squeezed.
@@ -58,7 +60,6 @@ async function renderPdf(
 export async function buildPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Array> {
   // Outside the retry: fonts that cannot be read are no fault of the content.
   const engine = await loadPdfEngine();
-  return buildWithRepairs(engine, async (repair) =>
-    renderPdf(engine, await repair(bodyHtml), meta),
-  );
+  const draw = (html: string) => renderPdf(engine, html, meta);
+  return buildWithRepairs(draw, async (repair) => draw(await repair(bodyHtml)));
 }

@@ -1,15 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
 import { buildCanvasPdf } from "./canvasPdf";
 import { buildPdf } from "./pdf";
-import { loadPdfEngine } from "./pdfEngine";
-import { buildWithRepairs, dropRefusedImages } from "./pdfRepairs";
+import { buildWithRepairs } from "./pdfRepairs";
 import { rasterizeSvgsInHtml } from "./rasterize";
 
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 // The real one draws on a canvas, which this environment lacks.
 vi.mock("./rasterize", () => ({
-  rasterizeSvgsInHtml: vi.fn(async (html: string) => html.replace(/<svg.*?<\/svg>/gs, "[diagram]")),
+  rasterizeSvgsInHtml: vi.fn(async (html: string) =>
+    html.replace(/<svg.*?<\/svg>/gs, `<img src="${good}">`).replace(/data:image\/svg[^"]*/g, good),
+  ),
 }));
 
 const PNG =
@@ -48,39 +49,69 @@ describe("a PDF holding an image the engine refuses", () => {
     };
     expect(isPdf(await buildCanvasPdf(model, { title: "Board" }))).toBe(true);
   });
-
-  it("loses that image alone, for its description", async () => {
-    const html = `<p><img src="${good}" alt="kept"><img src="${truncated}" alt="A chart"></p>`;
-    expect(await dropRefusedImages(await loadPdfEngine(), html)).toBe(
-      `<p><img src="${good}" alt="kept">A chart</p>`,
-    );
-  });
 });
 
 describe("buildWithRepairs", () => {
-  const html = `<svg><rect></rect></svg><img src="${truncated}" alt="A chart">`;
+  const sound = '<svg width="9" height="9"><rect width="9" height="9"></rect></svg>';
+  const refused = '<svg width="9" height="9"><image width="9" height="9"></image></svg>';
+  const picture = (markup: string) => `data:image/svg+xml,${encodeURIComponent(markup)}`;
+  const bitmap = `<img src="${good}">`;
 
-  // What each build was given, when the first `errors.length` of them throw.
-  async function builds(...errors: string[]): Promise<string[]> {
+  // Each HTML the real engine was asked to build from `html`, the last with success.
+  // `reword` replaces its error.
+  async function builds(html: string, reword?: string): Promise<string[]> {
+    const { convertHtmlToPdf } = await import("./htmlToPdf");
+    const { loadPdfEngine } = await import("./pdfEngine");
+    const engine = await loadPdfEngine();
+    const draw = async (fragment: string) => {
+      const content = convertHtmlToPdf(fragment);
+      return new Uint8Array(await engine.createPdf({ content }).getBuffer());
+    };
     const given: string[] = [];
-    await buildWithRepairs(await loadPdfEngine(), async (repair) => {
-      given.push(await repair(html));
-      if (given.length <= errors.length) throw new Error(errors[given.length - 1]);
-      return new Uint8Array();
+    await buildWithRepairs(draw, async (repair) => {
+      const repaired = await repair(html);
+      given.push(repaired);
+      return draw(repaired).catch((error) => {
+        throw reword ? new Error(reword) : error;
+      });
     });
     return given;
   }
 
-  it("repairs what the error names, and the rest only when that was not enough", async () => {
+  beforeEach(() => {
     vi.mocked(rasterizeSvgsInHtml).mockClear();
-    const image = "Invalid image: Error: Incomplete or corrupt PNG file";
-    const imageGone = "<svg><rect></rect></svg>A chart";
-    const svgGone = `[diagram]<img src="${truncated}" alt="A chart">`;
+  });
 
-    expect(await builds()).toEqual([html]);
-    expect(await builds(image)).toEqual([html, imageGone]);
-    expect(rasterizeSvgsInHtml).not.toHaveBeenCalled();
-    expect(await builds("svg")).toEqual([html, svgGone]);
-    expect(await builds("svg", image)).toEqual([html, svgGone, "[diagram]A chart"]);
+  it("changes nothing the engine draws", async () => {
+    const html = `${sound}<img src="${good}">`;
+    expect(await builds(html)).toEqual([html]);
+  });
+
+  it.each([
+    ["a damaged picture", `<img src="${truncated}" alt="A chart">`, "A chart"],
+    ["a diagram", refused, bitmap],
+    [
+      "an SVG picture",
+      `<img src="${picture(refused)}" alt="A chart">`,
+      `<img src="${good}" alt="A chart">`,
+    ],
+  ])("replaces %s it refuses, and nothing beside it", async (_kind, html, repaired) => {
+    const beside = `${sound}<img src="${picture(sound)}" alt="kept"><img src="${good}" alt="kept">`;
+    expect(await builds(beside + html)).toEqual([beside + html, beside + repaired]);
+  });
+
+  it("tries no picture but the SVGs when the error names no image", async () => {
+    const html = `${refused}<img src="${good}">`;
+    expect(await builds(html, "unsupported svg")).toEqual([html, `${bitmap}<img src="${good}">`]);
+  });
+
+  it("makes every SVG a bitmap when that was not enough", async () => {
+    const html = `${sound}<img src="${truncated}" alt="A chart">`;
+    expect(await builds(html, "unknown")).toEqual([html, html, `${bitmap}A chart`]);
+  });
+
+  it("leaves nothing of a diagram that cannot be made a bitmap either", async () => {
+    vi.mocked(rasterizeSvgsInHtml).mockResolvedValueOnce("");
+    expect(await builds(`<p>Text</p>${refused}`)).toEqual([`<p>Text</p>${refused}`, "<p>Text</p>"]);
   });
 });

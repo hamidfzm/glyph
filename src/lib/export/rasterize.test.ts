@@ -148,6 +148,15 @@ describe("rasterizeSvgsInHtml", () => {
     expect(toPng.mock.calls[0][0]).toContain('xmlns="http://www.w3.org/2000/svg"');
   });
 
+  it("shows a bitmap at the size its SVG had", async () => {
+    const canvas = `data:image/png;base64,${btoa("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\xb4\0\0\0\x50")}`;
+    toPng.mockResolvedValue(canvas);
+    const picture = `<img src="data:image/svg+xml,${encodeURIComponent("<svg/>")}">`;
+    const out = await rasterizeSvgsInHtml(`<svg width="90"></svg>${picture}`, toPng);
+    expect(out.match(/data-capture-width="90"/g)).toHaveLength(2);
+    toPng.mockResolvedValue("data:image/png;base64,RASTER");
+  });
+
   it("rewrites data:image/svg+xml image sources to PNG", async () => {
     const uri = `data:image/svg+xml,${encodeURIComponent("<svg><rect/></svg>")}`;
     const out = await rasterizeSvgsInHtml(`<img src="${uri}">`, toPng);
@@ -179,18 +188,21 @@ describe("rasterizeSvgsInHtml", () => {
 });
 
 describe("svgToPng", () => {
-  // jsdom has no blob URLs, no image decoding, and no canvas: each seam is
-  // stubbed so the promise wiring (dimensions, fallbacks, cleanup) is testable.
+  // jsdom has no image decoding and no canvas: each seam is stubbed so the
+  // promise wiring (dimensions, fallbacks) is testable.
   const image = { naturalWidth: 100, naturalHeight: 50, fail: false };
   const ctx = { scale: vi.fn(), fillRect: vi.fn(), drawImage: vi.fn(), fillStyle: "" };
   let getContext: ReturnType<typeof vi.spyOn>;
+  let toDataURL: ReturnType<typeof vi.spyOn>;
+  let lastSrc = "";
 
   class FakeImage {
     naturalWidth = image.naturalWidth;
     naturalHeight = image.naturalHeight;
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
-    set src(_value: string) {
+    set src(value: string) {
+      lastSrc = value;
       queueMicrotask(() => (image.fail ? this.onerror?.() : this.onload?.()));
     }
   }
@@ -201,12 +213,12 @@ describe("svgToPng", () => {
     image.fail = false;
     ctx.drawImage.mockClear();
     vi.stubGlobal("Image", FakeImage);
-    URL.createObjectURL = vi.fn(() => "blob:mock");
-    URL.revokeObjectURL = vi.fn();
     getContext = vi
       .spyOn(HTMLCanvasElement.prototype, "getContext")
       .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,PNG");
+    toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockReturnValue("data:image/png;base64,PNG");
   });
 
   afterEach(() => {
@@ -214,10 +226,10 @@ describe("svgToPng", () => {
     vi.restoreAllMocks();
   });
 
-  it("draws the image on a white 2x canvas and revokes the blob URL", async () => {
+  it("draws the image, from a URL that leaves the canvas readable, on a white 2x canvas", async () => {
     await expect(svgToPng("<svg/>")).resolves.toBe("data:image/png;base64,PNG");
     expect(ctx.drawImage).toHaveBeenCalledWith(expect.any(FakeImage), 0, 0, 100, 50);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+    expect(lastSrc).toBe(`data:image/svg+xml,${encodeURIComponent("<svg/>")}`);
   });
 
   it("falls back to 800x600 when the image reports no size", async () => {
@@ -230,12 +242,17 @@ describe("svgToPng", () => {
   it("rejects when the canvas has no 2d context", async () => {
     getContext.mockReturnValue(null);
     await expect(svgToPng("<svg/>")).rejects.toThrow("no 2d context");
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+  });
+
+  it("rejects, and does not hang, when the canvas cannot be read", async () => {
+    toDataURL.mockImplementation(() => {
+      throw new Error("tainted");
+    });
+    await expect(svgToPng("<svg/>")).rejects.toThrow("tainted");
   });
 
   it("rejects when the SVG fails to decode", async () => {
     image.fail = true;
     await expect(svgToPng("<svg/>")).rejects.toThrow("svg load failed");
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
   });
 });

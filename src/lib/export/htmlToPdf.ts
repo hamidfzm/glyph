@@ -45,7 +45,9 @@ function imageNode(el: Element): Content | null {
 function imageBlock(el: Element): Content[] {
   const image = imageNode(el);
   if (image) return [image];
-  const alt = el.getAttribute("alt");
+  // The line below a poster already says what its description does.
+  const isPoster = el.closest(".markdown-media-fallback") !== null;
+  const alt = isPoster ? "" : el.getAttribute("alt");
   return alt ? [{ text: alt, italics: true, margin: [0, 0, 0, 8] }] : [];
 }
 

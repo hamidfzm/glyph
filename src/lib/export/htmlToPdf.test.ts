@@ -137,6 +137,14 @@ describe("convertHtmlToPdf", () => {
     expect(json).toContain("clip.mp4");
   });
 
+  it("names a video once when its poster cannot be drawn", () => {
+    const content = convertHtmlToPdf(
+      '<p class="markdown-media-fallback"><img alt="clip.mp4"></p>' +
+        '<p class="markdown-media-fallback">clip.mp4</p>',
+    );
+    expect(JSON.stringify(content).match(/clip\.mp4/g)).toHaveLength(1);
+  });
+
   it("embeds a standalone block-level image", () => {
     const content = convertHtmlToPdf(`<img src="${pngDataUri()}">`);
     expect(JSON.stringify(content)).toContain('"image"');
