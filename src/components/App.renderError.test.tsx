@@ -22,8 +22,9 @@ vi.mock("./CanvasPane", () => ({
 }));
 
 // Deep enough to overflow the stack inside react-markdown, as a hostile or
-// machine-made document can.
-const TOO_DEEP = `<svg>${"<g>".repeat(20_000)}`;
+// machine-made document can. That starts near 2,500 levels, and every level
+// more only slows the tests.
+const TOO_DEEP = `<svg>${"<g>".repeat(5000)}`;
 const MESSAGE = "Glyph could not display this content.";
 
 // Shallow enough for react-markdown, deep enough to overflow React's commit,
@@ -99,7 +100,11 @@ afterEach(() => {
   resetCliExportRequestCache();
 });
 
-describe("a document whose render throws", () => {
+// The whole app renders in each test, and one cut off by a timeout goes on
+// waiting inside the next, which then fails too.
+const TIMEOUT_MS = CHUNK_LOAD_TIMEOUT_MS + 5000;
+
+describe("a document whose render throws", { timeout: TIMEOUT_MS }, () => {
   it("keeps the sidebar of the open folder", async () => {
     launch([], {
       take_pending_opens: async () => [
@@ -160,25 +165,21 @@ describe("a document whose render throws", () => {
     CHUNK_LOAD_TIMEOUT_MS + 15_000,
   );
 
-  it(
-    "saves what was typed when the tab closes on it",
-    async () => {
-      launch(["/notes/plain.md"]);
-      await screen.findByRole("heading", { name: "Plain note" });
-      fireEvent.click(screen.getByRole("button", { name: "Split mode" }));
-      await waitFor(() => expect(document.querySelector(".cm-editor")).toBeInTheDocument(), {
-        timeout: CHUNK_LOAD_TIMEOUT_MS,
-      });
-      const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
-      act(() => {
-        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TOO_DEEP } });
-      });
-      await messageShown();
-      fireEvent.click(screen.getByRole("button", { name: /Close plain\.md/ }));
-      await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([TOO_DEEP]));
-    },
-    CHUNK_LOAD_TIMEOUT_MS + 5000,
-  );
+  it("saves what was typed when the tab closes on it", async () => {
+    launch(["/notes/plain.md"]);
+    await screen.findByRole("heading", { name: "Plain note" });
+    fireEvent.click(screen.getByRole("button", { name: "Split mode" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).toBeInTheDocument(), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
+    const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+    act(() => {
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TOO_DEEP } });
+    });
+    await messageShown();
+    fireEvent.click(screen.getByRole("button", { name: /Close plain\.md/ }));
+    await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([TOO_DEEP]));
+  });
 
   it("contains a pane that does not render through the Markdown component", async () => {
     launch(["/notes/good.md", "/notes/board.canvas"]);
@@ -210,6 +211,5 @@ describe("a document whose render throws", () => {
       const commands = vi.mocked(invoke).mock.calls.map(([cmd]) => cmd);
       expect(commands.filter((cmd) => cmd.startsWith("write_"))).toEqual([]);
     },
-    CHUNK_LOAD_TIMEOUT_MS + 5000,
   );
 });
