@@ -1,0 +1,161 @@
+import { EditorView } from "@codemirror/view";
+import { invoke } from "@tauri-apps/api/core";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SettingsContext } from "@/contexts/SettingsContext";
+import { resetCliExportRunner } from "@/hooks/useCliExport";
+import { resetCliExportRequestCache } from "@/lib/cliExport";
+import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
+import { expectConsole } from "@/test/consoleGuard";
+import { restoreMatchMedia, stubMatchMedia } from "@/test/matchMedia";
+import { type Invoker, makeInvoker } from "@/test/tabsHarness";
+import { App } from "./App";
+import type { CanvasPane as RealCanvasPane } from "./CanvasPane";
+import { ErrorBoundary } from "./ErrorBoundary";
+
+vi.mock("./CanvasPane", () => ({
+  CanvasPane: (({ content }) => {
+    if (content.includes("broken")) throw new Error("board exploded");
+    return <div>board</div>;
+  }) satisfies typeof RealCanvasPane,
+}));
+
+// Deep enough to overflow the stack inside react-markdown, as a hostile or
+// machine-made document can.
+const TOO_DEEP = `<svg>${"<g>".repeat(20_000)}`;
+const MESSAGE = "Glyph could not display this content.";
+
+const files: Record<string, string> = {
+  "/notes/good.md": "# Good note",
+  "/notes/deep.md": TOO_DEEP,
+  "/notes/plain.md": "# Plain note",
+  "/notes/board.canvas": "broken",
+};
+
+/** Launch the whole app, inside the root boundary main.tsx gives it, on `paths`. */
+function launch(paths: string[], commands: Record<string, Invoker> = {}) {
+  vi.mocked(invoke).mockImplementation(
+    makeInvoker({
+      take_pending_opens: async () => paths.map((path) => ({ kind: "file", path })),
+      read_file: async (_cmd, args) => files[String(args?.path)],
+      ...commands,
+    }) as typeof invoke,
+  );
+  const settings = {
+    settings: DEFAULT_SETTINGS,
+    updateSettings: vi.fn(),
+    resetSettings: vi.fn(),
+    flushSettings: async () => true,
+    loaded: true,
+  };
+  return render(
+    <ErrorBoundary fallback={<div>whole window lost</div>}>
+      <SettingsContext.Provider value={settings}>
+        <App />
+      </SettingsContext.Provider>
+    </ErrorBoundary>,
+  );
+}
+
+function writesTo(path: string): unknown[] {
+  return vi
+    .mocked(invoke)
+    .mock.calls.filter(
+      ([cmd, args]) => cmd === "write_file" && (args as { path: string }).path === path,
+    )
+    .map(([, args]) => (args as { content: string }).content);
+}
+
+beforeEach(() => {
+  vi.mocked(invoke).mockReset();
+  resetCliExportRequestCache();
+  resetCliExportRunner();
+  stubMatchMedia(true);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ plugins: [] }) })),
+  );
+  expectConsole(/Maximum call stack size exceeded/, /board exploded/);
+});
+
+afterEach(() => {
+  restoreMatchMedia();
+  vi.unstubAllGlobals();
+  resetCliExportRequestCache();
+});
+
+describe("a document whose render throws", () => {
+  it("keeps the tabs, toolbar and status bar, and another tab still opens", async () => {
+    launch(["/notes/good.md", "/notes/deep.md"]);
+
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("whole window lost")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit mode" })).toBeInTheDocument();
+    expect(document.querySelector(".status-bar")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "good.md" }));
+    expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it(
+    "keeps the split editor, saves what was typed, and recovers once the text renders again",
+    async () => {
+      launch(["/notes/plain.md"]);
+      await screen.findByRole("heading", { name: "Plain note" });
+      fireEvent.click(screen.getByRole("button", { name: "Split mode" }));
+      await waitFor(() => expect(document.querySelector(".cm-editor")).toBeInTheDocument(), {
+        timeout: CHUNK_LOAD_TIMEOUT_MS,
+      });
+      const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+      const typed = `A line typed just before\n\n${TOO_DEEP}`;
+
+      act(() => {
+        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: typed } });
+      });
+      expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+      expect(editor.dom).toBeInTheDocument();
+      await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([typed]), { timeout: 5000 });
+
+      act(() => {
+        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# Fixed" } });
+      });
+      expect(await screen.findByRole("heading", { name: "Fixed" })).toBeInTheDocument();
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+    },
+    CHUNK_LOAD_TIMEOUT_MS + 15_000,
+  );
+
+  it("contains a pane that does not render through the Markdown component", async () => {
+    launch(["/notes/good.md", "/notes/board.canvas"]);
+
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "good.md" }));
+    expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
+  });
+
+  it(
+    "fails a command line export with the reason instead of hanging or writing the message",
+    async () => {
+      launch(["/notes/deep.md"], {
+        get_cli_export: async () => ({
+          input: "/notes/deep.md",
+          format: "html",
+          output: "/out/deep.html",
+        }),
+      });
+
+      await waitFor(
+        () =>
+          expect(invoke).toHaveBeenCalledWith("finish_cli_export", {
+            code: 1,
+            message: `Export failed: ${MESSAGE}`,
+          }),
+        { timeout: CHUNK_LOAD_TIMEOUT_MS },
+      );
+      expect(writesTo("/out/deep.html")).toEqual([]);
+    },
+    CHUNK_LOAD_TIMEOUT_MS + 5000,
+  );
+});

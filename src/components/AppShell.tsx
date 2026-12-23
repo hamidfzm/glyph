@@ -30,7 +30,9 @@ import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
 import { autoSaveDocuments } from "@/lib/autoSaveDocuments";
 import { canShareLink } from "@/lib/canShareLink";
 import { isImageFile } from "@/lib/imageExtensions";
+import { liveContentOf } from "@/lib/tabs";
 import { AIChatPanel } from "./ai/lazyAIChatPanel";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
@@ -42,6 +44,7 @@ import { TabBar } from "./layout/TabBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/SearchPanel";
+import { RenderError } from "./RenderError";
 import { TabContent } from "./TabContent";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
@@ -226,7 +229,19 @@ export function AppShell() {
         <SidebarDrawerBackdrop />
         <Sidebar side="left" />
         {showContent ? (
-          <TabContent searchOpen={searchOpen} onSearchClose={closeSearch} />
+          // For what the Markdown renderer's own boundary cannot catch: a board,
+          // an image, an editor.
+          <ErrorBoundary
+            fallback={<RenderError />}
+            resetKeys={[
+              activeTabId,
+              activeFile?.path,
+              activeFile?.mode,
+              activeFile && liveContentOf(activeFile),
+            ]}
+          >
+            <TabContent searchOpen={searchOpen} onSearchClose={closeSearch} />
+          </ErrorBoundary>
         ) : showEmptyState ? (
           <div className="flex-1">
             <EmptyState

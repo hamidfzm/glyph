@@ -38,6 +38,12 @@ describe("buildCanvasBoardHtml", () => {
     expect(await buildCanvasBoardHtml()).toBeNull();
   });
 
+  it("refuses a board with a card that failed to render", async () => {
+    const card = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 10, 10]);
+    card.innerHTML = '<p data-render-error="">Could not display this.</p>';
+    await expect(buildCanvasBoardHtml()).rejects.toThrow("Could not display this.");
+  });
+
   it("sizes the container to the node bounding box plus padding", async () => {
     const world = mountWorld();
     addBox(world, "glyph-canvas-node", [100, 50, 200, 80]);

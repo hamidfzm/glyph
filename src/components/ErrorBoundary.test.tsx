@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureException } from "@/lib/telemetry";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -42,5 +43,36 @@ describe("ErrorBoundary", () => {
         contexts: expect.objectContaining({ react: expect.anything() }),
       }),
     );
+  });
+
+  it("keeps the fallback while the reset keys stand, and tries again when one changes", () => {
+    const boundary = (text: string, child: ReactNode) => (
+      <ErrorBoundary fallback={<div>fallback</div>} resetKeys={["tab", text]}>
+        {child}
+      </ErrorBoundary>
+    );
+    const { rerender } = render(boundary("a", <Bomb />));
+
+    rerender(boundary("a", <div>content</div>));
+    expect(screen.getByText("fallback")).toBeInTheDocument();
+
+    rerender(boundary("b", <div>content</div>));
+    expect(screen.getByText("content")).toBeInTheDocument();
+    expect(screen.queryByText("fallback")).not.toBeInTheDocument();
+
+    rerender(boundary("c", <Bomb />));
+    expect(screen.getByText("fallback")).toBeInTheDocument();
+  });
+
+  it("does not remount healthy children when a reset key changes", () => {
+    const boundary = (key: string) => (
+      <ErrorBoundary fallback={null} resetKeys={[key]}>
+        <input aria-label="field" />
+      </ErrorBoundary>
+    );
+    const { rerender } = render(boundary("a"));
+    const field = screen.getByLabelText("field");
+    rerender(boundary("b"));
+    expect(screen.getByLabelText("field")).toBe(field);
   });
 });

@@ -1,5 +1,7 @@
 import { useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RenderError } from "@/components/RenderError";
 import { EmbedContext, type EmbedContextValue, useEmbedContext } from "@/contexts/EmbedContext";
 import { LightboxContext } from "@/contexts/LightboxContext";
 import { LightboxProvider } from "@/contexts/LightboxProvider";
@@ -140,8 +142,13 @@ export function MarkdownContent({
     [onFencedBlockEdit],
   );
 
+  // Here and not around the hosts, so a split view keeps its editor and a
+  // notebook or board loses only the cell or card that threw.
   const body = (
-    <>
+    <ErrorBoundary
+      fallback={<RenderError />}
+      resetKeys={[content, filePath, remarkPlugins, rehypePlugins]}
+    >
       {frontmatter && <FrontmatterBlock data={frontmatter} />}
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
@@ -167,7 +174,7 @@ export function MarkdownContent({
       >
         {content}
       </ReactMarkdown>
-    </>
+    </ErrorBoundary>
   );
 
   return (

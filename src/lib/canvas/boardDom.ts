@@ -4,6 +4,7 @@
 // properties rather than attributes.
 
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
+import { refuseRenderError } from "@/lib/export/refuseRenderError";
 
 export const BOARD_PADDING = 48;
 
@@ -34,6 +35,7 @@ export interface Board {
 export function measureBoard(): Board | null {
   const world = document.querySelector<HTMLElement>(".glyph-canvas-world");
   if (!world) return null;
+  refuseRenderError(world);
   const boxes = world.querySelectorAll<HTMLElement>(".glyph-canvas-node, .glyph-canvas-group");
   if (boxes.length === 0) return null;
   let minX = Infinity;

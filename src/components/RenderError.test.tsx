@@ -1,0 +1,105 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EmbedContext } from "@/contexts/EmbedContext";
+import { expectConsole } from "@/test/consoleGuard";
+import { AIChatMessage } from "./ai/AIChatMessage";
+import { CanvasNodeView } from "./canvas/CanvasNodeView";
+import { EmbedComponent } from "./markdown/EmbedComponent";
+import { WikilinkPreviewBody } from "./markdown/WikilinkPreviewBody";
+import { NotebookViewer } from "./notebook/NotebookViewer";
+import { PluginDetail } from "./plugins/PluginDetail";
+
+// Markdown that throws wherever it renders: past this depth the stack overflows.
+const TOO_DEEP = "<div>".repeat(20_000);
+// react-markdown without raw HTML (AI replies, plugin READMEs) needs nested syntax.
+const TOO_DEEP_SYNTAX = `${"> ".repeat(20_000)}deep`;
+const MESSAGE = "Glyph could not display this content.";
+
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
+
+beforeEach(() => {
+  invoke.mockReset().mockResolvedValue(undefined);
+  expectConsole(/Maximum call stack size exceeded/);
+});
+
+describe("content that fails to render fails alone", () => {
+  it("in a notebook, leaving the other cells and outputs", () => {
+    const cells = [
+      { cell_type: "markdown", source: "# First" },
+      { cell_type: "markdown", source: TOO_DEEP },
+      {
+        cell_type: "code",
+        source: "1 + 1",
+        outputs: [{ output_type: "display_data", data: { "text/html": TOO_DEEP } }],
+      },
+      { cell_type: "markdown", source: "# Last" },
+    ];
+    const content = JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells });
+    render(<NotebookViewer content={content} searchOpen={false} onSearchClose={vi.fn()} />);
+
+    expect(screen.getAllByText(MESSAGE)).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "First" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Last" })).toBeInTheDocument();
+  });
+
+  it("in a canvas card, leaving the other cards", () => {
+    const box = { x: 0, y: 0, width: 100, height: 100 };
+    render(
+      <>
+        <CanvasNodeView node={{ id: "a", type: "text", text: TOO_DEEP, ...box }} />
+        <CanvasNodeView node={{ id: "b", type: "text", text: "# Card", ...box }} />
+      </>,
+    );
+    expect(screen.getByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Card" })).toBeInTheDocument();
+  });
+
+  it("in an embedded note, leaving the note around it", async () => {
+    invoke.mockImplementation(async (cmd: string) => (cmd === "read_file" ? TOO_DEEP : undefined));
+    const embed = { "data-embed-path": "/w/Deep.md", "data-embed-target": "Deep" };
+    render(
+      <EmbedContext.Provider value={{ chain: [], workspaceFiles: ["/w/Deep.md"] }}>
+        <p>Around it</p>
+        <EmbedComponent {...embed} />
+      </EmbedContext.Provider>,
+    );
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText("Around it")).toBeInTheDocument();
+  });
+
+  it("in a hover preview", () => {
+    render(
+      <WikilinkPreviewBody
+        state={{ status: "ready", content: TOO_DEEP }}
+        path="/w/Deep.md"
+        target="Deep"
+        createNote={null}
+      />,
+    );
+    expect(screen.getByText(MESSAGE)).toBeInTheDocument();
+  });
+
+  it("in an AI reply, leaving its actions", () => {
+    render(<AIChatMessage turn={{ id: 1, role: "assistant", content: TOO_DEEP_SYNTAX }} />);
+    expect(screen.getByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+  });
+
+  it("in a plugin's README, leaving its details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, text: async () => TOO_DEEP_SYNTAX })),
+    );
+    render(
+      <PluginDetail
+        entry={{ id: "demo", name: "Demo", version: "1.0.0" } as never}
+        onBack={vi.fn()}
+        onInstall={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
