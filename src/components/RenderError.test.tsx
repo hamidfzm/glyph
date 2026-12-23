@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedContext } from "@/contexts/EmbedContext";
+import { MAX_DEPTH } from "@/lib/markdown/rehypeDepthLimit";
 import { expectConsole } from "@/test/consoleGuard";
 import { AIChatMessage } from "./ai/AIChatMessage";
 import { CanvasViewer } from "./canvas/CanvasViewer";
@@ -25,17 +26,23 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// Chromium's layout ends the page's process from about 1,300 levels.
+// A wrapper added to a component must be charged for in `rehypeDepthLimit`: the
+// limit is on what is mounted, plus the few elements around the document here.
 it.each([
   ["plain elements", "<div>", 255],
-  ["code blocks", "<pre>", 255],
-  ["tables", "<table><tr><td>", 63],
-])("mounts %s nested up to the limit, well short of what a browser takes", (_what, tags, count) => {
+  ["code blocks", "<pre>", 127],
+  ["tables", "<table><tr><td>", 42],
+])("mounts %s nested up to the limit, and no deeper", (_what, tags, count) => {
   render(<MarkdownContent content={`${tags.repeat(count)}deep`} />);
   let levels = 0;
   for (let el: Element | null = screen.getByText("deep"); el; el = el.parentElement) levels++;
-  expect(levels).toBeGreaterThan(255);
-  expect(levels).toBeLessThan(800);
+  expect(levels).toBeGreaterThan(245);
+  expect(levels).toBeLessThan(MAX_DEPTH + 5);
+});
+
+it("shows a document nested only in tags the sanitizer drops, such as MDX components", () => {
+  render(<MarkdownContent content={`${'<Field name="a" />\n\n'.repeat(300)}# Last`} />);
+  expect(screen.getByRole("heading", { name: "Last" })).toBeInTheDocument();
 });
 
 describe("content that fails to render fails alone", () => {

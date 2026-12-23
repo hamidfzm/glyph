@@ -84,13 +84,14 @@ export function buildRehypePlugins({
   // Sanitize runs early so raw HTML in the *document* is cleaned. Plugin rehype
   // plugins are appended after it: plugin code is trusted (the user installed
   // it), so its output is intentionally not re-sanitized.
-  const plugins: RehypePlugins = [rehypeRaw];
-  // Before the slugs, which read a nested heading's text once per level, and
-  // again at the end over what the plugins made. A function each: unified runs
-  // one it is given twice only once.
+  const plugins: RehypePlugins = [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]];
+  // After the sanitizer, which drops the unknown tags an MDX file nests; before
+  // the slugs, which read a nested heading's text once per level; and again at
+  // the end, over what the plugins made. A function each: unified runs one it
+  // is given twice only once.
   const limitDepth = mountDepth === undefined ? null : rehypeDepthLimit({ start: mountDepth });
   if (limitDepth) plugins.push(() => limitDepth);
-  plugins.push([rehypeSanitize, markdownSanitizeSchema], rehypeSlug);
+  plugins.push(rehypeSlug);
   if (highlightPlugin) plugins.push(highlightPlugin);
   if (sourceLines) plugins.push(rehypeSourceLines);
   plugins.push(...extra);

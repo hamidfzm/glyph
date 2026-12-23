@@ -31,6 +31,17 @@ describe("rehypeDepthLimit", () => {
     expect(() => embedded(nested(13))).toThrow(/Nested more than 256 levels/);
   });
 
+  it("counts the wrappers a code block, a table and a details element are mounted in", () => {
+    const at = (tagName: string, start: number) => () =>
+      rehypeDepthLimit({ start })({ type: "root", children: [{ type: "element", tagName }] });
+    expect(at("div", MAX_DEPTH - 1)).not.toThrow();
+    expect(at("pre", MAX_DEPTH - 2)).not.toThrow();
+    expect(at("pre", MAX_DEPTH - 1)).toThrow(/Nested more than 256 levels/);
+    expect(at("table", MAX_DEPTH - 3)).not.toThrow();
+    expect(at("table", MAX_DEPTH - 2)).toThrow(/Nested more than 256 levels/);
+    expect(at("details", MAX_DEPTH - 2)).toThrow(/Nested more than 256 levels/);
+  });
+
   it("tells an embed placeholder where its note starts, over what the document says", () => {
     const embed = { type: "element", properties: { dataEmbedTarget: "Note", dataEmbedDepth: "0" } };
     const plain = { type: "element", properties: {} };
