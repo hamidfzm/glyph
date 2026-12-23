@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { buildWorkerBootstrap } from "@/lib/plugins/sandbox/bootstrap";
-import { buildSandboxFrame, spawnInFrame } from "@/lib/plugins/sandbox/frame";
+import { buildSandboxFrame, connectSources, spawnInFrame } from "@/lib/plugins/sandbox/frame";
 import { REMOTE, runCspProbe, shippedCsp } from "./cspPage";
 
 // The plugin sandbox runs a worker whose realm the plugin shares. The
@@ -337,6 +337,57 @@ test("a declared host cannot redirect a plugin to a host it did not declare", as
   } finally {
     other.close();
     declared.close();
+  }
+});
+
+const ADDRESS_PLUGIN = (url: string) => `export default {
+  async activate(ctx) {
+    ctx.notify(JSON.stringify(await fetch(${JSON.stringify(url)}).then((r) => r.text(), (error) => error.message)));
+  },
+};`;
+
+test("a declared piece of an IPv4 address covers no address that ends in it", async ({ page }) => {
+  const local = await loopback((_, res) => {
+    res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+    res.end("local");
+  });
+  const url = `http://127.0.0.1:${local.port}/`;
+  const fetched = (permissions: string[]) =>
+    report<string>(page, framed(ADDRESS_PLUGIN(url), permissions), undefined, true);
+  try {
+    for (const piece of ["1", "0.1", "0.0.1"]) {
+      expect(await fetched([`network:${piece}`]), piece).toBe(
+        `network access to ${url} is not covered by this plugin's permissions`,
+      );
+    }
+    expect(local.asked).toEqual([]);
+    // Calibration: the address itself, declared whole, is reached.
+    expect(await fetched(["network:127.0.0.1"])).toBe("local");
+    expect(local.asked).toEqual(["/"]);
+  } finally {
+    local.close();
+  }
+});
+
+test("the policy alone refuses an address that ends in a declared piece", async ({ page }) => {
+  const local = await loopback((_, res) => {
+    res.writeHead(200, { "access-control-allow-origin": "*" });
+    res.end("local");
+  });
+  // The frame's connect-src on a page of its own, with no check before the fetch.
+  const fetched = (permissions: string[]) =>
+    runCspProbe(page, {
+      csp: `default-src 'none'; script-src 'self'; connect-src ${connectSources(permissions)}`,
+      runJs: `document.title = "POLICY_" + (await fetch("http://127.0.0.1:${local.port}/").then((r) => r.text(), () => "refused"));`,
+      titlePrefix: "POLICY_",
+      loopback: true,
+    });
+  try {
+    expect(await fetched(["network:1", "network:0.1", "network:0.0.1"])).toBe("POLICY_refused");
+    expect(local.asked).toEqual([]);
+    expect(await fetched(["network:127.0.0.1"])).toBe("POLICY_local");
+  } finally {
+    local.close();
   }
 });
 

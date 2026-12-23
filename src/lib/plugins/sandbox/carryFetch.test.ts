@@ -26,6 +26,34 @@ describe("isCovered", () => {
     expect(isCovered(["example.com"], url)).toBe(false);
   });
 
+  it("covers a declared IPv4 address, however the URL spells it, and nothing under it", () => {
+    for (const url of ["http://192.168.0.1:8080/x", "https://192.168.1/", "http://0xc0a80001/"]) {
+      expect(isCovered(["192.168.0.1"], url), url).toBe(true);
+    }
+    for (const url of ["http://192.168.0.2/", "http://1.192.168.0.1/", "http://x.192.168.0.1/"]) {
+      expect(isCovered(["192.168.0.1"], url), url).toBe(false);
+    }
+  });
+
+  it.each(["1", "0.1", "0.0.1", "168.0.1", "254", "169.254"])(
+    "covers no address that ends in a declared %s",
+    (host) => {
+      for (const url of [
+        "http://192.168.0.1/",
+        "http://127.0.0.1:11434/",
+        "http://169.254.169.254/",
+      ]) {
+        expect(isCovered([host], url), url).toBe(false);
+      }
+    },
+  );
+
+  it("covers the subdomains of a name that has digits but does not end in a number", () => {
+    for (const host of ["10.0.0.1.example.com", "host1", "node.lan2"]) {
+      expect(isCovered([host], `https://api.${host}/`), host).toBe(true);
+    }
+  });
+
   it("covers nothing when no host is declared", () => {
     expect(isCovered([], "https://example.com/")).toBe(false);
   });

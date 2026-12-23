@@ -5,6 +5,7 @@ import type { FetchRequest, FetchResult } from "./protocol";
 
 /**
  * Does `url` name a declared host or a subdomain of it, over http or https?
+ * A declared localhost, IPv4 address or numeric end of one has no subdomains.
  * The same rule as `connectSources` in frame.ts.
  */
 export function isCovered(hosts: readonly string[], url: string): boolean {
@@ -16,9 +17,10 @@ export function isCovered(hosts: readonly string[], url: string): boolean {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
   const host = parsed.hostname;
-  return hosts.some(
-    (declared) => host === declared || (declared !== "localhost" && host.endsWith(`.${declared}`)),
-  );
+  return hosts.some((declared) => {
+    const exact = declared === "localhost" || /(^|\.)\d+$/.test(declared);
+    return host === declared || (!exact && host.endsWith(`.${declared}`));
+  });
 }
 
 /**
