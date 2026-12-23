@@ -497,9 +497,11 @@ control is the page's own:
   in small chunks that stop once the document passes 2 MiB, so a short link
   cannot expand into gigabytes.
 - **Isolation.** The browser's sandbox is the process boundary. The page
-  stores nothing (no cookies, storage or service worker), and the document
-  area is `contain: layout paint`, so document CSS cannot draw over the
-  viewer's own controls.
+  keeps nothing of a document (no cookies, session storage or service
+  worker). Its one stored value is the reader's light or dark choice, written
+  to local storage as a fixed word when they press the switch; any other
+  value read back is ignored. The document area is `contain: layout paint`,
+  so document CSS cannot draw over the viewer's own controls.
 
 ## Plugin permissions
 

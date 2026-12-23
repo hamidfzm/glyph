@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createThemeChoice } from "./themeChoice";
 
 function system(matches: boolean) {
@@ -20,6 +20,11 @@ function system(matches: boolean) {
 }
 
 describe("createThemeChoice", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
   it("follows the system until the reader switches", () => {
     const os = system(false);
     const theme = createThemeChoice(os.source);
@@ -55,5 +60,35 @@ describe("createThemeChoice", () => {
     os.flip();
     expect(theme.matches).toBe(true);
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("starts the next visit on the reader's choice, whatever the system says", () => {
+    createThemeChoice(system(false).source).toggle();
+    expect(createThemeChoice(system(false).source).matches).toBe(true);
+
+    createThemeChoice(system(false).source).toggle();
+    expect(createThemeChoice(system(true).source).matches).toBe(false);
+  });
+
+  it("follows the system when the stored value is not one it wrote", () => {
+    createThemeChoice(system(false).source).toggle();
+    const key = localStorage.key(0) as string;
+    localStorage.setItem(key, "<script>");
+
+    expect(createThemeChoice(system(false).source).matches).toBe(false);
+    expect(createThemeChoice(system(true).source).matches).toBe(true);
+  });
+
+  it("still switches for the visit where the browser blocks storage", () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+
+    const theme = createThemeChoice(system(false).source);
+    expect(theme.matches).toBe(false);
+    theme.toggle();
+    expect(theme.matches).toBe(true);
   });
 });

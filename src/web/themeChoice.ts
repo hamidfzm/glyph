@@ -1,17 +1,39 @@
 import type { DarkSource } from "@/preview/startPreview";
 
+const STORAGE_KEY = "glyph-view-theme";
+
 export interface ThemeChoice extends DarkSource {
-  /** Switch to the other theme, and stop following the system. */
+  /** Switch to the other theme, stop following the system, and keep the choice for later visits. */
   toggle(): void;
+}
+
+// Storage throws where the browser blocks it (a sandboxed frame, some private modes).
+function storedChoice(): boolean | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === "dark") return true;
+    if (stored === "light") return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function storeChoice(dark: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, dark ? "dark" : "light");
+  } catch {
+    // The choice still holds for this visit.
+  }
 }
 
 /**
  * Whether the page is dark: the system's preference until the reader switches,
- * then theirs.
+ * then theirs, on this visit and later ones.
  */
-// ponytail: the choice lasts for the visit; keep it in localStorage if readers ask for it to stick.
+// ponytail: the page paints in the system's theme until this module runs; a blocking script in the head if that flash matters.
 export function createThemeChoice(system: DarkSource): ThemeChoice {
-  let chosen: boolean | null = null;
+  let chosen = storedChoice();
   const listeners: (() => void)[] = [];
   const notify = () => {
     for (const listener of listeners) listener();
@@ -28,6 +50,7 @@ export function createThemeChoice(system: DarkSource): ThemeChoice {
     },
     toggle() {
       chosen = !(chosen ?? system.matches);
+      storeChoice(chosen);
       notify();
     },
   };

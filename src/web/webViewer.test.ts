@@ -561,7 +561,10 @@ describe("images from a picked folder", () => {
 });
 
 describe("theme switch", () => {
-  afterEach(() => document.documentElement.classList.remove("dark"));
+  afterEach(() => {
+    document.documentElement.classList.remove("dark");
+    localStorage.clear();
+  });
 
   const themeButton = () => screen.getByRole("button", { name: t("preview.darkTheme") });
   const isDark = () => document.documentElement.classList.contains("dark");
@@ -595,6 +598,16 @@ describe("theme switch", () => {
     system.flip();
     system.flip();
     expect(isDark()).toBe(false);
+  });
+
+  it("opens on the theme the reader chose on an earlier visit", async () => {
+    await start();
+    themeButton().click();
+    document.body.replaceChildren();
+
+    await start();
+    expect(isDark()).toBe(true);
+    expect(themeButton()).toHaveAttribute("aria-pressed", "true");
   });
 
   // Mermaid bakes the theme into its drawing, so the document renders again.
