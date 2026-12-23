@@ -86,6 +86,8 @@ for (const [name, tag, levels] of [
 
     await show(nested(deepest));
     await expect(page.locator(".markdown-body")).toContainText("deepest");
+    // Reading the text lays nothing out, and the layout is what can crash.
+    await page.evaluate(() => document.body.offsetHeight);
     await show("# After");
     await expect(page.locator("h1")).toHaveText("After");
 

@@ -89,7 +89,8 @@ describe("content that fails to render fails alone", () => {
     expect(screen.getByText("Around it")).toBeInTheDocument();
   });
 
-  // Each note is under the limit alone; together they overflow React's commit.
+  // Each note is under the limit alone. Together the deep ones overflow React's
+  // commit, and the plain ones still share the limit.
   it.each([
     ["deep notes", 150],
     ["plain notes", 1],
