@@ -7,7 +7,8 @@
 // nowhere, and its fetch is carried by the outer frame, whose policy names the
 // declared hosts and which refuses a redirect. Both frames are sandboxed, so neither
 // has the app's origin.
-import { carryFetch, isCovered } from "./carryFetch";
+// The built-app smoke loads this file with plain Node, which needs the extension.
+import { carryFetch, isCovered } from "./carryFetch.ts";
 import type { WorkerLike } from "./sandbox";
 
 // The manifest parser's rule for a `network:` host (parse_permissions in

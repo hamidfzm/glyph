@@ -15,6 +15,7 @@ import {
   startDriver,
   waitFor,
 } from "./harness.ts";
+import { loadSandboxModules } from "./sandboxModules.ts";
 
 // Built-app smoke: launches the real binary over WebDriver (tauri-driver) and
 // checks the things unit tests cannot see, because they need a real process
@@ -200,15 +201,7 @@ test("a second instance opens every supported file it is given", { skip }, async
 });
 
 test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, async () => {
-  // node --test resolves no @/ alias, so the app's modules are found by path.
-  const sandboxModule = (name: string) =>
-    import(new URL(`../../lib/plugins/sandbox/${name}.ts`, import.meta.url).href);
-  const { buildSandboxFrame, spawnInFrame } = (await sandboxModule(
-    "frame",
-  )) as typeof import("@/lib/plugins/sandbox/frame");
-  const { buildWorkerBootstrap } = (await sandboxModule(
-    "bootstrap",
-  )) as typeof import("@/lib/plugins/sandbox/bootstrap");
+  const { buildSandboxFrame, spawnInFrame, buildWorkerBootstrap } = await loadSandboxModules();
   const plugin = "export default { activate(ctx) { ctx.notify(self.origin); } };";
 
   // The spawner, frame and bootstrap from the source tree, run in the app's
