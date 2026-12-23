@@ -22,9 +22,9 @@ vi.mock("./CanvasPane", () => ({
 }));
 
 // Deep enough to overflow the stack inside react-markdown, as a hostile or
-// machine-made document can. That starts near 2,500 levels, and every level
-// more only slows the tests.
-const TOO_DEEP = `<svg>${"<g>".repeat(5000)}`;
+// machine-made document can. That starts between 2,500 and 6,000 levels, later
+// once the code is warm, and more than this mostly slows the tests.
+const TOO_DEEP = `<svg>${"<g>".repeat(10_000)}`;
 const MESSAGE = "Glyph could not display this content.";
 
 // Shallow enough for react-markdown, deep enough to overflow React's commit,
@@ -87,11 +87,9 @@ beforeEach(() => {
     "fetch",
     vi.fn(async () => ({ ok: true, json: async () => ({ plugins: [] }) })),
   );
-  expectConsole(
-    /Maximum call stack size exceeded/,
-    /Nested more than 160 levels/,
-    /board exploded/,
-  );
+  // Not the depth limit's refusal: it shows the same message, so a test that
+  // means to overflow has to fail when it is refused instead.
+  expectConsole(/Maximum call stack size exceeded/, /board exploded/);
 });
 
 afterEach(() => {
@@ -101,7 +99,7 @@ afterEach(() => {
 });
 
 // The whole app renders in each test, and one cut off by a timeout goes on
-// waiting inside the next, which then fails too.
+// waiting inside the next, which can then fail too.
 const TIMEOUT_MS = CHUNK_LOAD_TIMEOUT_MS + 5000;
 
 describe("a document whose render throws", { timeout: TIMEOUT_MS }, () => {
@@ -119,11 +117,12 @@ describe("a document whose render throws", { timeout: TIMEOUT_MS }, () => {
   });
 
   it.each([
-    ["overflows the stack in its render", "/notes/deep.md"],
-    ["would overflow it once mounted", "/notes/mount.md"],
+    ["overflows the stack in its render", "/notes/deep.md", []],
+    ["would overflow it once mounted", "/notes/mount.md", [/Nested more than 160 levels/]],
   ])(
     "keeps the tabs, toolbar and status bar when it %s, and another tab still opens",
-    async (_how, path) => {
+    async (_how, path, refusal) => {
+      expectConsole(...refusal);
       launch(["/notes/good.md", path]);
 
       await messageShown();
