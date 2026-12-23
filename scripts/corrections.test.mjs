@@ -182,23 +182,27 @@ function plainEntryGuard(text) {
   return SCRIPT_PATH.test(rest) || MODULE.test(rest) || !EXISTS.test(code) || !code.match(REAL_MODULE);
 }
 
-/**
- * What a TypeScript file imports at run time, as it names it: `from "x"`, `import "x"`, `import("x")` or
- * `import(new URL("x", ...))`. A path an `import()` computes is undefined.
- */
+// The argument of an `import()` that names its module in full: a string, or a URL relative to the file.
+const FULL_PATH = /^(?:"([^"]+)"|new URL\(\s*"([^"]+)",\s*import\.meta\.url\s*\)\.href)$/;
+
+/** What a TypeScript file imports at run time, as it names it. A path an `import()` computes is undefined. */
 function runtimeImports(text) {
+  // Its types are erased first, as Node does.
   const { outputText } = ts.transpileModule(text, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ESNext,
-      verbatimModuleSyntax: true,
-      removeComments: true,
-    },
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, verbatimModuleSyntax: true },
   });
-  return [
-    ...outputText.matchAll(/\b(?:from|import)\s*"([^"]+)"/g),
-    ...outputText.matchAll(/\bimport\(\s*(?:new URL\(\s*)?(?:"([^"]+)"\s*[,)])?/g),
-  ].map(([, name]) => name);
+  const source = ts.createSourceFile("module.js", outputText, ts.ScriptTarget.ESNext);
+  const names = [];
+  const visit = (node) => {
+    if (node.moduleSpecifier) names.push(node.moduleSpecifier.text);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [, name, relative] = node.arguments[0].getText(source).match(FULL_PATH) ?? [];
+      names.push(name ?? relative);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
 }
 
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
@@ -593,13 +597,15 @@ describe("the detectors", () => {
       '  new URL("../e.ts", import.meta.url).href',
       ");",
       '// import("./comment")',
+      'const f = ["a string that ends in from", "g", "await import(url);"];',
     ];
     expect(runtimeImports(code.join("\n"))).toEqual(["./b.ts", "@/side", "@/d", "../e.ts"]);
     for (const computed of [
       "import(name)",
       'import("./b.ts" + name)',
       "import(`./${name}.ts`)",
-      "import(new URL(`./${name}.ts`, base).href)",
+      "import(new URL(`./${name}.ts`, import.meta.url).href)",
+      'import(new URL("./b.ts", import.meta.url).href.replace("b", name))',
     ]) {
       expect(runtimeImports(computed)).toEqual([undefined]);
     }
