@@ -145,7 +145,7 @@ test("a hostile shared document reaches no other origin and runs no script", asy
   expect(workers).toBe(0);
 });
 
-test("the theme the reader picks is the one thing the page keeps, and a reload opens on it", async ({
+test("the theme the reader picks is the one thing the page keeps, until they switch back to the system's", async ({
   page,
 }) => {
   await serveViewer(page);
@@ -164,6 +164,12 @@ test("the theme the reader picks is the one thing the page keeps, and a reload o
     "aria-pressed",
     "true",
   );
+
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/dark/);
 });
 
 test("an in-document link scrolls without losing the shared document", async ({ page }) => {

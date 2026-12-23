@@ -65,9 +65,54 @@ describe("createThemeChoice", () => {
   it("starts the next visit on the reader's choice, whatever the system says", () => {
     createThemeChoice(system(false).source).toggle();
     expect(createThemeChoice(system(false).source).matches).toBe(true);
+    localStorage.clear();
 
-    createThemeChoice(system(false).source).toggle();
+    createThemeChoice(system(true).source).toggle();
     expect(createThemeChoice(system(true).source).matches).toBe(false);
+  });
+
+  it("follows the system again once the reader switches back to its theme", () => {
+    const os = system(false);
+    const theme = createThemeChoice(os.source);
+    theme.toggle();
+    theme.toggle();
+    expect(localStorage.length).toBe(0);
+
+    const changed = vi.fn();
+    theme.addEventListener("change", changed);
+    os.flip();
+    expect(theme.matches).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(createThemeChoice(system(true).source).matches).toBe(true);
+  });
+
+  it("compares with the system's theme as it is now, not as it was at the first press", () => {
+    const os = system(false);
+    const theme = createThemeChoice(os.source);
+    theme.toggle();
+    os.flip();
+
+    theme.toggle();
+    expect(theme.matches).toBe(false);
+    expect(localStorage.length).toBe(1);
+
+    theme.toggle();
+    expect(theme.matches).toBe(true);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("keeps a choice made on an earlier visit until the reader switches back", () => {
+    createThemeChoice(system(false).source).toggle();
+
+    const os = system(true);
+    const theme = createThemeChoice(os.source);
+    os.flip();
+    expect(theme.matches).toBe(true);
+    expect(localStorage.length).toBe(1);
+
+    theme.toggle();
+    expect(theme.matches).toBe(false);
+    expect(localStorage.length).toBe(0);
   });
 
   it.each(["<script>", "DARK", "dark ", ""])(
