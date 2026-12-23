@@ -54,7 +54,7 @@ const defaultSpawner: WorkerSpawner = (source, permissions) =>
   spawnInFrame(source, buildSandboxFrame(permissions));
 
 /**
- * Run a sandboxed plugin in a worker inside a frame of its own (frame.ts) and
+ * Run a sandboxed plugin in a worker inside sandboxed frames (frame.ts) and
  * bridge its protocol messages onto the host API. Resolves once the worker
  * reports `activated`; rejects on `error`, worker failure, or `signal`
  * aborting first. The returned disposer terminates the worker (the host's
@@ -236,7 +236,6 @@ export function startSandbox(
       type: "init",
       source: plugin.mainSource,
       apiVersion: PLUGIN_API_VERSION,
-      permissions,
       settings,
     });
   });

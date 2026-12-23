@@ -70,13 +70,12 @@ describe("startSandbox", () => {
     expect(worker.posted[0]).toMatchObject({ type: "init" });
   });
 
-  it("sends init with source, permissions, and settings, then resolves on activated", async () => {
+  it("sends init with source and settings, then resolves on activated", async () => {
     const { worker } = await startActivated();
     expect(worker.posted[0]).toEqual({
       type: "init",
       source: plugin.mainSource,
       apiVersion: PLUGIN_API_VERSION,
-      permissions: ["network:example.com"],
       settings: { theme: "dark" },
     });
   });

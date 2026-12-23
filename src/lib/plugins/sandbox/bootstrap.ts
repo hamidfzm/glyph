@@ -1,26 +1,23 @@
 // Source text of the sandbox worker. It runs with no DOM and no Tauri invoke;
-// everything reaches the host through the protocol messages, and network
-// access is fenced to the plugin's declared `network:<host>` permissions by
-// replacing the worker's own fetch. Every other way to reach the network or a
-// fresh, unfenced scope (XHR, WebSocket, WebSocketStream, EventSource,
-// WebTransport, nested workers, importScripts) is removed outright.
+// everything reaches the host through the protocol messages.
 //
-// import() is syntax and cannot be removed. The page CSP refuses a remote
-// JavaScript module, but an import with a type attribute ("json", "text") is
-// held to connect-src, which the page leaves open. So the worker is started
-// inside a sandboxed frame whose own policy names the declared hosts alone
-// (frame.ts), and the engine refuses what this source cannot.
+// The worker's frame lets it connect nowhere (frame.ts), so its fetch is
+// replaced by one that asks the frame around it, which checks the URL against
+// the plugin's declared `network:<host>` permissions and makes the request.
+// Nothing this source does decides what is reachable: the plugin's code runs
+// in this realm and can replace anything in it. Every other way to reach the
+// network or start a scope (XHR, WebSocket, WebSocketStream, EventSource,
+// WebTransport, nested workers, importScripts) is removed as well, so that
+// wall does not rest on the frame's policy alone.
 //
 // That frame also gives the worker an origin of its own. What the app's
 // origin shares between its pages and workers (BroadcastChannel, Web Locks,
 // IndexedDB and the other origin storage, service worker registration) is
-// removed here as well, so that wall does not rest on the frame alone.
+// removed here too, for the same reason.
 //
-// The plugin's code runs in the same realm as this source and can replace any
-// global or prototype method. So the source is one function scope, which
-// keeps its functions and state off the global, and what the fence's check
-// calls once that code is loaded was captured before it. The message handler
-// stays reachable (self.onmessage), so init is taken once.
+// The source is one function scope, which keeps its functions and state off
+// the global. The message handler stays reachable (self.onmessage), so init
+// is taken once.
 //
 // Kept as a template string rather than a bundled file so the loader can start
 // it from its source text without any build-time coordination.
@@ -64,60 +61,67 @@ function hostCall(message) {
   });
 }
 
-// Captured before any plugin code is loaded, and called as plain functions:
-// a method call would look the method up on a prototype the plugin can edit.
-const apply = Reflect.apply;
-const uncurry = (fn) => (target, ...args) => apply(fn, target, args);
-const startsWith = uncurry(String.prototype.startsWith);
-const endsWith = uncurry(String.prototype.endsWith);
-const slice = uncurry(String.prototype.slice);
-const toLowerCase = uncurry(String.prototype.toLowerCase);
+// fetch, made by the frame around the worker (frame.ts). The response is
+// rebuilt here from what the frame sends; its body is the frame's stream.
+const pendingFetch = new Map(); // id -> settle
+let fetchSeq = 0;
 
-// The brand-checked getter \`name\` of a platform class, looked up along the
-// prototype chain (a wrapped class keeps it on its parent).
-function getterOf(RealClass, name) {
-  for (let proto = RealClass.prototype; proto; proto = Object.getPrototypeOf(proto)) {
-    const descriptor = Object.getOwnPropertyDescriptor(proto, name);
-    if (descriptor && descriptor.get) return uncurry(descriptor.get);
+async function relayedFetch(input, init) {
+  const request = new Request(input, init);
+  const signal = request.signal;
+  signal.throwIfAborted();
+  const body = request.body ? await request.arrayBuffer() : undefined;
+  signal.throwIfAborted();
+  const id = ++fetchSeq;
+  const result = await new Promise((resolve, reject) => {
+    pendingFetch.set(id, resolve);
+    // Heard after the response too: the frame then ends the body's stream.
+    signal.addEventListener("abort", () => {
+      pendingFetch.delete(id);
+      postMessage({ type: "fetch-abort", id });
+      reject(signal.reason);
+    }, { once: true });
+    postMessage({
+      type: "fetch",
+      id,
+      url: request.url,
+      method: request.method,
+      headers: [...request.headers],
+      body,
+      integrity: request.integrity,
+      cache: request.cache,
+    });
+  });
+  if (!result.ok) throw new TypeError(result.error);
+  let answer = result.body;
+  if (answer instanceof ReadableStream) {
+    // An abort errors the body here at once, dropping what the frame had
+    // already sent, as a fetch of the worker's own would.
+    const carried = answer.getReader();
+    answer = new ReadableStream({
+      start(controller) {
+        signal.addEventListener("abort", () => {
+          controller.error(signal.reason);
+          carried.cancel(signal.reason).catch(() => {});
+        });
+        if (signal.aborted) controller.error(signal.reason);
+      },
+      async pull(controller) {
+        const { done, value } = await carried.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+      cancel: (reason) => carried.cancel(reason),
+    });
   }
-  throw new Error("could not fence fetch: " + name + " getter not found");
-}
-
-// A trailing dot names the same host; without this, "evil.com." would match
-// an empty declaration and slip past a declared "evil.com" check alike.
-function hostName(name) {
-  const lower = toLowerCase(name);
-  return endsWith(lower, ".") ? slice(lower, 0, -1) : lower;
-}
-
-// Network fence: http or https to the exact declared host or a subdomain of
-// it. The webview's own hosts are never covered, whatever is declared: the
-// asset protocol serves every granted file from asset.localhost (http) or
-// asset://localhost, and ipc.localhost is the command bridge, so a plugin
-// declaring "network:localhost" for a local server reaches that server alone.
-function networkCheck(permissions) {
-  const RealURL = URL;
-  const protocolOf = getterOf(RealURL, "protocol");
-  const hostnameOf = getterOf(RealURL, "hostname");
-  const declared = [];
-  for (const permission of permissions) {
-    if (!startsWith(permission, "network:")) continue;
-    const host = hostName(slice(permission, "network:".length));
-    if (host) declared.push(host);
-  }
-  return (url) => {
-    let parsed;
-    try { parsed = new RealURL(url); } catch { return false; }
-    const protocol = protocolOf(parsed);
-    if (protocol !== "https:" && protocol !== "http:") return false;
-    const host = hostName(hostnameOf(parsed));
-    if (endsWith(host, ".localhost")) return false;
-    // By index: for-of would ask Array.prototype for its iterator.
-    for (let i = 0; i < declared.length; i++) {
-      if (host === declared[i] || endsWith(host, "." + declared[i])) return true;
-    }
-    return false;
-  };
+  const response = new Response(answer, {
+    status: result.status,
+    statusText: result.statusText,
+    headers: result.headers,
+  });
+  // A Response built here has no URL; with redirects refused, it is the one asked for.
+  Object.defineProperty(response, "url", { value: result.url });
+  return response;
 }
 
 // Pin \`name\` on \`root\` to \`value\`, non-writable and non-configurable, so
@@ -140,34 +144,10 @@ function lockGlobal(name, value) {
   lockProperty(globalThis, name, value);
 }
 
-function installNetworkFence(permissions) {
-  const realFetch = globalThis.fetch.bind(globalThis);
-  // The host is read off a normalized Request through the brand-checked
-  // getter: fetch stringifies a non-Request input, so an object whose \`url\`
-  // and \`toString\` disagree would otherwise pass the check with one host and
-  // be sent to another.
-  const RealRequest = Request;
-  const requestUrl = getterOf(RealRequest, "url");
-  const isAllowed = networkCheck(permissions);
-  lockGlobal("fetch", (input, init) => {
-    let request;
-    try {
-      // The check sees the first URL only, so a redirect is never followed:
-      // an allowed host that redirects would otherwise reach any other.
-      request = new RealRequest(input, { ...init, redirect: "error" });
-    } catch (err) {
-      return Promise.reject(err);
-    }
-    const url = requestUrl(request);
-    if (!isAllowed(url)) {
-      return Promise.reject(
-        new Error("network access to " + url + " is not covered by this plugin's permissions"),
-      );
-    }
-    return realFetch(request);
-  });
-  // A nested worker would start with an unfenced fetch of its own; the rest
-  // reach the network without going through fetch at all (Cache.add fetches).
+function installNetwork() {
+  lockGlobal("fetch", relayedFetch);
+  // Each reaches the network without the frame (Cache.add fetches), or starts
+  // a scope of its own.
   for (const name of [
     "XMLHttpRequest",
     "WebSocket",
@@ -375,7 +355,7 @@ onmessage = async (event) => {
     if (msg.type === "init") {
       if (initialized) throw new Error("the sandbox is already initialized");
       initialized = true;
-      installNetworkFence(msg.permissions);
+      installNetwork();
       removeSameOriginApis();
       const url = "data:text/javascript;base64," +
         btoa(String.fromCharCode(...new TextEncoder().encode(msg.source)));
@@ -420,6 +400,12 @@ onmessage = async (event) => {
           ok: false,
           error: String(err),
         });
+      }
+    } else if (msg.type === "fetch-result") {
+      const settle = pendingFetch.get(msg.id);
+      if (settle) {
+        pendingFetch.delete(msg.id);
+        settle(msg);
       }
     } else if (msg.type === "host-result") {
       const pending = pendingHost.get(msg.callId);

@@ -125,7 +125,7 @@ export function createPluginHost(
   getWorkspaceRoot: () => string | null = () => null,
   settingsBackend: PluginSettingsBackend = noopSettingsBackend,
   // How sandboxed plugins spawn their worker; injectable because jsdom runs
-  // no frame. Defaults to a real Worker in a sandboxed frame (sandbox/frame.ts).
+  // no frame. Defaults to a real Worker in sandboxed frames (sandbox/frame.ts).
   workerSpawner?: WorkerSpawner,
 ): PluginHost {
   const commands = createRegistry<CommandEntry>();
