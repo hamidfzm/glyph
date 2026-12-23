@@ -119,6 +119,15 @@ describe("useSearch", () => {
     expect(result.current.currentMatch).toBe(0);
   });
 
+  it("skips the message shown where content failed to render", () => {
+    const { result } = setup('<p>a word</p><p data-render-error="">not a word</p>');
+    act(() => result.current.setQuery("word"));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(result.current.matchCount).toBe(1);
+  });
+
   it("highlights matches and reports the count after the debounce", () => {
     const { ref, result } = setup("<p>hello world hello again</p>");
     act(() => {

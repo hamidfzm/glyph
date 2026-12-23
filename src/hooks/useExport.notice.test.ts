@@ -66,6 +66,22 @@ describe("useExport notice", () => {
     });
   });
 
+  it.each([
+    ["a card", '<div class="glyph-canvas"><p data-render-error="">Not shown.</p></div>'],
+    [
+      "the whole pane",
+      '<div data-scroll-container=""><div class="markdown-body"><p data-render-error="">Not shown.</p></div></div>',
+    ],
+  ])("refuses to export a board when %s failed to render, and says so", async (_what, html) => {
+    document.body.innerHTML = html;
+    const { result } = renderExport("/docs/plan.canvas");
+    await act(async () => {
+      await result.current.exportPdf();
+    });
+    expect(result.current.notice).toEqual({ kind: "failed", reason: "Not shown." });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it("reports a save dialog that could not open instead of failing silently", async () => {
     vi.mocked(pickSave).mockRejectedValue("dialog unavailable");
     const { result } = renderExport();

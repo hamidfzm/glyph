@@ -86,6 +86,19 @@ afterEach(() => {
 });
 
 describe("a document whose render throws", () => {
+  it("keeps the sidebar of the open folder", async () => {
+    launch([], {
+      take_pending_opens: async () => [
+        { kind: "folder", path: "/notes" },
+        { kind: "file", path: "/notes/deep.md" },
+      ],
+      read_directory: async () => [{ name: "good.md", path: "/notes/good.md", isDirectory: false }],
+    });
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    fireEvent.click(await screen.findByText("good.md"));
+    expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
+  });
+
   it("keeps the tabs, toolbar and status bar, and another tab still opens", async () => {
     launch(["/notes/good.md", "/notes/deep.md"]);
 
@@ -125,6 +138,25 @@ describe("a document whose render throws", () => {
       expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
     },
     CHUNK_LOAD_TIMEOUT_MS + 15_000,
+  );
+
+  it(
+    "saves what was typed when the tab closes on it",
+    async () => {
+      launch(["/notes/plain.md"]);
+      await screen.findByRole("heading", { name: "Plain note" });
+      fireEvent.click(screen.getByRole("button", { name: "Split mode" }));
+      await waitFor(() => expect(document.querySelector(".cm-editor")).toBeInTheDocument(), {
+        timeout: CHUNK_LOAD_TIMEOUT_MS,
+      });
+      const editor = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+      act(() => {
+        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TOO_DEEP } });
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Close plain\.md/ }));
+      await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([TOO_DEEP]));
+    },
+    CHUNK_LOAD_TIMEOUT_MS + 5000,
   );
 
   it("contains a pane that does not render through the Markdown component", async () => {

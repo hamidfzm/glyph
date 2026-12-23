@@ -10,7 +10,7 @@ export function RenderError() {
     <p
       role="alert"
       data-render-error=""
-      className="flex-1 p-4 text-center text-[var(--color-text-secondary)]"
+      className="p-4 text-center text-[var(--color-text-secondary)]"
     >
       {t("error.content")}
     </p>

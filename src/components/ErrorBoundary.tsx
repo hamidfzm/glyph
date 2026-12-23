@@ -20,6 +20,7 @@ const NO_KEYS: readonly unknown[] = [];
 // instead of Sentry's own boundary component so the SDK stays out of the
 // startup bundle (it loads only after the production opt-in).
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  private reported: string | null = null;
   state: ErrorBoundaryState = { hasError: false, resetKeys: NO_KEYS };
 
   static getDerivedStateFromProps(
@@ -37,6 +38,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: unknown, errorInfo: ErrorInfo) {
+    // Every edit of a broken document tries again; its error is news only once.
+    const message = String(error);
+    if (message === this.reported) return;
+    this.reported = message;
     // Keep the component trail Sentry.ErrorBoundary used to attach.
     captureException(error, {
       contexts: { react: { componentStack: errorInfo.componentStack } },

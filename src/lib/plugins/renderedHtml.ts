@@ -3,7 +3,8 @@ import { documentBody } from "@/lib/documentBody";
 /**
  * The active document's rendered body as plugins receive it: app-only UI
  * stripped and images inlined, once rendering has settled. Null when no
- * document is rendered (an editor-only tab, a canvas, an empty window).
+ * document is rendered (an editor-only tab, a canvas, an empty window). Rejects
+ * when any part of it failed to render, as an export does.
  */
 export async function prepareRenderedHtml(): Promise<string | null> {
   // With no document there is nothing to wait for, only the gate's deadline.
