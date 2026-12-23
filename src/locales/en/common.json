@@ -37,7 +37,6 @@
     "outline": "Outline",
     "files": "Files",
     "findFile": "Find a file",
-    "toggleTheme": "Toggle theme",
     "resize": "Resize sidebar",
     "resizeBlock": "Resize {{name}}",
     "clearFilter": "Clear filter",

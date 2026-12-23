@@ -37,7 +37,6 @@
     "outline": "رئوس مطالب",
     "files": "پرونده‌ها",
     "findFile": "یافتن پرونده",
-    "toggleTheme": "تغییر پوسته",
     "resize": "تغییر اندازه نوار کناری",
     "resizeBlock": "تغییر اندازه {{name}}",
     "clearFilter": "پاک کردن فیلتر",
