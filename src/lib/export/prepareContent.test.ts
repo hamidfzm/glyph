@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { staticRenderers } from "@/lib/plugins/staticRenderers";
@@ -498,6 +499,7 @@ describe("prepareContent", () => {
   });
 
   it("keeps the description of a local image it cannot read, and not its path", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("Failed to read file");
     setBody(`<img src="asset://localhost/ws/gone.png" alt="A chart">`);
     expect(await prepareHtml()).toBe('<img alt="A chart">');
   });

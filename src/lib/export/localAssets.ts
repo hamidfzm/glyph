@@ -1,3 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
+import { imageMimeType } from "@/lib/imageExtensions";
+
 // How the page names a local file: an absolute path in an attribute of the
 // app's own, or an asset protocol URL made from one. Neither leads anywhere in
 // an exported file, and both show the exporter's folder and account names.
@@ -9,6 +12,27 @@ const ASSET_URL = /^(asset:\/\/localhost|https?:\/\/asset\.localhost)\//i;
 
 export function isAssetUrl(url: string): boolean {
   return ASSET_URL.test(url);
+}
+
+/** Whether the page can show a local file but not fetch it: `connect-src` does
+ *  not list WebKit's `asset:` scheme, so the backend reads the file instead. */
+export function isUnfetchable(url: string): boolean {
+  return url.startsWith("asset:");
+}
+
+/** Read a file by its unfetchable URL, after the backend's own access check.
+ *  Rejects for one it refuses, or one over `limit` bytes. */
+export async function readLocalFile(url: string, limit?: number): Promise<Uint8Array<ArrayBuffer>> {
+  const path = decodeURIComponent(new URL(url).pathname.slice(1));
+  return new Uint8Array(await invoke<ArrayBuffer>("read_media_file", { path, limit }));
+}
+
+async function readImage(url: string): Promise<Blob | null> {
+  if (isUnfetchable(url)) {
+    return new Blob([await readLocalFile(url)], { type: imageMimeType(url) });
+  }
+  const res = await fetch(url);
+  return res.ok ? await res.blob() : null;
 }
 
 /** Every element that shows an image, with the attribute that names it. */
@@ -47,9 +71,9 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  *  attribute is left as it was when it could not. */
 export async function embedImage({ el, attr, url }: ImageReference): Promise<boolean> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return false;
-    el.setAttribute(attr, await blobToDataUrl(await res.blob()));
+    const image = await readImage(url);
+    if (!image) return false;
+    el.setAttribute(attr, await blobToDataUrl(image));
     return true;
   } catch {
     return false;

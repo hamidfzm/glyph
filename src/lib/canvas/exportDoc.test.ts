@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blockDraws } from "@/lib/plugins/blockDraws";
 import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "./exportDoc";
@@ -106,13 +107,10 @@ describe("buildCanvasBoardHtml", () => {
         '<video id="gone" poster="asset://localhost/gone.png"></video>' +
         '<video id="remote" poster="https://x.dev/cover.png"></video>' +
         '<svg><image href="asset://localhost/icon.png"></image></svg></div>';
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async (url: string) => ({
-          ok: !url.includes("gone"),
-          blob: async () => new Blob(["img-bytes"]),
-        })),
-      );
+      vi.mocked(invoke).mockImplementation(async (_command, args) => {
+        if ((args as { path: string }).path.includes("gone")) throw "Failed to read file";
+        return new ArrayBuffer(3);
+      });
 
       const page = new DOMParser().parseFromString((await build()) ?? "", "text/html");
       expect(page.querySelector("#read")?.getAttribute("poster")).toMatch(/^data:/);

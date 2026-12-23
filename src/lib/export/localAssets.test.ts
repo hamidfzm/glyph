@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "@/lib/canvas/exportDoc";
 import { buildCanvasBoardModel } from "@/lib/canvas/exportModel";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
+import { embedImage } from "./localAssets";
 import { prepareContent } from "./prepareContent";
 
 const HOME = "/home/someone/vault";
@@ -75,22 +77,41 @@ const EXPORTS: [string, (html: string) => Promise<string | null | undefined>][] 
   ],
 ];
 
-const READS: [string, () => Promise<unknown>][] = [
+const BYTES = new Uint8Array([1, 2, 3]);
+
+// WebView2 and Android fetch the file; elsewhere the backend reads it.
+const READS: [string, { fetched: () => Promise<unknown>; read: () => Promise<unknown> }][] = [
   [
     "can be read",
-    async () => ({
-      ok: true,
-      headers: new Headers({ "content-length": "3" }),
-      arrayBuffer: async () => new ArrayBuffer(3),
-      blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }),
-    }),
+    {
+      fetched: async () => ({
+        ok: true,
+        headers: new Headers({ "content-length": "3" }),
+        arrayBuffer: async () => BYTES.buffer,
+        blob: async () => new Blob([BYTES], { type: "image/png" }),
+      }),
+      read: async () => BYTES.buffer,
+    },
   ],
   [
     "are missing",
-    async () => ({ ok: false, headers: new Headers(), blob: async () => new Blob() }),
+    {
+      fetched: async () => ({ ok: false, headers: new Headers(), blob: async () => new Blob() }),
+      read: () => Promise.reject("path is outside the allowed workspaces and files"),
+    },
   ],
-  ["are refused by the content policy", () => Promise.reject(new TypeError("Load failed"))],
+  [
+    "cannot be reached",
+    {
+      fetched: () => Promise.reject(new TypeError("Load failed")),
+      read: () => Promise.reject(new Error("IPC")),
+    },
+  ],
 ];
+
+beforeEach(() => {
+  vi.mocked(invoke).mockReset();
+});
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -99,13 +120,40 @@ afterEach(() => {
 
 describe.each(EXPORTS)("%s", (_name, build) => {
   describe.each(["asset://localhost/", "http://asset.localhost/"])("over %s", (asset) => {
-    it.each(READS)("holds no local path when the files %s", async (_how, read) => {
-      vi.stubGlobal("fetch", vi.fn(read));
+    it.each(READS)("holds no local path when the files %s", async (_how, { fetched, read }) => {
+      vi.stubGlobal("fetch", vi.fn(fetched));
+      vi.mocked(invoke).mockImplementation(read);
 
       const html = await build(page(asset));
 
       expect(html).toContain("Note</a>");
       expect(html).not.toMatch(/asset:|asset\.localhost|someone/);
     });
+
+    it("packs the images it can read", async () => {
+      vi.stubGlobal("fetch", vi.fn(READS[0][1].fetched));
+      vi.mocked(invoke).mockImplementation(READS[0][1].read);
+
+      expect(await build(page(asset))).toContain("data:image/png;base64,AQID");
+    });
+  });
+});
+
+describe("an asset: URL", () => {
+  it("is never fetched, which the content policy refuses, but read by the backend", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.mocked(invoke).mockResolvedValue(BYTES.buffer);
+    const el = document.createElement("img");
+
+    const url = `asset://localhost/${encodeURIComponent("/ws/a #1 100%.svg")}`;
+    expect(await embedImage({ el, attr: "src", url })).toBe(true);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledWith("read_media_file", {
+      path: "/ws/a #1 100%.svg",
+      limit: undefined,
+    });
+    expect(el.getAttribute("src")).toBe("data:image/svg+xml;base64,AQID");
   });
 });

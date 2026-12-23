@@ -5,6 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::grants::{self, is_symlink, GrantRegistry};
@@ -21,18 +22,38 @@ const MIB: u64 = 1024 * 1024;
 #[tauri::command]
 pub fn read_file(path: String, grants: State<'_, GrantRegistry>) -> Result<String, String> {
     let path = grants.ensure_readable(&path)?;
-    // Judged from the metadata, so a huge file costs nothing before it is refused.
-    let size = fs::metadata(&path)
+    refuse_over(&path, READ_MAX_FILE_BYTES)?;
+    fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {e}"))
+}
+
+/// Judged from the metadata, so a huge file costs nothing before it is refused.
+fn refuse_over(path: &Path, limit: u64) -> Result<(), String> {
+    let size = fs::metadata(path)
         .map_err(|e| format!("Failed to read file: {e}"))?
         .len();
-    if size > READ_MAX_FILE_BYTES {
+    if size > limit {
         return Err(format!(
             "File is too large to open: {} MiB, the limit is {} MiB",
             size / MIB,
-            READ_MAX_FILE_BYTES / MIB
+            limit / MIB
         ));
     }
-    fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {e}"))
+    Ok(())
+}
+
+/// The bytes of an image, audio, or video file, for an export to carry. On
+/// macOS and Linux the page may show one by its asset URL, but not read it.
+/// `limit` is the room the export has left.
+#[tauri::command(async)]
+pub fn read_media_file(
+    path: String,
+    limit: Option<u64>,
+    grants: State<'_, GrantRegistry>,
+) -> Result<Response, String> {
+    let path = grants.ensure_exportable_media(&path)?;
+    refuse_over(&path, limit.unwrap_or(READ_MAX_FILE_BYTES))?;
+    let bytes = fs::read(&path).map_err(|e| format!("Failed to read file: {e}"))?;
+    Ok(Response::new(bytes))
 }
 
 /// Let the asset protocol serve an image, audio, or video file beside an opened
@@ -479,6 +500,7 @@ mod tests {
     use crate::cli::plain_path;
     use crate::vault::test_support::link_folder;
     use std::io::Write;
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
     use tauri::test::{mock_app, MockRuntime};
     use tauri::Manager;
 
@@ -543,6 +565,53 @@ mod tests {
             err,
             "File is too large to open: 64 MiB, the limit is 64 MiB"
         );
+    }
+
+    fn read_media(
+        app: &tauri::App<MockRuntime>,
+        path: &Path,
+        limit: Option<u64>,
+    ) -> Result<Vec<u8>, String> {
+        let path = path.to_string_lossy().to_string();
+        let response = read_media_file(path, limit, app.state::<GrantRegistry>())?;
+        match response.body().unwrap() {
+            InvokeResponseBody::Raw(bytes) => Ok(bytes),
+            InvokeResponseBody::Json(json) => panic!("expected raw bytes, got {json}"),
+        }
+    }
+
+    #[test]
+    fn read_media_file_returns_the_bytes_of_granted_media_only() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let clip = tmp.path().join("clip.mp4");
+        let note = tmp.path().join("note.md");
+        let bytes = vec![0u8, 255, 1, 254];
+        fs::write(&clip, &bytes).unwrap();
+        fs::write(&note, "# note").unwrap();
+
+        assert!(read_media(&app_with_grants(), &clip, None).is_err());
+        let app = app_with_workspace(tmp.path());
+        assert_eq!(read_media(&app, &clip, None), Ok(bytes));
+        assert!(read_media(&app, &note, None).is_err());
+    }
+
+    #[test]
+    fn read_media_file_refuses_a_file_over_the_room_left() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let clip = tmp.path().join("clip.mp4");
+        fs::write(&clip, [1u8; 4]).unwrap();
+        // Sparse: the size is what is judged, not what it holds.
+        let huge = tmp.path().join("huge.png");
+        let file = fs::File::create(&huge).unwrap();
+        file.set_len(READ_MAX_FILE_BYTES + 1).unwrap();
+
+        let app = app_with_workspace(tmp.path());
+        assert_eq!(read_media(&app, &clip, Some(4)), Ok(vec![1u8; 4]));
+        let refusal = read_media(&app, &clip, Some(3)).unwrap_err();
+        assert!(refusal.starts_with("File is too large"), "{refusal}");
+        // With no limit named, the one every document is held to.
+        let refusal = read_media(&app, &huge, None).unwrap_err();
+        assert!(refusal.starts_with("File is too large"), "{refusal}");
     }
 
     #[test]

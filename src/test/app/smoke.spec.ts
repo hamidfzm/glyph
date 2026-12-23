@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,9 +22,10 @@ import {
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
 // running window (#189, #494), a launch naming several files opens every
-// supported one (#881), on Linux every web process loads the media guard, and
-// a sandboxed plugin's worker starts in its frame, which the navigation guard
-// and the page's policy both have to let load.
+// supported one (#881), on Linux every web process loads the media guard, a
+// sandboxed plugin's worker starts in its frame, which the navigation guard
+// and the page's policy both have to let load, and an export carries local
+// files the page's policy lets it show but not fetch.
 // `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
@@ -62,13 +63,13 @@ const openTabs = () =>
  * plugin makes that process hand its arguments to the running app and exit;
  * resolves to its exit code.
  */
-function launchAgain(command: string, args: string[]): Promise<number | null> {
+function launchAgain(command: string, args: string[], seconds = 10): Promise<number | null> {
   const second = spawn(command, args, { stdio: "ignore", env: appEnv() });
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       second.kill();
-      reject(new Error("second instance did not exit within 10s"));
-    }, 10_000);
+      reject(new Error(`second instance did not exit within ${seconds}s`));
+    }, seconds * 1000);
     second.on("error", reject);
     second.on("exit", (exitCode) => {
       clearTimeout(timer);
@@ -233,6 +234,30 @@ test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, 
 // Node cannot put a byte that is not UTF-8 into argv, so a shell builds the
 // argument; that is only portable on Linux, which is also where such file
 // names (legacy encodings) actually turn up.
+test("an export carries the document's local image and audio, not their paths", {
+  skip,
+}, async () => {
+  const dir = mkdtempSync(path.join(appProfile(), "export-"));
+  for (const name of ["demo-poster.png", "tone.mp3"]) {
+    const sample = fileURLToPath(new URL(`../../../samples/assets/${name}`, import.meta.url));
+    copyFileSync(sample, path.join(dir, name));
+  }
+  const note = path.join(dir, "note.md");
+  writeFileSync(note, '![A picture](demo-poster.png)\n\n<audio src="tone.mp3"></audio>\n');
+  const exported = async (format: string) => {
+    const out = path.join(dir, `note.${format}`);
+    const args = ["export", note, "--format", format, "--out", out];
+    assert.equal(await launchAgain(resolveBinary(), args, 60), 0);
+    return readFileSync(out, "latin1");
+  };
+
+  const page = await exported("html");
+  assert.match(page, /<img[^>]* src="data:image\/png;base64,/);
+  assert.ok(!page.includes(path.basename(dir)), "the page names the exporter's folder");
+  // A zip keeps the names of its entries uncompressed.
+  assert.ok((await exported("epub")).includes("media/0-tone.mp3"), "the EPUB holds no audio");
+});
+
 const skipNonUnicode = skip || (process.platform === "linux" ? false : "needs a POSIX shell");
 
 test("a non-Unicode file name does not sink the launch", { skip: skipNonUnicode }, async () => {

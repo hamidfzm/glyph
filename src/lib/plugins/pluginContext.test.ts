@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SNAPSHOT } from "@/lib/vault";
 import { installed } from "@/test/fixtures/pluginHost";
@@ -470,10 +471,9 @@ describe("buildPluginContext documents", () => {
   it("keeps the local URL of an image it could not inline, which still shows in the app", async () => {
     const image = '<img src="asset://localhost/%2Fws%2Fpic.png" alt="pic">';
     mountDocumentBody(image);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
+    vi.mocked(invoke).mockRejectedValueOnce("Failed to read file");
 
     const html = await context(new DisposerBag()).documents.getRenderedHtml();
-    vi.unstubAllGlobals();
     document.body.innerHTML = "";
 
     expect(html).toBe(image);

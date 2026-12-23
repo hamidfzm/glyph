@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageExportMedia } from "./mediaAssets";
 
 const MB = 1024 * 1024;
@@ -15,11 +16,24 @@ function mockFetch(bytes: number, declared: number | null = bytes) {
   );
 }
 
+/** The backend's answer for an `asset:` URL, which refuses a file over the room it is given. */
+function mockRead(bytes: number) {
+  vi.mocked(invoke).mockImplementation(async (_command, args) => {
+    const { limit } = args as { limit: number };
+    if (bytes > limit) throw "File is too large to open";
+    return new ArrayBuffer(bytes);
+  });
+}
+
 function body(html: string): HTMLElement {
   const el = document.createElement("div");
   el.innerHTML = html;
   return el;
 }
+
+beforeEach(() => {
+  vi.mocked(invoke).mockReset();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -70,7 +84,7 @@ describe("packageExportMedia", () => {
   });
 
   it("packages a local file under the limit and points the element at it", async () => {
-    mockFetch(2 * MB);
+    mockRead(2 * MB);
     const el = body(
       '<video src="asset://localhost/notes/clip.mp4" poster="asset://localhost/notes/cover.png"' +
         ' data-media-path="/notes/clip.mp4"></video>',
@@ -88,7 +102,7 @@ describe("packageExportMedia", () => {
   });
 
   it("keeps no remote poster on a packaged player", async () => {
-    mockFetch(MB);
+    mockRead(MB);
     const el = body(
       '<video src="asset://localhost/notes/clip.mp4" poster="https://example.com/cover.png"' +
         ' data-media-path="/notes/clip.mp4"></video>',
@@ -114,7 +128,7 @@ describe("packageExportMedia", () => {
   it("refuses a file over the limit before reading its body", async () => {
     mockFetch(0, 40 * MB);
     const el = body(
-      '<video src="asset://localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
+      '<video src="http://asset.localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
     );
 
     const packaged = await packageExportMedia(el, 10 * MB);
@@ -130,7 +144,7 @@ describe("packageExportMedia", () => {
       vi.fn(async () => ({ ok: true, headers: new Headers({}), arrayBuffer })),
     );
     const el = body(
-      '<video src="asset://localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
+      '<video src="http://asset.localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
     );
 
     const packaged = await packageExportMedia(el, 10 * MB);
@@ -142,7 +156,7 @@ describe("packageExportMedia", () => {
   });
 
   it("packages the first source child when the element carries no src", async () => {
-    mockFetch(MB);
+    mockRead(MB);
     const el = body(
       '<video><source src="asset://localhost/notes/clip.webm" data-media-path="/notes/clip.webm"></video>',
     );
@@ -165,13 +179,33 @@ describe("packageExportMedia", () => {
     expect(el.textContent).toBe("clip.webm");
   });
 
+  it("asks the backend for no more than the room left, and falls back when it refuses", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    mockRead(6 * MB);
+    const el = body(
+      '<video src="asset://localhost/notes/one.mp4" data-media-path="/notes/one.mp4"></video>' +
+        '<audio src="asset://localhost/notes/two.mp3" data-media-path="/notes/two.mp3"></audio>',
+    );
+
+    await packageExportMedia(el, 10 * MB);
+
+    expect(vi.mocked(invoke).mock.calls).toEqual([
+      ["read_media_file", { path: "notes/one.mp4", limit: 10 * MB }],
+      ["read_media_file", { path: "notes/two.mp3", limit: 4 * MB }],
+    ]);
+    // The content policy refuses it, so the page never tries.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(el.textContent).toBe("two.mp3");
+  });
+
   it("falls back when the asset read fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({ ok: false, headers: new Headers() })),
     );
     const el = body(
-      '<video src="asset://localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></video>',
+      '<video src="http://asset.localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></video>',
     );
 
     const packaged = await packageExportMedia(el, 10 * MB);
@@ -202,7 +236,7 @@ describe("packageExportMedia", () => {
       }),
     );
     const el = body(
-      '<video src="asset://localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></video>',
+      '<video src="http://asset.localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></video>',
     );
 
     await expect(packageExportMedia(el, 10 * MB)).resolves.toEqual([]);
@@ -225,7 +259,7 @@ describe("packageExportMedia", () => {
   });
 
   it("spends the limit as a whole-container budget, not per file", async () => {
-    mockFetch(6 * MB);
+    mockRead(6 * MB);
     const el = body(
       '<video src="asset://localhost/notes/one.mp4" data-media-path="/notes/one.mp4"></video>' +
         '<video src="asset://localhost/notes/two.mp4" data-media-path="/notes/two.mp4"></video>',
@@ -240,7 +274,7 @@ describe("packageExportMedia", () => {
   });
 
   it("encodes the href while the zip entry keeps the file name", async () => {
-    mockFetch(MB);
+    mockRead(MB);
     const el = body(
       '<video src="asset://localhost/notes/clip%20%232.mp4" data-media-path="/notes/clip #2.mp4"></video>',
     );
@@ -316,7 +350,7 @@ describe("packageExportMedia", () => {
   it("refuses a body that outgrew the length it declared", async () => {
     mockFetch(20 * MB, MB);
     const el = body(
-      '<video src="asset://localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
+      '<video src="http://asset.localhost/notes/big.mp4" data-media-path="/notes/big.mp4"></video>',
     );
 
     const packaged = await packageExportMedia(el, 10 * MB);

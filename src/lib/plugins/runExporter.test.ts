@@ -62,12 +62,11 @@ describe("runExporter", () => {
 
   it("hands the plugin no local path of an image it could not inline", async () => {
     mountDocumentBody('<img src="asset://localhost/%2Fhome%2Fme%2Fpic.png" alt="pic">');
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Load failed")));
+    vi.mocked(invoke).mockRejectedValueOnce("Failed to read file");
     vi.mocked(pickSave).mockResolvedValue("/out.html");
     const build = vi.fn(async (html: string) => html);
 
     await runExporter({ exporter: exporter({ build }), content: null });
-    vi.unstubAllGlobals();
 
     expect(build.mock.calls[0][0]).toBe('<img alt="pic">');
   });

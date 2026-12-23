@@ -1,6 +1,6 @@
 import { mediaLabel, mediaMimeType } from "@/lib/mediaExtensions";
 import { basename } from "@/lib/paths";
-import { isAssetUrl } from "./localAssets";
+import { isAssetUrl, isUnfetchable, readLocalFile } from "./localAssets";
 
 /** A media file carried inside an export container (currently EPUB only). */
 export interface PackagedMedia {
@@ -68,12 +68,13 @@ function fallbackNodes(el: Element, doc: Document): Element[] {
   return nodes;
 }
 
-// Read a media file through the asset protocol, refusing anything over `budget`
-// before its body is touched: a large recording must not be pulled into memory
-// only to be discarded. A read that throws (an unreachable network share, a
-// scheme the CSP refuses) is a fallback, never an aborted export.
+// Read a local media file, refusing anything over `budget` before its body is
+// touched: a large recording must not be pulled into memory only to be
+// discarded. A read that throws (an unreachable network share, a file the
+// backend refuses) is a fallback, never an aborted export.
 async function readUnderBudget(url: string, budget: number): Promise<Uint8Array | null> {
   try {
+    if (isUnfetchable(url)) return await readLocalFile(url, budget);
     const res = await fetch(url);
     if (!res.ok) return null;
     // No declared length means no way to refuse before buffering, and the asset
