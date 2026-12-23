@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedContext } from "@/contexts/EmbedContext";
 import { MAX_DEPTH } from "@/lib/markdown/rehypeDepthLimit";
+import { MAX_LAYOUTS } from "@/lib/markdown/rehypeLayoutLimit";
 import { expectConsole } from "@/test/consoleGuard";
 import { AIChatMessage } from "./ai/AIChatMessage";
 import { CanvasViewer } from "./canvas/CanvasViewer";
@@ -13,6 +14,8 @@ import { PluginDetail } from "./plugins/PluginDetail";
 const TOO_DEEP = "<div>".repeat(600);
 // react-markdown without raw HTML (AI replies, plugin READMEs) needs nested syntax.
 const TOO_DEEP_SYNTAX = `${"> ".repeat(600)}deep`;
+// Mounted as one image, so only the parser can refuse it.
+const TOO_DEEP_SPANS = "![a ".repeat(200) + "](u)".repeat(200);
 const MESSAGE = "Glyph could not display this content.";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -39,9 +42,29 @@ it.each([
   expect(levels).toBeLessThan(MAX_DEPTH + 5);
 });
 
+it("mounts emphasis nested up to the limit, and no deeper", () => {
+  const nested = (count: number) => "*a ".repeat(count) + "b*".repeat(count);
+  const { container, rerender } = render(<MarkdownContent content={nested(158)} />);
+  expect(container.querySelectorAll("em")).toHaveLength(158);
+  rerender(<MarkdownContent content={nested(159)} />);
+  expect(screen.getByText(MESSAGE)).toBeInTheDocument();
+});
+
 it("shows a document nested only in tags the sanitizer drops, such as MDX components", () => {
   render(<MarkdownContent content={`${'<Field name="a" />\n\n'.repeat(300)}# Last`} />);
   expect(screen.getByRole("heading", { name: "Last" })).toBeInTheDocument();
+});
+
+it("counts costly layouts through the notes that embed each other", async () => {
+  const paths = ["/w/0.md", "/w/1.md", "/w/2.md"];
+  const note = (next: number) =>
+    `Note ${next - 1}\n\n${'<div style="display:grid">'.repeat(2)}<div data-embed-target="${next}" data-embed-path="/w/${next}.md"></div>`;
+  invoke.mockImplementation(async (cmd: string, args: { path: string }) =>
+    cmd === "read_file" ? note(paths.indexOf(args.path) + 1) : undefined,
+  );
+  const { container } = render(<MarkdownContent content={note(0)} workspaceFiles={paths} />);
+  await waitFor(() => expect(screen.getByText("Note 2")).toBeInTheDocument());
+  expect(container.querySelectorAll('[style*="grid"]')).toHaveLength(MAX_LAYOUTS);
 });
 
 describe("content that fails to render fails alone", () => {
@@ -98,25 +121,28 @@ describe("content that fails to render fails alone", () => {
     expect(screen.getByText(MESSAGE)).toBeInTheDocument();
   });
 
-  it("in an AI reply, leaving its actions", () => {
-    render(<AIChatMessage turn={{ id: 1, role: "assistant", content: TOO_DEEP_SYNTAX }} />);
+  it.each([TOO_DEEP_SYNTAX, TOO_DEEP_SPANS])("in an AI reply, leaving its actions", (content) => {
+    render(<AIChatMessage turn={{ id: 1, role: "assistant", content }} />);
     expect(screen.getByText(MESSAGE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 
-  it("in a plugin's README, leaving its details", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: true, text: async () => TOO_DEEP_SYNTAX })),
-    );
-    render(
-      <PluginDetail
-        entry={{ id: "demo", name: "Demo", version: "1.0.0" } as never}
-        onBack={vi.fn()}
-        onInstall={vi.fn()}
-      />,
-    );
-    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
-  });
+  it.each([TOO_DEEP_SYNTAX, TOO_DEEP_SPANS])(
+    "in a plugin's README, leaving its details",
+    async (readme) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({ ok: true, text: async () => readme })),
+      );
+      render(
+        <PluginDetail
+          entry={{ id: "demo", name: "Demo", version: "1.0.0" } as never}
+          onBack={vi.fn()}
+          onInstall={vi.fn()}
+        />,
+      );
+      await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
+      expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
+    },
+  );
 });

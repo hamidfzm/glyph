@@ -46,14 +46,14 @@ describe("buildRemarkPlugins", () => {
     expect(noWikilinks.some((p) => Array.isArray(p))).toBe(false);
   });
 
-  it("disabling every feature leaves only frontmatter plus extras", () => {
+  it("disabling every feature leaves only the nesting limit and frontmatter plus extras", () => {
     const extra = vi.fn();
     const plugins = buildRemarkPlugins({
       features: { gfm: false, alerts: false, emoji: false, wikilinks: false },
       extra: [extra],
     });
-    expect(plugins.length).toBe(2); // frontmatter + the extra
-    expect(ref(plugins[1])).toBe(extra);
+    expect(plugins.length).toBe(3); // nesting limit + frontmatter + the extra
+    expect(ref(plugins[2])).toBe(extra);
   });
 
   it("treats omitted feature keys as enabled", () => {
@@ -66,7 +66,7 @@ describe("buildRemarkPlugins", () => {
 describe("buildRehypePlugins", () => {
   it("omits highlight when not provided", () => {
     const plugins = buildRehypePlugins({});
-    expect(plugins.length).toBe(3); // raw, sanitize, slug
+    expect(plugins.length).toBe(4); // raw, sanitize, layout limit, slug
   });
 
   it("appends highlight, then plugin extras in order", () => {
