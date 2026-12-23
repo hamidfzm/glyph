@@ -542,9 +542,9 @@ fn exit_without_teardown() -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
     use tauri::test::{mock_app, MockRuntime};
     use tauri::WebviewWindowBuilder;
 
@@ -610,20 +610,6 @@ mod tests {
             .build()
             .expect("mock main window should build");
         app
-    }
-
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_lib_test_{}_{}_{}",
-            name,
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos(),
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     // handle_second_instance is thin glue over `cli::launch_opens`

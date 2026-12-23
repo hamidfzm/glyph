@@ -51,6 +51,10 @@ function description(text) {
 const SNAPSHOT =
   /\.(toMatch(Inline|File|Aria)?Snapshot|toThrowErrorMatching(Inline)?Snapshot|toHaveScreenshot)\s*\(|\bassert\.(snapshot|fileSnapshot)\s*\(/;
 
+// A Rust test's own unique temp folder: a `unique_tmp` of its own, or the recipe inline (the temp directory joined
+// with a name holding the process id and the time).
+const OWN_TEMP_FOLDER = /\bfn unique_tmp\b|temp_dir\(\)\s*\.join\(format!\([^;]*?process::id\(\)[^;]*?as_nanos\(\)/;
+
 /** The repo paths a line of `file` names, in backticks or as a relative link, that do not exist. */
 function missingPaths(file, line) {
   if (line.includes("glyph-md/")) return [];
@@ -256,6 +260,15 @@ describe("tests", () => {
         SNAPSHOT.test(read(file)),
     );
     expect(snapshots).toEqual([]);
+  });
+
+  it("make a unique temp folder with the one shared Rust helper", () => {
+    // Nine Rust test modules kept a copy each, and review of the change that merged them found a tenth inline.
+    const helper = "src-tauri/src/vault/test_support.rs";
+    const copies = listed("src-tauri").filter(
+      (file) => file.endsWith(".rs") && file !== helper && OWN_TEMP_FOLDER.test(read(file)),
+    );
+    expect(copies).toEqual([]);
   });
 });
 
@@ -474,6 +487,22 @@ describe("the detectors", () => {
       expect(SNAPSHOT.test(call)).toBe(true);
     }
     expect(SNAPSHOT.test("expect(x).toEqual(vaultSnapshot(y))")).toBe(false);
+  });
+
+  it("catch a temp-folder helper or its recipe however rustfmt wraps it", () => {
+    for (const code of [
+      "fn unique_tmp(name: &str) -> PathBuf {",
+      'std::env::temp_dir().join(format!("x_{}_{}", std::process::id(), now.as_nanos()));',
+      'let dir = std::env::temp_dir().join(format!(\n    "x_{}_{}",\n    std::process::id(),\n    SystemTime::now()\n        .duration_since(UNIX_EPOCH)\n        .unwrap()\n        .as_nanos()\n));',
+    ]) {
+      expect(OWN_TEMP_FOLDER.test(code)).toBe(true);
+    }
+    for (const code of [
+      'let dir = unique_tmp("walk");',
+      'std::env::temp_dir().join(format!("x_{}", std::process::id()));\nlet t = elapsed.as_nanos();',
+    ]) {
+      expect(OWN_TEMP_FOLDER.test(code)).toBe(false);
+    }
   });
 
   it("catch a checkout whose persist-credentials is commented out, quoted or absent", () => {

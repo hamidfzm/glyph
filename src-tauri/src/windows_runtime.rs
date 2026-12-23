@@ -397,6 +397,7 @@ pub fn window_showing_file<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use tauri::test::{mock_app, MockRuntime};
     use tauri::WebviewWindowBuilder;
 
@@ -411,16 +412,6 @@ mod tests {
         app.manage(WindowRegistry::new());
         app.manage(GrantRegistry::default());
         (app, window)
-    }
-
-    fn unique_tmp(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_windows_runtime_{}_{}",
-            name,
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     #[test]

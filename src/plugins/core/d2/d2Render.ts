@@ -38,11 +38,20 @@ const cache = new RenderCache<Promise<string>>();
 // bypasses the link component's prompt and would navigate the webview itself,
 // so anchors go too; the shape and its label stay. An animated icon emits
 // <animateMotion>, which a static diagram has no use for.
+// Only the diagram's own SVG is returned: nothing beside it belongs to the
+// diagram.
 // DOMPurify is imported on demand so it stays out of the startup bundle; a D2
 // render already awaits the multi-MB compiler, so the extra import is noise.
 async function sanitizeSvg(svg: string): Promise<string> {
   const { default: DOMPurify } = await import("dompurify");
-  return DOMPurify.sanitize(svg, { FORBID_TAGS: ["foreignObject", "a", "animateMotion"] });
+  const fragment = DOMPurify.sanitize(svg, {
+    FORBID_TAGS: ["foreignObject", "a", "animateMotion"],
+    RETURN_DOM_FRAGMENT: true,
+  });
+  // DOMPurify returns null for markup it cannot parse.
+  const root = fragment?.querySelector("svg");
+  if (!root) throw new Error("no svg in rendered diagram");
+  return root.outerHTML;
 }
 
 /** Compile and render a D2 source to sanitized SVG, served from cache when the

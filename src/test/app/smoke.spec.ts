@@ -219,7 +219,7 @@ test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, 
     const said = (window.__sandboxSmoke = []);
     worker.onmessage = ({ data }) => said.push(data.type === "notify" ? data.message : data.type);
     worker.onerror = (message) => said.push("worker failed: " + message);
-    worker.postMessage({ type: "init", source: ${JSON.stringify(plugin)}, apiVersion: "1.0.0", permissions: [], settings: {} });`,
+    worker.postMessage({ type: "init", source: ${JSON.stringify(plugin)}, apiVersion: "1.0.0", settings: {} });`,
   );
   const said = await waitFor("the plugin to activate in its worker", async () => {
     const messages = await execute<string[]>(session, "return window.__sandboxSmoke");

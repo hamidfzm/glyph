@@ -1,12 +1,16 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { renderPageHtml } from "@/lib/export/site/renderPage";
 import { MarkdownContent } from "./MarkdownContent";
 
 // MarkdownContent runs rehype-raw + the shared sanitizer, so rendering an inline
 // <svg> exercises markdownSanitizeSchema end to end.
+function viewerRoot(content: string): HTMLElement {
+  return render(<MarkdownContent content={content} showFrontmatter={false} />).container;
+}
+
 function renderHtml(content: string): string {
-  const { container } = render(<MarkdownContent content={content} showFrontmatter={false} />);
-  return container.innerHTML.toLowerCase();
+  return viewerRoot(content).innerHTML.toLowerCase();
 }
 
 describe("markdownSanitizeSchema inline SVG", () => {
@@ -83,5 +87,52 @@ describe("markdownSanitizeSchema media", () => {
     const html = renderHtml('<video src="https://example.com/clip.mp4" preload="auto"></video>');
     expect(html).toContain('preload="none"');
     expect(html).not.toContain('preload="auto"');
+  });
+});
+
+// A named <img> becomes a property of the page's `document`, under its id as
+// well, and wins over the built-in property of that name.
+const NAMED = [
+  '<img name="createElement" src="https://example.com/a.png" alt="one">',
+  '<img name="body" id="activeElement" src="https://example.com/b.png" alt="two">',
+  '<video name="head" src="https://example.com/clip.mp4"></video>',
+  '<div name="defaultView" id="named-div">text</div>',
+  '<details name="group"><summary>more</summary></details>',
+  '<a name="top" accesskey="s"></a>',
+].join("\n\n");
+
+async function pageRoot(content: string): Promise<HTMLElement> {
+  const root = document.createElement("div");
+  root.innerHTML = await renderPageHtml({ content, resolutions: new Map() });
+  return root;
+}
+
+describe.each([
+  ["an exported page", pageRoot],
+  ["the viewer", viewerRoot],
+])("markdownSanitizeSchema name attribute in %s", (_path, mount) => {
+  it("keeps name on an anchor and a details group only", async () => {
+    const root = await mount(NAMED);
+    const named = Array.from(
+      root.querySelectorAll("[name]"),
+      (el) => `${el.localName} ${el.getAttribute("name")}`,
+    );
+    expect(named).toEqual(["details group", "a top"]);
+    expect(root.querySelector("a[name]")?.getAttribute("accesskey")).toBeNull();
+  });
+
+  it("leaves a named element's other attributes alone", async () => {
+    const root = await mount(NAMED);
+    const images = Array.from(root.querySelectorAll("img"), (img) => [
+      img.getAttribute("id"),
+      img.getAttribute("src"),
+      img.getAttribute("alt"),
+    ]);
+    expect(images).toEqual([
+      [null, "https://example.com/a.png", "one"],
+      ["activeElement", "https://example.com/b.png", "two"],
+    ]);
+    expect(root.querySelector("video")?.getAttribute("src")).toBe("https://example.com/clip.mp4");
+    expect(root.querySelector("#named-div")?.textContent).toBe("text");
   });
 });

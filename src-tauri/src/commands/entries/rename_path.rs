@@ -118,8 +118,8 @@ mod tests {
     use super::*;
     use crate::commands::entries::test_support::{
         app_with_root, create_folder, create_note, listed, rename_path, rename_with_types,
-        unique_tmp,
     };
+    use crate::vault::test_support::unique_tmp;
     use std::fs;
     use tauri::async_runtime::block_on;
     use tauri::test::mock_app;

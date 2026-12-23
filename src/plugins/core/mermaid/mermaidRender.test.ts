@@ -244,7 +244,9 @@ describe("renderMermaidStatic", () => {
   it("sanitizes the rendered markup, anchors included, before any consumer sees it", async () => {
     renderSvg.mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
     await renderMermaidStatic('graph TD; A-->B; click A href "https://attacker.example"');
-    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({ FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({
+      FORBID_TAGS: ["foreignObject", "a", "area"],
+    });
   });
 
   it("clears the filled backdrop Mermaid puts behind edge and cluster labels", async () => {
@@ -295,7 +297,9 @@ describe("renderMermaidPreview", () => {
     expect(initialize).toHaveBeenCalledWith(
       expect.objectContaining({ theme: "dark", htmlLabels: false }),
     );
-    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({ FORBID_TAGS: ["foreignObject", "a"] });
+    expect(sanitizeMock.mock.calls[0][1]).toMatchObject({
+      FORBID_TAGS: ["foreignObject", "a", "area"],
+    });
   });
 
   it("keeps the label backgrounds, which only paper drops", async () => {
