@@ -3,9 +3,10 @@
 // with a better home (a type, a Biome rule, a test beside the source) goes
 // there; this file holds the repo-wide ones.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
@@ -325,6 +326,24 @@ describe("tests", () => {
       (file) => file.endsWith(".rs") && file !== helper && OWN_TEMP_FOLDER.test(read(file)),
     );
     expect(copies).toEqual([]);
+  });
+
+  // Plain Node runs that suite and resolves neither an import without its extension nor the @/ alias. A pull request
+  // only warns when the suite fails, so an import missing its extension reached main (#1191).
+  it("load every module of the built-app smoke in plain Node", () => {
+    const spec = withoutComments(read("src/test/app/smoke.spec.ts"));
+    expect(spec, "write the path out in full, or this check cannot load the module").not.toMatch(
+      /(?<!\btypeof\s+)\bimport\(\s*(?!\s|"|new URL\(\s*")/,
+    );
+    const modules = [...spec.matchAll(/\b(?:from|import|import\(|import\(\s*new URL\()\s*"(\.[^"]+)"/g)].map(
+      ([, module]) => pathToFileURL(path.join(ROOT, "src/test/app", module)).href,
+    );
+    expect(modules).toContain(pathToFileURL(path.join(ROOT, "src/lib/plugins/sandbox/frame.ts")).href);
+    const loads = modules.map((module) => `await import(${JSON.stringify(module)});`).join("\n");
+    const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", loads], {
+      encoding: "utf8",
+    });
+    expect(status, `give a relative import its .ts extension, and use no @/ alias:\n${stderr}`).toBe(0);
   });
 });
 
