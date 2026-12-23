@@ -135,6 +135,10 @@ describe("markdownOutline", () => {
     expect(outlineOf(markdown).map((entry) => entry.id)).toEqual(["other"]);
   });
 
+  it("is empty for a document nested deeper than the viewer shows", () => {
+    expect(outlineOf("<h1>Deep<div>".repeat(300))).toEqual([]);
+  });
+
   it("is empty for a document the pipeline cannot process", () => {
     const failing: MarkdownPlugin = () => () => {
       throw new Error("plugin");

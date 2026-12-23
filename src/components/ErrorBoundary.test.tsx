@@ -78,6 +78,19 @@ describe("ErrorBoundary", () => {
     expect(captureException).toHaveBeenCalledTimes(1);
   });
 
+  it("reports an error again when the children rendered in between", () => {
+    vi.mocked(captureException).mockClear();
+    const boundary = (key: string, child: ReactNode) => (
+      <ErrorBoundary fallback={null} resetKeys={[key]}>
+        {child}
+      </ErrorBoundary>
+    );
+    const { rerender } = render(boundary("a", <Bomb />));
+    rerender(boundary("b", <div>content</div>));
+    rerender(boundary("c", <Bomb />));
+    expect(captureException).toHaveBeenCalledTimes(2);
+  });
+
   it("does not remount healthy children when a reset key changes", () => {
     const boundary = (key: string) => (
       <ErrorBoundary fallback={null} resetKeys={[key]}>

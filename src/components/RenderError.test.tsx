@@ -5,6 +5,7 @@ import { expectConsole } from "@/test/consoleGuard";
 import { AIChatMessage } from "./ai/AIChatMessage";
 import { CanvasViewer } from "./canvas/CanvasViewer";
 import { EmbedComponent } from "./markdown/EmbedComponent";
+import { MarkdownContent } from "./markdown/MarkdownContent";
 import { WikilinkPreviewBody } from "./markdown/WikilinkPreviewBody";
 import { NotebookViewer } from "./notebook/NotebookViewer";
 import { PluginDetail } from "./plugins/PluginDetail";
@@ -23,6 +24,11 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("mounts a document nested up to the limit", () => {
+  render(<MarkdownContent content={`${"<div>".repeat(511)}deep`} />);
+  expect(screen.getByText("deep")).toBeInTheDocument();
+});
 
 describe("content that fails to render fails alone", () => {
   it("in a notebook, leaving the other cells and outputs", () => {
@@ -66,6 +72,22 @@ describe("content that fails to render fails alone", () => {
     );
     await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
     expect(screen.getByText("Around it")).toBeInTheDocument();
+  });
+
+  // Each note is under the limit alone; together they overflow React's commit.
+  it.each([
+    ["deep notes", 480],
+    ["plain notes", 1],
+  ])("in a long chain of %s that embed each other", async (_what, levels) => {
+    const paths = Array.from({ length: 60 }, (_, i) => `/w/${i}.md`);
+    const note = (next: number) =>
+      `Note ${next - 1}\n\n${"<div>".repeat(levels)}<div data-embed-target="${next}" data-embed-path="/w/${next}.md"></div>`;
+    invoke.mockImplementation(async (cmd: string, args: { path: string }) =>
+      cmd === "read_file" ? note(paths.indexOf(args.path) + 1) : undefined,
+    );
+    render(<MarkdownContent content={note(0)} workspaceFiles={paths} />);
+    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
+    expect(screen.getByText("Note -1")).toBeInTheDocument();
   });
 
   it("in a hover preview", () => {

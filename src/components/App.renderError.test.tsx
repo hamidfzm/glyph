@@ -173,6 +173,7 @@ describe("a document whose render throws", () => {
       act(() => {
         editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TOO_DEEP } });
       });
+      await messageShown();
       fireEvent.click(screen.getByRole("button", { name: /Close plain\.md/ }));
       await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([TOO_DEEP]));
     },

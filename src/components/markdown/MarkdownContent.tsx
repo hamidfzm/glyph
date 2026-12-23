@@ -44,6 +44,8 @@ interface MarkdownContentProps {
   sourceLines?: boolean;
   /** Zoomable images and expandable tables. Defaults to true. */
   lightbox?: boolean;
+  /** How deep in another document this one is embedded; see `rehypeDepthLimit`. */
+  depth?: number;
 }
 
 // The markdown rendering core: frontmatter block + ReactMarkdown wired up with
@@ -62,6 +64,7 @@ export function MarkdownContent({
   showFrontmatter = true,
   sourceLines = false,
   lightbox = true,
+  depth = 0,
 }: MarkdownContentProps) {
   const workspaceRoot = useWorkspaceRoot();
   // Extend the ancestor embed chain with this document's file so a nested
@@ -114,9 +117,9 @@ export function MarkdownContent({
   const rehypePlugins = useMemo(
     () => [
       ...buildRehypePlugins({ highlightPlugin, extra: pluginRehype, sourceLines }),
-      rehypeDepthLimit,
+      [rehypeDepthLimit, { start: depth }] as [typeof rehypeDepthLimit, { start: number }],
     ],
-    [highlightPlugin, pluginRehype, sourceLines],
+    [highlightPlugin, pluginRehype, sourceLines, depth],
   );
 
   const remarkPlugins = useRemarkPlugins(content, { resolutions, resolutionsPending });

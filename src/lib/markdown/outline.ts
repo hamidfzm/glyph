@@ -1,6 +1,7 @@
 import { SKIP, visit } from "unist-util-visit";
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { buildProcessor, buildRehypePlugins, type RemarkPlugins } from "./pipeline";
+import { rehypeDepthLimit } from "./rehypeDepthLimit";
 
 // Structural shape of the hast nodes this reads, as in `rehypeSourceLines`.
 interface HastElement {
@@ -30,10 +31,10 @@ function isHidden(element: HastElement): boolean {
 
 function renderedTree(markdown: string, remarkPlugins: RemarkPlugins): Tree | null {
   try {
-    const processor = buildProcessor(remarkPlugins, buildRehypePlugins({}));
+    const processor = buildProcessor(remarkPlugins, [...buildRehypePlugins({}), rehypeDepthLimit]);
     return processor.runSync(processor.parse(markdown), markdown) as Tree;
   } catch {
-    // Deep nesting overflows the stack and a plugin may throw; the viewer is where that shows.
+    // Deep nesting is refused and a plugin may throw; the viewer is where that shows.
     return null;
   }
 }
