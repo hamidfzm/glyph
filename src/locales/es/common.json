@@ -300,6 +300,7 @@
     "failed": "Algo salió mal al generar esta vista previa. Abre el archivo en Glyph para leerlo.",
     "dropHint": "Suelta un archivo Markdown en cualquier parte de esta página o abre uno desde tu equipo. Se queda en tu navegador y nunca se sube.",
     "copyLink": "Copiar enlace",
+    "darkTheme": "Tema oscuro",
     "linkCopied": "Enlace copiado",
     "copyFailed": "No se pudo copiar el enlace",
     "linkTooLong": "Este documento es demasiado grande para compartirlo como enlace",

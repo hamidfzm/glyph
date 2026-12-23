@@ -300,6 +300,7 @@
     "failed": "Something went wrong while rendering this preview. Open the file in Glyph to read it.",
     "dropHint": "Drop a Markdown file anywhere on this page, or open one from your computer. It stays in your browser and is never uploaded.",
     "copyLink": "Copy Link",
+    "darkTheme": "Dark theme",
     "linkCopied": "Link copied",
     "copyFailed": "Couldn't copy the link",
     "linkTooLong": "This document is too large to share as a link",

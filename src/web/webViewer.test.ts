@@ -27,19 +27,29 @@ vi.mock("@/lib/linkCodec", async (importOriginal) => {
 type Listener = [string, EventListenerOrEventListenerObject];
 let windowListeners: Listener[] = [];
 
-function stubDarkQuery() {
+/** A system theme preference a test can flip. */
+function stubDarkQuery(matches = false) {
+  const listeners: (() => void)[] = [];
   return {
-    matches: false,
-    addEventListener: () => {},
-  } as unknown as MediaQueryList;
+    get matches() {
+      return matches;
+    },
+    addEventListener: (_type: "change", listener: () => void) => {
+      listeners.push(listener);
+    },
+    flip() {
+      matches = !matches;
+      for (const listener of listeners) listener();
+    },
+  };
 }
 
-async function start(hash = "") {
+async function start(hash = "", darkQuery = stubDarkQuery()) {
   history.replaceState(null, "", `/view/${hash}`);
   const root = document.createElement("main");
   root.id = "preview";
   document.body.append(root);
-  await startWebViewer({ root, darkQuery: stubDarkQuery(), language: "en" });
+  await startWebViewer({ root, darkQuery, language: "en" });
   const emptyState = document.querySelector<HTMLElement>("body > main:not(#preview)")!;
   const fileInput = document.querySelector<HTMLInputElement>("input[type=file]")!;
   const copyButton = screen.getByRole<HTMLButtonElement>("button", {
@@ -547,5 +557,55 @@ describe("images from a picked folder", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(created).toEqual(["later/shot.png"]);
     expect(root.querySelector("img")?.getAttribute("src")).toBe("blob:picked/1");
+  });
+});
+
+describe("theme switch", () => {
+  afterEach(() => document.documentElement.classList.remove("dark"));
+
+  const themeButton = () => screen.getByRole("button", { name: t("preview.darkTheme") });
+  const isDark = () => document.documentElement.classList.contains("dark");
+
+  it("starts on the system's theme and switches the page when pressed", async () => {
+    await start();
+    expect(isDark()).toBe(false);
+    expect(themeButton()).toHaveAttribute("aria-pressed", "false");
+
+    themeButton().click();
+    expect(isDark()).toBe(true);
+    expect(themeButton()).toHaveAttribute("aria-pressed", "true");
+
+    themeButton().click();
+    expect(isDark()).toBe(false);
+    expect(themeButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("follows the system while the reader has not chosen", async () => {
+    const system = stubDarkQuery();
+    await start("", system);
+    system.flip();
+    expect(isDark()).toBe(true);
+    expect(themeButton()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the reader's choice when the system changes afterwards", async () => {
+    const system = stubDarkQuery(true);
+    await start("", system);
+    themeButton().click();
+    system.flip();
+    system.flip();
+    expect(isDark()).toBe(false);
+  });
+
+  // Mermaid bakes the theme into its drawing, so the document renders again.
+  it("renders the open document again in the new theme", async () => {
+    const { fileInput, root } = await start();
+    pick(fileInput, pickedFile("note.md", "# Title"));
+    await vi.waitFor(() => expect(root.textContent).toContain("Title"));
+    vi.mocked(renderPreview).mockClear();
+
+    themeButton().click();
+    await vi.waitFor(() => expect(renderPreview).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(renderPreview).mock.calls[0][1]).toMatchObject({ dark: true });
   });
 });

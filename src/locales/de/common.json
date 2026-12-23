@@ -300,6 +300,7 @@
     "failed": "Beim Erstellen der Vorschau ist ein Fehler aufgetreten. Öffne die Datei in Glyph, um sie zu lesen.",
     "dropHint": "Zieh eine Markdown-Datei an eine beliebige Stelle dieser Seite oder öffne eine von deinem Computer. Sie bleibt in deinem Browser und wird nie hochgeladen.",
     "copyLink": "Link kopieren",
+    "darkTheme": "Dunkles Design",
     "linkCopied": "Link kopiert",
     "copyFailed": "Link konnte nicht kopiert werden",
     "linkTooLong": "Dieses Dokument ist zu groß, um es als Link zu teilen",

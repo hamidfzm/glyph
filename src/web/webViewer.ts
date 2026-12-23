@@ -1,14 +1,16 @@
 import { i18n } from "@/lib/i18n";
 import { decodeDocument, encodeDocument, MAX_LINK_LENGTH } from "@/lib/linkCodec";
-import { type PreviewMessage, startPreview } from "@/preview/startPreview";
+import { type DarkSource, type PreviewMessage, startPreview } from "@/preview/startPreview";
 import { readDocumentFile } from "./documentText";
 import { type FolderImages, pickFolderImages } from "./folderImages";
 import { handleDocumentClick } from "./linkClicks";
+import { createThemeChoice } from "./themeChoice";
 import { createWebChrome } from "./webChrome";
 
 export interface WebViewerOptions {
   root: HTMLElement;
-  darkQuery: MediaQueryList;
+  /** The system's preference; the reader can switch away from it. */
+  darkQuery: DarkSource;
   language: string;
 }
 
@@ -22,7 +24,9 @@ interface ImageOffer {
 
 /** The preview page in a browser: documents come from a picked or dropped file, or from the URL fragment. */
 export async function startWebViewer({ root, darkQuery, language }: WebViewerOptions) {
-  const preview = startPreview({ root, darkQuery, language });
+  // The system's theme until the reader uses the switch in the toolbar.
+  const theme = createThemeChoice(darkQuery);
+  const preview = startPreview({ root, darkQuery: theme, language });
   await preview.ready;
   const chrome = createWebChrome(root);
   // One counter for every source, so whichever request started last wins (INV-3).
@@ -146,6 +150,10 @@ export async function startWebViewer({ root, darkQuery, language }: WebViewerOpt
     void showFolderImages(files);
   });
   chrome.copyButton.addEventListener("click", copyLink);
+  const showTheme = () => chrome.themeButton.setAttribute("aria-pressed", String(theme.matches));
+  theme.addEventListener("change", showTheme);
+  showTheme();
+  chrome.themeButton.addEventListener("click", () => theme.toggle());
   root.addEventListener("click", (event) => handleDocumentClick(event, root));
   window.addEventListener("dragover", (event) => {
     if (carriesFiles(event)) event.preventDefault();
