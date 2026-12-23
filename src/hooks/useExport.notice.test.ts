@@ -87,11 +87,14 @@ describe("useExport notice", () => {
     ["html", "exportHtml"],
     ["pdf", "exportPdf"],
     ["epub", "exportEpub"],
+    ["docx", "exportDocx"],
   ] as const)(
     "writes nothing and reports nothing when a board closes while its %s export waits",
     async (format, run) => {
       vi.useFakeTimers();
-      document.body.innerHTML = '<div class="glyph-canvas"></div>';
+      // A card to write, so an export of the open board would not be empty.
+      document.body.innerHTML =
+        '<div class="glyph-canvas"><div class="glyph-canvas-world"><div class="glyph-canvas-node"><div class="glyph-canvas-node-text"><p>Card</p></div></div></div></div>';
       const { result } = renderExport("/docs/plan.canvas");
       let pending!: Promise<void>;
       await act(async () => {
