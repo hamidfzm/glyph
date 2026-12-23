@@ -205,7 +205,8 @@ describe("packageExportMedia", () => {
       '<audio src="asset://localhost/notes/two.mp3" data-media-path="/notes/two.mp3"></audio>',
     );
 
-    expect(await packageExportMedia(el, 10)).toEqual([]);
+    expect(await packageExportMedia(el.cloneNode(true) as HTMLElement, 20)).toHaveLength(1);
+    expect(await packageExportMedia(el, 19)).toEqual([]);
     expect(el.textContent).toBe("two.mp3");
   });
 

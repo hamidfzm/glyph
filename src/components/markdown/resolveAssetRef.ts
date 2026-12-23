@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { isPathInside } from "@/lib/paths";
 import { resolveWorkspacePath } from "@/lib/relativePath";
 
 // Strip a Windows verbatim ("\\?\", or UNC "\\?\UNC\") path prefix, which a path
@@ -23,7 +24,9 @@ export function toAssetUrl(path: string): string {
 // (with `../` support) and run through Tauri's asset protocol. When `root` is
 // given (a folder workspace is open), a reference that resolves outside the
 // opened folder is refused: `src` comes back undefined so the caller renders
-// nothing rather than reaching a file outside the workspace.
+// nothing rather than reaching a file outside the workspace. So is one that
+// lands on a folder the document sits in (`..`, `#`): it is no file, and an
+// export that names what it could not carry would name that folder.
 export interface ResolvedAssetRef {
   src: string | undefined;
   /** Absolute filesystem path, for local references only. Exporters read it. */
@@ -37,6 +40,8 @@ export function resolveAssetRef(
 ): ResolvedAssetRef {
   if (!src || /^(https?:|data:)/i.test(src) || !filePath) return { src, path: undefined };
   const resolved = resolveWorkspacePath(filePath, src, root);
-  if (resolved === null) return { src: undefined, path: undefined };
+  if (resolved === null || isPathInside(filePath, resolved)) {
+    return { src: undefined, path: undefined };
+  }
   return { src: toAssetUrl(resolved), path: resolved };
 }

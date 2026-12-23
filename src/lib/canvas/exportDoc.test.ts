@@ -170,11 +170,14 @@ describe("buildCanvasBoardHtml", () => {
   it("leaves the name of an image whose source cannot be read, and nothing of a blob", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
-    node.innerHTML = '<img src="http://asset.localhost/%2Fws%2Fmissing.png" /><img src="blob:x" />';
+    node.innerHTML =
+      '<img src="http://asset.localhost/%2Fws%2Fmissing.png" /><img src="blob:x" />' +
+      '<video poster="blob:x"></video>';
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("gone")));
 
     const html = await buildCanvasBoardHtml();
     expect(html?.match(/<img[^>]*>/g)).toEqual(['<img alt="missing.png">']);
+    expect(html).toContain("<video");
   });
 });
 

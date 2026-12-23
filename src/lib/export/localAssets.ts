@@ -88,6 +88,10 @@ export function dropLocalPaths(root: Element): void {
     const src = img.getAttribute("src") ?? "";
     if (isAssetUrl(src) && !img.getAttribute("alt")) img.setAttribute("alt", displayName(src));
   }
+  // Without its `href` an SVG `<image>` draws nothing, and the PDF engine refuses it.
+  for (const icon of root.querySelectorAll("image[href]")) {
+    if (isAssetUrl(icon.getAttribute("href") as string)) icon.remove();
+  }
   for (const name of PATH_ATTRIBUTES) {
     for (const el of root.querySelectorAll(`[${name}]`)) el.removeAttribute(name);
   }

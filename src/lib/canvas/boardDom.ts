@@ -89,7 +89,7 @@ export async function inlineImages(root: HTMLElement): Promise<void> {
     local.map(async (image) => {
       const embedded = await embedImage(image);
       // A blob is gone with the page; a local file leaves its name behind.
-      if (!embedded && image.url.startsWith("blob:")) image.el.remove();
+      if (!embedded && image.el.matches('img[src^="blob:"]')) image.el.remove();
     }),
   );
   dropLocalPaths(root);

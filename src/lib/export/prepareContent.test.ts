@@ -478,6 +478,12 @@ describe("prepareContent", () => {
     expect(html).not.toContain("asset://localhost");
   });
 
+  it("packs an image the page made itself", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: true, blob: async () => new Blob(["png-bytes"]) }));
+    setBody('<img src="blob:http://localhost/1">');
+    expect(await prepareHtml()).toMatch(/<img src="data:/);
+  });
+
   it("leaves a relative image that never resolved as written", async () => {
     // Fetched from the app's page, it answers with the app's own index.html.
     const fetchSpy = vi.fn();

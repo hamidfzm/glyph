@@ -31,7 +31,7 @@ function imageNode(el: Element): Content | null {
     return svgEl ? svgNode(svgEl) : null;
   }
   const decoded = decodeDataUri(src);
-  // pdfmake embeds PNG and JPEG; other raster formats are skipped.
+  // pdfmake embeds PNG and JPEG, no other raster format.
   if (!decoded || (decoded.type !== "png" && decoded.type !== "jpg")) return null;
   // A capture carries its page width; any other image sizes by its pixels.
   const naturalWidth = Number(el.getAttribute("data-capture-width")) || decoded.width;
@@ -39,6 +39,14 @@ function imageNode(el: Element): Content | null {
   const fitHeightWidth = (CONTENT_HEIGHT * decoded.width) / Math.max(decoded.height, 1);
   const width = Math.min(naturalWidth, CONTENT_WIDTH, fitHeightWidth);
   return { image: src, width, margin: [0, 0, 0, 8] };
+}
+
+/** An image as a block of its own, or its description when it cannot be drawn. */
+function imageBlock(el: Element): Content[] {
+  const image = imageNode(el);
+  if (image) return [image];
+  const alt = el.getAttribute("alt");
+  return alt ? [{ text: alt, italics: true, margin: [0, 0, 0, 8] }] : [];
 }
 
 function listItems(listEl: Element): Content[] {
@@ -104,10 +112,7 @@ function blocksForNode(node: Node): Content[] {
       el.children[0].tagName.toLowerCase() === "img" &&
       // textContent is never null for an element.
       !el.textContent!.trim();
-    if (onlyImg) {
-      const img = imageNode(el.children[0]);
-      return img ? [img] : [];
-    }
+    if (onlyImg) return imageBlock(el.children[0]);
     const text = inlinePdf(el);
     return text.length ? [{ text, margin: [0, 0, 0, 8] }] : [];
   }
@@ -160,10 +165,7 @@ function blocksForNode(node: Node): Content[] {
   }
   if (tag === "table") return [tableNode(el)];
   if (tag === "svg") return [svgNode(el)];
-  if (tag === "img") {
-    const img = imageNode(el);
-    return img ? [img] : [];
-  }
+  if (tag === "img") return imageBlock(el);
 
   // A note embed (`![[note]]`) renders as a bordered block on screen; mirror
   // that in the PDF by boxing its content in a single-cell table so the embed

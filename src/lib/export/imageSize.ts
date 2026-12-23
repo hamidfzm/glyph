@@ -57,46 +57,33 @@ function parseJpeg(b: Uint8Array): Probed | null {
   return null;
 }
 
-const TYPE_BY_MIME: Record<string, DocxImageType> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/gif": "gif",
-  "image/bmp": "bmp",
-};
+function parseBmp(b: Uint8Array): Probed | null {
+  // "BM", then little-endian i32 width/height at 18/22; a top-down bitmap's height is negative.
+  if (b.length < 26 || b[0] !== 0x42 || b[1] !== 0x4d) return null;
+  const view = new DataView(b.buffer, b.byteOffset);
+  return { type: "bmp", width: view.getInt32(18, true), height: Math.abs(view.getInt32(22, true)) };
+}
 
 /**
  * Decode a `data:` image URI into raw bytes, a docx-compatible type tag, and
  * intrinsic dimensions. Returns null for unsupported or undecodable sources.
- * The type is read from the bytes: the label may only repeat the extension of
- * a misnamed file.
+ * The type is read from the bytes, never from the label, which may only repeat
+ * the extension of a misnamed file.
  */
 export function decodeDataUri(src: string): DecodedImage | null {
-  const match = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(src);
+  const match = /^data:[^;,]+(;base64)?,(.*)$/s.exec(src);
   if (!match) return null;
-  const type = TYPE_BY_MIME[match[1].toLowerCase()];
-  if (!type) return null;
 
   let data: Uint8Array;
   try {
-    data = match[2]
-      ? base64ToBytes(match[3])
-      : new TextEncoder().encode(decodeURIComponent(match[3]));
+    data = match[1]
+      ? base64ToBytes(match[2])
+      : new TextEncoder().encode(decodeURIComponent(match[2]));
   } catch {
     return null;
   }
 
-  const probed = parsePng(data) ?? parseJpeg(data) ?? parseGif(data);
-  // BMP dimensions live at a fixed offset; only probe if the others missed.
-  const resolved =
-    probed ??
-    (type === "bmp" && data.length >= 26
-      ? {
-          type,
-          width: new DataView(data.buffer, data.byteOffset).getInt32(18, true),
-          height: Math.abs(new DataView(data.buffer, data.byteOffset).getInt32(22, true)),
-        }
-      : null);
-  if (!resolved || resolved.width <= 0 || resolved.height <= 0) return null;
-  return { data, ...resolved };
+  const probed = parsePng(data) ?? parseJpeg(data) ?? parseGif(data) ?? parseBmp(data);
+  if (!probed || probed.width <= 0 || probed.height <= 0) return null;
+  return { data, ...probed };
 }

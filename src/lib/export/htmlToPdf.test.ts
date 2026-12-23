@@ -167,6 +167,16 @@ describe("convertHtmlToPdf", () => {
     expect(JSON.stringify(content)).toContain("lineThrough");
   });
 
+  it("leaves the description of a block image it cannot draw", () => {
+    const gif = `data:image/gif;base64,${btoa("GIF89a\x03\x00\x05\x00")}`;
+    for (const img of ['<img alt="A chart">', `<img src="${gif}" alt="A chart">`]) {
+      for (const html of [`<p>${img}</p>`, img]) {
+        expect(JSON.stringify(convertHtmlToPdf(html))).toContain('"text":"A chart"');
+      }
+    }
+    expect(convertHtmlToPdf("<p><img></p>")).toEqual([{ text: "" }]);
+  });
+
   it("uses inline image alt text and skips alt-less inline images", () => {
     const withAlt = convertHtmlToPdf('<p>see <img src="https://x/y.png" alt="chart"></p>');
     expect(JSON.stringify(withAlt)).toContain("chart");

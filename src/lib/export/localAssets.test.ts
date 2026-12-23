@@ -144,6 +144,7 @@ describe.each(EXPORTS)("%s", (_name, build) => {
           expect(html).toContain('<img alt="A picture">');
           expect(html).toContain('<img alt="un named.png">');
           expect(html).not.toContain("data:");
+          expect(html).not.toContain("<image");
         },
       );
 

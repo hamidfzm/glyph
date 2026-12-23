@@ -2,8 +2,7 @@ import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { embeddedFontsReady } from "./embeddedFonts";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import { loadPdfEngine } from "./pdfEngine";
-import { dropRefusedImages } from "./pdfImages";
-import { rasterizeSvgsInHtml } from "./rasterize";
+import { buildWithRepairs, type PdfEngine } from "./pdfRepairs";
 import { BODY_FONT_SIZE } from "./svgPdfNode";
 
 export interface PdfMetadata {
@@ -14,8 +13,6 @@ export interface PdfMetadata {
 // Width of the off-screen host, wide enough that a diagram sized to its
 // container is laid out at its natural width rather than squeezed.
 const HOST_WIDTH = 900;
-
-type PdfEngine = Awaited<ReturnType<typeof loadPdfEngine>>;
 
 async function renderPdf(
   engine: PdfEngine,
@@ -56,17 +53,12 @@ async function renderPdf(
  * (vector math is #256). Produced directly, with no print dialog.
  *
  * pdfmake's SVG renderer (svg-to-pdfkit) can't draw every SVG feature (some
- * filters, CSS, markers), so a failed vector build retries once with every
- * SVG rasterized to PNG and without the images the engine refuses, so neither
- * one exotic diagram nor one damaged picture sinks the whole export.
+ * filters, CSS, markers), and refuses a damaged picture: see `buildWithRepairs`.
  */
 export async function buildPdf(bodyHtml: string, meta: PdfMetadata): Promise<Uint8Array> {
-  // Outside the retry: fonts that cannot be read are no SVG problem to rasterize away.
+  // Outside the retry: fonts that cannot be read are no fault of the content.
   const engine = await loadPdfEngine();
-  try {
-    return await renderPdf(engine, bodyHtml, meta);
-  } catch {
-    const html = await dropRefusedImages(engine, await rasterizeSvgsInHtml(bodyHtml));
-    return renderPdf(engine, html, meta);
-  }
+  return buildWithRepairs(engine, async (repair) =>
+    renderPdf(engine, await repair(bodyHtml), meta),
+  );
 }
