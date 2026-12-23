@@ -1,6 +1,7 @@
+import rehypeStringify from "rehype-stringify";
 import { describe, expect, it, vi } from "vitest";
 import type { MarkdownPlugin } from "@/lib/plugins/types";
-import { buildRehypePlugins, buildRemarkPlugins } from "./pipeline";
+import { buildProcessor, buildRehypePlugins, buildRemarkPlugins } from "./pipeline";
 import { rehypeSourceLines } from "./rehypeSourceLines";
 
 // Plugin entries are functions or [plugin, options] tuples; compare by reference.
@@ -94,5 +95,31 @@ describe("buildRehypePlugins", () => {
     const plugins = buildRehypePlugins({ sourceLines: true });
     const sanitizeAt = plugins.findIndex((p) => Array.isArray(p));
     expect(plugins.map(ref).indexOf(rehypeSourceLines)).toBeGreaterThan(sanitizeAt);
+  });
+});
+
+describe("buildProcessor", () => {
+  const render = (markdown: string) =>
+    String(
+      buildProcessor(buildRemarkPlugins({}), buildRehypePlugins({}))
+        .use(rehypeStringify)
+        .processSync(markdown),
+    );
+
+  // Only an HTML <template> has a content fragment. Reading one off a <template>
+  // inside SVG or MathML threw, and the error took down the whole window.
+  it.each([
+    ["<svg><template>", "<p><svg></svg></p>"],
+    ["<math><template>x", "<p>x</p>"],
+  ])("renders a document holding %s", (html, rendered) => {
+    expect(render(`# Title\n\n${html}`)).toBe(`<h1 id="title">Title</h1>\n${rendered}`);
+  });
+
+  it.each(["svg", "math"])("sanitizes what a <template> inside <%s> holds", (root) => {
+    const html = render(
+      `<${root}><template><a href="javascript:alert(1)" onclick="alert(1)">kept</a><script>alert(1)</script></template></${root}>`,
+    );
+    expect(html).toContain("kept");
+    expect(html).not.toMatch(/script|onclick|template/);
   });
 });
