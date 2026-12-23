@@ -50,6 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = "";
 });
 
@@ -81,6 +82,34 @@ describe("useExport notice", () => {
     expect(result.current.notice).toEqual({ kind: "failed", reason: "Not shown." });
     expect(invoke).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["html", "exportHtml"],
+    ["pdf", "exportPdf"],
+    ["epub", "exportEpub"],
+  ] as const)(
+    "writes nothing and reports nothing when a board closes while its %s export waits",
+    async (format, run) => {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div class="glyph-canvas"></div>';
+      const { result } = renderExport("/docs/plan.canvas");
+      let pending!: Promise<void>;
+      await act(async () => {
+        pending = result.current[run]();
+        await vi.waitFor(() => expect(pickSave).toHaveBeenCalled());
+      });
+      expect(result.current.exporting).toBe(format);
+
+      document.body.innerHTML = "";
+      await act(async () => {
+        await vi.runAllTimersAsync();
+        await pending;
+      });
+      expect(result.current.exporting).toBeNull();
+      expect(result.current.notice).toBeNull();
+      expect(invoke).not.toHaveBeenCalled();
+    },
+  );
 
   it("reports a save dialog that could not open instead of failing silently", async () => {
     vi.mocked(pickSave).mockRejectedValue("dialog unavailable");
