@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: unknown, errorInfo: ErrorInfo) {
-    // Every edit of a broken document tries again; its error is news only once.
+    // Every edit of a broken document tries again; the same message is news only once.
     const message = String(error);
     if (message === this.reported) return;
     this.reported = message;

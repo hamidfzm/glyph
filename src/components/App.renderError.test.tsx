@@ -26,9 +26,14 @@ vi.mock("./CanvasPane", () => ({
 const TOO_DEEP = `<svg>${"<g>".repeat(20_000)}`;
 const MESSAGE = "Glyph could not display this content.";
 
+// Shallow enough for react-markdown, deep enough to overflow React's commit,
+// where no error boundary catches it.
+const TOO_DEEP_TO_MOUNT = "<div>".repeat(1500);
+
 const files: Record<string, string> = {
   "/notes/good.md": "# Good note",
   "/notes/deep.md": TOO_DEEP,
+  "/notes/mount.md": TOO_DEEP_TO_MOUNT,
   "/notes/plain.md": "# Plain note",
   "/notes/board.canvas": "broken",
 };
@@ -58,6 +63,11 @@ function launch(paths: string[], commands: Record<string, Invoker> = {}) {
   );
 }
 
+// Asked again on every try: a lazy plugin landing renders the message anew.
+function messageShown() {
+  return waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
+}
+
 function writesTo(path: string): unknown[] {
   return vi
     .mocked(invoke)
@@ -76,7 +86,11 @@ beforeEach(() => {
     "fetch",
     vi.fn(async () => ({ ok: true, json: async () => ({ plugins: [] }) })),
   );
-  expectConsole(/Maximum call stack size exceeded/, /board exploded/);
+  expectConsole(
+    /Maximum call stack size exceeded/,
+    /Nested more than 512 levels/,
+    /board exploded/,
+  );
 });
 
 afterEach(() => {
@@ -94,23 +108,29 @@ describe("a document whose render throws", () => {
       ],
       read_directory: async () => [{ name: "good.md", path: "/notes/good.md", isDirectory: false }],
     });
-    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    await messageShown();
     fireEvent.click(await screen.findByText("good.md"));
     expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
   });
 
-  it("keeps the tabs, toolbar and status bar, and another tab still opens", async () => {
-    launch(["/notes/good.md", "/notes/deep.md"]);
+  it.each([
+    ["overflows the stack in its render", "/notes/deep.md"],
+    ["would overflow it once mounted", "/notes/mount.md"],
+  ])(
+    "keeps the tabs, toolbar and status bar when it %s, and another tab still opens",
+    async (_how, path) => {
+      launch(["/notes/good.md", path]);
 
-    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText("whole window lost")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit mode" })).toBeInTheDocument();
-    expect(document.querySelector(".status-bar")).toBeInTheDocument();
+      await messageShown();
+      expect(screen.queryByText("whole window lost")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Edit mode" })).toBeInTheDocument();
+      expect(document.querySelector(".status-bar")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "good.md" }));
-    expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
-    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
-  });
+      fireEvent.click(screen.getByRole("button", { name: "good.md" }));
+      expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+    },
+  );
 
   it(
     "keeps the split editor, saves what was typed, and recovers once the text renders again",
@@ -127,7 +147,7 @@ describe("a document whose render throws", () => {
       act(() => {
         editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: typed } });
       });
-      expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+      await messageShown();
       expect(editor.dom).toBeInTheDocument();
       await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([typed]), { timeout: 5000 });
 
@@ -162,19 +182,19 @@ describe("a document whose render throws", () => {
   it("contains a pane that does not render through the Markdown component", async () => {
     launch(["/notes/good.md", "/notes/board.canvas"]);
 
-    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    await messageShown();
     fireEvent.click(screen.getByRole("button", { name: "good.md" }));
     expect(await screen.findByRole("heading", { name: "Good note" })).toBeInTheDocument();
   });
 
-  it(
-    "fails a command line export with the reason instead of hanging or writing the message",
-    async () => {
+  it.each(["html", "epub"])(
+    "fails a command line export to %s with the reason, and writes nothing",
+    async (format) => {
       launch(["/notes/deep.md"], {
         get_cli_export: async () => ({
           input: "/notes/deep.md",
-          format: "html",
-          output: "/out/deep.html",
+          format,
+          output: `/out/deep.${format}`,
         }),
       });
 
@@ -186,7 +206,8 @@ describe("a document whose render throws", () => {
           }),
         { timeout: CHUNK_LOAD_TIMEOUT_MS },
       );
-      expect(writesTo("/out/deep.html")).toEqual([]);
+      const commands = vi.mocked(invoke).mock.calls.map(([cmd]) => cmd);
+      expect(commands.filter((cmd) => cmd.startsWith("write_"))).toEqual([]);
     },
     CHUNK_LOAD_TIMEOUT_MS + 5000,
   );

@@ -21,9 +21,9 @@ export async function exportCanvas(
   path: string,
   meta: ExportMeta,
 ): Promise<void> {
+  const { buildCanvasBoardHtml, buildCanvasDocumentHtml } = await import("@/lib/canvas/exportDoc");
   const root = exportableRoot();
   if (root) refuseRenderError(root);
-  const { buildCanvasBoardHtml, buildCanvasDocumentHtml } = await import("@/lib/canvas/exportDoc");
 
   if (format === "html") {
     const body = await buildCanvasBoardHtml();

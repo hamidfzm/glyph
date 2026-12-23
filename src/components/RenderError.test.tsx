@@ -1,18 +1,17 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedContext } from "@/contexts/EmbedContext";
 import { expectConsole } from "@/test/consoleGuard";
 import { AIChatMessage } from "./ai/AIChatMessage";
-import { CanvasNodeView } from "./canvas/CanvasNodeView";
+import { CanvasViewer } from "./canvas/CanvasViewer";
 import { EmbedComponent } from "./markdown/EmbedComponent";
 import { WikilinkPreviewBody } from "./markdown/WikilinkPreviewBody";
 import { NotebookViewer } from "./notebook/NotebookViewer";
 import { PluginDetail } from "./plugins/PluginDetail";
 
-// Markdown that throws wherever it renders: past this depth the stack overflows.
-const TOO_DEEP = "<div>".repeat(20_000);
+const TOO_DEEP = "<div>".repeat(600);
 // react-markdown without raw HTML (AI replies, plugin READMEs) needs nested syntax.
-const TOO_DEEP_SYNTAX = `${"> ".repeat(20_000)}deep`;
+const TOO_DEEP_SYNTAX = `${"> ".repeat(600)}deep`;
 const MESSAGE = "Glyph could not display this content.";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -20,8 +19,10 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) 
 
 beforeEach(() => {
   invoke.mockReset().mockResolvedValue(undefined);
-  expectConsole(/Maximum call stack size exceeded/);
+  expectConsole(/Nested more than 512 levels/);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("content that fails to render fails alone", () => {
   it("in a notebook, leaving the other cells and outputs", () => {
@@ -45,12 +46,11 @@ describe("content that fails to render fails alone", () => {
 
   it("in a canvas card, leaving the other cards", () => {
     const box = { x: 0, y: 0, width: 100, height: 100 };
-    render(
-      <>
-        <CanvasNodeView node={{ id: "a", type: "text", text: TOO_DEEP, ...box }} />
-        <CanvasNodeView node={{ id: "b", type: "text", text: "# Card", ...box }} />
-      </>,
-    );
+    const nodes = [
+      { id: "a", type: "text", text: TOO_DEEP, ...box },
+      { id: "b", type: "text", text: "# Card", ...box },
+    ];
+    render(<CanvasViewer content={JSON.stringify({ nodes, edges: [] })} />);
     expect(screen.getByText(MESSAGE)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Card" })).toBeInTheDocument();
   });
@@ -64,7 +64,7 @@ describe("content that fails to render fails alone", () => {
         <EmbedComponent {...embed} />
       </EmbedContext.Provider>,
     );
-    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
     expect(screen.getByText("Around it")).toBeInTheDocument();
   });
 
@@ -100,6 +100,5 @@ describe("content that fails to render fails alone", () => {
     );
     await waitFor(() => expect(screen.getByText(MESSAGE)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 });
