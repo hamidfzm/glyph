@@ -44,5 +44,7 @@ export function isPrimaryWindow(): boolean {
 /** What a local media URL has to carry for the app to open its file. Set on
  *  Linux only; elsewhere the webview loads media as it loads images. */
 export function mediaKey(): string | undefined {
-  return globals().__GLYPH_MEDIA_KEY__;
+  const value = globals().__GLYPH_MEDIA_KEY__;
+  // A document's element with this id would be the global where nothing set it.
+  return typeof value === "string" ? value : undefined;
 }

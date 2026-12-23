@@ -1199,6 +1199,7 @@ mod tests {
                 ("img-src", "data:"),
                 ("img-src", "blob:"),
                 ("media-src", "https:"),
+                ("media-src", "http:"),
                 ("media-src", "asset:"),
                 ("connect-src", "'self'"),
                 ("connect-src", "https:"),

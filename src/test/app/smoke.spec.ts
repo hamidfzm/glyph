@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -22,10 +25,10 @@ import {
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
 // running window (#189, #494), a launch naming several files opens every
-// supported one (#881), on Linux every web process loads the media guard and
-// a document's local audio plays through it, and a sandboxed plugin's worker
-// starts in its frame, which the navigation guard and the page's policy both
-// have to let load.
+// supported one (#881), on Linux every web process loads the media guard, a
+// document's local audio plays through it and a remote file's redirect does not
+// (#1171), and a sandboxed plugin's worker starts in its frame, which the
+// navigation guard and the page's policy both have to let load.
 // `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
@@ -266,6 +269,8 @@ function silentWav(seconds: number): Buffer {
   return Buffer.concat([header, Buffer.alloc(samples, 0x80)]);
 }
 
+const AUDIO = "document.querySelector('.markdown-body audio')";
+
 // WebKit hands asset:// media to GStreamer, so on Linux a local file reaches
 // the player only through the media guard's own source and the app's answer to
 // it (src-tauri/src/media_guard.rs), a path no unit test runs whole.
@@ -279,13 +284,12 @@ test("a document's local audio plays and seeks", { skip: skipNotLinux }, async (
     execute<boolean>(session, "return !!document.querySelector('.markdown-body audio[src]')"),
   );
 
-  const audio = "document.querySelector('.markdown-body audio')";
   const state = () =>
     execute<{ time: number; seeking: boolean; duration: number; error: string | null }>(
       session,
-      `const a = ${audio}; return { time: a.currentTime, seeking: a.seeking, duration: a.duration, error: a.error && a.error.message };`,
+      `const a = ${AUDIO}; return { time: a.currentTime, seeking: a.seeking, duration: a.duration, error: a.error && a.error.message };`,
     );
-  await execute(session, `const a = ${audio}; a.muted = true; a.play().catch(() => {});`);
+  await execute(session, `const a = ${AUDIO}; a.muted = true; a.play().catch(() => {});`);
   const playing = await waitFor("the audio to play", async () => {
     const now = await state();
     return (now.time > 0 || now.error !== null) && now;
@@ -294,19 +298,63 @@ test("a document's local audio plays and seeks", { skip: skipNotLinux }, async (
   assert.equal(playing.error, null);
   assert.equal(Math.round(playing.duration), 30);
   for (const target of [20, 5]) {
-    await execute(session, `${audio}.currentTime = ${target};`);
+    await execute(session, `${AUDIO}.currentTime = ${target};`);
     await waitFor(`playback to go on from ${target} s`, async () => {
       const now = await state();
       return !now.seeking && now.time > target && now.time < target + 10;
     });
   }
+});
 
-  // The same file without the key, which is all a remote file's redirect can name.
-  await execute(
-    session,
-    `const a = (window.__mediaSmoke = new Audio(${audio}.src.split("?")[0])); a.muted = true; a.play().catch(() => {});`,
-  );
-  await waitFor("the URL without the key to be refused", () =>
-    execute<boolean>(session, "return window.__mediaSmoke.error !== null"),
-  );
+/** A QuickTime reference movie, which sends its player to `url`. */
+function referenceMovie(url: string): Buffer {
+  const atom = (kind: string, ...body: Buffer[]) => {
+    const content = Buffer.concat(body);
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + content.length);
+    head.write(kind, 4);
+    return Buffer.concat([head, content]);
+  };
+  const target = Buffer.from(`${url}\0`);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(target.length);
+  const reference = atom("rdrf", Buffer.alloc(4), Buffer.from("url "), length, target);
+  return Buffer.concat([
+    atom("ftyp", Buffer.from("qt  \0\0\0\0qt  ")),
+    atom("moov", atom("rmra", atom("rmda", reference))),
+  ]);
+}
+
+// Plays the file the test above opened, through a redirect GStreamer follows
+// itself. The one that has the key shows that the redirect arrives; a remote
+// server knows only the URL without it.
+test("a remote redirect plays no local file", { skip: skipNotLinux }, async () => {
+  const local = await execute<string>(session, `return ${AUDIO}.src;`);
+  const server = createServer((request, response) => {
+    const movie = referenceMovie(request.url === "/keyed.mov" ? local : local.split("?")[0]);
+    response.writeHead(200, { "content-type": "video/quicktime", "content-length": movie.length });
+    response.end(movie);
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const plays = async (file: string) => {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/${file}`;
+    // Eight players, since WebKit now and then resets one that is redirected to
+    // another origin. A refusal need not reach them as an error either.
+    await execute(
+      session,
+      `window.__mediaSmoke = Array.from({ length: 8 }, () => { const a = new Audio("${url}"); a.muted = true; a.play().catch(() => {}); return a; });`,
+    );
+    const played = "return window.__mediaSmoke.some((a) => a.currentTime > 0);";
+    for (let tries = 0; tries < 20; tries++) {
+      if (await execute<boolean>(session, played)) return true;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return false;
+  };
+  try {
+    assert.equal(await plays("keyed.mov"), true);
+    assert.equal(await plays("keyless.mov"), false);
+  } finally {
+    server.close();
+  }
 });

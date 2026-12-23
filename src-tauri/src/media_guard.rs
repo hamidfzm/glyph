@@ -70,6 +70,9 @@ pub fn answer<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
             return;
         };
         context.connect_user_message_received(move |_, message| {
+            if message.name().as_deref() != Some("glyph-open-media") {
+                return false;
+            }
             let uri = message.parameters().and_then(|uri| uri.get::<String>());
             let (message, scope) = (message.clone(), scope.clone());
             // Off the main thread, which a slow disk or share would hold up.
@@ -97,20 +100,28 @@ fn open_media(scope: &tauri::scope::fs::Scope, key: &str, uri: &str) -> Option<F
     let path = percent_encoding::percent_decode_str(path)
         .decode_utf8()
         .ok()?;
+    // The file a link leads to is the one the scope has to allow.
+    let path = fs::canonicalize(&*path).ok()?;
     // Asked before opening, since opening a device or a pipe is an effect.
-    if !scope.is_allowed(&*path) || !fs::metadata(&*path).ok()?.is_file() {
+    if !scope.is_allowed(&path) || !fs::metadata(&path).ok()?.is_file() {
         return None;
     }
-    let file = File::open(&*path).ok()?;
-    // Asked again of the file that opened: a link on the way to it can have
-    // changed since.
-    let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()?;
-    (file.metadata().ok()?.is_file() && scope.is_allowed(opened)).then_some(file)
+    let file = File::open(&path).ok()?;
+    allows_opened(scope, &file).then_some(file)
+}
+
+/// Asks the scope again of the file that opened, since a folder on the way to it
+/// can have become a link meanwhile.
+#[cfg(target_os = "linux")]
+fn allows_opened(scope: &tauri::scope::fs::Scope, file: &File) -> bool {
+    let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()));
+    file.metadata().is_ok_and(|info| info.is_file())
+        && opened.is_ok_and(|path| scope.is_allowed(path))
 }
 
 /// The guard's directory under the resource directory, where
 /// tauri.linux.conf.json bundles it (build.rs reads the path there). A missing
-/// guard only warns, so media keeps playing.
+/// guard only warns, so remote media keeps playing.
 #[cfg(target_os = "linux")]
 fn extensions_dir(resources: Option<PathBuf>) -> Option<PathBuf> {
     let Some(resources) = resources else {
@@ -156,10 +167,10 @@ mod tests {
 
 #[cfg(all(test, target_os = "linux"))]
 mod linux_tests {
-    use super::{extensions_dir, open_media, KEY};
+    use super::{allows_opened, extensions_dir, open_media, KEY};
     use crate::grants;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
-    use std::fs;
+    use std::fs::{self, File};
     use std::io::Read;
     use std::os::unix::fs::symlink;
     use std::path::Path;
@@ -207,6 +218,26 @@ mod linux_tests {
                 .unwrap();
             assert_eq!(read, name);
         }
+
+        // Through a link inside the folder too.
+        fs::create_dir(folder.path().join("links")).unwrap();
+        let link = folder.path().join("links/link.webm");
+        symlink("../clip.webm", &link).unwrap();
+        assert!(open_media(&scope, "k", &media_url(&link, "k")).is_some());
+    }
+
+    #[test]
+    fn judges_the_file_that_opened() {
+        let app = tauri::test::mock_app();
+        let folder = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        grants::allow_asset_dir(app.handle(), folder.path());
+        let scope = app.asset_protocol_scope();
+        for (dir, allowed) in [(&folder, true), (&outside, false)] {
+            let file = File::create(dir.path().join("clip.webm")).unwrap();
+            assert_eq!(allows_opened(&scope, &file), allowed);
+        }
+        assert!(!allows_opened(&scope, &File::open(folder.path()).unwrap()));
     }
 
     #[test]
@@ -219,6 +250,10 @@ mod linux_tests {
         fs::write(&clip, "").unwrap();
         fs::write(&secret, "").unwrap();
         symlink(&secret, folder.path().join("link.webm")).unwrap();
+        let relative = Path::new("..")
+            .join(outside.path().file_name().unwrap())
+            .join("secret.webm");
+        symlink(&relative, folder.path().join("relative.webm")).unwrap();
         let pipe = folder.path().join("pipe.webm");
         let made = std::process::Command::new("mkfifo").arg(&pipe).status();
         assert!(made.unwrap().success());
@@ -246,11 +281,8 @@ mod linux_tests {
             secret.clone(),
             folder.path().join("link.webm"),
             // Both folders sit in the system's temp folder.
-            folder
-                .path()
-                .join("..")
-                .join(outside.path().file_name().unwrap())
-                .join("secret.webm"),
+            folder.path().join("relative.webm"),
+            folder.path().join(relative),
             folder.path().join("missing.webm"),
             folder.path().to_path_buf(),
             pipe,
@@ -291,6 +323,7 @@ mod linux_tests {
         make_from_uri:
             unsafe extern "C" fn(c_int, *const c_char, *const c_char, *mut c_void) -> Element,
         get_factory: unsafe extern "C" fn(Element) -> *mut c_void,
+        find_factory: unsafe extern "C" fn(*const c_char) -> *mut c_void,
         object_get_name: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
         set_state: unsafe extern "C" fn(Element, c_int) -> c_int,
         object_unref: unsafe extern "C" fn(*mut c_void),
@@ -315,6 +348,7 @@ mod linux_tests {
                 gst_init: symbol(handle, "gst_init"),
                 make_from_uri: symbol(handle, "gst_element_make_from_uri"),
                 get_factory: symbol(handle, "gst_element_get_factory"),
+                find_factory: symbol(handle, "gst_element_factory_find"),
                 object_get_name: symbol(handle, "gst_object_get_name"),
                 set_state: symbol(handle, "gst_element_set_state"),
                 object_unref: symbol(handle, "gst_object_unref"),
@@ -351,10 +385,58 @@ mod linux_tests {
         }
     }
 
-    /// GStreamer and the guard stay registered for the rest of the test
-    /// process, which no other test uses.
+    /// Runs an ignored test in a process of its own: the guard changes the
+    /// environment, which would race the other tests reading this one's, and
+    /// stays registered with GStreamer.
+    fn run_in_child(test: &str, plugins: Option<&Path>) {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([&format!("media_guard::linux_tests::{test}"), "--exact"])
+            .arg("--ignored")
+            .env("GLYPH_MEDIA_GUARD_CHILD", "1")
+            .env_remove("WEBKIT_GST_ALLOWED_URI_PROTOCOLS");
+        if let Some(dir) = plugins {
+            child
+                .env("GST_PLUGIN_SYSTEM_PATH", dir)
+                .env("GST_REGISTRY", dir.join("registry.bin"));
+        }
+        let output = child.output().unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{stdout}");
+        assert!(stdout.contains("1 passed"), "{stdout}");
+    }
+
     #[test]
     fn local_uris_reach_only_the_guards_sources_which_refuse_to_start() {
+        run_in_child("guarded_sources", None);
+    }
+
+    #[test]
+    fn a_player_without_gstreamer_plugins_has_a_sink_to_start_with() {
+        let empty = tempfile::tempdir().unwrap();
+        run_in_child("guarded_without_plugins", Some(empty.path()));
+    }
+
+    #[test]
+    #[ignore = "a_player_without_gstreamer_plugins_has_a_sink_to_start_with runs it"]
+    fn guarded_without_plugins() {
+        if std::env::var_os("GLYPH_MEDIA_GUARD_CHILD").is_none() {
+            return;
+        }
+        let guard = load();
+        unsafe { (guard.gst_init)(null_mut(), null_mut()) };
+        let sink = || unsafe { (guard.find_factory)(c"autoaudiosink".as_ptr()) };
+        assert!(sink().is_null());
+        unsafe { (guard.initialize)(null_mut()) };
+        assert!(!sink().is_null());
+    }
+
+    #[test]
+    #[ignore = "local_uris_reach_only_the_guards_sources_which_refuse_to_start runs it"]
+    fn guarded_sources() {
+        if std::env::var_os("GLYPH_MEDIA_GUARD_CHILD").is_none() {
+            return;
+        }
         let guard = load();
         unsafe { (guard.gst_init)(null_mut(), null_mut()) };
         let source = |uri| guard.source_for(uri).map(|(name, _)| name);

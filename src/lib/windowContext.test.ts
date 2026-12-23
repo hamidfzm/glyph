@@ -42,6 +42,14 @@ describe("windowContext", () => {
     expect(isPrimaryWindow()).toBe(true);
   });
 
+  it("takes only an injected string for the media key", () => {
+    vi.stubGlobal("__GLYPH_MEDIA_KEY__", "c0ffee");
+    expect(mediaKey()).toBe("c0ffee");
+    vi.stubGlobal("__GLYPH_MEDIA_KEY__", document.createElement("p"));
+    expect(mediaKey()).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
   it("degrades gracefully when there is no window (SSR guard)", () => {
     vi.stubGlobal("window", undefined);
     try {

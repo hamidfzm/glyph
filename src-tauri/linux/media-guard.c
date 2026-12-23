@@ -160,6 +160,7 @@ typedef struct
 typedef struct
 {
   GlyphAssetSrc *src;
+  gchar *uri;
   guint start;
 } GlyphOpenRequest;
 
@@ -222,6 +223,7 @@ glyph_asset_src_opened (GObject * extension, GAsyncResult * result,
   }
   g_clear_object (&reply);
   gst_object_unref (self);
+  g_free (request->uri);
   g_free (request);
 }
 
@@ -232,8 +234,9 @@ glyph_asset_src_ask (gpointer data)
   GlyphOpenRequest *request = data;
 
   webkit_web_extension_send_message_to_context (web_extension,
-      webkit_user_message_new ("glyph-open-media", g_variant_new_string
-          (request->src->uri)), NULL, glyph_asset_src_opened, request);
+      webkit_user_message_new ("glyph-open-media",
+          g_variant_new_string (request->uri)), NULL, glyph_asset_src_opened,
+      request);
   return G_SOURCE_REMOVE;
 }
 
@@ -252,6 +255,7 @@ glyph_asset_src_start (GstBaseSrc * base)
   }
   request = g_new (GlyphOpenRequest, 1);
   request->src = gst_object_ref (self);
+  request->uri = g_strdup (self->uri);
   GST_OBJECT_LOCK (self);
   request->start = self->start;
   GST_OBJECT_UNLOCK (self);
@@ -423,6 +427,20 @@ allow_asset_media (void)
   g_free (with_asset);
 }
 
+/* WebKit starts every player with autoaudiosink and crashes the page where
+ * GStreamer has none, as in the AppImage, which carries no plugins. With an
+ * empty bin in its place the player reports an error instead. */
+static void
+ensure_audio_sink (void)
+{
+  GstElementFactory *sink = gst_element_factory_find ("autoaudiosink");
+
+  if (sink)
+    gst_object_unref (sink);
+  else
+    gst_element_register (NULL, "autoaudiosink", GST_RANK_NONE, GST_TYPE_BIN);
+}
+
 static gboolean
 is_unguarded_scheme (const gchar * scheme)
 {
@@ -486,4 +504,5 @@ webkit_web_extension_initialize (WebKitWebExtension * extension)
   if (gst_element_register (NULL, "glyphassetsrc", G_MAXINT,
           glyph_asset_src_get_type ()))
     allow_asset_media ();
+  ensure_audio_sink ();
 }
