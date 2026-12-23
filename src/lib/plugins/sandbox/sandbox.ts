@@ -10,9 +10,10 @@ import type {
 } from "@/lib/plugins/types";
 import type { DictionaryContribution } from "@/lib/spellcheck/dictionarySources";
 import { buildWorkerBootstrap } from "./bootstrap";
+import { buildSandboxFrame, spawnInFrame } from "./frame";
 import type { HostMessage, WorkerMessage } from "./protocol";
 
-/** The subset of Worker the bridge needs; injectable for tests (jsdom has no Worker). */
+/** The subset of Worker the bridge needs; injectable for tests (jsdom runs no frame). */
 export interface WorkerLike {
   postMessage(message: HostMessage): void;
   terminate(): void;
@@ -20,7 +21,7 @@ export interface WorkerLike {
   onerror: ((event: unknown) => void) | null;
 }
 
-export type WorkerSpawner = (bootstrapSource: string) => WorkerLike;
+export type WorkerSpawner = (bootstrapSource: string, permissions: readonly string[]) => WorkerLike;
 
 /** What the sandbox is allowed to do on the host side. All calls are already
  * routed through the owning plugin's DisposerBag by the host. */
@@ -49,16 +50,17 @@ function respond(worker: WorkerLike, callId: number, result: Promise<unknown>): 
   );
 }
 
-const defaultSpawner: WorkerSpawner = (source) =>
-  new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" }))) as WorkerLike;
+const defaultSpawner: WorkerSpawner = (source, permissions) =>
+  spawnInFrame(source, buildSandboxFrame(permissions));
 
 /**
- * Run a sandboxed plugin in a dedicated worker and bridge its protocol
- * messages onto the host API. Resolves once the worker reports `activated`;
- * rejects on `error`, worker failure, or `signal` aborting first. The returned
- * disposer terminates the worker (the host's DisposerBag removes the
- * registered contributions). Once stopped, by any of these, the calls it had
- * not answered and any made later reject, and its messages are ignored.
+ * Run a sandboxed plugin in a worker inside a frame of its own (frame.ts) and
+ * bridge its protocol messages onto the host API. Resolves once the worker
+ * reports `activated`; rejects on `error`, worker failure, or `signal`
+ * aborting first. The returned disposer terminates the worker (the host's
+ * DisposerBag removes the registered contributions). Once stopped, by any of
+ * these, the calls it had not answered and any made later reject, and its
+ * messages are ignored.
  */
 export function startSandbox(
   plugin: InstalledPlugin,
@@ -67,7 +69,8 @@ export function startSandbox(
   spawn: WorkerSpawner = defaultSpawner,
   signal?: AbortSignal,
 ): Promise<Disposer> {
-  const worker = spawn(buildWorkerBootstrap());
+  const permissions = plugin.permissions ?? [];
+  const worker = spawn(buildWorkerBootstrap(), permissions);
   let exportSeq = 0;
   const pendingExports = new Map<
     number,
@@ -233,7 +236,7 @@ export function startSandbox(
       type: "init",
       source: plugin.mainSource,
       apiVersion: PLUGIN_API_VERSION,
-      permissions: plugin.permissions ?? [],
+      permissions,
       settings,
     });
   });

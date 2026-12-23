@@ -14,16 +14,30 @@ export const shippedCsp: string = Object.entries(conf.app.security.csp as Record
 export const ORIGIN = "http://glyph-csp-smoke.test";
 export const REMOTE = "https://glyph-remote-smoke.test";
 
+interface RoutedFile {
+  contentType: string;
+  body: string | Buffer;
+  headers?: Record<string, string>;
+}
+
 interface CspProbeOptions {
   csp: string;
   /** Module script that runs the probe and reports into document.title. */
   runJs: string;
   /** Extra routed files, keyed by absolute pathname (e.g. "/d2.js"). */
-  files?: Record<string, { contentType: string; body: string | Buffer }>;
+  files?: Record<string, RoutedFile>;
   /** Markup inserted before the probe script. */
   bodyHtml?: string;
   /** The title prefix the probe reports with (e.g. "D2_"). */
   titlePrefix: string;
+  /** The page's origin, for a probe that needs a secure context (a loopback host). */
+  origin?: string;
+  /**
+   * Filled with the URL of each request a routed host answered. Chromium
+   * reports a request event for a load its CSP then blocks, so an event is
+   * not proof that anything was sent.
+   */
+  served?: string[];
 }
 
 // The probe script is served as a separate file: the CSP under test has no
@@ -42,21 +56,23 @@ ${opts.bodyHtml ?? ""}
 </body>
 </html>`;
 
-  const files: Record<string, { contentType: string; body: string | Buffer }> = {
+  const files: Record<string, RoutedFile> = {
     "/run.js": { contentType: "text/javascript", body: opts.runJs },
     ...opts.files,
   };
-  for (const origin of [ORIGIN, REMOTE]) {
+  const pageOrigin = opts.origin ?? ORIGIN;
+  for (const origin of [pageOrigin, REMOTE]) {
     await page.route(`${origin}/**`, (route) => {
+      opts.served?.push(route.request().url());
       const url = new URL(route.request().url());
       const file = files[url.pathname];
       if (file) {
-        return route.fulfill({ contentType: file.contentType, body: file.body });
+        return route.fulfill(file);
       }
       return route.fulfill({ contentType: "text/html", body: html });
     });
   }
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${pageOrigin}/`);
   await page.waitForFunction((prefix) => document.title.startsWith(prefix), opts.titlePrefix);
   return page.title();
 }

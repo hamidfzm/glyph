@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { removeProfile } from "./appProcesses.ts";
+import { environHolds, removeProfile } from "./appProcesses.ts";
 import {
   appEnv,
   appProfile,
@@ -19,8 +21,11 @@ import {
 // launch under the production CSP: a CLI-arg document renders (cold start,
 // commit 5714293 / #494), the editor is laid out on screen and holds the
 // document under the production CSP (#390), a second launch reuses the
-// running window (#189, #494), and a launch naming several files opens every
-// supported one (#881). `pnpm test:app`; CI runs it on Linux under xvfb (see
+// running window (#189, #494), a launch naming several files opens every
+// supported one (#881), on Linux every web process loads the media guard, and
+// a sandboxed plugin's worker starts in its frame, which the navigation guard
+// and the page's policy both have to let load.
+// `pnpm test:app`; CI runs it on Linux under xvfb (see
 // .github/actions/app-smoke). Needs a release binary: the single-instance
 // plugin is release-only (lib.rs), so a --debug build cannot exercise the
 // second-instance cases.
@@ -101,6 +106,36 @@ test("opens every supported file passed as a CLI argument", { skip }, async () =
   assert.deepEqual(await openTabs(), ["gamma.md", "alpha.md"]);
 });
 
+// WebKit loads the media guard (src-tauri/src/media_guard.rs) into a web
+// process from the directory its window names; one that has not mapped it
+// lets a remote video redirect GStreamer to a local file.
+const skipNotLinux =
+  skip || (process.platform === "linux" ? false : "the media guard is Linux only");
+
+test("every web process of the app loads the media guard", { skip: skipNotLinux }, () => {
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const webProcesses = readdirSync("/proc").filter(
+    (pid) =>
+      /^\d+$/.test(pid) &&
+      path.basename(read(`/proc/${pid}/cmdline`).split("\0")[0]) === "WebKitWebProcess" &&
+      environHolds(read(`/proc/${pid}/environ`), appProfile()),
+  );
+  assert.ok(webProcesses.length > 0, "no web process runs with the app's profile");
+  for (const pid of webProcesses) {
+    assert.match(
+      read(`/proc/${pid}/maps`),
+      /\/webkit-extensions\/libglyph_media_guard\.so$/m,
+      `web process ${pid}`,
+    );
+  }
+});
+
 test("edit mode shows the document in the editor", { skip }, async () => {
   // Click the toggle rather than sending Ctrl+E: on Linux that accelerator
   // belongs to the native GTK menu, which synthesized WebDriver key events
@@ -162,6 +197,37 @@ test("a second instance opens every supported file it is given", { skip }, async
     return (await renderedHeading()).trim() === "Epsilon smoke document";
   });
   assert.deepEqual(await openTabs(), ["gamma.md", "alpha.md", "beta.md", "delta.md", "epsilon.md"]);
+});
+
+test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, async () => {
+  // node --test resolves no @/ alias, so the app's modules are found by path.
+  const sandboxModule = (name: string) =>
+    import(new URL(`../../lib/plugins/sandbox/${name}.ts`, import.meta.url).href);
+  const { buildSandboxFrame, spawnInFrame } = (await sandboxModule(
+    "frame",
+  )) as typeof import("@/lib/plugins/sandbox/frame");
+  const { buildWorkerBootstrap } = (await sandboxModule(
+    "bootstrap",
+  )) as typeof import("@/lib/plugins/sandbox/bootstrap");
+  const plugin = "export default { activate(ctx) { ctx.notify(self.origin); } };";
+
+  // The spawner, frame and bootstrap from the source tree, run in the app's
+  // page: what is under test is the built app's guard and policy.
+  await execute(
+    session,
+    `const worker = (${spawnInFrame.toString()})(${JSON.stringify(buildWorkerBootstrap())}, ${JSON.stringify(buildSandboxFrame([]))});
+    const said = (window.__sandboxSmoke = []);
+    worker.onmessage = ({ data }) => said.push(data.type === "notify" ? data.message : data.type);
+    worker.onerror = (message) => said.push("worker failed: " + message);
+    worker.postMessage({ type: "init", source: ${JSON.stringify(plugin)}, apiVersion: "1.0.0", permissions: [], settings: {} });`,
+  );
+  const said = await waitFor("the plugin to activate in its worker", async () => {
+    const messages = await execute<string[]>(session, "return window.__sandboxSmoke");
+    const settled = messages.length >= 2 || messages.some((m) => m.startsWith("worker failed"));
+    return settled && messages;
+  });
+  // The frame's origin, not the app's, then the bootstrap's report.
+  assert.deepEqual(said, ["null", "activated"]);
 });
 
 // Node cannot put a byte that is not UTF-8 into argv, so a shell builds the

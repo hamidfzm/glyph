@@ -45,6 +45,21 @@ pub fn system_is_dark() -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn follows_the_app_theme_windows_reports() {
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        let query = std::process::Command::new("reg")
+            .args(["query", key, "/v", "AppsUseLightTheme"])
+            .output()
+            .unwrap();
+        // `AppsUseLightTheme    REG_DWORD    0x0` for dark. With no such value
+        // `reg` prints nothing to stdout, and the theme is light.
+        let reported = String::from_utf8_lossy(&query.stdout);
+        let dark = reported.split_whitespace().last() == Some("0x0");
+        assert_eq!(system_is_dark(), dark, "{reported}");
+    }
+
     #[test]
     fn picks_the_surface_for_the_theme() {
         assert_eq!(surface(false), SURFACE_LIGHT);

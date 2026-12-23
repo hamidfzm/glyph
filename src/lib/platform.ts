@@ -29,6 +29,13 @@ export function isMobilePlatform(): boolean {
   return isMobile(currentPlatform());
 }
 
+/** The i18n context that words a Trash message for the platform: Windows says
+ *  Recycle Bin, and mobile has no Trash to send a deleted note to. */
+export function trashContext(platform: Platform): "windows" | "mobile" | undefined {
+  if (platform === "windows") return "windows";
+  return isMobile(platform) ? "mobile" : undefined;
+}
+
 export function modKey(platform: Platform): string {
   return isMac(platform) ? "⌘" : "Ctrl";
 }

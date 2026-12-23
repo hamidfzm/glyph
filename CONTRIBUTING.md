@@ -48,7 +48,7 @@ brew install node pnpm                          # or use nvm/fnm for Node
 
 ```bash
 sudo apt update
-sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+sudo apt install -y libwebkit2gtk-4.1-dev libgstreamer1.0-dev build-essential curl wget file \
   libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 # Install Node via nvm/fnm (reads .nvmrc), then `npm i -g pnpm`
@@ -57,14 +57,14 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 **Linux, Fedora**:
 
 ```bash
-sudo dnf install -y webkit2gtk4.1-devel openssl-devel curl wget file \
+sudo dnf install -y webkit2gtk4.1-devel gstreamer1-devel openssl-devel curl wget file \
   libappindicator-gtk3-devel librsvg2-devel libxdo-devel gcc gcc-c++ make
 ```
 
 **Linux, Arch**:
 
 ```bash
-sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
+sudo pacman -S --needed webkit2gtk-4.1 gstreamer base-devel curl wget file openssl \
   appmenu-gtk-module libappindicator-gtk3 librsvg xdotool
 ```
 
@@ -100,7 +100,7 @@ pnpm check:fix                  # Auto-fix all Biome issues
 pnpm test                       # Run frontend tests (Vitest)
 pnpm test:watch                 # Run frontend tests in watch mode
 pnpm test:coverage              # Run frontend tests with coverage
-pnpm test:e2e                   # WebKit smoke tests (Playwright; run `pnpm exec playwright install webkit` once first, and `pnpm build:web`)
+pnpm test:e2e                   # Engine smoke tests (Playwright; run `pnpm exec playwright install webkit chromium` once first, and `pnpm build:web`)
 pnpm test:app                   # Built-app smoke: drives the real binary over WebDriver (setup below)
 pnpm size:check                 # Bundle budget gate against dist/ (see docs/bundle-budgets.md)
 pnpm build:preview-handler      # Windows Explorer preview handler: page + DLL into dist-preview/

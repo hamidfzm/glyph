@@ -180,6 +180,21 @@ fn an_unusual_spelling_of_a_network_path_is_refused() {
     }
 }
 
+// Two separators with no share after them name nothing remote yet, so even a
+// judge that passes them is not the last word: the next line, which libgit2
+// may join onto the value, can name the share.
+#[test]
+fn a_value_that_begins_like_a_network_path_is_refused_whatever_the_judge_says() {
+    let tmp = TempDir::new().unwrap();
+    init(tmp.path());
+    append_config(
+        tmp.path(),
+        "[core]\n\tworktree = //glyph-test-host.invalid\n",
+    );
+    let refusal = refuse_remote_pointers(tmp.path(), &|_: &Path| Ok(())).unwrap_err();
+    assert!(refusal.contains("begins like a network path"), "{refusal}");
+}
+
 #[test]
 fn a_network_path_is_refused_under_any_key_and_in_either_config_file() {
     let cases: [(&str, Build); 5] = [
@@ -313,6 +328,46 @@ fn what_git_itself_writes_is_accepted() {
     let module = main.join(".git/modules/sub/config");
     write(&module, "[core]\n\tworktree = ../../../sub\n");
     check_tree(&main).unwrap();
+
+    // A bare repository, which has no working tree to hold submodules.
+    let bare = tmp.path().join("bare.git");
+    git2::Repository::init_bare(&bare).unwrap();
+    check_tree(&bare).unwrap();
+}
+
+// libgit2 gives up on a `.git` file with no `gitdir:` line, but one that is
+// not text cannot be judged at all.
+#[test]
+fn a_dot_git_file_naming_no_repository_is_judged_by_what_it_holds() {
+    let tmp = TempDir::new().unwrap();
+    write(&tmp.path().join(".git"), "not a pointer\n");
+    check(tmp.path()).unwrap();
+
+    fs::write(tmp.path().join(".git"), [0xff, 0xfe]).unwrap();
+    let refusal = check(tmp.path()).unwrap_err();
+    assert!(refusal.contains("is not text"), "{refusal}");
+}
+
+// A store that names itself, or submodules nested past any real tree, would
+// keep the check going for ever.
+#[test]
+fn a_chain_of_object_stores_or_submodules_ends() {
+    let tmp = TempDir::new().unwrap();
+    let stores = tmp.path().join("stores");
+    init(&stores);
+    write(&stores.join(".git/objects/info/alternates"), ".\n");
+    let refusal = check(&stores).unwrap_err();
+    assert!(refusal.contains("too many object stores"), "{refusal}");
+
+    let nested = tmp.path().join("nested");
+    let mut folder = nested.clone();
+    for _ in 0..MAX_DEPTH {
+        init(&folder);
+        declare_submodule(&folder, "s");
+        folder.push("s");
+    }
+    let refusal = check_tree(&nested).unwrap_err();
+    assert!(refusal.contains("nest too deep"), "{refusal}");
 }
 
 #[test]
@@ -327,6 +382,11 @@ fn a_share_that_holds_a_grant_stays_reachable() {
 
     // Judged, never read: nothing here looks the share up.
     write(&gitdir, "//glyph-trusted.invalid/notes/vault/wt/.git\n");
+    check_with(&grants, tmp.path()).unwrap();
+    append_config(
+        tmp.path(),
+        "[core]\n\tworktree = //glyph-trusted.invalid/notes/vault/wt\n",
+    );
     check_with(&grants, tmp.path()).unwrap();
 
     write(&gitdir, "//glyph-trusted.invalid/other/wt/.git\n");

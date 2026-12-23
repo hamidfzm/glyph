@@ -16,7 +16,11 @@
     "relinkStranded": "Einige Links ließen sich nicht aktualisieren und führen nicht mehr zu ihrem Ziel: {{files}}"
   },
   "confirmDelete": {
-    "message": "\"{{name}}\" löschen? Das kann nicht rückgängig gemacht werden.",
+    "message": "\"{{name}}\" in den Papierkorb verschieben?",
+    "message_windows": "\"{{name}}\" in den Papierkorb verschieben?",
+    "message_mobile": "\"{{name}}\" löschen? Das kann nicht rückgängig gemacht werden.",
+    "permanentMessage": "\"{{name}}\" konnte nicht in den Papierkorb verschoben werden. Stattdessen endgültig löschen? Das kann nicht rückgängig gemacht werden.",
+    "permanentMessage_windows": "\"{{name}}\" konnte nicht in den Papierkorb verschoben werden. Stattdessen endgültig löschen? Das kann nicht rückgängig gemacht werden.",
     "title": "Löschen"
   },
   "unsavedChanges": {

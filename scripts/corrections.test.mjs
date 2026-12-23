@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -193,6 +194,29 @@ function leakyCheckouts(yaml) {
   return leaky;
 }
 
+const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "codecov/codecov-action"];
+
+/**
+ * The jobs of a workflow that upload to Codecov and also run a command or another action, or unpack an artifact
+ * anywhere but the runner's temp folder: in the checkout, one could write the .git config the uploader's git reads.
+ */
+function unsafeUploaders(yaml) {
+  // GitHub reads an action's owner and name in any case.
+  const action = (step) => step.uses?.split("@")[0].toLowerCase();
+  const intoCheckout = (step) => {
+    if (action(step) !== "actions/download-artifact") return false;
+    const path = String(step.with?.path ?? "");
+    return !/^\$\{\{\s*runner\.temp\s*\}\}/.test(path) || path.includes("..");
+  };
+  return Object.entries(load(yaml)?.jobs ?? {})
+    .filter(([, job]) => {
+      const steps = job.steps ?? [];
+      if (!steps.some((step) => action(step) === "codecov/codecov-action")) return false;
+      return steps.some((step) => step.run !== undefined || !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step));
+    })
+    .map(([id]) => id);
+}
+
 describe("agent instructions", () => {
   it("carry no em dashes", () => {
     expect(agentFiles.filter((file) => read(file).includes("—"))).toEqual([]);
@@ -263,6 +287,16 @@ describe("workflows", () => {
   // A token left in .git/config belongs to every install and build script that runs after.
   it("check out without persisting the token", () => {
     expect(yaml.flatMap((file) => leakyCheckouts(read(file)).map((line) => `${file}:${line}`))).toEqual([]);
+  });
+
+  // The Codecov action writes its token to $GITHUB_ENV, where every later step reads it, and runs git and pip,
+  // which a package installed earlier in the job can shadow on $GITHUB_PATH (review of #1181). An artifact unpacked
+  // into the checkout can write its .git (review of #1182).
+  it("upload to Codecov from a job that runs nothing else", () => {
+    expect(
+      yaml.flatMap((file) => unsafeUploaders(read(file)).map((job) => `${file}: ${job}`)),
+      "hand the reports over as an artifact to a job that only checks out, downloads them under ${{ runner.temp }} and runs the Codecov action",
+    ).toEqual([]);
   });
 
   // The PR's own copies let a PR drop a door and pass itself at T1 (review of #1130).
@@ -349,8 +383,75 @@ describe("workflows", () => {
   });
 });
 
+/** A Ruby line without its comment: `#{` opens an interpolation, not a comment. */
+const rubyCode = (line) => line.replace(/(^|\s)#(?!\{).*$/, "");
+// A shell_output call, with or without parentheses, asking for an exit status other than 0.
+const EXIT_STATUS = /\bshell_output[\s(]+"[^"]*"\s*,(?!\s*0\b)/;
+
+describe("package recipes", () => {
+  // Launchpad builds each declared architecture the PPA enables, and each build installs the directory named for it.
+  it("declare for the PPA exactly the architectures whose binaries the source package carries", () => {
+    const job = (read(".github/workflows/release.yml").split(/^ {2}publish-ppa:$/m)[1] ?? "")
+      .split(/^ {2}[\w-]+:$/m)[0]
+      .split("\n")
+      .map(uncommented)
+      .join("\n");
+    const unpacks = [...job.matchAll(/dpkg-deb -x "?Glyph_\$\{VERSION\}_(\w+)\.deb"? (\S+)/g)];
+    // The orig tarball is made of /tmp/glyph-${VERSION}.
+    expect(
+      unpacks.filter(([, arch, dir]) => dir !== `/tmp/glyph-\${VERSION}/${arch}`).map(([line]) => line),
+      "each .deb must unpack into the source tree's directory for its architecture",
+    ).toEqual([]);
+    const unpacked = [...new Set(unpacks.map(([, arch]) => arch))].sort();
+    expect(
+      unpacked.filter((arch) => !job.includes(`--pattern "Glyph_\${VERSION}_${arch}.deb"`)),
+      "publish-ppa must download each .deb it unpacks",
+    ).toEqual([]);
+    // Every package's field, in any case, continuation lines included and comments between them dropped.
+    const declared = [
+      ...read("ppa/debian/control")
+        .replace(/^#.*\n/gm, "")
+        .matchAll(/^Architecture:(.*(?:\n[ \t].*)*)/gim),
+    ].map(([, list]) => list.trim().split(/\s+/).sort());
+    expect(unpacked, "publish-ppa must spell out each .deb it unpacks").not.toEqual([]);
+    expect(declared).not.toEqual([]);
+    expect(declared, "every package in ppa/debian/control must declare the architectures publish-ppa unpacks").toEqual(
+      declared.map(() => unpacked),
+    );
+    expect(read("ppa/debian/rules"), "debian/rules must install the build's own architecture's files").toMatch(
+      /^\tdh_install --sourcedir=\$\(DEB_HOST_ARCH\)$/m,
+    );
+  });
+
+  // shell_output's second argument is the exit status it requires, and `glyph --version` exits 0, the default.
+  it("expect the Homebrew formula's version check to succeed", () => {
+    const checks = read("homebrew/glyph-formula.rb.template")
+      .split("\n")
+      .map(rubyCode)
+      .filter((line) => /\bshell_output\b.*\bglyph (--version|-V)\b/.test(line));
+    expect(checks, "the formula's test runs glyph --version").not.toEqual([]);
+    expect(
+      checks.filter((line) => EXIT_STATUS.test(line)),
+      "glyph --version exits 0: drop the exit status argument",
+    ).toEqual([]);
+  });
+});
+
 // The detectors above, on the inputs that slipped past them once (review of #1130).
 describe("the detectors", () => {
+  it("catch an exit status but 0 on shell_output, with or without parentheses", () => {
+    const asks = ['shell_output("#{bin}/glyph --version", 1)', 'shell_output "#{bin}/glyph -V", 1', 'shell_output("x",01)'];
+    const fine = ['shell_output("#{bin}/glyph --version")', 'shell_output("#{bin}/glyph --version", 0)', 'shell_output "x",0'];
+    expect(asks.filter((call) => !EXIT_STATUS.test(call))).toEqual([]);
+    expect(fine.filter((call) => EXIT_STATUS.test(call))).toEqual([]);
+  });
+
+  it("keep a Ruby interpolation, dropping only the comment", () => {
+    expect(rubyCode('shell_output("env LANG=C #{bin}/glyph --version", 1) # was 0')).toBe(
+      'shell_output("env LANG=C #{bin}/glyph --version", 1)',
+    );
+  });
+
   it("read a folded or CRLF description whole", () => {
     expect(description("---\nname: x\ndescription: >\n  first line\n  second line\n---\n")).toBe("first line second line");
     expect(description("---\r\ndescription: one line\r\n---\r\n")).toBe("one line");
@@ -385,6 +486,27 @@ describe("the detectors", () => {
     expect(leakyCheckouts("steps:\n  - uses: Actions/Checkout@abc\n")).toEqual([2]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: { persist-credentials: false }\n")).toEqual([]);
     expect(leakyCheckouts("steps:\n  - uses: actions/checkout@abc\n    with: # persist-credentials: false\n")).toEqual([2]);
+  });
+
+  it("catch a Codecov upload in a job that runs a command or another action, or downloads into the checkout", () => {
+    const workflow = (steps) =>
+      `on: push\njobs: # comment\n  test:\n    defaults: { run: { shell: bash } }\n    steps:\n${steps}  other:\n    steps:\n      - run: ls\n`;
+    const upload = "      - uses: codecov/codecov-action@abc\n";
+    const download = (path) => `      - uses: actions/download-artifact@abc\n        with: { path: "${path}" }\n`;
+    const temp = "${{ runner.temp }}";
+    expect(unsafeUploaders(workflow(`      - uses: actions/checkout@abc\n${download(`${temp}/reports`)}${upload}`))).toEqual([]);
+    expect(unsafeUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
+    expect(unsafeUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
+    expect(unsafeUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
+    expect(unsafeUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
+      "test",
+    ]);
+    // A job that reuses another's steps through a YAML alias.
+    expect(unsafeUploaders(`jobs:\n  a:\n    steps: &s\n      - run: ls\n${upload}  b:\n    steps: *s\n`)).toEqual(["a", "b"]);
+    for (const path of ["", ".", "${{ github.workspace }}", `${temp}/../work`]) {
+      expect(unsafeUploaders(workflow(`${download(path)}${upload}`)), path).toEqual(["test"]);
+    }
+    expect(unsafeUploaders(workflow(`      - uses: actions/download-artifact@abc\n${upload}`))).toEqual(["test"]);
   });
 
   it("catch secrets inherited in quotes", () => {
