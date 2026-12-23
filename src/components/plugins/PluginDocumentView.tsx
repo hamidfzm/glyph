@@ -16,7 +16,7 @@ interface PluginDocumentViewProps extends DocumentFrameProps {
 
 /**
  * A document drawn by a plugin's view, inside the app's own scroller and
- * search. The plugin draws straight into the body element, so print and every
+ * search. The plugin draws inside the body element, so print and every
  * export read its markup as they do a markdown document's. Mount it per file:
  * the view is told of new text, not of another path.
  */

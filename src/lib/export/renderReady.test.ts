@@ -34,15 +34,6 @@ describe("waitForRenderIdle", () => {
     await expect(pending).resolves.toEqual({ settled: true });
   });
 
-  it("waits for a document view that marks its own body aria-busy", async () => {
-    const body = setBody("");
-    body.setAttribute("aria-busy", "true");
-    await expect(waitForRenderIdle(400)).resolves.toEqual({ settled: false });
-
-    body.removeAttribute("aria-busy");
-    await expect(waitForRenderIdle(2000)).resolves.toEqual({ settled: true });
-  });
-
   it("waits for a lazy plugin chunk that is still loading", async () => {
     setBody("<p>shipped :tada:</p>");
     let settle = () => {};

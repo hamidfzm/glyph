@@ -20,12 +20,9 @@ export function exportableRoot(): Element | null {
   return documentBody() ?? document.querySelector(".glyph-canvas");
 }
 
-const BUSY = '[aria-busy="true"]';
-
 /** Plugin renders (diagrams, maps, document views) that mark themselves `aria-busy` while pending. */
 function hasPendingRender(root: Element): boolean {
-  // The root too: a document view may mark the element it was given.
-  return root.matches(BUSY) || root.querySelector(BUSY) !== null;
+  return root.querySelector('[aria-busy="true"]') !== null;
 }
 
 /**
