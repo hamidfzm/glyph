@@ -122,6 +122,19 @@ describe("buildCanvasBoardHtml", () => {
     },
   );
 
+  it("leaves a relative image that never resolved as written", async () => {
+    const node = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 100, 50]);
+    node.innerHTML = '<img src="pic.png" /><svg><image href="icon.png"></image></svg>';
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const html = await buildCanvasBoardHtml();
+    // From the app's page, both would answer with the app's own index.html.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(html).toContain('src="pic.png"');
+    expect(html).toContain('href="icon.png"');
+  });
+
   it("leaves data URIs and srcless images untouched", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);

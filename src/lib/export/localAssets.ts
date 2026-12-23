@@ -3,10 +3,9 @@
 // an exported file, and both show the exporter's folder and account names.
 
 const PATH_ATTRIBUTES = ["data-media-path", "data-wikilink-path", "data-embed-path"];
-const URL_ATTRIBUTES = ["src", "href", "poster"];
 
 // WebView2 and the Android WebView reach the asset protocol over http.
-const ASSET_URL = /^(asset:|https?:\/\/asset\.localhost\/)/i;
+const ASSET_URL = /^(asset:\/\/localhost|https?:\/\/asset\.localhost)\//i;
 
 export function isAssetUrl(url: string): boolean {
   return ASSET_URL.test(url);
@@ -62,9 +61,9 @@ export function dropLocalPaths(root: Element): void {
   for (const name of PATH_ATTRIBUTES) {
     for (const el of root.querySelectorAll(`[${name}]`)) el.removeAttribute(name);
   }
-  for (const name of URL_ATTRIBUTES) {
-    for (const el of root.querySelectorAll(`[${name}]`)) {
-      if (isAssetUrl(el.getAttribute(name) as string)) el.removeAttribute(name);
+  for (const el of root.querySelectorAll("*")) {
+    for (const { name, value } of Array.from(el.attributes)) {
+      if (isAssetUrl(value)) el.removeAttribute(name);
     }
   }
 }

@@ -25,6 +25,9 @@ export interface PrepareOptions {
   // Bytes of media a container-backed target (EPUB) may package. 0, the
   // default, degrades every media element to its poster plus name.
   mediaLimit?: number;
+  // The HTML goes back into the app's own page, not into a file: an image that
+  // could not be inlined keeps the local URL that still shows it there.
+  inPage?: boolean;
 }
 
 export interface PreparedContent {
@@ -62,6 +65,7 @@ export async function prepareContent({
   pdf = false,
   diagramThemes = [],
   mediaLimit = 0,
+  inPage = false,
 }: PrepareOptions): Promise<PreparedContent | null> {
   const body = documentBody();
   if (!body) return null;
@@ -124,7 +128,7 @@ export async function prepareContent({
   // resolve it.
   const images = imageReferences(clone).filter(({ url }) => url && !url.startsWith("data:"));
   await Promise.all(images.map(embedImage));
-  dropLocalPaths(clone);
+  if (!inPage) dropLocalPaths(clone);
 
   if (includeToc && entries.length > 0) {
     clone.insertBefore(buildTocElement(entries), clone.firstChild);

@@ -1,5 +1,6 @@
 import { mediaLabel, mediaMimeType } from "@/lib/mediaExtensions";
 import { basename } from "@/lib/paths";
+import { isAssetUrl } from "./localAssets";
 
 /** A media file carried inside an export container (currently EPUB only). */
 export interface PackagedMedia {
@@ -17,12 +18,11 @@ export interface PackagedMedia {
 // name, which is what DOCX, PDF, and plain HTML can represent.
 
 /** The playable local source: the element's own, else its first source child.
- *  A `data-media-path` always arrives with the `src` it was resolved from, so
- *  requiring both is a guard rather than a case. */
+ *  Beside a loose file a path arrives before its `src`, which waits for the
+ *  backend's answer, so only one that has both counts. */
 function localSource(el: Element): { path: string; url: string } | null {
-  const holder = el.hasAttribute("data-media-path")
-    ? el
-    : el.querySelector("source[data-media-path]");
+  const playable = "[data-media-path][src]";
+  const holder = el.matches(playable) ? el : el.querySelector(`source${playable}`);
   const path = holder?.getAttribute("data-media-path");
   const url = holder?.getAttribute("src");
   return path && url ? { path, url } : null;
@@ -94,7 +94,7 @@ async function readUnderBudget(url: string, budget: number): Promise<Uint8Array 
  * shipped over IPC as one array, so the total has to be bounded too. Files that
  * fit are packaged and their elements rewritten to the in-container href;
  * everything else, remote sources included, degrades to poster plus name. The
- * posters are left for the image pass, and the paths for `dropLocalPaths`.
+ * local posters are left for the image pass, and the paths for `dropLocalPaths`.
  */
 export async function packageExportMedia(
   clone: HTMLElement,
@@ -117,6 +117,8 @@ export async function packageExportMedia(
       budget -= file.bytes.byteLength;
     }
     el.setAttribute("src", file.href);
+    // A remote poster would have the reader contact its host on opening the book.
+    if (!isAssetUrl(el.getAttribute("poster") ?? "")) el.removeAttribute("poster");
     // Child sources would still point at asset: URLs the container cannot
     // resolve, and the packaged file is the one the reader should play.
     for (const source of Array.from(el.querySelectorAll("source"))) source.remove();

@@ -4,13 +4,7 @@
 // properties rather than attributes.
 
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
-import {
-  dropLocalPaths,
-  embedImage,
-  type ImageReference,
-  imageReferences,
-  isAssetUrl,
-} from "@/lib/export/localAssets";
+import { dropLocalPaths, embedImage, imageReferences, isAssetUrl } from "@/lib/export/localAssets";
 
 export const BOARD_PADDING = 48;
 
@@ -83,17 +77,14 @@ export function syncCheckboxes(live: Element, clone: Element): void {
   });
 }
 
-// Everything local, Tauri's `asset.localhost` URLs included, gets embedded;
-// a remote image stays a link.
-function isPortable({ url }: ImageReference): boolean {
-  if (/^data:/i.test(url)) return true;
-  return /^https?:/i.test(url) && !isAssetUrl(url);
-}
-
 /** Replace local image sources with data URIs so the export stands alone, and
  *  leave no other trace of where the local files are. */
 export async function inlineImages(root: HTMLElement): Promise<void> {
-  const local = imageReferences(root).filter((image) => image.url && !isPortable(image));
+  // Only the app can read these. A remote image stays a link, and a relative
+  // one that never resolved stays as written: fetched, it is the app's own page.
+  const local = imageReferences(root).filter(
+    ({ url }) => isAssetUrl(url) || url.startsWith("blob:"),
+  );
   await Promise.all(
     local.map(async (image) => {
       const embedded = await embedImage(image);

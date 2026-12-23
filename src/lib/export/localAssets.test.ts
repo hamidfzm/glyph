@@ -15,6 +15,8 @@ function page(asset: string): string {
     `<svg><image href="${url("icon.png")}"></image></svg>` +
     `<video src="${url("clip.mp4")}" poster="${url("cover.png")}" data-media-path="${HOME}/clip.mp4"></video>` +
     `<video poster="${url("cover.png")}"><source src="${url("two.mp4")}" data-media-path="${HOME}/two.mp4"></video>` +
+    // The player's own file is still waiting for the backend; its source is not.
+    `<video data-media-path="${HOME}/three.mp4"><source src="${url("three.webm")}" data-media-path="${HOME}/three.webm"></video>` +
     `<audio src="${url("talk.mp3")}" data-media-path="${HOME}/talk.mp3"></audio>` +
     `<a class="wikilink" href="#" data-wikilink="Note" data-wikilink-path="${HOME}/Note.md">Note</a>` +
     `<div data-embed-target="Note" data-embed-path="${HOME}/Note.md">embedded</div>`

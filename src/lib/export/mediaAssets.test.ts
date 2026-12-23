@@ -87,6 +87,30 @@ describe("packageExportMedia", () => {
     expect(video?.getAttribute("poster")).toBe("asset://localhost/notes/cover.png");
   });
 
+  it("keeps no remote poster on a packaged player", async () => {
+    mockFetch(MB);
+    const el = body(
+      '<video src="asset://localhost/notes/clip.mp4" poster="https://example.com/cover.png"' +
+        ' data-media-path="/notes/clip.mp4"></video>',
+    );
+
+    await packageExportMedia(el, 10 * MB);
+
+    // A reader would contact its host as soon as the book opens.
+    expect(el.querySelector("video")?.hasAttribute("poster")).toBe(false);
+  });
+
+  it("names the source that can play while the player's own file is still being checked", async () => {
+    const el = body(
+      '<video data-media-path="/notes/clip.mp4">' +
+        '<source src="asset://localhost/notes/clip.webm" data-media-path="/notes/clip.webm"></video>',
+    );
+
+    await packageExportMedia(el, 0);
+
+    expect(el.textContent).toBe("clip.webm");
+  });
+
   it("refuses a file over the limit before reading its body", async () => {
     mockFetch(0, 40 * MB);
     const el = body(
