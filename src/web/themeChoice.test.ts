@@ -74,9 +74,13 @@ describe("createThemeChoice", () => {
   it("follows the system again once the reader switches back to its theme", () => {
     const os = system(false);
     const theme = createThemeChoice(os.source);
+    // The origin is shared with other pages, whose stored values are not the viewer's to remove.
+    localStorage.setItem("neighbour", "kept");
     theme.toggle();
     theme.toggle();
-    expect(localStorage.length).toBe(0);
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem("neighbour")).toBe("kept");
+    localStorage.clear();
 
     const changed = vi.fn();
     theme.addEventListener("change", changed);
@@ -134,9 +138,14 @@ describe("createThemeChoice", () => {
     });
 
     const theme = createThemeChoice(system(false).source);
+    const changed = vi.fn();
+    theme.addEventListener("change", changed);
     expect(theme.matches).toBe(false);
     theme.toggle();
     expect(theme.matches).toBe(true);
-    expect(blocked).toHaveBeenCalledTimes(2);
+    theme.toggle();
+    expect(theme.matches).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(blocked).toHaveBeenCalledTimes(3);
   });
 });

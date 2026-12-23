@@ -3,10 +3,7 @@ import type { DarkSource } from "@/preview/startPreview";
 const STORAGE_KEY = "glyph-view-theme";
 
 export interface ThemeChoice extends DarkSource {
-  /**
-   * Switch to the other theme. A theme the system does not ask for is kept for
-   * later visits; switching back to the system's own follows the system again.
-   */
+  /** Switch to the other theme: kept for later visits, unless it is the system's own, which is followed again. */
   toggle(): void;
 }
 
@@ -27,14 +24,11 @@ function storeChoice(dark: boolean | null) {
     if (dark === null) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, dark ? "dark" : "light");
   } catch {
-    // The choice still holds for this visit.
+    // The press still holds for this visit.
   }
 }
 
-/**
- * Whether the page is dark: the system's preference until the reader switches
- * away from it, then theirs, on this visit and later ones, until they switch back.
- */
+/** Whether the page is dark: the system's theme, or the other one while the reader has picked it. */
 export function createThemeChoice(system: DarkSource): ThemeChoice {
   let chosen = storedChoice();
   const listeners: (() => void)[] = [];
