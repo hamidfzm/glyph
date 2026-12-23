@@ -325,6 +325,7 @@ mod linux_tests {
             unsafe extern "C" fn(c_int, *const c_char, *const c_char, *mut c_void) -> Element,
         get_factory: unsafe extern "C" fn(Element) -> *mut c_void,
         find_factory: unsafe extern "C" fn(*const c_char) -> *mut c_void,
+        feature_rank: unsafe extern "C" fn(*mut c_void) -> c_int,
         object_get_name: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
         set_state: unsafe extern "C" fn(Element, c_int) -> c_int,
         new_scheduling: unsafe extern "C" fn() -> *mut c_void,
@@ -353,6 +354,7 @@ mod linux_tests {
                 make_from_uri: symbol(handle, "gst_element_make_from_uri"),
                 get_factory: symbol(handle, "gst_element_get_factory"),
                 find_factory: symbol(handle, "gst_element_factory_find"),
+                feature_rank: symbol(handle, "gst_plugin_feature_get_rank"),
                 object_get_name: symbol(handle, "gst_object_get_name"),
                 set_state: symbol(handle, "gst_element_set_state"),
                 new_scheduling: symbol(handle, "gst_query_new_scheduling"),
@@ -485,6 +487,9 @@ mod linux_tests {
             assert_eq!(guard.source_for(uri), unanswered, "{uri}");
         }
         assert!(guard.can_pull_from(c"asset://localhost/x"));
+        // Above Tauri's own `asset` source, which opens any path it is given.
+        let ours = unsafe { (guard.find_factory)(c"glyphassetsrc".as_ptr()) };
+        assert_eq!(unsafe { (guard.feature_rank)(ours) }, c_int::MAX);
         let schemes = std::env::var("WEBKIT_GST_ALLOWED_URI_PROTOCOLS").unwrap();
         assert!(schemes.split(',').any(|s| s == "asset"), "{schemes}");
     }

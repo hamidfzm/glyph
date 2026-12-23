@@ -299,8 +299,8 @@ glyph_asset_src_get_size (GstBaseSrc * base, guint64 * size)
   return open;
 }
 
-/* Runs only between a completed start and the stop that ends it, so the
- * descriptor needs no lock here. */
+/* Needs no lock: the base class waits for reads to end before the stop that
+ * closes the descriptor. A read before the file is open fails. */
 static GstFlowReturn
 glyph_asset_src_fill (GstBaseSrc * base, guint64 offset, guint length,
     GstBuffer * buffer)
