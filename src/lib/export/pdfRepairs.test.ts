@@ -101,8 +101,15 @@ describe("buildWithRepairs", () => {
   });
 
   it("tries no picture but the SVGs when the error names no image", async () => {
-    const html = `${refused}<img src="${good}">`;
-    expect(await builds(html, "unsupported svg")).toEqual([html, `${bitmap}<img src="${good}">`]);
+    const rest = `${sound}<img src="${good}">`;
+    const html = `${rest}${refused}<img src="${picture(refused)}">`;
+    expect(await builds(html, "unsupported svg")).toEqual([html, rest + bitmap + bitmap]);
+  });
+
+  it("tries a diagram as a whole, not the SVGs inside it", async () => {
+    const html = `<svg width="20" height="20">${refused}</svg>`;
+    expect(await builds(html)).toEqual([html, expect.stringContaining(bitmap)]);
+    expect(rasterizeSvgsInHtml).toHaveBeenCalledTimes(1);
   });
 
   it("makes every SVG a bitmap when that was not enough", async () => {

@@ -150,11 +150,10 @@ describe("rasterizeSvgsInHtml", () => {
 
   it("shows a bitmap at the size its SVG had", async () => {
     const canvas = `data:image/png;base64,${btoa("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\xb4\0\0\0\x50")}`;
-    toPng.mockResolvedValue(canvas);
+    toPng.mockResolvedValueOnce(canvas).mockResolvedValueOnce(canvas);
     const picture = `<img src="data:image/svg+xml,${encodeURIComponent("<svg/>")}">`;
     const out = await rasterizeSvgsInHtml(`<svg width="90"></svg>${picture}`, toPng);
     expect(out.match(/data-capture-width="90"/g)).toHaveLength(2);
-    toPng.mockResolvedValue("data:image/png;base64,RASTER");
   });
 
   it("rewrites data:image/svg+xml image sources to PNG", async () => {
