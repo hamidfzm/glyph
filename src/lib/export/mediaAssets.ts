@@ -74,18 +74,24 @@ function fallbackNodes(el: Element, doc: Document): Element[] {
 // backend refuses) is a fallback, never an aborted export.
 async function readUnderBudget(url: string, budget: number): Promise<Uint8Array | null> {
   try {
-    if (isUnfetchable(url)) return await readLocalFile(url, budget);
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    // No declared length means no way to refuse before buffering, and the asset
-    // protocol always declares one, so treat its absence as too big to read.
-    const declared = res.headers.get("content-length");
-    if (declared === null || Number(declared) > budget) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    return bytes.byteLength > budget ? null : bytes;
+    const bytes = isUnfetchable(url)
+      ? await readLocalFile(url, budget)
+      : await fetchUnderBudget(url, budget);
+    // The file may have grown since its size was judged.
+    return bytes && bytes.byteLength <= budget ? bytes : null;
   } catch {
     return null;
   }
+}
+
+async function fetchUnderBudget(url: string, budget: number): Promise<Uint8Array | null> {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  // No declared length means no way to refuse before buffering, and the asset
+  // protocol always declares one, so treat its absence as too big to read.
+  const declared = res.headers.get("content-length");
+  if (declared === null || Number(declared) > budget) return null;
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 /**

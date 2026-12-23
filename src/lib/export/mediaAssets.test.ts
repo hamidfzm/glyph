@@ -199,6 +199,16 @@ describe("packageExportMedia", () => {
     expect(el.textContent).toBe("two.mp3");
   });
 
+  it("refuses a file that grew over the room left while the backend read it", async () => {
+    vi.mocked(invoke).mockResolvedValue(new ArrayBuffer(20));
+    const el = body(
+      '<audio src="asset://localhost/notes/two.mp3" data-media-path="/notes/two.mp3"></audio>',
+    );
+
+    expect(await packageExportMedia(el, 10)).toEqual([]);
+    expect(el.textContent).toBe("two.mp3");
+  });
+
   it("falls back when the asset read fails", async () => {
     vi.stubGlobal(
       "fetch",

@@ -14,6 +14,7 @@ function page(asset: string): string {
   const url = (file: string) => `${asset}${encodeURIComponent(`${HOME}/${file}`)}`;
   return (
     `<img src="${url("picture.png")}" alt="A picture">` +
+    `<img src="${url("un named.png")}" alt="">` +
     `<svg><image href="${url("icon.png")}"></image></svg>` +
     `<video src="${url("clip.mp4")}" poster="${url("cover.png")}" data-media-path="${HOME}/clip.mp4"></video>` +
     `<video poster="${url("cover.png")}"><source src="${url("two.mp4")}" data-media-path="${HOME}/two.mp4"></video>` +
@@ -119,24 +120,41 @@ afterEach(() => {
 });
 
 describe.each(EXPORTS)("%s", (_name, build) => {
-  describe.each(["asset://localhost/", "http://asset.localhost/"])("over %s", (asset) => {
-    it.each(READS)("holds no local path when the files %s", async (_how, { fetched, read }) => {
-      vi.stubGlobal("fetch", vi.fn(fetched));
-      vi.mocked(invoke).mockImplementation(read);
+  describe.each(["asset://localhost/", "http://asset.localhost/", "https://asset.localhost/"])(
+    "over %s",
+    (asset) => {
+      it.each(READS)("holds no local path when the files %s", async (_how, { fetched, read }) => {
+        vi.stubGlobal("fetch", vi.fn(fetched));
+        vi.mocked(invoke).mockImplementation(read);
 
-      const html = await build(page(asset));
+        const html = await build(page(asset));
 
-      expect(html).toContain("Note</a>");
-      expect(html).not.toMatch(/asset:|asset\.localhost|someone/);
-    });
+        expect(html).toContain("Note</a>");
+        expect(html).not.toMatch(/asset:|asset\.localhost|someone/);
+      });
 
-    it("packs the images it can read", async () => {
-      vi.stubGlobal("fetch", vi.fn(READS[0][1].fetched));
-      vi.mocked(invoke).mockImplementation(READS[0][1].read);
+      it.each(READS.slice(1))(
+        "names the images whose files %s, and packs nothing",
+        async (_how, { fetched, read }) => {
+          vi.stubGlobal("fetch", vi.fn(fetched));
+          vi.mocked(invoke).mockImplementation(read);
 
-      expect(await build(page(asset))).toContain("data:image/png;base64,AQID");
-    });
-  });
+          const html = await build(page(asset));
+
+          expect(html).toContain('<img alt="A picture">');
+          expect(html).toContain('<img alt="un named.png">');
+          expect(html).not.toContain("data:");
+        },
+      );
+
+      it("packs the images it can read", async () => {
+        vi.stubGlobal("fetch", vi.fn(READS[0][1].fetched));
+        vi.mocked(invoke).mockImplementation(READS[0][1].read);
+
+        expect(await build(page(asset))).toContain("data:image/png;base64,AQID");
+      });
+    },
+  );
 });
 
 describe("an asset: URL", () => {

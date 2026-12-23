@@ -478,6 +478,15 @@ describe("prepareContent", () => {
     expect(html).not.toContain("asset://localhost");
   });
 
+  it("leaves a relative image that never resolved as written", async () => {
+    // Fetched from the app's page, it answers with the app's own index.html.
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    setBody('<img src="pic.png" alt="unsaved">');
+    expect(await prepareHtml()).toContain('src="pic.png"');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("leaves the original src when the fetch is not ok", async () => {
     vi.stubGlobal(
       "fetch",

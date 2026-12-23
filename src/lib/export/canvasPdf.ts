@@ -9,6 +9,7 @@ import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import type { PdfMetadata } from "./pdf";
 import { loadPdfEngine } from "./pdfEngine";
+import { dropRefusedImages } from "./pdfImages";
 import { cssColorToHex, LINK_COLOR } from "./pdfInline";
 
 /** Mirrors the on-screen card content padding (canvas.css: 10px 14px). */
@@ -55,6 +56,24 @@ export async function buildCanvasPdf(
   meta: PdfMetadata,
 ): Promise<Uint8Array> {
   const engine = await loadPdfEngine();
+  try {
+    return await renderBoard(engine, model, meta);
+  } catch {
+    // Once more, without any image the engine refuses.
+    const cards = await Promise.all(
+      model.cards.map(async (card) =>
+        card.html ? { ...card, html: await dropRefusedImages(engine, card.html) } : card,
+      ),
+    );
+    return renderBoard(engine, { ...model, cards }, meta);
+  }
+}
+
+async function renderBoard(
+  engine: Awaited<ReturnType<typeof loadPdfEngine>>,
+  model: CanvasBoardModel,
+  meta: PdfMetadata,
+): Promise<Uint8Array> {
   const content: Content[] = [];
 
   // Paint order matches the board: groups behind, then edges, then cards.

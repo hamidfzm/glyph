@@ -88,8 +88,8 @@ export async function inlineImages(root: HTMLElement): Promise<void> {
   await Promise.all(
     local.map(async (image) => {
       const embedded = await embedImage(image);
-      // Unreadable image: drop it rather than embedding a broken reference.
-      if (!embedded && image.el.matches("img")) image.el.remove();
+      // A blob is gone with the page; a local file leaves its name behind.
+      if (!embedded && image.url.startsWith("blob:")) image.el.remove();
     }),
   );
   dropLocalPaths(root);

@@ -125,8 +125,9 @@ export async function prepareContent({
   }
 
   // A remote image that cannot be read keeps its URL: the reader may still
-  // resolve it.
-  const images = imageReferences(clone).filter(({ url }) => url && !url.startsWith("data:"));
+  // resolve it. A relative one never resolved (an unsaved document) and stays
+  // as written: fetched, it is the app's own page.
+  const images = imageReferences(clone).filter(({ url }) => /^(https?|asset|blob):/i.test(url));
   await Promise.all(images.map(embedImage));
   if (!inPage) dropLocalPaths(clone);
 

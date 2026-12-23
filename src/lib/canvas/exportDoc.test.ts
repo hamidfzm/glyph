@@ -145,7 +145,7 @@ describe("buildCanvasBoardHtml", () => {
     expect(html).toContain('src="data:image/png;base64,AAAA"');
   });
 
-  it("drops images whose bytes cannot be read back", async () => {
+  it("leaves the name of an image whose bytes cannot be read back", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
     node.innerHTML = '<img src="http://asset.localhost/corrupt.png" />';
@@ -164,17 +164,17 @@ describe("buildCanvasBoardHtml", () => {
     vi.stubGlobal("FileReader", FailingReader);
 
     const html = await buildCanvasBoardHtml();
-    expect(html).not.toContain("<img");
+    expect(html).toContain('<img alt="corrupt.png">');
   });
 
-  it("drops images whose source cannot be read", async () => {
+  it("leaves the name of an image whose source cannot be read, and nothing of a blob", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
-    node.innerHTML = '<img src="http://asset.localhost/missing.png" />';
+    node.innerHTML = '<img src="http://asset.localhost/%2Fws%2Fmissing.png" /><img src="blob:x" />';
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("gone")));
 
     const html = await buildCanvasBoardHtml();
-    expect(html).not.toContain("<img");
+    expect(html?.match(/<img[^>]*>/g)).toEqual(['<img alt="missing.png">']);
   });
 });
 

@@ -25,7 +25,8 @@ struct Grants {
     /// (autosave), watch.
     files: HashSet<PathBuf>,
     /// Folders holding a loose file: the image, audio, and video files in them
-    /// load as that document's assets, through the asset protocol only.
+    /// load as that document's assets, through the asset protocol and in
+    /// exports only.
     document_dirs: HashSet<PathBuf>,
     /// Approved export destination folders: recursive write, plus the prune
     /// a repeat website export performs over its own previous output.

@@ -30,6 +30,11 @@ describe("decodeDataUri", () => {
     expect(out).toMatchObject({ type: "gif", width: 3, height: 5 });
   });
 
+  it("takes the type from the bytes, not from the label of a misnamed file", () => {
+    const gif = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 3, 0, 5, 0];
+    expect(decodeDataUri(dataUri("image/png", gif))?.type).toBe("gif");
+  });
+
   it("returns null for unsupported mime types", () => {
     expect(decodeDataUri("data:image/svg+xml;base64,AAAA")).toBeNull();
   });

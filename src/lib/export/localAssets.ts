@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { imageMimeType } from "@/lib/imageExtensions";
+import { displayName } from "@/lib/paths";
 
 // How the page names a local file: an absolute path in an attribute of the
 // app's own, or an asset protocol URL made from one. Neither leads anywhere in
@@ -80,8 +81,13 @@ export async function embedImage({ el, attr, url }: ImageReference): Promise<boo
   }
 }
 
-/** The last pass of every export built from the page, once it has packed what it can. */
+/** The last pass of every export built from the page, once it has packed what it can.
+ *  An image that could not be read leaves its file name, as a player does. */
 export function dropLocalPaths(root: Element): void {
+  for (const img of root.querySelectorAll("img")) {
+    const src = img.getAttribute("src") ?? "";
+    if (isAssetUrl(src) && !img.getAttribute("alt")) img.setAttribute("alt", displayName(src));
+  }
   for (const name of PATH_ATTRIBUTES) {
     for (const el of root.querySelectorAll(`[${name}]`)) el.removeAttribute(name);
   }

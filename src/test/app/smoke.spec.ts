@@ -231,9 +231,6 @@ test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, 
   assert.deepEqual(said, ["null", "activated"]);
 });
 
-// Node cannot put a byte that is not UTF-8 into argv, so a shell builds the
-// argument; that is only portable on Linux, which is also where such file
-// names (legacy encodings) actually turn up.
 test("an export carries the document's local image and audio, not their paths", {
   skip,
 }, async () => {
@@ -258,6 +255,9 @@ test("an export carries the document's local image and audio, not their paths", 
   assert.ok((await exported("epub")).includes("media/0-tone.mp3"), "the EPUB holds no audio");
 });
 
+// Node cannot put a byte that is not UTF-8 into argv, so a shell builds the
+// argument; that is only portable on Linux, which is also where such file
+// names (legacy encodings) actually turn up.
 const skipNonUnicode = skip || (process.platform === "linux" ? false : "needs a POSIX shell");
 
 test("a non-Unicode file name does not sink the launch", { skip: skipNonUnicode }, async () => {
