@@ -108,7 +108,6 @@ while (isRunning() && Date.now() < deadline) {
 const hung = isRunning();
 if (hung) child.kill("SIGKILL");
 const { code, signal } = await ended;
-rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 const problem =
   (hung && `the export was still running after ${LIMIT_MS / 1000} s`) ||
@@ -119,6 +118,13 @@ const problem =
 console.log(stderr.trim());
 if (problem) {
   console.error(`FAIL: ${problem} (page processes killed: ${killed})`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log(`ok: the export ended with 1 (page processes killed: ${killed})`);
 }
-console.log(`ok: the export ended with 1 (page processes killed: ${killed})`);
+try {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+} catch (error) {
+  // Says nothing about the export.
+  console.warn(`could not remove ${dir}: ${error.message}`);
+}
