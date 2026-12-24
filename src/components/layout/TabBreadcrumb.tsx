@@ -1,0 +1,61 @@
+import { Fragment, type MouseEventHandler } from "react";
+import { useTranslation } from "react-i18next";
+import { useWorkspaceRoot } from "@/contexts/TabsContext";
+import { foldersInside } from "@/lib/paths";
+
+interface TabBreadcrumbProps {
+  label: string;
+  path?: string;
+  dirty: boolean;
+  onContextMenu: MouseEventHandler<HTMLElement>;
+  /** The name was pressed: open the tab's menu below it. */
+  onOpenMenu: (button: HTMLElement) => void;
+  onAuxClick: MouseEventHandler<HTMLElement>;
+}
+
+/** Where the active document lives: its folders inside the workspace, then its
+ *  name. With one tab open there is no strip, so the name is that tab's handle:
+ *  pressing it opens the tab's menu, which is where Close lives. */
+export function TabBreadcrumb({
+  label,
+  path,
+  dirty,
+  onContextMenu,
+  onOpenMenu,
+  onAuxClick,
+}: TabBreadcrumbProps) {
+  const { t } = useTranslation("common");
+  const root = useWorkspaceRoot();
+  const folders = path && root ? foldersInside(path, root) : [];
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcuts only (right-click, middle-click close); the name button inside opens the same menu from the keyboard
+    <div
+      className="tab-breadcrumb"
+      title={path}
+      onContextMenu={onContextMenu}
+      onAuxClick={onAuxClick}
+    >
+      {folders.map((folder, depth) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two folders on one path can share a name, and the list is rebuilt whole
+        <Fragment key={depth}>
+          <span className="tab-breadcrumb-folder">{folder}</span>
+          <span className="tab-breadcrumb-sep" aria-hidden="true">
+            /
+          </span>
+        </Fragment>
+      ))}
+      {dirty && <span className="tab-dirty-dot" />}
+      <button
+        type="button"
+        className="tab-breadcrumb-name"
+        data-tab-trigger=""
+        aria-haspopup="menu"
+        aria-label={t("tabBar.tabActions", { label })}
+        onClick={(e) => onOpenMenu(e.currentTarget)}
+      >
+        {label}
+      </button>
+    </div>
+  );
+}

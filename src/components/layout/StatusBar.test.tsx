@@ -2,12 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { SyncConfigProvider } from "@/contexts/SyncConfigProvider";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useZoomApi } from "@/contexts/ZoomContext";
 import { ZoomProvider } from "@/contexts/ZoomProvider";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { FileTab, Workspace } from "@/lib/tabs";
+import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { StatusBar } from "./StatusBar";
 
@@ -95,11 +97,14 @@ describe("StatusBar", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders the file path, word count, and reading time for a note", () => {
+  it("renders the word count, reading time, file type and encoding for a note", () => {
     renderStatusBar({ filePath: "/path/to/note.md", displayContent: "hello world test" });
-    expect(screen.getByText("/path/to/note.md")).toBeInTheDocument();
     expect(screen.getByText("3 words")).toBeInTheDocument();
     expect(screen.getByText("1 min read")).toBeInTheDocument();
+    expect(screen.getByText("Markdown")).toBeInTheDocument();
+    expect(screen.getByText("UTF-8")).toBeInTheDocument();
+    // The header's breadcrumb names where the file lives; the bar does not repeat it.
+    expect(screen.queryByText("/path/to/note.md")).toBeNull();
   });
 
   it("does not show zoom percentage at default zoom (100%)", () => {
@@ -133,7 +138,7 @@ describe("StatusBar", () => {
     // A canvas has displayContent (its projected card text), unlike notebooks.
     zoomFontSizeTo(20);
     renderStatusBar({ filePath: "/path/to/board.canvas", displayContent: "hello world test" });
-    expect(screen.getByText("/path/to/board.canvas")).toBeInTheDocument();
+    expect(screen.getByText("CANVAS")).toBeInTheDocument();
     expect(screen.queryByText(/words?$/)).toBeNull();
     expect(screen.queryByText(/min read$/)).toBeNull();
     expect(screen.queryByText("125%")).toBeNull();
@@ -141,7 +146,9 @@ describe("StatusBar", () => {
 
   it("keeps the bar for a notebook without text stats", () => {
     renderStatusBar({ filePath: "/path/to/analysis.ipynb", displayContent: null });
-    expect(screen.getByText("/path/to/analysis.ipynb")).toBeInTheDocument();
+    expect(screen.getByText("IPYNB")).toBeInTheDocument();
+    // No text was read for it, so no encoding is claimed.
+    expect(screen.queryByText("UTF-8")).toBeNull();
     expect(screen.queryByText(/words?$/)).toBeNull();
   });
 
@@ -169,7 +176,7 @@ describe("StatusBar sync indicator gating", () => {
   beforeEach(() => {
     vi.mocked(invoke).mockReset();
     // SyncStatusIndicator's useSyncConfig fires sync_get_config on mount;
-    // resolve to null so it renders the "Sync off" pill cleanly.
+    // resolve to null so it renders the "Local workspace" pill cleanly.
     vi.mocked(invoke).mockResolvedValue(null as unknown as never);
   });
 
@@ -183,7 +190,7 @@ describe("StatusBar sync indicator gating", () => {
     // SyncConfigProvider fetches sync_get_config on mount; let it settle so
     // its state updates land inside act before asserting.
     await act(async () => {});
-    expect(screen.queryByText(/Sync/)).toBeNull();
+    expect(screen.queryByText("Local workspace")).toBeNull();
   });
 
   it("renders the sync pill when onOpenSync is provided and a workspace is open", async () => {
@@ -193,7 +200,7 @@ describe("StatusBar sync indicator gating", () => {
         <StatusBar onOpenSync={vi.fn()} />
       </Wrapper>,
     );
-    expect(await screen.findByText("Sync off")).toBeInTheDocument();
+    expect(await screen.findByText("Local workspace")).toBeInTheDocument();
   });
 
   it("keeps the bar and sync pill on a graph tab, which has no file", async () => {
@@ -203,8 +210,24 @@ describe("StatusBar sync indicator gating", () => {
         <StatusBar onOpenSync={vi.fn()} />
       </Wrapper>,
     );
-    expect(await screen.findByText("Sync off")).toBeInTheDocument();
-    expect(container.querySelector(".status-bar-path")).toBeNull();
+    expect(await screen.findByText("Local workspace")).toBeInTheDocument();
+    expect(container.querySelector(".status-bar")).not.toBeNull();
     expect(screen.queryByText(/min read$/)).toBeNull();
+  });
+
+  it.each([
+    ["leaves the sync state to the files sidebar while that is on screen", {}, false],
+    ["shows it when the files sidebar is hidden", { filesVisible: false }, true],
+    ["shows it on a phone, where the sidebar is a closed drawer", { compact: true }, true],
+  ])("%s", async (_case, layout, inBar) => {
+    render(
+      <Wrapper value={buildWorkspaceContext()}>
+        <SidebarLayoutContext.Provider value={sidebarLayoutValue(layout)}>
+          <StatusBar onOpenSync={vi.fn()} />
+        </SidebarLayoutContext.Provider>
+      </Wrapper>,
+    );
+    await act(async () => {});
+    expect(screen.queryByText("Local workspace") !== null).toBe(inBar);
   });
 });

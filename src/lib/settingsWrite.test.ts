@@ -23,6 +23,25 @@ describe("settingsFromStored", () => {
     expect(result.appearance.theme).toBe(DEFAULT_SETTINGS.appearance.theme);
   });
 
+  // The blob on disk holds every setting once any one is written, so an
+  // install from before a default changed keeps the value it was using.
+  it("keeps a stored sidebar layout, its widths and its visibility", () => {
+    const layout = {
+      sidebarLayout: "beside",
+      filesSidebarWidth: 301,
+      outlineSidebarWidth: 277,
+      filesSidebarVisible: true,
+      outlineSidebarVisible: false,
+    };
+    expect(settingsFromStored(stored({ layout })).layout).toMatchObject(layout);
+  });
+
+  it("gives an install with no stored layout the combined sidebar", () => {
+    expect(settingsFromStored(null).layout.sidebarLayout).toBe("combined");
+    const result = settingsFromStored(stored({ layout: { filesSidebarWidth: 301 } }));
+    expect(result.layout).toMatchObject({ sidebarLayout: "combined", filesSidebarWidth: 301 });
+  });
+
   it("applies legacy migrations", () => {
     const result = settingsFromStored(stored({ layout: { sidebarWidth: 321 } }));
     expect(result.layout.filesSidebarWidth).toBe(321);

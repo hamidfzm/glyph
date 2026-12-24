@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RenderError } from "@/components/RenderError";
 import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
+import { remarkNestingLimit } from "@/lib/markdown/remarkNestingLimit";
 import { type RegistryEntry, registryReadmeUrl } from "@/lib/plugins/marketplace";
 import { PluginPermissionsLine } from "./PluginPermissionsLine";
 
@@ -55,7 +56,7 @@ export function PluginDetail({
         <div className="flex-1 min-w-0 text-sm text-[var(--color-text-primary)] truncate">
           {entry.name} <span className="text-[var(--color-text-secondary)]">v{entry.version}</span>
           {entry.official && (
-            <span className="ml-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
+            <span className="ms-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
               {t("officialBadge")}
             </span>
           )}
@@ -73,7 +74,7 @@ export function PluginDetail({
         ) : (
           <ErrorBoundary fallback={<RenderError />} resetKeys={[readme]}>
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm, remarkNestingLimit]}
               rehypePlugins={[rehypeDepthLimit]}
               components={{
                 a: ({ href, children }) => (

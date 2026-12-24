@@ -13,7 +13,7 @@ interface ExportToastsProps {
 }
 
 /**
- * The export toasts, stacked bottom-center above the status bar: a notice waits
+ * The export toasts, stacked bottom-center, clear of the status bar: a notice waits
  * to be dismissed, so the progress of a later export must sit beside it rather
  * than over it. Only the notice takes clicks; the rest of the stack lets them
  * through.
@@ -28,7 +28,7 @@ export function ExportToasts({
   return (
     <div
       data-print-hide="true"
-      className="pointer-events-none fixed bottom-[calc(var(--glyph-safe-bottom)+2.5rem)] left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[90vw] flex-col items-center gap-2"
+      className="pointer-events-none fixed bottom-[calc(var(--glyph-safe-bottom)+3.25rem)] left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[90vw] flex-col items-center gap-2"
     >
       {notice && <ExportNotice notice={notice} onDismiss={onDismissNotice} />}
       {exporting && <ExportProgress format={exporting} />}

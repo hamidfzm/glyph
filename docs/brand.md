@@ -6,13 +6,13 @@ Glyph's visual identity, **Cobalt Ink**: a cool neutral ground, one pigment acce
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| Surface | `#ffffff` | `#1c1d20` |
-| Surface, secondary | `#f4f5f7` | `#141518` |
-| Surface, tertiary | `#e9eaee` | `#2a2b30` |
-| Text, primary | `#1b1d22` | `#e6e7ea` |
-| Text, secondary | `#4f545f` | `#acafb8` |
-| Text, tertiary | `#5f6470` | `#969aa4` |
-| Hairline | `#e1e3e8` | `#2e3035` |
+| Surface | `#ffffff` | `#191b23` |
+| Surface, secondary | `#f6f7fa` | `#13151c` |
+| Surface, tertiary | `#eceef4` | `#232733` |
+| Text, primary | `#202332` | `#eceff9` |
+| Text, secondary | `#636a7d` | `#a3abc0` |
+| Text, tertiary | `#636a7d` | `#a3abc0` |
+| Hairline | `#e6e8ef` | `#303441` |
 | Accent | `#2f4fe0` | `#93a8ff` |
 | Accent, hover | `#2540c4` | `#aab9ff` |
 | Accent fill, under white text | `#2f4fe0` | `#4263eb` |
@@ -22,7 +22,13 @@ The ground is deliberately cool and near-neutral, so the accent is the only pigm
 
 Every text color reaches the 4.5:1 AA threshold on all three surfaces, and white reaches it on the accent fill. `src/styles/contrast.test.ts` fails when a value stops doing so.
 
-The accent and its fill are separate because one value cannot do both jobs in dark: the accent is light enough to read as text (7.45:1 on the page), which leaves white on it at 2.26:1. So white text always sits on `--glyph-accent-fill`, never on `--color-accent`. A color scheme sets only the accent, and its fill follows that (`ColorSchemeStyle.tsx`). So does a stylesheet a plugin adds through `ctx.ui.addStyles`, when a rule on `:root` or `.dark` sets `--color-accent` (`ownAccentFill.ts`); a theme written any other way sets `--glyph-accent-fill` itself, on `:root.dark` for dark, which a plain `.dark` rule does not outrank.
+The accent and its fill are separate because one value cannot do both jobs in dark: the accent is light enough to read as text (7.60:1 on the page), which leaves white on it at 2.26:1. So white text always sits on `--glyph-accent-fill`, never on `--color-accent`. A color scheme sets only the accent, and its fill follows that (`ColorSchemeStyle.tsx`). So does a stylesheet a plugin adds through `ctx.ui.addStyles`, when a rule on `:root` or `.dark` sets `--color-accent` (`ownAccentFill.ts`); a theme written any other way sets `--glyph-accent-fill` itself, on `:root.dark` for dark, which a plain `.dark` rule does not outrank.
+
+A selected row is `--glyph-accent-soft`, the accent mixed into the page surface. It is opaque on purpose: secondary text has to read on it whether the row sits in the sidebar or in a dialog. A note callout takes the accent too (`--color-alert-note` is the accent, not a blue of its own).
+
+### Code blocks
+
+The default code theme (`src/styles/highlight.css`) draws on its own dark ground in both app themes: `#171c2c` in light and `#101219` in dark, with `#edf1ff` text. It owns the block by setting `--glyph-code-bg` and the values beside it; the other code themes leave them unset, so their blocks sit on the secondary surface as before. Every color in the default theme reaches 4.5:1 on both grounds, and `src/styles/document.test.ts` fails when one stops doing so.
 
 ## Type
 

@@ -24,16 +24,43 @@
   scroll-margin-top: 16px;
 }
 
+/* The two title levels are set apart by weight and size alone, with no rule. */
+.markdown-body h1,
+.markdown-body h2 {
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+
+/* Tightening pulls the letters of a joined script apart in some engines. */
+.markdown-body :is(h1, h2):dir(rtl) {
+  letter-spacing: 0;
+}
+
 .markdown-body h1 {
   font-size: 2em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--color-border);
+}
+
+/* The document's own title is larger. A reply, a card, a preview or a cell
+   keeps the size its narrow box can hold. */
+.markdown-body:not(
+    .ai-msg-markdown,
+    .glyph-canvas-node-text,
+    .markdown-preview-body,
+    .nb-cell,
+    .nb-output-html,
+    .nb-output-markdown,
+    .plugin-readme
+  )
+  > h1 {
+  font-size: 2.5em;
+  margin-bottom: 0.65em;
 }
 
 .markdown-body h2 {
   font-size: 1.5em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--color-border);
+  margin-top: 1.4em;
+  margin-bottom: 0.4em;
 }
 
 .markdown-body h3 { font-size: 1.25em; }
@@ -230,32 +257,42 @@
 
 .markdown-body blockquote p:last-child { margin-bottom: 0; }
 
+/* A tinted block with its icon beside the text. */
 .markdown-body .markdown-alert {
+  position: relative;
   margin: 0 0 1em;
-  padding: 0.5em 1em;
-  border-inline-start: 4px solid var(--alert-accent, var(--color-accent));
+  padding: 1em 1.125em;
+  padding-inline-start: 2.95em;
   background: color-mix(in srgb, var(--alert-accent, var(--color-accent)) 8%, transparent);
-  border-radius: 0;
-  border-start-end-radius: var(--glyph-radius-sm);
-  border-end-end-radius: var(--glyph-radius-sm);
+  border-radius: 10px;
   color: var(--color-text-primary);
+  font-size: 0.9375em;
 }
 
 .markdown-body .markdown-alert > :last-child { margin-bottom: 0; }
 
+/* The icon column. The type's name follows the icon in the markup and is
+   clipped, not removed, so a screen reader still announces it. */
 .markdown-body .markdown-alert-title {
+  position: absolute;
+  top: 1em;
+  inset-inline-start: 1.125em;
   display: flex;
   align-items: center;
-  gap: 0.4em;
-  margin-bottom: 0.5em;
-  font-weight: 600;
+  gap: 1em;
+  width: 1.125em;
+  height: calc(1em * var(--glyph-line-height, 1.7));
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--alert-accent, var(--color-accent));
-  line-height: 1;
 }
 
 .markdown-body .markdown-alert-title svg {
-  width: 1em;
-  height: 1em;
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+  margin: 0;
   fill: currentColor;
 }
 
@@ -338,7 +375,65 @@
   margin: 0;
 }
 
-.markdown-body .code-copy-button,
+/* Room for the row that holds the language and the copy button. An export
+   drops the button, so a block with no language there keeps no empty band. */
+.markdown-body .code-block-wrapper[data-language] pre,
+.markdown-body .code-copy-button + pre {
+  padding-top: 46px;
+}
+
+/* A pseudo-element, so the name is not text in the document: search, quoting
+   and the exports that walk the rendered nodes never meet it. */
+.markdown-body .code-block-wrapper[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 14px;
+  inset-inline-start: 21px;
+  font-family: var(--glyph-font);
+  font-size: var(--glyph-text-sm);
+  line-height: 20px;
+  color: var(--glyph-code-muted, var(--color-text-secondary));
+  /* A fence tag has no length limit; this keeps it clear of the copy button. */
+  max-width: calc(100% - 90px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.markdown-body .code-copy-button {
+  position: absolute;
+  top: 9px;
+  inset-inline-end: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--glyph-radius-sm);
+  background: none;
+  color: var(--glyph-code-muted, var(--color-text-secondary));
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+  z-index: 1;
+}
+
+.markdown-body .code-copy-button:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: var(--glyph-code-fg, var(--color-text-primary));
+}
+
+/* The app's accent is too dark to show on a dark block in the light theme. */
+.markdown-body .code-copy-button:focus-visible {
+  outline-color: var(--glyph-code-fg, var(--color-accent));
+}
+
+.markdown-body .code-copy-button.copied {
+  color: var(--glyph-code-ok, var(--color-accent));
+}
+
 .markdown-body .table-expand-button {
   position: absolute;
   top: 8px;
@@ -359,8 +454,6 @@
   z-index: 1;
 }
 
-.markdown-body .code-block-wrapper:hover .code-copy-button,
-.markdown-body .code-copy-button:focus-visible,
 .markdown-body .markdown-table:hover .table-expand-button,
 .markdown-body .table-expand-button:focus-visible {
   opacity: 1;
@@ -373,31 +466,30 @@
   }
 }
 
-.markdown-body .code-copy-button:hover,
 .markdown-body .table-expand-button:hover {
   background: var(--color-surface);
   color: var(--color-text-primary);
 }
 
-.markdown-body .code-copy-button.copied {
-  opacity: 1;
-  color: var(--color-accent);
-}
-
+/* A code theme that draws on its own ground sets the --glyph-code-* values
+   (highlight.css does); without them the block sits on the app's surface. */
 .markdown-body pre {
   margin: 0 0 1em;
-  padding: 1em;
+  padding: 17px 21px;
   overflow-x: auto;
-  background: var(--color-surface-secondary);
-  border-radius: var(--glyph-radius);
-  border: 1px solid var(--color-border);
+  background: var(--glyph-code-bg, var(--color-surface-secondary));
+  color: var(--glyph-code-fg, inherit);
+  border-radius: var(--glyph-radius-lg);
+  border: 1px solid var(--glyph-code-bg, var(--color-border));
+  scrollbar-color: color-mix(in srgb, var(--glyph-code-fg, var(--color-text-primary)) 28%, transparent)
+    transparent;
 }
 
 .markdown-body pre code {
   padding: 0;
   background: none;
-  font-size: 0.85em;
-  line-height: 1.6;
+  font-size: 0.875em;
+  line-height: 1.85;
 }
 
 /* The wrapper scrolls, not the page. The table sizes to its content so columns

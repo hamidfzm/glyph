@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEmbedContext } from "@/contexts/EmbedContext";
+import { PreviewDepthContext } from "@/contexts/PreviewDepthContext";
 import { useCreateWikilinkNote } from "@/hooks/useCreateWikilinkNote";
+import { previewStackDepth, previewStart } from "@/lib/markdown/rehypeDepthLimit";
 import { readNoteCached } from "@/lib/noteContentCache";
 import { type PreviewLoadState, WikilinkPreviewBody } from "./WikilinkPreviewBody";
 
@@ -42,6 +44,7 @@ export function WikilinkPreview({
 }: WikilinkPreviewProps) {
   const { workspaceFiles } = useEmbedContext();
   const createNote = useCreateWikilinkNote();
+  const stackDepth = previewStackDepth(anchor, useContext(PreviewDepthContext));
   const rootRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   // Scale-in origin: from the top when the popover sits below the anchor, from
@@ -135,14 +138,17 @@ export function WikilinkPreview({
         if (e.key === "Enter") handleOpen?.();
       }}
     >
-      <WikilinkPreviewBody
-        state={state}
-        path={canLoad ? path : undefined}
-        target={target}
-        heading={heading}
-        workspaceFiles={workspaceFiles}
-        createNote={createNote}
-      />
+      <PreviewDepthContext.Provider value={stackDepth}>
+        <WikilinkPreviewBody
+          state={state}
+          path={canLoad ? path : undefined}
+          target={target}
+          heading={heading}
+          workspaceFiles={workspaceFiles}
+          createNote={createNote}
+          depth={previewStart(stackDepth)}
+        />
+      </PreviewDepthContext.Provider>
     </div>
   );
 }

@@ -54,7 +54,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - Export a whole workspace as a static website, in-app or headless from the CLI
 
 ### Sync (experimental)
-- Per-workspace, Git-backed Cloud Sync to any remote you control, with a status-bar ahead/behind/dirty pill, and a settings repo that carries your settings and plugin list to every machine you use
+- Per-workspace, Git-backed Cloud Sync to any remote you control, with an ahead/behind/dirty status line in the sidebar, and a settings repo that carries your settings and plugin list to every machine you use
 
 ### Appearance
 - System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (macOS vibrancy, Windows Mica)

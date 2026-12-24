@@ -504,9 +504,12 @@ control is the page's own:
   in small chunks that stop once the document passes 2 MiB, so a short link
   cannot expand into gigabytes.
 - **Isolation.** The browser's sandbox is the process boundary. The page
-  stores nothing (no cookies, storage or service worker), and the document
-  area is `contain: layout paint`, so document CSS cannot draw over the
-  viewer's own controls.
+  keeps nothing of a document (no cookies, session storage or service
+  worker). Its one stored value is the reader's light or dark choice, written
+  to local storage as a fixed word when they press the switch and removed
+  when they switch back to the system's theme; any other value read back is
+  ignored. The document area is `contain: layout paint`,
+  so document CSS cannot draw over the viewer's own controls.
 
 ## Plugin permissions
 
@@ -993,13 +996,19 @@ exist on desktop only, like `glyph mcp`.
   page. The viewer holds no secret and no session, so such a script reaches
   only the document in the tab and, once the reader picks a folder for its
   images, every file in that folder: the browser hands the page all of them,
-  though the viewer itself opens only the images the document names. A
-  subdomain of its own, once the org has a custom domain, separates it.
+  though the viewer itself opens only the images the document names. Local
+  storage belongs to the origin too, so any page there can read the reader's
+  stored light or dark choice, which tells it the reader used the viewer's
+  switch, or set it, which changes the theme the viewer opens in and nothing
+  else. A subdomain of its own, once the org has a custom domain, separates
+  it.
 - **The web viewer can be framed.** A meta CSP cannot set `frame-ancestors`,
   and GitHub Pages sets no headers, so another site can embed the viewer. Its
-  actions are Copy link, which copies what the viewer already shows, and
-  Show Images, whose picked files stay in the viewer's own origin where
-  the framing site cannot read them.
+  actions are Copy link, which copies what the viewer already shows, Show
+  Images, whose picked files stay in the viewer's own origin where the
+  framing site cannot read them, and the theme switch, which changes how the
+  viewer looks and, where the browser does not partition a frame's storage,
+  the theme it opens in later.
 - **A shared document can look official.** It renders on a Glyph URL with the
   styles it brings (`style` is allowed, see `style-src` below), so a link can
   dress up as a Glyph page and point readers at another download. The

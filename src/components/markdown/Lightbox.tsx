@@ -202,7 +202,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
           aria-label={t("lightbox.previous")}
           title={t("lightbox.previous")}
         >
-          <ChevronLeftIcon className="w-5 h-5" />
+          <ChevronLeftIcon className="w-5 h-5" mirrored={false} />
         </button>
       )}
 
@@ -226,7 +226,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
           aria-label={t("lightbox.next")}
           title={t("lightbox.next")}
         >
-          <ChevronRightIcon className="w-5 h-5" />
+          <ChevronRightIcon className="w-5 h-5" mirrored={false} />
         </button>
       )}
 

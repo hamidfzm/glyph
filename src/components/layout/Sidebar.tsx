@@ -4,16 +4,23 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { EdgeExpand } from "./EdgeExpand";
 import { FilesPanel } from "./FilesPanel";
 import { OutlinePanel } from "./OutlinePanel";
+import { SidebarHeader } from "./SidebarHeader";
 import { SidebarPanel } from "./SidebarPanel";
+import { SyncStatusIndicator } from "./SyncStatusIndicator";
+import { WorkspaceIndexWarning } from "./WorkspaceIndexWarning";
 
 interface SidebarProps {
   side: "left" | "right";
+  onOpenPalette: () => void;
+  // `null` when cloud sync is off, which leaves the files panel without its
+  // sync line (same convention as StatusBar).
+  onOpenSync: (() => void) | null;
 }
 
 // Which physical side each panel occupies and whether it is expanded, for the
 // three sidebar layouts. The panel bodies live in FilesPanel / OutlinePanel;
 // this component is only the placement.
-export function Sidebar({ side }: SidebarProps) {
+export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
   const { t } = useTranslation("common");
   const { activeTab, workspace, tocEntries } = useTabsContext();
   const {
@@ -50,6 +57,22 @@ export function Sidebar({ side }: SidebarProps) {
       panel="files"
     />
   );
+  // The column that holds the files keeps the brand, the workspace's name and
+  // the search field above its scrolling blocks, and the index warning and
+  // the workspace's sync state below them.
+  const filesHead = workspace && (
+    <SidebarHeader workspaceRoot={workspace.root} onOpenPalette={onOpenPalette} />
+  );
+  const filesFoot = (
+    <div className="shrink-0 px-3.5">
+      <WorkspaceIndexWarning />
+      {onOpenSync && (
+        <div className="px-2 pt-3 pb-[15px] text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
+          <SyncStatusIndicator onOpenSync={onOpenSync} />
+        </div>
+      )}
+    </div>
+  );
   const outlineEdge = (edgeSide: "left" | "right") => (
     <EdgeExpand
       side={edgeSide}
@@ -71,14 +94,11 @@ export function Sidebar({ side }: SidebarProps) {
           width={filesSidebarWidth}
           side={primarySide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesVisible && filesHead}
+          footer={filesVisible && filesFoot}
         >
-          {filesVisible && <FilesPanel workspace={workspace} headerSide={primarySide} />}
-          {filesVisible && showOutline && (
-            <div className="border-t border-[var(--color-border)] pt-3">
-              <OutlinePanel headerSide={primarySide} />
-            </div>
-          )}
-          {!filesVisible && showOutline && <OutlinePanel headerSide={primarySide} />}
+          {filesVisible && <FilesPanel workspace={workspace} />}
+          {showOutline && <OutlinePanel headerSide={primarySide} />}
         </SidebarPanel>
       );
     }
@@ -93,8 +113,10 @@ export function Sidebar({ side }: SidebarProps) {
           width={filesSidebarWidth}
           side={primarySide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesHead}
+          footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} headerSide={primarySide} />
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       ) : (
         filesEdge(primarySide)
@@ -119,7 +141,7 @@ export function Sidebar({ side }: SidebarProps) {
       );
     }
 
-    // Split layout (default): Files on filesSide, Outline on outlineSide.
+    // Split layout: Files on filesSide, Outline on outlineSide.
     if (side === filesSide) {
       if (!filesVisible) return filesEdge(filesSide);
       return (
@@ -127,8 +149,10 @@ export function Sidebar({ side }: SidebarProps) {
           width={filesSidebarWidth}
           side={filesSide}
           onWidthCommit={setFilesSidebarWidth}
+          header={filesHead}
+          footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} headerSide={filesSide} />
+          <FilesPanel workspace={workspace} />
         </SidebarPanel>
       );
     }

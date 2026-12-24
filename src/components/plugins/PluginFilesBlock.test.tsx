@@ -31,7 +31,9 @@ function renderBlock(
   };
   const view = render(
     <SettingsContext.Provider value={value}>
-      <PluginFilesBlock panel={entry} />
+      <nav data-sidebar="left">
+        <PluginFilesBlock panel={entry} />
+      </nav>
     </SettingsContext.Provider>,
   );
   return { ...view, updateSettings: value.updateSettings };
@@ -117,13 +119,13 @@ describe("PluginFilesBlock", () => {
   it("applies a persisted height when idle", () => {
     renderBlock(panel, { [KEY]: { height: 150, collapsed: false } });
     const handle = screen.getByRole("separator", { name: "Resize Links" });
-    expect((handle.nextElementSibling as HTMLElement).style.height).toBe("150px");
+    expect((handle.previousElementSibling as HTMLElement).style.height).toBe("150px");
     expect(handle).toHaveAttribute("aria-valuenow", "150");
   });
 
   it("caps the natural height until the user drags the divider", () => {
     renderBlock();
-    const block = screen.getByRole("separator").nextElementSibling as HTMLElement;
+    const block = screen.getByRole("separator").previousElementSibling as HTMLElement;
     expect(block.style.maxHeight).toBe("160px");
     expect(block.style.height).toBe("");
   });
@@ -131,15 +133,15 @@ describe("PluginFilesBlock", () => {
   it("drags the divider and persists the height", () => {
     const { updateSettings } = renderBlock();
     const handle = screen.getByRole("separator", { name: "Resize Links" });
-    const block = handle.nextElementSibling as HTMLElement;
+    const block = handle.previousElementSibling as HTMLElement;
     Object.defineProperty(block, "offsetHeight", { configurable: true, value: 100 });
-    Object.defineProperty(block.parentElement as HTMLElement, "clientHeight", {
+    Object.defineProperty(block.closest("[data-sidebar]") as HTMLElement, "clientHeight", {
       configurable: true,
       value: 500,
     });
     fireEvent.pointerDown(handle, { button: 0, clientY: 400 });
-    // The block sits below the tree: dragging the divider up grows it.
-    fireEvent.pointerMove(handle, { clientY: 360 });
+    // The divider is the block's lower edge: dragging it down grows the block.
+    fireEvent.pointerMove(handle, { clientY: 440 });
     expect(block.style.height).toBe("140px");
     fireEvent.pointerUp(handle);
     expect(updateSettings).toHaveBeenCalledExactlyOnceWith("layout.blocks", {
@@ -160,7 +162,7 @@ describe("PluginFilesBlock", () => {
     const malformed = { height: "tall", collapsed: "yes" } as unknown as FilesBlockLayout;
     renderBlock(panel, { [KEY]: malformed });
     expect(screen.getByRole("button", { name: "Links" })).toHaveAttribute("aria-expanded", "true");
-    const block = screen.getByRole("separator").nextElementSibling as HTMLElement;
+    const block = screen.getByRole("separator").previousElementSibling as HTMLElement;
     expect(block.style.height).toBe("");
   });
 });

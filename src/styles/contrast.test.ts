@@ -33,13 +33,15 @@ type Rgb = [number, number, number];
 const over = (top: Rgb, share: number, under: Rgb) =>
   under.map((c, i) => top[i] * share + c * (1 - share)) as Rgb;
 
-/** A token's color, following `var()` and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
+/** A token's color, following `var()`, mixing a `color-mix()` of two tokens, and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
 function color(tokens: Tokens, token: string, under?: Rgb): Rgb {
   const value = tokens.get(token) ?? "";
   const alias = value.match(/^var\((--[\w-]+)\)$/);
   if (alias) return color(tokens, alias[1], under);
   const tint = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, transparent\)$/);
   if (tint && under) return over(color(tokens, tint[1]), Number(tint[2]) / 100, under);
+  const mix = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, var\((--[\w-]+)\)\)$/);
+  if (mix) return over(color(tokens, mix[1]), Number(mix[2]) / 100, color(tokens, mix[3]));
   const rgba = value.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
   if (rgba && under) return over(rgba.slice(1, 4).map(Number) as Rgb, Number(rgba[4]), under);
   const hex = value.match(/^#([\da-f]{6})$/i);
@@ -117,7 +119,23 @@ describe.each([
     },
   );
 
-  // No accent here: on its own tint over the dimmed material it is too faint.
+  it.each([
+    ["the page", page],
+    ["the sidebar", sidebar],
+  ])("secondary and tertiary text read on a hovered row over %s", (_name, ground) => {
+    const row = color(tokens, "--glyph-hover", ground);
+    for (const text of ["--color-text-secondary", "--color-text-tertiary"]) {
+      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it.each(["--color-text-primary", "--color-text-secondary"])("%s reads on a banner", (text) => {
+    expect(
+      contrast(color(tokens, text), color(tokens, "--color-banner-bg")),
+    ).toBeGreaterThanOrEqual(AA);
+  });
+
+  // The tint is opaque, so a row is the same color here as in the sidebar.
   it.each(["--color-text-primary", "--color-text-secondary"])(
     "%s reads on a selected row in a dialog",
     (text) => {

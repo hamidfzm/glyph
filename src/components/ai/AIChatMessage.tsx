@@ -3,11 +3,13 @@ import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { LinkComponent } from "@/components/markdown/LinkComponent";
 import { RenderError } from "@/components/RenderError";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import { MAX_TOOL_CALLS } from "@/lib/ai/toolLoop";
 import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
+import { remarkNestingLimit } from "@/lib/markdown/remarkNestingLimit";
 import { AIQuoteBlock } from "./AIQuoteBlock";
 import { AIReplyImage } from "./AIReplyImage";
 import { AIToolCalls } from "./AIToolCalls";
@@ -63,9 +65,16 @@ export function AIChatMessage({
   }
 
   const calls = turn.toolCalls;
+  const author = (
+    <div className="ai-msg-author">
+      <SparkleIcon />
+      {t("app.name", { ns: "common" })}
+    </div>
+  );
   if (pending) {
     return (
       <div className="ai-msg ai-msg-assistant">
+        {author}
         {calls && <AIToolCalls calls={calls} />}
         <div className="ai-typing" role="status" aria-label={t("thinking")}>
           <span />
@@ -78,12 +87,13 @@ export function AIChatMessage({
 
   return (
     <div className="ai-msg ai-msg-assistant">
+      {author}
       {calls && <AIToolCalls calls={calls} />}
       {turn.content && (
         <div className="markdown-body ai-msg-markdown" dir="auto">
           <ErrorBoundary fallback={<RenderError />} resetKeys={[turn.content]}>
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm, remarkNestingLimit]}
               rehypePlugins={[rehypeDepthLimit]}
               components={components}
             >

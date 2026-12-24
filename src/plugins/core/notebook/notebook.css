@@ -81,6 +81,16 @@
   padding-top: 1rem;
 }
 
+/* No language row here: the cell is always the notebook's language, and the
+   prompt beside it lines up with the first line of code. */
+.markdown-body.nb-code-source .code-block-wrapper::before {
+  content: none;
+}
+
+.markdown-body.nb-code-source .code-block-wrapper pre {
+  padding: 1em;
+}
+
 .nb-row-body {
   min-width: 0;
 }
@@ -101,7 +111,7 @@
   margin: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--color-surface-secondary);
+  background: var(--glyph-code-bg, var(--color-surface-secondary));
 }
 
 .nb-output-row {

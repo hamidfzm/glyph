@@ -51,7 +51,7 @@
     "lastRunConflicts": ", {{count}} conflict(s) need attention"
   },
   "indicator": {
-    "off": "Sync off",
+    "off": "Local workspace",
     "configured": "Sync configured",
     "conflicts": "Conflicts ({{count}})",
     "changes": "Sync +{{ahead}}/-{{behind}}",

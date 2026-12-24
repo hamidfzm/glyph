@@ -336,18 +336,19 @@ describe("App", () => {
     expect(listeners["menu-open-folder"]).toBeDefined();
   });
 
-  it("opens the workspace's first note as a document tab when a folder is opened", async () => {
+  it("opens the workspace's first note as a document when a folder is opened", async () => {
     mockWorkspaceLaunch();
 
     const { wrapper } = withProviders();
     const { container } = render(<App />, { wrapper });
     // The workspace lands at window level (sidebar tree) and its first note
-    // auto-opens as a plain document tab, exercising the workspaceOpen branch
-    // in useCommandPaletteController's options.
+    // auto-opens as a plain document, exercising the workspaceOpen branch in
+    // useCommandPaletteController's options. It is the only tab, so the header
+    // names it in the breadcrumb instead of a strip.
     await waitFor(() => {
-      const tab = container.querySelector('[data-tab-kind="file"]');
-      expect(tab?.textContent).toContain("a.md");
+      expect(container.querySelector(".tab-breadcrumb")?.textContent).toContain("a.md");
     });
+    expect(container.querySelector(".tab-item")).toBeNull();
   });
 
   // The real tags and backlinks core plugins, through the real plugin host.
@@ -408,11 +409,9 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
-  /** Open the graph once the first note's tab is up: it replaces the empty strip's action bar. */
+  /** Open the graph once the first note is up: its header replaces the empty one's action bar. */
   async function openGraph() {
-    await waitFor(() =>
-      expect(document.querySelector('[data-tab-kind="file"]')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(document.querySelector(".tab-breadcrumb")).toBeInTheDocument());
     const button = await screen.findByRole("button", { name: "Open Graph" });
     // The graph's first answer lands a few microtasks after its tab mounts.
     await act(async () => button.click());
@@ -459,11 +458,8 @@ describe("App", () => {
       expect(container.querySelector('[data-tab-kind="plugin"]')).not.toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Open Graph" })).not.toBeInTheDocument();
-    // The note that was open beside it is in front again.
-    expect(container.querySelector('[data-tab-kind="file"]')).toHaveAttribute(
-      "data-active",
-      "true",
-    );
+    // The note that was open beside it is in front again, alone, so the header names it.
+    expect(container.querySelector(".tab-breadcrumb")?.textContent).toContain("a.md");
   });
 
   it("offers no graph while its core plugin is switched off", async () => {

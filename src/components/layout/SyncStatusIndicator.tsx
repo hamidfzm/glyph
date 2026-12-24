@@ -1,14 +1,15 @@
-// Tiny per-workspace sync status pill on the status bar.
+// The workspace's sync state, at the foot of the files sidebar and in the
+// status bar while that sidebar is hidden.
 //
 // Renders nothing on single-file tabs. With a folder workspace open it
-// summarises the current state ("Sync off" until configured, then "Synced 2m
+// summarises the current state ("Local workspace" until configured, then "Synced 2m
 // ago", "Conflicts (2)", "+1/-3", "dirty"). Clicking opens Workspace Settings
 // on the Cloud Sync tab, which since the menu item went away is the only
 // pointer to sync outside the command palette.
 //
 // Config/status come from the shared `SyncConfigContext`, the same instance
-// the Cloud Sync tab writes to, so enabling sync there updates this pill
-// immediately. We deliberately don't poll for fresh status here — the pill
+// the Cloud Sync tab writes to, so enabling sync there updates this line
+// immediately. We deliberately don't poll for fresh status here: the line
 // shows whatever was last loaded or refreshed.
 
 import type { TFunction } from "i18next";

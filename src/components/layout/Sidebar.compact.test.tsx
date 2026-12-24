@@ -78,4 +78,13 @@ describe("Sidebar as a compact drawer", () => {
     expect(openFile).toHaveBeenCalled();
     expect(closeCompactPanels).not.toHaveBeenCalled();
   });
+
+  // What the palette opens would otherwise land behind the drawer.
+  it("closes itself when the search field opens the palette", () => {
+    const closeCompactPanels = vi.fn();
+    renderSidebar({ workspace: makeWorkspace(), compact: true, closeCompactPanels });
+
+    fireEvent.click(screen.getByRole("button", { name: /Find a file/ }));
+    expect(closeCompactPanels).toHaveBeenCalled();
+  });
 });

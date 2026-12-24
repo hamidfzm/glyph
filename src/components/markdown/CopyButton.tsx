@@ -30,6 +30,7 @@ export function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       className={`code-copy-button${copied ? " copied" : ""}`}
+      data-print-hide="true"
       onClick={handleCopy}
       aria-label={copied ? t("copyButton.copied") : t("copyButton.label")}
     >

@@ -8,6 +8,7 @@
 @import "./canvas.css";
 @import "./settings.css";
 @import "./tabs.css";
+@import "./sidebar.css";
 @import "./search.css";
 @import "./editor.css";
 @import "./command-palette.css";
@@ -23,24 +24,24 @@
   /* Native widgets (select popups, scrollbars) follow the app theme; WebKitGTK renders them unreadable otherwise. */
   color-scheme: light;
   --color-surface: #ffffff;
-  --color-surface-secondary: #f4f5f7;
-  --color-surface-tertiary: #e9eaee;
+  --color-surface-secondary: #f6f7fa;
+  --color-surface-tertiary: #eceef4;
   /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%.
      The canvas board avoids color-mix()/color() because its PNG export
      re-renders the DOM through html2canvas, which can't parse modern color
      functions and aborts the whole capture on the first one it meets. */
-  --glyph-canvas-group-bg: rgba(244, 245, 247, 0.6);
+  --glyph-canvas-group-bg: rgba(246, 247, 250, 0.6);
   --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
-  --color-text-primary: #1b1d22;
-  --color-text-secondary: #4f545f;
-  --color-text-tertiary: #5f6470;
-  --color-border: #e1e3e8;
+  --color-text-primary: #202332;
+  --color-text-secondary: #636a7d;
+  --color-text-tertiary: #636a7d;
+  --color-border: #e6e8ef;
   --color-accent: #2f4fe0;
   --color-accent-hover: #2540c4;
   /* Accent-tinted background for the update notification bar so it stands out
      from the toolbar while keeping high-contrast primary text. */
   --color-banner-bg: #e6eaff;
-  --color-alert-note: #0969da;
+  --color-alert-note: var(--color-accent);
   --color-alert-tip: #1a7f37;
   --color-alert-important: #8250df;
   --color-alert-warning: #9a6700;
@@ -49,7 +50,7 @@
   --color-error-bg: rgba(189, 0, 18, 0.08);
   /* Translucent material for floating chrome (palette, modals, drawer).
      Plain rgba, not color-mix, for the same html2canvas reason as above. */
-  --glyph-material-bg: rgba(244, 245, 247, 0.85);
+  --glyph-material-bg: rgba(246, 247, 250, 0.9);
   --glyph-material-edge: rgba(255, 255, 255, 0.35);
 }
 
@@ -59,19 +60,19 @@
 }
 
 .dark {
-  --color-surface: #1c1d20;
-  --color-surface-secondary: #141518;
-  --color-surface-tertiary: #2a2b30;
-  --glyph-canvas-group-bg: rgba(20, 21, 24, 0.6);
+  --color-surface: #191b23;
+  --color-surface-secondary: #13151c;
+  --color-surface-tertiary: #232733;
+  --glyph-canvas-group-bg: rgba(19, 21, 28, 0.6);
   --glyph-canvas-selection: rgba(147, 168, 255, 0.45);
-  --color-text-primary: #e6e7ea;
-  --color-text-secondary: #acafb8;
-  --color-text-tertiary: #969aa4;
-  --color-border: #2e3035;
+  --color-text-primary: #eceff9;
+  --color-text-secondary: #a3abc0;
+  --color-text-tertiary: #a3abc0;
+  --color-border: #303441;
   --color-accent: #93a8ff;
   --color-accent-hover: #aab9ff;
   --color-banner-bg: #1e2547;
-  --color-alert-note: #58a6ff;
+  --color-alert-note: var(--color-accent);
   --color-alert-tip: #3fb950;
   --color-alert-important: #bf8cff;
   --color-alert-warning: #d29922;
@@ -80,7 +81,7 @@
   --color-error-bg: rgba(255, 105, 97, 0.14);
   /* Lighter than the page, unlike surface-secondary here: a palette or modal
      floats over the document and would dissolve into it. */
-  --glyph-material-bg: rgba(35, 36, 40, 0.94);
+  --glyph-material-bg: rgba(32, 35, 46, 0.94);
   --glyph-material-edge: rgba(255, 255, 255, 0.08);
 }
 
@@ -108,6 +109,19 @@ body {
 :where(:focus-visible:not([tabindex="-1"])) {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+/* An icon that points along the line flips where the text around it runs
+   right to left. `:dir()` reads that direction, so an icon in an English
+   document stays as drawn inside a Persian interface, and the reverse. */
+.glyph-mirrored:dir(rtl) {
+  scale: -1 1;
+}
+
+/* Mirrored, a chevron points left, so its quarter turn runs the other way to
+   point down. */
+.glyph-mirrored.rotate-90:dir(rtl) {
+  rotate: -90deg;
 }
 
 ::selection {

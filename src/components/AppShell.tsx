@@ -207,9 +207,9 @@ export function AppShell() {
 
   return (
     // Safe-area insets pad the whole shell so whatever sits at each edge (a
-    // banner or the tab bar at the top, the status bar at the bottom) clears
-    // the status bar, cutout, and home indicator. The bottom bar adds its own
-    // gesture-nav floor on top of this (see .status-bar).
+    // banner, the sidebar or the header at the top) clears the status bar and
+    // the cutout. The bottom bar and the sidebar add their own floor for the
+    // home indicator (see .status-bar and .sidebar-panel).
     <div
       className="flex flex-col h-full bg-[var(--color-surface)]"
       style={{
@@ -219,32 +219,46 @@ export function AppShell() {
       }}
     >
       <AppBanners />
-      <TabBar
-        onToggleAIChat={aiController.configured ? aiController.togglePanel : null}
-        onOpenPalette={palette.openPalette}
-      />
       <div className="relative flex flex-1 min-h-0">
         <SidebarDrawerBackdrop />
-        <Sidebar side="left" />
-        {showContent ? (
-          <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
-        ) : showEmptyState ? (
-          <div className="flex-1">
-            <EmptyState
-              platform={platform}
-              onNewDocument={newDocument}
-              onOpenFile={openFileDialog}
-              onOpenFolder={() => openFolder()}
-              onNewWorkspace={createWorkspace}
-              onNewNote={createNoteInWorkspace}
-              onNewCanvas={createCanvasInWorkspace}
-              folderEmpty={folderEmptyHint}
-            />
+        <Sidebar
+          side="left"
+          onOpenPalette={palette.openPalette}
+          onOpenSync={modals.openSyncSettings}
+        />
+        <div className="flex flex-1 min-w-0 flex-col">
+          <TabBar
+            onToggleAIChat={aiController.configured ? aiController.togglePanel : null}
+            aiChatOpen={aiController.panelOpen}
+            onOpenPalette={palette.openPalette}
+          />
+          <div className="flex flex-1 min-h-0">
+            {showContent ? (
+              <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
+            ) : showEmptyState ? (
+              <div className="flex-1">
+                <EmptyState
+                  platform={platform}
+                  onNewDocument={newDocument}
+                  onOpenFile={openFileDialog}
+                  onOpenFolder={() => openFolder()}
+                  onNewWorkspace={createWorkspace}
+                  onNewNote={createNoteInWorkspace}
+                  onNewCanvas={createCanvasInWorkspace}
+                  folderEmpty={folderEmptyHint}
+                />
+              </div>
+            ) : (
+              <div className="flex-1" />
+            )}
           </div>
-        ) : (
-          <div className="flex-1" />
-        )}
-        <Sidebar side="right" />
+          <StatusBar onOpenSync={modals.openSyncSettings} />
+        </div>
+        <Sidebar
+          side="right"
+          onOpenPalette={palette.openPalette}
+          onOpenSync={modals.openSyncSettings}
+        />
         <AIChatPanel
           open={aiController.panelOpen}
           onClose={aiController.closePanel}
@@ -262,7 +276,6 @@ export function AppShell() {
           onStopReading={tts.stop}
         />
       </div>
-      <StatusBar onOpenSync={modals.openSyncSettings} />
 
       <MarkdownMounts />
 

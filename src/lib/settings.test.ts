@@ -27,7 +27,7 @@ describe("DEFAULT_SETTINGS", () => {
   it("has layout defaults", () => {
     expect(DEFAULT_SETTINGS.layout.filesSidebarVisible).toBe(true);
     expect(DEFAULT_SETTINGS.layout.outlineSidebarVisible).toBe(true);
-    expect(DEFAULT_SETTINGS.layout.sidebarLayout).toBe("beside");
+    expect(DEFAULT_SETTINGS.layout.sidebarLayout).toBe("combined");
     expect(DEFAULT_SETTINGS.layout.swapSidebarSides).toBe(false);
     expect(DEFAULT_SETTINGS.layout.filesSidebarWidth).toBe(SIDEBAR_WIDTH_DEFAULT);
     expect(DEFAULT_SETTINGS.layout.outlineSidebarWidth).toBe(SIDEBAR_WIDTH_DEFAULT);

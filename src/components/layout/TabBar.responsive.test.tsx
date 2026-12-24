@@ -114,6 +114,14 @@ describe("TabBar on mobile", () => {
     expect(openFileDialog).toHaveBeenCalled();
   });
 
+  // A phone has no height for a second row, so the tabs sit in the header.
+  it("puts the tabs in the header in place of the breadcrumb", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+    expect(container.querySelectorAll(".tab-bar-container .tab-item")).toHaveLength(2);
+    expect(container.querySelector(".tab-strip")).toBeNull();
+    expect(container.querySelector(".tab-breadcrumb")).toBeNull();
+  });
+
   it("keeps Open File off the desktop tab bar", async () => {
     const { platform } = await import("@tauri-apps/plugin-os");
     vi.mocked(platform).mockReturnValue("macos");

@@ -10,7 +10,9 @@ import remarkRehype from "remark-rehype";
 import { type PluggableList, unified } from "unified";
 import { markdownSanitizeSchema } from "@/components/markdown/sanitizeSchema";
 import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
+import { rehypeLayoutLimit } from "@/lib/markdown/rehypeLayoutLimit";
 import { rehypeSourceLines } from "@/lib/markdown/rehypeSourceLines";
+import { remarkNestingLimit } from "@/lib/markdown/remarkNestingLimit";
 import type { MarkdownPlugin } from "@/lib/plugins/types";
 import type { MarkdownSettings } from "@/lib/settings";
 import { remarkWikilink } from "@/lib/wikilink";
@@ -53,7 +55,7 @@ export function buildRemarkPlugins({
   gemojiPlugin,
   extra = [],
 }: RemarkPipelineOptions): RemarkPlugins {
-  const plugins: RemarkPlugins = [remarkFrontmatter];
+  const plugins: RemarkPlugins = [remarkNestingLimit, remarkFrontmatter];
   if (features.gfm !== false) plugins.push(remarkGfm);
   if (gemojiPlugin) plugins.push(gemojiPlugin);
   if (features.alerts !== false) plugins.push(remarkAlert);
@@ -73,6 +75,8 @@ export interface RehypePipelineOptions {
   sourceLines?: boolean;
   /** Refuse a document too deep to mount at this depth; see `rehypeDepthLimit`. */
   mountDepth?: number;
+  /** How many costly layouts it is mounted in; see `rehypeLayoutLimit`. */
+  mountLayouts?: number;
 }
 
 export function buildRehypePlugins({
@@ -80,11 +84,16 @@ export function buildRehypePlugins({
   extra = [],
   sourceLines = false,
   mountDepth,
+  mountLayouts,
 }: RehypePipelineOptions): RehypePlugins {
   // Sanitize runs early so raw HTML in the *document* is cleaned. Plugin rehype
   // plugins are appended after it: plugin code is trusted (the user installed
   // it), so its output is intentionally not re-sanitized.
-  const plugins: RehypePlugins = [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]];
+  const plugins: RehypePlugins = [
+    rehypeRaw,
+    [rehypeSanitize, markdownSanitizeSchema],
+    [rehypeLayoutLimit, { start: mountLayouts }],
+  ];
   // After the sanitizer, which drops the unknown tags an MDX file nests; before
   // the slugs, which read a nested heading's text once per level; and again at
   // the end, over what the plugins made. A function each: unified runs one it
