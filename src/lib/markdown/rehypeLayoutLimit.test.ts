@@ -83,6 +83,7 @@ describe("rehypeLayoutLimit", () => {
     "background-image:url('da\tta:IMAGE/SVG+XML;base64,x')",
     "list-style:url(data:text/xml,x)",
     "color:x(;columns:2",
+    "color:x)y(;columns:2",
     "columnCount:2",
     "webkitColumns:2",
     "cssText:columns:2",
@@ -124,6 +125,8 @@ describe("rehypeLayoutLimit", () => {
       "overflow: inherit",
       "page-break-after: always",
       "background: url(a.png) red",
+      "color: red; ",
+      "",
     ]) {
       expect(innermost(`style="${style}"`, 40)).toBe(`<div style="${style}">`);
       expect(innermost(`style="/* a; b */${style}"`, 40)).toBe(`<div style="${style}">`);
