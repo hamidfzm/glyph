@@ -18,7 +18,7 @@ interface WikilinkPreviewBodyProps {
   /** Offers a "create note" action for an unresolved target; null when the
    *  workspace cannot accept one. */
   createNote: ((target: string) => Promise<void>) | null;
-  /** The depth the note counts from; see `rehypeDepthLimit`. */
+  /** The depth the note's nesting is counted from; see `previewStart`. */
   depth?: number;
 }
 

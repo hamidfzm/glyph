@@ -9,7 +9,7 @@ vi.mock("@/lib/noteContentCache", () => ({ readNoteCached: vi.fn() }));
 const MESSAGE = "Glyph could not display this content.";
 const PATHS = Array.from({ length: 12 }, (_, i) => `/w/${i}.md`);
 
-/** A note whose link to the next one sits `levels` deep. */
+/** A note whose link to the next one is in `levels` nested blocks. The link and its text are a level each. */
 const note = (index: number, levels: number) =>
   `${"<div>".repeat(levels)}<a data-wikilink="${index + 1}" data-wikilink-path="/w/${index + 1}.md">to ${index + 1}</a>`;
 
@@ -40,7 +40,7 @@ it("refuses a preview once the notes it is stacked on are too deep together", as
 });
 
 it("shows a note nested up to the limit from a link just as deep", async () => {
-  await stack(1, 155);
+  await stack(1, 158);
   expect(screen.getByText("to 2")).toBeInTheDocument();
 });
 

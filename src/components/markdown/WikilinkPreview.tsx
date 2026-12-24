@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEmbedContext } from "@/contexts/EmbedContext";
+import { PreviewDepthContext } from "@/contexts/PreviewDepthContext";
 import { useCreateWikilinkNote } from "@/hooks/useCreateWikilinkNote";
-import { EMBED_DEPTH, MAX_DEPTH } from "@/lib/markdown/rehypeDepthLimit";
+import { previewStackDepth, previewStart } from "@/lib/markdown/rehypeDepthLimit";
 import { readNoteCached } from "@/lib/noteContentCache";
 import { type PreviewLoadState, WikilinkPreviewBody } from "./WikilinkPreviewBody";
 
@@ -15,21 +16,6 @@ const ANCHOR_GAP = 6;
 // the lightbox (z-index 200), whose tables can hold wikilinks.
 const SURFACE_CLASS =
   "wikilink-preview fixed z-[300] overflow-y-auto overscroll-contain rounded-[var(--glyph-radius)] border border-[var(--color-border)] bg-[var(--glyph-raised)] px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.22)] text-[var(--color-text-primary)]";
-
-// How many levels deep a preview's link sits in the React tree. The portal starts
-// the DOM over at the body, but React recurses through every note a preview is
-// stacked on, and runs out of stack past the error boundaries.
-const StackDepth = createContext(0);
-
-// What a stack may add up to before it eats into the limit of the next note: a
-// link in a note at the limit still previews another one at the limit.
-const FREE_DEPTH = 2 * MAX_DEPTH;
-
-function levelsAbove(el: HTMLElement): number {
-  let levels = 0;
-  for (let up = el.parentElement; up; up = up.parentElement) levels++;
-  return levels;
-}
 
 interface WikilinkPreviewProps {
   /** The hovered anchor; the popover positions itself against its rect. */
@@ -58,7 +44,7 @@ export function WikilinkPreview({
 }: WikilinkPreviewProps) {
   const { workspaceFiles } = useEmbedContext();
   const createNote = useCreateWikilinkNote();
-  const stackDepth = useContext(StackDepth) + levelsAbove(anchor) + EMBED_DEPTH;
+  const stackDepth = previewStackDepth(anchor, useContext(PreviewDepthContext));
   const rootRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   // Scale-in origin: from the top when the popover sits below the anchor, from
@@ -152,7 +138,7 @@ export function WikilinkPreview({
         if (e.key === "Enter") handleOpen?.();
       }}
     >
-      <StackDepth.Provider value={stackDepth}>
+      <PreviewDepthContext.Provider value={stackDepth}>
         <WikilinkPreviewBody
           state={state}
           path={canLoad ? path : undefined}
@@ -160,9 +146,9 @@ export function WikilinkPreview({
           heading={heading}
           workspaceFiles={workspaceFiles}
           createNote={createNote}
-          depth={Math.max(0, stackDepth - FREE_DEPTH)}
+          depth={previewStart(stackDepth)}
         />
-      </StackDepth.Provider>
+      </PreviewDepthContext.Provider>
     </div>
   );
 }
