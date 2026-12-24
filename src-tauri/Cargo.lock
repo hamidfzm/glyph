@@ -1628,6 +1628,7 @@ dependencies = [
  "tower-http",
  "trash",
  "walkdir",
+ "webview2-com 0.39.1",
  "windows-sys 0.61.2",
  "yaml-rust2",
  "zip",

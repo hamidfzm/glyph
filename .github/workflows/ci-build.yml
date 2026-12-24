@@ -147,6 +147,16 @@ jobs:
       - name: MCP handshake smoke test
         shell: bash
         run: node scripts/mcp-smoke.mjs "$(find src-tauri/target -path '*/release/glyph' -o -path '*/release/glyph.exe' | sort | head -n 1)" samples
+      # Every platform's webview reports a dead page process in its own way. An
+      # export that misses it waits until the job times out.
+      - name: An export ends when its page process dies
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          glyph="$(find src-tauri/target -path '*/release/glyph' -o -path '*/release/glyph.exe' | sort | head -n 1)"
+          display=()
+          if [ "$RUNNER_OS" = Linux ]; then display=(xvfb-run --auto-servernum); fi
+          "${display[@]}" node scripts/check-export-page-death.mjs "$glyph" samples
       # Records raw/gzip sizes for startup and major lazy chunks and fails on
       # budget regressions (bundle-budgets.json, docs/bundle-budgets.md). One
       # deterministic leg is enough: every platform ships the same frontend.

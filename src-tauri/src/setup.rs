@@ -126,6 +126,10 @@ pub fn setup_app(
                 format,
                 output,
             }) => {
+                #[cfg(not(target_os = "macos"))]
+                if let Some(main) = app.get_webview_window("main") {
+                    commands::export_runtime::watch_export_page(&main);
+                }
                 // Headless: the window stays hidden and the frontend runs the
                 // export on mount, then exits via `finish_cli_export`. A site
                 // export renders the workspace straight from disk; a document
