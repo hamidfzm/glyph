@@ -5,8 +5,12 @@
 // depth in a real engine.
 export const MAX_DEPTH = 160;
 
-// What an embedded note is charged for the components mounted around it.
+// What an embedded or previewed note is charged for the components mounted around it.
 export const EMBED_DEPTH = 8;
+
+// How deep a stack of hover previews gets before it counts against the next note.
+// Twice the limit, so a link in a note at the limit previews another at the limit.
+const FREE_STACK_DEPTH = 2 * MAX_DEPTH;
 
 // Elements mounted with wrappers around them, by their component
 // (CodeBlockComponent, TableComponent) or, for `<details>`, by the browser. Any
@@ -45,4 +49,20 @@ export function rehypeDepthLimit({ start = 0 }: { start?: number } = {}) {
       }
     }
   };
+}
+
+/**
+ * How deep in the React tree a preview opened from `link` is mounted, on top of the
+ * previews `below` it. A preview is portaled to the body, so the DOM and its layout
+ * start over there, but React still recurses through every note it is stacked on.
+ */
+export function previewStackDepth(link: Element, below: number): number {
+  let depth = below + EMBED_DEPTH;
+  for (let el = link.parentElement; el; el = el.parentElement) depth++;
+  return depth;
+}
+
+/** The `start` of a note previewed at `stackDepth`. */
+export function previewStart(stackDepth: number): number {
+  return Math.max(0, stackDepth - FREE_STACK_DEPTH);
 }

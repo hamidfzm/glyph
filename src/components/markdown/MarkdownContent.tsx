@@ -43,7 +43,7 @@ interface MarkdownContentProps {
   sourceLines?: boolean;
   /** Zoomable images and expandable tables. Defaults to true. */
   lightbox?: boolean;
-  /** How deep in another document this one is embedded; see `rehypeDepthLimit`. */
+  /** The depth this document's nesting is counted from; see `rehypeDepthLimit`. */
   depth?: number;
   /** How many costly layouts it is embedded in; see `rehypeLayoutLimit`. */
   layouts?: number;
