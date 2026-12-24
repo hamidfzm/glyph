@@ -7,6 +7,7 @@ import {
   rasterizeBlocks,
   undrawableBlocks,
 } from "./preparePdfContent";
+import { refuseRenderError } from "./refuseRenderError";
 import { drawDiagrams, pairDiagrams, type RenderTheme } from "./themedDiagrams";
 import { buildTocElement } from "./toc";
 
@@ -88,6 +89,7 @@ export async function prepareContent({
 }: PrepareOptions): Promise<PreparedContent | null> {
   const body = documentBody();
   if (!body) return null;
+  refuseRenderError(body);
   const bodyClass = body.classList.contains(DOCUMENT_VIEW_CLASS)
     ? DOCUMENT_VIEW_CLASS
     : "markdown-body";

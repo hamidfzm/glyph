@@ -3,7 +3,8 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "Something went wrong. Try reopening the file or restarting Glyph."
+    "fallback": "Something went wrong. Try reopening the file or restarting Glyph.",
+    "content": "Glyph could not display this content."
   },
   "emptyState": {
     "openHeading": "Open a Markdown file",

@@ -200,14 +200,13 @@ test("a second instance opens every supported file it is given", { skip }, async
 });
 
 test("a sandboxed plugin starts in a frame outside the app's origin", { skip }, async () => {
-  // node --test resolves no @/ alias, so the app's modules are found by path.
-  const sandboxModule = (name: string) =>
-    import(new URL(`../../lib/plugins/sandbox/${name}.ts`, import.meta.url).href);
-  const { buildSandboxFrame, spawnInFrame } = (await sandboxModule(
-    "frame",
+  // node --test resolves no @/ alias, so the app's modules are found by path,
+  // each written out in full for scripts/corrections.test.mjs to load.
+  const { buildSandboxFrame, spawnInFrame } = (await import(
+    new URL("../../lib/plugins/sandbox/frame.ts", import.meta.url).href
   )) as typeof import("@/lib/plugins/sandbox/frame");
-  const { buildWorkerBootstrap } = (await sandboxModule(
-    "bootstrap",
+  const { buildWorkerBootstrap } = (await import(
+    new URL("../../lib/plugins/sandbox/bootstrap.ts", import.meta.url).href
   )) as typeof import("@/lib/plugins/sandbox/bootstrap");
   const plugin = "export default { activate(ctx) { ctx.notify(self.origin); } };";
 

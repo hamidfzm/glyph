@@ -3,10 +3,12 @@
 // with a better home (a type, a Biome rule, a test beside the source) goes
 // there; this file holds the repo-wide ones.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { load } from "js-yaml";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -180,6 +182,29 @@ function plainEntryGuard(text) {
   return SCRIPT_PATH.test(rest) || MODULE.test(rest) || !EXISTS.test(code) || !code.match(REAL_MODULE);
 }
 
+// The argument of an `import()` that names its module in full: a string, or a URL relative to the file.
+const FULL_PATH = /^(?:"([^"]+)"|new URL\(\s*"([^"]+)",\s*import\.meta\.url\s*\)\.href)$/;
+
+/** What a TypeScript file imports at run time, as it names it. A path an `import()` computes is undefined. */
+function runtimeImports(text) {
+  // Its types are erased first, as Node does.
+  const { outputText } = ts.transpileModule(text, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, verbatimModuleSyntax: true },
+  });
+  const source = ts.createSourceFile("module.js", outputText, ts.ScriptTarget.ESNext);
+  const names = [];
+  const visit = (node) => {
+    if (node.moduleSpecifier) names.push(node.moduleSpecifier.text);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [, name, relative] = node.arguments[0].getText(source).match(FULL_PATH) ?? [];
+      names.push(name ?? relative);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
 function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
@@ -337,6 +362,22 @@ describe("tests", () => {
       (file) => file.endsWith(".rs") && file !== helper && OWN_TEMP_FOLDER.test(read(file)),
     );
     expect(copies).toEqual([]);
+  });
+
+  // Plain Node runs that suite and resolves neither an import without its extension nor the @/ alias. A pull request
+  // only warns when the suite fails, so an import missing its extension reached main (#1191).
+  it("load every module of the built-app smoke in plain Node", () => {
+    const names = runtimeImports(read("src/test/app/smoke.spec.ts"));
+    expect(names, "write each path out in full, or this check cannot load the module").not.toContain(undefined);
+    const loads = names.map((name) => {
+      const module = name.startsWith(".") ? pathToFileURL(path.join(ROOT, "src/test/app", name)).href : name;
+      return `await import(${JSON.stringify(module)});`;
+    });
+    const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", loads.join("\n")], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(status, `give a relative import its .ts extension, and use no @/ alias:\n${stderr}`).toBe(0);
   });
 });
 
@@ -556,6 +597,30 @@ describe("the detectors", () => {
       expect(SNAPSHOT.test(call)).toBe(true);
     }
     expect(SNAPSHOT.test("expect(x).toEqual(vaultSnapshot(y))")).toBe(false);
+  });
+
+  it("find what a TypeScript file imports at run time, and a path it computes", () => {
+    const code = [
+      'import { type A, b } from "./b.ts";',
+      'import type { C } from "./c";',
+      'import "@/side";',
+      'const d = (await import("@/d")) as typeof import("./types");',
+      "const e = await import(",
+      '  new URL("../e.ts", import.meta.url).href',
+      ");",
+      '// import("./comment")',
+      'const f = ["a string that ends in from", "g", "await import(url);"];',
+    ];
+    expect(runtimeImports(code.join("\n"))).toEqual(["./b.ts", "@/side", "@/d", "../e.ts"]);
+    for (const computed of [
+      "import(name)",
+      'import("./b.ts" + name)',
+      "import(`./${name}.ts`)",
+      "import(new URL(`./${name}.ts`, import.meta.url).href)",
+      'import(new URL("./b.ts", import.meta.url).href.replace("b", name))',
+    ]) {
+      expect(runtimeImports(computed)).toEqual([undefined]);
+    }
   });
 
   it("catch a temp-folder helper or its recipe however rustfmt wraps it", () => {
