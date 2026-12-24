@@ -501,7 +501,11 @@ mod tests {
     use crate::vault::test_support::link_folder;
     use std::io::Write;
     use tauri::ipc::{InvokeResponseBody, IpcResponse};
-    use tauri::test::{mock_app, MockRuntime};
+    use tauri::test::{
+        get_ipc_response, mock_app, mock_builder, mock_context, noop_assets, MockRuntime,
+        INVOKE_KEY,
+    };
+    use tauri::webview::InvokeRequest;
     use tauri::Manager;
 
     fn app_with_grants() -> tauri::App<MockRuntime> {
@@ -574,10 +578,56 @@ mod tests {
     ) -> Result<Vec<u8>, String> {
         let path = path.to_string_lossy().to_string();
         let response = read_media_file(path, limit, app.state::<GrantRegistry>())?;
-        match response.body().unwrap() {
-            InvokeResponseBody::Raw(bytes) => Ok(bytes),
-            InvokeResponseBody::Json(json) => panic!("expected raw bytes, got {json}"),
+        Ok(raw_bytes(response.body().unwrap()).expect("raw bytes, not JSON"))
+    }
+
+    fn raw_bytes(body: InvokeResponseBody) -> Option<Vec<u8>> {
+        let mut raw = None;
+        if let InvokeResponseBody::Raw(bytes) = body {
+            raw = Some(bytes);
         }
+        raw
+    }
+
+    // The arguments' names and the raw body belong to the marshalling, which
+    // only a real IPC message runs.
+    #[test]
+    fn read_media_file_answers_over_ipc_with_raw_bytes() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let clip = tmp.path().join("clip.mp4");
+        fs::write(&clip, [0xff, 0, 1, 2]).unwrap();
+        let app = mock_builder()
+            .invoke_handler(tauri::generate_handler![read_media_file])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let call = |limit: u64| {
+            #[cfg(any(windows, target_os = "android"))]
+            let url = "http://tauri.localhost";
+            #[cfg(not(any(windows, target_os = "android")))]
+            let url = "tauri://localhost";
+            let request = InvokeRequest {
+                cmd: "read_media_file".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: url.parse().unwrap(),
+                body: serde_json::json!({ "path": clip, "limit": limit }).into(),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            };
+            get_ipc_response(&webview, request).map(raw_bytes)
+        };
+
+        // Refused while the registry is missing, and without a grant.
+        assert!(call(4).is_err());
+        app.manage(GrantRegistry::default());
+        assert!(call(4).is_err());
+        let grants = app.state::<GrantRegistry>();
+        grants.grant_workspace(tmp.path()).unwrap();
+        assert_eq!(call(4).unwrap(), Some(vec![0xff, 0, 1, 2]));
+        assert!(call(3).is_err());
     }
 
     #[test]
