@@ -103,7 +103,7 @@ function mayClipText(declaration: string): boolean {
 // parts of the window, of KaTeX and of Leaflet by their prefix.
 // nestingDepth.spec.ts holds the stylesheets against this.
 export const APP_CLASS =
-  /^!?(?:\[|(?:absolute|backdrop-filter|blur|contents|filter|fixed|flex|grid|grow|inline-flex|sepia|shrink|sticky|table)$|(?:flex|grid|grow|h|max-h|max-w|min-h|min-w|shrink|w)-|(?:ai|brace|cd|cm|code|command|csv|drag|editor|frontmatter|glyph|halfarrow|heading|image|katex|leaflet|lightbox|lvml|markdown-(?:body|embed_)|mode|nb|notebook|outline|preview|prompt|rounded|search|settings|sidebar|spellcheck|sr|status|tab|table|tag|vlist|workspace)(?:-|_|$))/;
+  /^!?(?:\[|(?:absolute|backdrop-filter|blur|contents|filter|fixed|flex|grid|grow|inline-flex|sepia|shrink|sticky|table)$|(?:flex|grid|grow|h|max-h|max-w|min-h|min-w|shrink|w)-|(?:ai|brace|cd|cm|code|command|csv|drag|editor|frontmatter|glyph|halfarrow|heading|image|katex|leaflet|lightbox|lvml|markdown-(?:alert-title|body|embed_)|mode|nb|notebook|outline|preview|prompt|rounded|search|settings|sidebar|spellcheck|sr|status|tab|table|tag|vlist|workspace)(?:-|_|$))/;
 
 type Cost = "none" | "layout" | "refused";
 
