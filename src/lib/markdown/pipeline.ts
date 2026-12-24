@@ -9,6 +9,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { type PluggableList, unified } from "unified";
 import { markdownSanitizeSchema } from "@/components/markdown/sanitizeSchema";
+import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
 import { rehypeSourceLines } from "@/lib/markdown/rehypeSourceLines";
 import type { MarkdownPlugin } from "@/lib/plugins/types";
 import type { MarkdownSettings } from "@/lib/settings";
@@ -70,20 +71,31 @@ export interface RehypePipelineOptions {
   extra?: readonly MarkdownPlugin[];
   /** Stamp `data-line` on top-level blocks, for split view scroll sync. */
   sourceLines?: boolean;
+  /** Refuse a document too deep to mount at this depth; see `rehypeDepthLimit`. */
+  mountDepth?: number;
 }
 
 export function buildRehypePlugins({
   highlightPlugin,
   extra = [],
   sourceLines = false,
+  mountDepth,
 }: RehypePipelineOptions): RehypePlugins {
   // Sanitize runs early so raw HTML in the *document* is cleaned. Plugin rehype
   // plugins are appended after it: plugin code is trusted (the user installed
   // it), so its output is intentionally not re-sanitized.
-  const plugins: RehypePlugins = [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeSlug];
+  const plugins: RehypePlugins = [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]];
+  // After the sanitizer, which drops the unknown tags an MDX file nests; before
+  // the slugs, which read a nested heading's text once per level; and again at
+  // the end, over what the plugins made. A function each: unified runs one it
+  // is given twice only once.
+  const limitDepth = mountDepth === undefined ? null : rehypeDepthLimit({ start: mountDepth });
+  if (limitDepth) plugins.push(() => limitDepth);
+  plugins.push(rehypeSlug);
   if (highlightPlugin) plugins.push(highlightPlugin);
   if (sourceLines) plugins.push(rehypeSourceLines);
   plugins.push(...extra);
+  if (limitDepth) plugins.push(() => limitDepth);
   return plugins;
 }
 

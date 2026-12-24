@@ -50,6 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = "";
 });
 
@@ -65,6 +66,53 @@ describe("useExport notice", () => {
       reason: "Failed to write file: Access is denied. (os error 5)",
     });
   });
+
+  it.each([
+    ["a card", '<div class="glyph-canvas"><p data-render-error="">Not shown.</p></div>'],
+    [
+      "the whole pane",
+      '<div data-scroll-container=""><div class="markdown-body"><p data-render-error="">Not shown.</p></div></div>',
+    ],
+  ])("refuses to export a board when %s failed to render, and says so", async (_what, html) => {
+    document.body.innerHTML = html;
+    const { result } = renderExport("/docs/plan.canvas");
+    await act(async () => {
+      await result.current.exportPdf();
+    });
+    expect(result.current.notice).toEqual({ kind: "failed", reason: "Not shown." });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["html", "exportHtml"],
+    ["pdf", "exportPdf"],
+    ["epub", "exportEpub"],
+    ["docx", "exportDocx"],
+  ] as const)(
+    "writes nothing and reports nothing when a board closes while its %s export waits",
+    async (format, run) => {
+      vi.useFakeTimers();
+      // A card to write, so an export of the open board would not be empty.
+      document.body.innerHTML =
+        '<div class="glyph-canvas"><div class="glyph-canvas-world"><div class="glyph-canvas-node"><div class="glyph-canvas-node-text"><p>Card</p></div></div></div></div>';
+      const { result } = renderExport("/docs/plan.canvas");
+      let pending!: Promise<void>;
+      await act(async () => {
+        pending = result.current[run]();
+        await vi.waitFor(() => expect(pickSave).toHaveBeenCalled());
+      });
+      expect(result.current.exporting).toBe(format);
+
+      document.body.innerHTML = "";
+      await act(async () => {
+        await vi.runAllTimersAsync();
+        await pending;
+      });
+      expect(result.current.exporting).toBeNull();
+      expect(result.current.notice).toBeNull();
+      expect(invoke).not.toHaveBeenCalled();
+    },
+  );
 
   it("reports a save dialog that could not open instead of failing silently", async () => {
     vi.mocked(pickSave).mockRejectedValue("dialog unavailable");

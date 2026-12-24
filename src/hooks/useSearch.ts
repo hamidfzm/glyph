@@ -45,7 +45,7 @@ function highlightMatches(container: HTMLElement, query: string): SplitText[] {
       // text of the document's.
       if (
         parent?.closest(
-          `mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-fenced-language] svg, ${APP_ONLY_PART}`,
+          `mark.search-highlight, script, style, .mermaid-diagram, .markdown-media-print, [data-render-error], [data-fenced-language] svg, ${APP_ONLY_PART}`,
         )
       ) {
         return NodeFilter.FILTER_REJECT;

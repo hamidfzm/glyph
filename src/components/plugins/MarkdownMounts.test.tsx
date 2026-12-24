@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("MarkdownMounts", () => {
-  it("shows markdown that throws as its text, and draws the element's next mount", () => {
+  it("shows an error in place of markdown that throws, and draws the element's next mount", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const [el, other] = [document.createElement("div"), document.createElement("div")];
     document.body.append(el, other);
@@ -28,7 +28,7 @@ describe("MarkdownMounts", () => {
       dispose = mountMarkdown({ el, markdown: "broken" });
       disposeOther = mountMarkdown({ el: other, markdown: "healthy" });
     });
-    expect(el.textContent).toBe("broken");
+    expect(el.textContent).toBe("Glyph could not display this content.");
     expect(screen.getByText("drawn: healthy")).toBeInTheDocument();
 
     act(() => {
