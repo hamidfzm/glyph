@@ -196,6 +196,7 @@ describe("rehypeLayoutLimit", () => {
     "glyph-canvas-node-file",
     "vlist-t",
     "leaflet-pane",
+    "markdown-alert-title",
   ])("counts the app's own class %s, and no class of the document's", (name) => {
     expect(innermost(`class="note ${name}"`, MAX_LAYOUTS)).toBe(`<div class="note ${name}">`);
     expect(innermost(`class="note ${name}"`, MAX_LAYOUTS + 1)).toBe('<div class="note">');
