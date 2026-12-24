@@ -95,17 +95,25 @@ describe("FileTree rendering", () => {
   });
 
   // IconBase.test.tsx covers what the class does; a row that opted out would point the wrong way.
-  it("lets a folder's chevron follow the direction the tree is laid out in, open or nested", () => {
-    const docs: DirEntry = { name: "docs", path: "/root/docs", isDirectory: true, modified: 0 };
-    const inner: DirEntry = { ...docs, name: "inner", path: "/root/docs/inner" };
+  it("lets every folder's chevron follow the direction the tree is laid out in", () => {
+    const folder = (name: string, parent: string): DirEntry => ({
+      name,
+      path: `${parent}/${name}`,
+      isDirectory: true,
+      modified: 0,
+    });
     renderFileTree({
       nodes: new Map([
-        ["/root", [docs]],
-        ["/root/docs", [inner]],
+        ["/root", [folder("rootOpen", "/root"), folder("rootShut", "/root")]],
+        [
+          "/root/rootOpen",
+          [folder("innerOpen", "/root/rootOpen"), folder("innerShut", "/root/rootOpen")],
+        ],
+        ["/root/rootOpen/innerOpen", []],
       ]),
-      expanded: new Set(["/root/docs"]),
+      expanded: new Set(["/root/rootOpen", "/root/rootOpen/innerOpen"]),
     });
-    for (const name of ["docs", "inner"]) {
+    for (const name of ["rootOpen", "rootShut", "innerOpen", "innerShut"]) {
       const chevron = screen.getByRole("button", { name }).querySelector("svg");
       expect(chevron?.classList.contains("glyph-mirrored")).toBe(true);
     }
