@@ -18,6 +18,8 @@ const PNG =
 const good = `data:image/png;base64,${PNG}`;
 // Its header is whole, so it has a size, but the file ends before its pixels.
 const truncated = `data:image/png;base64,${PNG.slice(0, 44)}`;
+// Whole but for one byte of its packed pixels, which only fails while they are unpacked.
+const damagedPixels = `data:image/png;base64,${PNG.replace("mNk+M9Q", "mNk+M9A")}`;
 const gifNamedPng = `data:image/png;base64,${btoa("GIF89a\x03\x00\x05\x00")}`;
 const isPdf = (bytes: Uint8Array) => new TextDecoder("latin1").decode(bytes.slice(0, 4)) === "%PDF";
 
@@ -112,9 +114,23 @@ describe("buildWithRepairs", () => {
     expect(rasterizeSvgsInHtml).toHaveBeenCalledTimes(1);
   });
 
-  it("makes every SVG a bitmap when that was not enough", async () => {
-    const html = `${sound}<img src="${truncated}" alt="A chart">`;
-    expect(await builds(html, "unknown")).toEqual([html, html, `${bitmap}A chart`]);
+  it("replaces a picture with damaged pixels, and nothing beside it", async () => {
+    const html = `${sound}<img src="${damagedPixels}" alt="A chart"><img src="${good}">`;
+    expect(await builds(html)).toEqual([html, html, `${sound}A chart<img src="${good}">`]);
+  });
+
+  it("makes every SVG a bitmap when nothing is refused alone", async () => {
+    const html = `<p>Text</p>${sound}`;
+    const given: string[] = [];
+    await buildWithRepairs(
+      async () => {},
+      async (repair) => {
+        given.push(await repair(html));
+        if (given.at(-1)?.includes("<svg")) throw new Error("unknown");
+        return new Uint8Array();
+      },
+    );
+    expect(given).toEqual([html, html, html, `<p>Text</p>${bitmap}`]);
   });
 
   it("leaves nothing of a diagram that cannot be made a bitmap either", async () => {

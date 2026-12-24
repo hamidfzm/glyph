@@ -32,7 +32,7 @@ async function repairRefused(draw: Draw, html: string, suspects: string): Promis
 /**
  * Run `build`, and again on repaired HTML when the engine throws, so neither
  * one exotic diagram nor one damaged picture sinks the whole export. Trying
- * every picture is slow, so an error that names no image tries the SVGs only.
+ * every picture is slow, so an error that names no image tries the SVGs first.
  * As a last resort every SVG becomes a bitmap.
  */
 export async function buildWithRepairs(
@@ -42,11 +42,15 @@ export async function buildWithRepairs(
   try {
     return await build(async (html) => html);
   } catch (error) {
-    const suspects = String(error).includes("Invalid image") ? PICTURES : SVGS;
-    try {
-      return await build((html) => repairRefused(draw, html, suspects));
-    } catch {
-      return build(async (html) => repairRefused(draw, await rasterizeSvgsInHtml(html), PICTURES));
+    // Damaged pixels fail while they are unpacked, with an error of the unpacker's own.
+    const attempts = String(error).includes("Invalid image") ? [PICTURES] : [SVGS, PICTURES];
+    for (const suspects of attempts) {
+      try {
+        return await build((html) => repairRefused(draw, html, suspects));
+      } catch {
+        // Something else is refused, too.
+      }
     }
+    return build(async (html) => repairRefused(draw, await rasterizeSvgsInHtml(html), PICTURES));
   }
 }

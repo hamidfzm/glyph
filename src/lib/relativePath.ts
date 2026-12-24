@@ -17,16 +17,19 @@ import { isPathInside } from "@/lib/paths";
 // past the workspace are caught separately by isWithinRoot.
 export function normalizeRelativePath(docPath: string, target: string): string {
   const cleanTarget = target.split("#")[0];
-  const sep = docPath.includes("\\") ? "\\" : "/";
-  const dir = docPath.replace(/[/\\][^/\\]*$/, "");
-  const combined = `${dir}${sep}${cleanTarget}`;
+  // An absolute Unix path starts with one slash, and a backslash in it is part of a name.
+  const isUnix = /^\/(?!\/)/.test(docPath);
+  const sep = !isUnix && docPath.includes("\\") ? "\\" : "/";
   // Preserve the leading separator run verbatim (POSIX `/`, UNC/verbatim `\\`)
   // so it isn't collapsed away when we rejoin the segments.
-  const lead = combined.match(/^[/\\]+/)?.[0] ?? "";
-  const segments = combined
+  const lead = isUnix ? "/" : (docPath.match(/^[/\\]+/)?.[0] ?? "");
+  const folders = docPath
     .slice(lead.length)
-    .split(/[/\\]+/)
-    .filter((seg) => seg !== "" && seg !== ".");
+    .split(isUnix ? "/" : /[/\\]/)
+    .slice(0, -1);
+  const segments = [...folders, ...cleanTarget.split(/[/\\]/)].filter(
+    (seg) => seg !== "" && seg !== ".",
+  );
   const floor = volumeSegments(lead, segments);
   const out: string[] = [];
   for (const seg of segments) {

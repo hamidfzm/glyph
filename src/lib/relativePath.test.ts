@@ -86,6 +86,15 @@ describe("normalizeRelativePath", () => {
     );
   });
 
+  it.each([
+    ["/ws/a\\b/doc.md", "../img/cover.png", "/ws/img/cover.png"],
+    ["/ws/notes/own\\name.md", "./cover.png", "/ws/notes/cover.png"],
+    ["/\\ws/notes/doc.md", "../cover.png", "/\\ws/cover.png"],
+    ["/ws/a\\b/doc.md", "img\\cover.png", "/ws/a\\b/img/cover.png"],
+  ])("reads a backslash in the Unix path %s as part of a name", (doc, target, resolved) => {
+    expect(normalizeRelativePath(doc, target)).toBe(resolved);
+  });
+
   it("clamps excess ../ at the filesystem root rather than throwing", () => {
     // The escape itself is rejected later by isPathInside; here we only assert
     // resolution stays well-formed.
