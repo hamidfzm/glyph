@@ -24,6 +24,7 @@ export function EmbedComponent(props: ComponentPropsWithoutRef<"div">) {
   const path = attrs["data-embed-path"] as string | undefined;
   const heading = attrs["data-embed-heading"] as string | undefined;
   const target = (attrs["data-embed-target"] as string | undefined) ?? "";
+  const depth = attrs["data-embed-depth"] as number | undefined;
   // The index has not answered for this document yet, so the target is not
   // known to be missing; showing "not found" here would flash on every open.
   const pending = attrs["data-embed-pending"] !== undefined;
@@ -86,7 +87,7 @@ export function EmbedComponent(props: ComponentPropsWithoutRef<"div">) {
         </button>
       )}
       <div className="markdown-embed__body">
-        {renderBody(state, path as string, heading, workspaceFiles, onOpenWikilink, t)}
+        {renderBody(state, path as string, heading, depth, workspaceFiles, onOpenWikilink, t)}
       </div>
     </div>
   );
@@ -96,6 +97,7 @@ function renderBody(
   state: LoadState,
   path: string,
   heading: string | undefined,
+  depth: number | undefined,
   workspaceFiles: string[] | undefined,
   onOpenWikilink: ((path: string, heading?: string) => void) | undefined,
   t: TFunction<"common">,
@@ -129,6 +131,7 @@ function renderBody(
       workspaceFiles={workspaceFiles}
       onOpenWikilink={onOpenWikilink}
       showFrontmatter={false}
+      depth={depth}
     />
   );
 }

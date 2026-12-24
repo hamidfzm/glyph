@@ -3,7 +3,8 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten."
+    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten.",
+    "content": "Glyph konnte diesen Inhalt nicht anzeigen."
   },
   "emptyState": {
     "openHeading": "Markdown-Datei öffnen",

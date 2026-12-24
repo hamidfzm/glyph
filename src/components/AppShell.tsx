@@ -31,6 +31,7 @@ import { autoSaveDocuments } from "@/lib/autoSaveDocuments";
 import { canShareLink } from "@/lib/canShareLink";
 import { isImageFile } from "@/lib/imageExtensions";
 import { AIChatPanel } from "./ai/lazyAIChatPanel";
+import { DocumentPane } from "./DocumentPane";
 import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
@@ -43,7 +44,6 @@ import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/SearchPanel";
 import { MarkdownMounts } from "./plugins/MarkdownMounts";
-import { TabContent } from "./TabContent";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
 // controllers, native-menu enable state, zoom, context menu, autosave. The
@@ -227,7 +227,7 @@ export function AppShell() {
         <SidebarDrawerBackdrop />
         <Sidebar side="left" />
         {showContent ? (
-          <TabContent searchOpen={searchOpen} onSearchClose={closeSearch} />
+          <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
         ) : showEmptyState ? (
           <div className="flex-1">
             <EmptyState

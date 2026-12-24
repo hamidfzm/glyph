@@ -20,7 +20,8 @@ jobs:
     # is the only network control a browser gives it, and checks that real
     # Mermaid renders in the two themes an exported page holds share no id.
     # The plugin sandbox's spec runs in Chromium as well (WebView2, the Android
-    # WebView): that engine sends a module import WebKit refuses.
+    # WebView): that engine sends a module import WebKit refuses. So does the
+    # nesting spec: its layout runs out of stack long before WebKit's.
     name: WebKit
     runs-on: ubuntu-24.04
     steps:

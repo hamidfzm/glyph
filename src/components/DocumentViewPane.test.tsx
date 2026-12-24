@@ -11,6 +11,7 @@ import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
 import { markdownMounts, mountMarkdown } from "@/lib/plugins/markdownMounts";
 import type { DocumentViewContribution } from "@/lib/plugins/types";
 import type { EditorMode } from "@/lib/settings";
+import { expectConsole } from "@/test/consoleGuard";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
 import { DocumentViewPane } from "./DocumentViewPane";
 import { loadHighlight } from "./markdown/lazyHighlight";
@@ -100,6 +101,51 @@ describe("a notebook tab with the plugin on", () => {
     // The Word and PDF writers flatten a block inside an inline element.
     expect(prepared?.html).not.toMatch(/<span[^>]*><div/);
   });
+
+  it("shows an error for the cell and the output that fail to render, leaving the others", async () => {
+    expectConsole(/Nested more than 160 levels/);
+    await turnOn();
+    const tooDeep = "<div>".repeat(600);
+    const cells = [
+      { cell_type: "markdown", source: "# First" },
+      { cell_type: "markdown", source: tooDeep },
+      {
+        cell_type: "code",
+        source: "1 + 1",
+        outputs: [{ output_type: "display_data", data: { "text/html": tooDeep } }],
+      },
+      { cell_type: "markdown", source: "# Last" },
+    ];
+    render(<Tab content={JSON.stringify({ nbformat: 4, nbformat_minor: 5, cells })} />);
+
+    expect(await screen.findByRole("heading", { name: "Last" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "First" })).toBeInTheDocument();
+    const message = "Glyph could not display this content.";
+    expect(screen.getAllByText(message)).toHaveLength(2);
+    await expect(prepareContent({ entries: [], includeToc: false })).rejects.toThrow(message);
+  });
+
+  it.each([
+    [
+      "an output throws",
+      // JSON allows half a surrogate pair, which an SVG's data URL cannot hold.
+      '{"nbformat":4,"cells":[{"cell_type":"code","source":"1","outputs":[{"output_type":"display_data","data":{"image/svg+xml":"\\ud800"}}]}]}',
+    ],
+    ["the file is not a notebook", "{"],
+  ])(
+    "refuses an export while an error stands in for the notebook because %s",
+    async (_what, content) => {
+      expectConsole(/URI malformed/);
+      await turnOn();
+      render(<Tab content={content} />);
+
+      const title = await screen.findByText("Couldn't render this notebook");
+      expect(title).toBeInTheDocument();
+      await expect(prepareContent({ entries: [], includeToc: false })).rejects.toThrow(
+        /^Couldn't render this notebook$/,
+      );
+    },
+  );
 
   it("follows the file on disk without redrawing the cells it left alone", async () => {
     await turnOn();
