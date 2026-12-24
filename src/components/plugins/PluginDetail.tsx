@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RenderError } from "@/components/RenderError";
 import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
+import { remarkNestingLimit } from "@/lib/markdown/remarkNestingLimit";
 import { type RegistryEntry, registryReadmeUrl } from "@/lib/plugins/marketplace";
 import { PluginPermissionsLine } from "./PluginPermissionsLine";
 
@@ -73,7 +74,7 @@ export function PluginDetail({
         ) : (
           <ErrorBoundary fallback={<RenderError />} resetKeys={[readme]}>
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm, remarkNestingLimit]}
               rehypePlugins={[rehypeDepthLimit]}
               components={{
                 a: ({ href, children }) => (
