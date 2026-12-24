@@ -25,13 +25,15 @@ describe("settingsFromStored", () => {
 
   // The blob on disk holds every setting once any one is written, so an
   // install from before a default changed keeps the value it was using.
-  it("keeps a stored sidebar layout, its widths and its visibility", () => {
+  it("keeps a stored sidebar layout, its widths, its visibility and its swapped sides", () => {
+    // Every value differs from its default, so a reset of any one shows.
     const layout = {
       sidebarLayout: "beside",
       filesSidebarWidth: 301,
       outlineSidebarWidth: 277,
-      filesSidebarVisible: true,
+      filesSidebarVisible: false,
       outlineSidebarVisible: false,
+      swapSidebarSides: true,
     };
     expect(settingsFromStored(stored({ layout })).layout).toMatchObject(layout);
   });
