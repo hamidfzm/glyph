@@ -9,6 +9,8 @@ interface AIChatComposerProps {
   streaming: boolean;
   disabled?: boolean;
   placeholder: string;
+  /** Name of the document the chat reads, shown beside the send button. */
+  contextName?: string;
   onSend: (text: string) => void;
   onStop: () => void;
 }
@@ -20,6 +22,7 @@ export function AIChatComposer({
   streaming,
   disabled,
   placeholder,
+  contextName,
   onSend,
   onStop,
 }: AIChatComposerProps) {
@@ -72,28 +75,35 @@ export function AIChatComposer({
         onChange={handleChange}
         onKeyDown={handleKeyDown}
       />
-      {streaming ? (
-        <button
-          type="button"
-          className="ai-composer-btn"
-          onClick={onStop}
-          aria-label={t("stop")}
-          title={t("stop")}
-        >
-          <StopIcon />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="ai-composer-btn"
-          onClick={submit}
-          disabled={disabled || !value.trim()}
-          aria-label={t("send")}
-          title={t("send")}
-        >
-          <SendIcon />
-        </button>
-      )}
+      <div className="ai-composer-row">
+        {contextName && (
+          <span className="ai-composer-context" title={contextName}>
+            {contextName}
+          </span>
+        )}
+        {streaming ? (
+          <button
+            type="button"
+            className="ai-composer-btn"
+            onClick={onStop}
+            aria-label={t("stop")}
+            title={t("stop")}
+          >
+            <StopIcon />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ai-composer-btn"
+            onClick={submit}
+            disabled={disabled || !value.trim()}
+            aria-label={t("send")}
+            title={t("send")}
+          >
+            <SendIcon />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

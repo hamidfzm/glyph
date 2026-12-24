@@ -71,6 +71,29 @@ describe("FileTree rendering", () => {
     expect(row.querySelector("svg rect")).toBeTruthy();
   });
 
+  // The leading side, so nesting also shows where the tree is laid out right to left.
+  it("indents a nested row on its leading side", () => {
+    const dir: DirEntry = { name: "docs", path: "/root/docs", isDirectory: true, modified: 0 };
+    const child: DirEntry = {
+      name: "a.md",
+      path: "/root/docs/a.md",
+      isDirectory: false,
+      modified: 0,
+    };
+    renderFileTree({
+      nodes: new Map([
+        ["/root", [dir]],
+        ["/root/docs", [child]],
+      ]),
+      expanded: new Set(["/root/docs"]),
+    });
+    const outer = screen.getByRole("button", { name: /docs/ });
+    const inner = screen.getByRole("button", { name: /a\.md/ });
+    expect(outer.style.paddingInlineStart).toBe("8px");
+    expect(Number.parseInt(inner.style.paddingInlineStart, 10)).toBeGreaterThan(8);
+    expect(inner.style.paddingLeft).toBe("");
+  });
+
   it("calls onOpenFile when clicking a file", () => {
     const { props } = renderFileTree();
     fireEvent.click(screen.getByText("post.md"));

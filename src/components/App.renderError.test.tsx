@@ -176,7 +176,9 @@ describe("a document whose render throws", { timeout: TIMEOUT_MS }, () => {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TOO_DEEP } });
     });
     await messageShown();
-    fireEvent.click(screen.getByRole("button", { name: /Close plain\.md/ }));
+    // The only tab has no strip: its name opens the menu that closes it.
+    fireEvent.click(screen.getByRole("button", { name: /Actions for plain\.md/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
     await waitFor(() => expect(writesTo("/notes/plain.md")).toEqual([TOO_DEEP]));
   });
 

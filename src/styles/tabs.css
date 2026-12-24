@@ -1,17 +1,93 @@
-.tab-bar-container {
+/* The open tabs, in a slim row over the header once there is a second one. */
+.tab-strip {
   display: flex;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-secondary);
   flex-shrink: 0;
 }
 
+/* The header of the document column: where the active document lives, then
+   the mode switch and the action buttons. On a phone the tabs sit here. */
+.tab-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 62px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+}
+
+/* A phone has no room for the desktop's margins. */
+[data-platform="android"] .tab-bar-container,
+[data-platform="ios"] .tab-bar-container {
+  gap: 3px;
+  min-height: 48px;
+  padding: 0 6px;
+}
+
 .tab-bar-scroll {
   display: flex;
+  gap: 2px;
   overflow-x: auto;
   flex: 1;
   min-width: 0;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+/* As wide as its text and no wider: the gap beside it is not the tab's. */
+.tab-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Room for the name's hover ground and focus ring, which this box clips. */
+  margin-inline: -9px auto;
+  padding: 3px 9px;
+  overflow: hidden;
+  font-size: var(--glyph-text-base);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* The folders give way before the name does. */
+.tab-breadcrumb-folder {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-breadcrumb-sep {
+  flex: none;
+}
+
+/* A button: pressing it opens the tab's menu. */
+.tab-breadcrumb-name {
+  appearance: none;
+  flex: 0 1 auto;
+  min-width: 3em;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--glyph-radius-sm);
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-breadcrumb-name:hover {
+  background: var(--glyph-hover);
 }
 
 .tab-bar-scroll::-webkit-scrollbar {
@@ -23,11 +99,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  font-size: var(--glyph-text-sm);
+  padding: 5px 10px;
+  font-size: var(--glyph-text-base);
   color: var(--color-text-secondary);
   background: none;
-  border-inline-end: 1px solid var(--color-border);
+  border-radius: 7px;
   white-space: nowrap;
   min-width: 0;
   max-width: 200px;
@@ -41,7 +117,14 @@
 .tab-item[data-active] {
   background: var(--color-surface);
   color: var(--color-text-primary);
-  font-weight: 500;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* In the header (a phone) the ground is the surface itself. */
+.tab-bar-container .tab-item[data-active] {
+  background: var(--color-surface-secondary);
+  box-shadow: none;
 }
 
 /* Click target for "switch to this tab". A transparent button so the

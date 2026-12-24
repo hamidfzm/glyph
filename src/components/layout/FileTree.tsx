@@ -250,7 +250,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       data-filetree-root
       data-tree-drop-dir={root}
       data-drop-target={isRootDropTarget || undefined}
-      className={`min-h-full rounded-[var(--glyph-radius-sm)] ${
+      // The strip under the last row is the root's own: it takes a drop meant
+      // for the workspace folder and the right-click that offers a new note.
+      className={`pb-6 rounded-[var(--glyph-radius-sm)] ${
         isRootDropTarget ? "bg-[var(--glyph-hover)]" : ""
       }`}
       onContextMenu={handleRootContextMenu}

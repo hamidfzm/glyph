@@ -8,18 +8,23 @@ import { SIDEBAR_WIDTH_DEFAULT, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_MIN } from "@/l
 import { ResizeHandle } from "./ResizeHandle";
 
 // A sidebar column with a border on the edge facing the content area. Holds
-// the file-tree and/or outline blocks; they scroll inside an inner wrapper so
-// the resize handle stays pinned to the panel edge. That edge is a drag
-// handle: drag to resize, double-click to restore the default width.
+// the file-tree and/or outline blocks; they scroll together inside an inner
+// wrapper, between a header and a footer that stay put, so the resize handle
+// stays pinned to the panel edge. That edge is a drag handle: drag to resize,
+// double-click to restore the default width.
 export function SidebarPanel({
   width,
   side,
   onWidthCommit,
+  header,
+  footer,
   children,
 }: {
   width: number;
   side: "left" | "right";
   onWidthCommit: (width: number) => void;
+  header?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation("common");
@@ -61,7 +66,13 @@ export function SidebarPanel({
       style={{ width: size }}
       {...(compact ? drawer.handlers : {})}
     >
-      <div className="flex-1 min-w-0 flex flex-col overflow-y-auto pt-3">{children}</div>
+      <div className="flex-1 min-w-0 flex flex-col">
+        {header}
+        {/* The blocks keep their own height and the column scrolls: one that
+            shrank instead would let its content paint over the next. */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">{children}</div>
+        {footer}
+      </div>
       <ResizeHandle
         axis="x"
         label={t("sidebar.resize")}

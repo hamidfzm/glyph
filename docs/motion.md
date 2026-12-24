@@ -50,7 +50,7 @@ colors in `app.css`) and `--glyph-material-blur` / `--glyph-sidebar-filter`
 highlight is the light catching the material's edge. Blur is spent only where
 content actually passes behind the surface: overlays always blur, the docked
 sidebar blurs per platform via `--glyph-sidebar-filter` (macOS vibrancy,
-`none` elsewhere), and the docked status bar shares the sidebar's solid ground.
+`none` elsewhere), and the status bar sits on the document's own surface.
 `prefers-reduced-transparency` swaps every material for the solid surface
 color; tune a platform's treatment via the vars rather than per component.
 

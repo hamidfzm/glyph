@@ -49,6 +49,10 @@ const boardView = (overrides: Partial<TabViewEntry> = {}): TabViewEntry => ({
   ...overrides,
 });
 
+// A second tab, for a case about one tab's place in the strip: the strip only
+// shows once there are two.
+const SIBLING = makeFileTab(9);
+
 const makeTabs = (count: number): Tab[] => Array.from({ length: count }, (_, i) => makeFileTab(i));
 
 interface RenderOpts {
@@ -150,32 +154,35 @@ describe("TabBar", () => {
 
   it("shows the AI chat toggle only when a callback is provided", () => {
     const onToggleAIChat = vi.fn();
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" }, onToggleAIChat);
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" }, onToggleAIChat);
     fireEvent.click(screen.getByRole("button", { name: "AI Chat" }));
     expect(onToggleAIChat).toHaveBeenCalled();
   });
 
   it("hides the AI chat toggle when no provider is configured (null callback)", () => {
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" }, null);
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" }, null);
     expect(screen.queryByRole("button", { name: "AI Chat" })).not.toBeInTheDocument();
   });
 
   it("renders tab items with file names", () => {
     renderTabBar({ tabs: makeTabs(3), activeTabId: "tab-0" });
-    expect(screen.getByText("file0.md")).toBeInTheDocument();
-    expect(screen.getByText("file1.md")).toBeInTheDocument();
-    expect(screen.getByText("file2.md")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "file0.md" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "file1.md" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "file2.md" })).toBeInTheDocument();
   });
 
   it("relabels a tab when its file is renamed under it", () => {
     const tab = makeFileTab(0);
-    const { rerender, value, plugins } = renderTabBar({ tabs: [tab], activeTabId: "tab-0" });
+    const { rerender, value, plugins } = renderTabBar({
+      tabs: [tab, SIBLING],
+      activeTabId: "tab-0",
+    });
     expect(screen.getByRole("button", { name: "file0.md" })).toBeInTheDocument();
 
     const renamed: FileTab = { ...tab, file: { ...tab.file, path: "/path/to/trip.md" } };
     rerender(
       <Wrapper
-        value={{ ...value, tabs: [renamed] }}
+        value={{ ...value, tabs: [renamed, SIBLING] }}
         sidebar={sidebarLayoutValue()}
         plugins={plugins}
       >
@@ -188,36 +195,36 @@ describe("TabBar", () => {
 
   it("highlights the active tab", () => {
     renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
-    const activeTab = screen.getByText("file1.md").closest(".tab-item");
+    const activeTab = screen.getByRole("button", { name: "file1.md" }).closest(".tab-item");
     expect(activeTab?.getAttribute("data-active")).toBe("true");
   });
 
   it("calls setActiveTab when clicking a tab", () => {
     const setActiveTab = vi.fn();
     renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", setActiveTab });
-    fireEvent.click(screen.getByText("file1.md"));
+    fireEvent.click(screen.getByRole("button", { name: "file1.md" }));
     expect(setActiveTab).toHaveBeenCalledWith("tab-1");
   });
 
   it("calls closeTab when clicking close button", () => {
     const closeTab = vi.fn();
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTab });
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", closeTab });
     fireEvent.click(screen.getByRole("button", { name: "Close file0.md" }));
     expect(closeTab).toHaveBeenCalledWith("tab-0");
   });
 
   it("calls closeTab on middle-click", () => {
     const closeTab = vi.fn();
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTab });
-    const tabEl = screen.getByText("file0.md").closest(".tab-item")!;
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", closeTab });
+    const tabEl = screen.getByRole("button", { name: "file0.md" }).closest(".tab-item")!;
     fireEvent(tabEl, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
     expect(closeTab).toHaveBeenCalledWith("tab-0");
   });
 
   it("ignores aux clicks from buttons other than middle", () => {
     const closeTab = vi.fn();
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTab });
-    const tabEl = screen.getByText("file0.md").closest(".tab-item")!;
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", closeTab });
+    const tabEl = screen.getByRole("button", { name: "file0.md" }).closest(".tab-item")!;
     fireEvent(tabEl, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
     expect(closeTab).not.toHaveBeenCalled();
   });
@@ -231,17 +238,20 @@ describe("TabBar", () => {
       activeTabId: "tab-0",
       workspace: { root: "/path/to", expanded: new Set(), nodes: new Map() },
     });
-    const insideEl = screen.getByText("file0.md").closest(".tab-item");
-    const outsideEl = screen.getByText("loose.md").closest(".tab-item");
+    const insideEl = screen.getByRole("button", { name: "file0.md" }).closest(".tab-item");
+    const outsideEl = screen.getByRole("button", { name: "loose.md" }).closest(".tab-item");
     expect(insideEl?.hasAttribute("data-loose")).toBe(false);
     expect(outsideEl?.getAttribute("data-loose")).toBe("true");
   });
 
   it("does not mark file tabs as loose when no workspace is open", () => {
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace: null });
-    expect(screen.getByText("file0.md").closest(".tab-item")?.hasAttribute("data-loose")).toBe(
-      false,
-    );
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", workspace: null });
+    expect(
+      screen
+        .getByRole("button", { name: "file0.md" })
+        .closest(".tab-item")
+        ?.hasAttribute("data-loose"),
+    ).toBe(false);
   });
 
   it("shows a dirty dot for tabs with unsaved edits", () => {
@@ -251,13 +261,25 @@ describe("TabBar", () => {
     expect(container.querySelector(".tab-dirty-dot")).toBeInTheDocument();
   });
 
+  it("shows the dirty dot in the strip for a tab that is not the active one", () => {
+    const tab = makeFileTab(0);
+    const dirtyTab: FileTab = { ...tab, file: { ...tab.file, dirty: true } };
+    const { container } = renderTabBar({ tabs: [dirtyTab, makeFileTab(1)], activeTabId: "tab-1" });
+    const dots = container.querySelectorAll(".tab-dirty-dot");
+    expect(dots).toHaveLength(1);
+    expect(dots[0].closest(".tab-item")).toHaveAttribute("data-tab-index", "0");
+  });
+
   it.each([
     ["a Windows path", "C:\\Users\\me\\notes\\Trip.md", "Trip.md"],
     ["a name with a colon", "/ws/Standup 10:30.md", "Standup 10:30.md"],
     ["a mobile picker URI", "file:///On%20My%20iPhone/Picked%20Note.md", "Picked Note.md"],
   ])("labels a tab on %s with the file's name", (_case, path, name) => {
     const tab = makeFileTab(0);
-    renderTabBar({ tabs: [{ ...tab, file: { ...tab.file, path } }], activeTabId: "tab-0" });
+    renderTabBar({
+      tabs: [{ ...tab, file: { ...tab.file, path } }, SIBLING],
+      activeTabId: "tab-0",
+    });
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
@@ -269,7 +291,7 @@ describe("TabBar", () => {
   });
 
   it("labels a plugin tab Untitled while its view is not registered", () => {
-    renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0" });
+    renderTabBar({ tabs: [makePluginTab(0), SIBLING], activeTabId: "tab-0" });
     expect(screen.getByRole("button", { name: "Untitled" })).toBeInTheDocument();
     expect(document.querySelector("[data-plugin-icon]")).toBeNull();
   });
@@ -281,20 +303,20 @@ describe("TabBar", () => {
         throw new Error("no strings yet");
       },
     });
-    renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0", tabViews: [view] });
+    renderTabBar({ tabs: [makePluginTab(0), SIBLING], activeTabId: "tab-0", tabViews: [view] });
     expect(screen.getByRole("button", { name: "board" })).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 
   it("hides the mode toggle when no tab id is active", () => {
-    renderTabBar({ tabs: makeTabs(1), activeTabId: null });
-    expect(screen.getByText("file0.md")).toBeInTheDocument();
+    renderTabBar({ tabs: makeTabs(2), activeTabId: null });
+    expect(screen.getByRole("button", { name: "file0.md" })).toBeInTheDocument();
     expect(screen.queryByLabelText("View mode")).not.toBeInTheDocument();
   });
 
   it("renders a plugin tab with its view's title, icon, and kind marker", () => {
     renderTabBar({
-      tabs: [makePluginTab(0)],
+      tabs: [makePluginTab(0), SIBLING],
       activeTabId: "tab-0",
       tabViews: [boardView()],
     });
@@ -308,7 +330,7 @@ describe("TabBar", () => {
 
   it("shows a plugin tab without an icon when its view has none", () => {
     renderTabBar({
-      tabs: [makePluginTab(0)],
+      tabs: [makePluginTab(0), SIBLING],
       activeTabId: "tab-0",
       tabViews: [boardView({ icon: undefined })],
     });
@@ -317,12 +339,12 @@ describe("TabBar", () => {
   });
 
   it("shows no icon on a file tab", () => {
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", tabViews: [boardView()] });
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", tabViews: [boardView()] });
     expect(document.querySelector("[data-plugin-icon]")).toBeNull();
   });
 
   it("names a plugin tab once its view registers", () => {
-    const { tabViews } = renderTabBar({ tabs: [makePluginTab(0)], activeTabId: "tab-0" });
+    const { tabViews } = renderTabBar({ tabs: [makePluginTab(0), SIBLING], activeTabId: "tab-0" });
     expect(screen.queryByRole("button", { name: "Board: notes" })).toBeNull();
     act(() => {
       tabViews.register(boardView());
@@ -332,7 +354,7 @@ describe("TabBar", () => {
 
   it("hides the mode toggle when a plugin tab is active", () => {
     renderTabBar({
-      tabs: [makePluginTab(0)],
+      tabs: [makePluginTab(0), SIBLING],
       activeTabId: "tab-0",
       tabViews: [boardView()],
     });
@@ -341,7 +363,7 @@ describe("TabBar", () => {
 
   it("calls setTabMode with the chosen mode from each toggle button", () => {
     const setTabMode = vi.fn();
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", setTabMode });
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", setTabMode });
 
     fireEvent.click(screen.getByRole("button", { name: "View mode" }));
     expect(setTabMode).toHaveBeenCalledWith("tab-0", "view");
@@ -366,7 +388,7 @@ describe("TabBar", () => {
   });
 
   it("keeps the Split button for markdown files", () => {
-    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
     expect(screen.getByLabelText("Split mode")).toBeInTheDocument();
   });
 
@@ -377,7 +399,7 @@ describe("TabBar", () => {
     });
 
     const rightClick = (name: string, at = { clientX: 120, clientY: 30 }) => {
-      const tabEl = screen.getByText(name).closest(".tab-item") as HTMLElement;
+      const tabEl = screen.getByRole("button", { name }).closest(".tab-item") as HTMLElement;
       const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at });
       fireEvent(tabEl, event);
       return event;
@@ -396,7 +418,9 @@ describe("TabBar", () => {
     // which would otherwise pin the menu to the viewport corner.
     it("anchors a keyboard-raised menu to the tab", () => {
       renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
-      const tabEl = screen.getByText("file0.md").closest(".tab-item") as HTMLElement;
+      const tabEl = screen
+        .getByRole("button", { name: "file0.md" })
+        .closest(".tab-item") as HTMLElement;
       vi.spyOn(tabEl, "getBoundingClientRect").mockReturnValue({
         left: 8,
         bottom: 34,
@@ -467,5 +491,115 @@ describe("TabBar", () => {
       fireEvent.keyDown(window, { key: "Escape" });
       expect(screen.getByRole("button", { name: "file1.md" })).toHaveFocus();
     });
+  });
+});
+
+describe("TabBar with one document open", () => {
+  const workspace = { root: "/path", expanded: new Set<string>(), nodes: new Map() };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.dir = "";
+  });
+
+  it("names where the document lives instead of showing a strip", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace });
+    const crumb = container.querySelector(".tab-breadcrumb");
+    expect(crumb?.querySelector(".tab-breadcrumb-folder")?.textContent).toBe("to");
+    expect(crumb?.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
+    expect(crumb).toHaveAttribute("title", "/path/to/file0.md");
+    expect(container.querySelector(".tab-item")).toBeNull();
+    expect(container.querySelector(".tab-strip")).toBeNull();
+  });
+
+  it("names only the file when it lies outside the workspace", () => {
+    const { container } = renderTabBar({
+      tabs: makeTabs(1),
+      activeTabId: "tab-0",
+      workspace: { ...workspace, root: "/elsewhere" },
+    });
+    expect(container.querySelector(".tab-breadcrumb-folder")).toBeNull();
+    expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
+  });
+
+  it("closes the document on a middle-click of its name, and on no other button", () => {
+    const closeTab = vi.fn();
+    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTab });
+    const crumb = container.querySelector(".tab-breadcrumb") as HTMLElement;
+    fireEvent(crumb, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+    expect(closeTab).not.toHaveBeenCalled();
+    fireEvent(crumb, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    expect(closeTab).toHaveBeenCalledWith("tab-0");
+  });
+
+  it("opens the tab's menu from its name", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    fireEvent.contextMenu(container.querySelector(".tab-breadcrumb") as HTMLElement);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
+  // The only tab has no strip, so its name is the handle a keyboard reaches.
+  it("opens the tab's menu from the name button, focused, and closes the tab from it", () => {
+    const closeTabs = vi.fn();
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTabs });
+    const name = screen.getByRole("button", { name: "Actions for file0.md" });
+    fireEvent.click(name);
+    const menu = screen.getByRole("menu");
+    expect(menu).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
+    expect(closeTabs).toHaveBeenCalledWith(["tab-0"]);
+    expect(name).toHaveFocus();
+  });
+
+  it("drops the name's menu from the button's right edge in a right-to-left locale", () => {
+    document.documentElement.dir = "rtl";
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 100,
+      right: 500,
+      bottom: 40,
+      width: 200,
+      height: 60,
+    } as DOMRect);
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for file0.md" }));
+    expect(screen.getByRole("menu")).toHaveStyle({ left: "300px", top: "40px" });
+  });
+
+  it("keeps naming the active document once a second tab brings the strip", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
+    expect(container.querySelectorAll(".tab-strip .tab-item")).toHaveLength(2);
+    expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file1.md");
+  });
+});
+
+describe("TabBar controls", () => {
+  it("groups the three modes in one switch, apart from the other actions", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    const modes = container.querySelector(".mode-switch") as HTMLElement;
+    expect([...modes.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+      "View mode",
+      "Edit mode",
+      "Split mode",
+    ]);
+    expect(modes).not.toContainElement(screen.getByRole("button", { name: "Command palette" }));
+  });
+
+  it.each([
+    [true, "true"],
+    [false, null],
+  ])("marks the chat button while the panel is open (%s)", (aiChatOpen, active) => {
+    render(
+      <Wrapper
+        value={buildContext({ tabs: makeTabs(1), activeTabId: "tab-0" })}
+        sidebar={sidebarLayoutValue()}
+        plugins={pluginsContextValue({})}
+      >
+        <TabBar onToggleAIChat={vi.fn()} aiChatOpen={aiChatOpen} onOpenPalette={vi.fn()} />
+      </Wrapper>,
+    );
+    expect(screen.getByRole("button", { name: "AI Chat" }).getAttribute("data-active")).toBe(
+      active,
+    );
   });
 });

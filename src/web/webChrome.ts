@@ -2,6 +2,10 @@ import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/components/layou
 import { MARKDOWN_EXTENSIONS } from "@/lib/extensionConfig";
 import { i18n } from "@/lib/i18n";
 
+// A constant drawing, on the icon grid the app's own icons use (24 units, stroke 2).
+const MOON_ICON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a8 8 0 1 0 11 11z"/></svg>';
+
 const TOOLBAR_BUTTON_CLASS = `${SECONDARY_BUTTON_CLASS} disabled:opacity-50 disabled:pointer-events-none`;
 
 export interface WebChrome {
@@ -11,6 +15,8 @@ export interface WebChrome {
   imagesButton: HTMLButtonElement;
   folderInput: HTMLInputElement;
   status: HTMLElement;
+  /** Pressed while the page is dark. */
+  themeButton: HTMLButtonElement;
 }
 
 /** The toolbar above the document and the empty state shown in its place, inserted before `root`. */
@@ -32,8 +38,13 @@ export function createWebChrome(root: HTMLElement): WebChrome {
   folderInput.webkitdirectory = true;
   const status = document.createElement("p");
   status.setAttribute("role", "status");
+  // After the status line, which takes the row's spare width, so it sits at the far end.
+  const themeButton = button("", TOOLBAR_BUTTON_CLASS);
+  themeButton.innerHTML = MOON_ICON;
+  themeButton.title = i18n.t("preview.darkTheme");
+  themeButton.setAttribute("aria-label", i18n.t("preview.darkTheme"));
   const header = document.createElement("header");
-  header.append(openButton, copyButton, imagesButton, status, fileInput, folderInput);
+  header.append(openButton, copyButton, imagesButton, status, themeButton, fileInput, folderInput);
 
   const heading = document.createElement("h1");
   heading.textContent = i18n.t("emptyState.openHeading");
@@ -52,7 +63,7 @@ export function createWebChrome(root: HTMLElement): WebChrome {
   root.tabIndex = 0;
   root.hidden = true;
   root.before(header, emptyState);
-  return { emptyState, fileInput, copyButton, imagesButton, folderInput, status };
+  return { emptyState, fileInput, copyButton, imagesButton, folderInput, status, themeButton };
 }
 
 function button(label: string, className: string): HTMLButtonElement {

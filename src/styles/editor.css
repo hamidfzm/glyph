@@ -12,12 +12,29 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-inline-start: auto;
-  padding: 0 4px;
   /* Keep the toggle in the bar even if the tab list grows wide enough to
    * fight for horizontal space (e.g. after a TOC scroll triggers a layout
    * pass that re-measures the flex children). */
   flex-shrink: 0;
+}
+
+/* Read, Edit and Split: one control, set apart from the actions beside it. */
+.mode-switch {
+  display: flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--color-surface-secondary);
+}
+
+.mode-switch button {
+  width: 35px;
+  height: 29px;
+}
+
+.mode-switch .mode-toggle-btn[data-active] {
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.13);
 }
 
 .mode-toggle-btn {
@@ -25,13 +42,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 33px;
+  height: 33px;
   padding: 0;
   border: none;
   background: none;
-  border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-tertiary);
+  border-radius: 7px;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: background 0.1s ease, color 0.1s ease;
 }

@@ -27,11 +27,6 @@
   backdrop-filter: var(--glyph-sidebar-filter);
 }
 
-/* Docked beside the sidebar, so it shares the sidebar's ground. */
-.status-bar {
-  background: var(--color-surface-secondary);
-}
-
 /* --- Spring presence mappings ---------------------------------------------
    Enter and exit run along the same path (the spring just changes target), so
    a surface always leaves the way it came. */

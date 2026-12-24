@@ -42,6 +42,11 @@ export function useWorkspaceRoot(): string | undefined {
   return useContext(TabsContext)?.workspace?.root;
 }
 
+// The active document's path, undefined without a provider or a file tab.
+export function useActiveFilePath(): string | undefined {
+  return useContext(TabsContext)?.activeFile?.path;
+}
+
 // The workspace index, empty when there is no provider (the command palette
 // and the shared renderers appear in isolated tests too).
 export function useVaultSnapshot(): VaultSnapshot {

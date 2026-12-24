@@ -343,6 +343,18 @@ describe("tests", () => {
     expect(snapshots).toEqual([]);
   });
 
+  it("never spy on Storage.prototype", () => {
+    // happy-dom binds each Storage method onto the instance at its first read, so the spy is shadowed: two
+    // tests that claimed to block or watch storage passed with their subject broken. Assert on storage itself.
+    const spies = listed("src", "scripts").filter(
+      (file) =>
+        /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) &&
+        file !== "scripts/corrections.test.mjs" &&
+        /spyOn\(\s*Storage\.prototype/.test(read(file)),
+    );
+    expect(spies).toEqual([]);
+  });
+
   it("make a unique temp folder with the one shared Rust helper", () => {
     // Nine Rust test modules kept a copy each, and review of the change that merged them found a tenth inline.
     const helper = "src-tauri/src/vault/test_support.rs";

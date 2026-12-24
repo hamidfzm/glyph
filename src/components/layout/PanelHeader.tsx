@@ -1,44 +1,26 @@
-import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
-import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
-
 interface PanelHeaderProps {
   label: string;
-  side: "left" | "right";
-  onCollapse: () => void;
-  collapseTitle: string;
-  // Extra action buttons rendered before the hide-panel button (e.g. the
-  // file-explorer toolbar).
+  /** Buttons that act on the panel. They show while the pointer or the focus
+   *  is in the panel (its root carries `group/panel`), and always on touch. */
   actions?: React.ReactNode;
 }
 
-// Title row for a sidebar panel: uppercase label, optional action buttons, and
-// a collapse button whose chevron points toward the panel's screen edge.
-export function PanelHeader({ label, side, onCollapse, collapseTitle, actions }: PanelHeaderProps) {
-  const chevronDirection = side === "left" ? "left" : "right";
+// Title row for a section of the sidebar: a small uppercase label and the
+// section's action buttons.
+export function PanelHeader({ label, actions }: PanelHeaderProps) {
   return (
-    <div className="flex items-center justify-between gap-2 px-2 mb-2">
+    <div className="flex items-center justify-between gap-2 min-h-5 px-2 mt-[26px] mb-[9px]">
       <h3
-        className="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider truncate"
+        className="text-[length:var(--glyph-text-xs)] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[1.3px] truncate"
         title={label}
       >
         {label}
       </h3>
-      <div className="flex items-center gap-0.5 shrink-0">
-        {actions}
-        <button
-          type="button"
-          onClick={onCollapse}
-          className="pressable text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] p-0.5 rounded-[var(--glyph-radius-sm)] hover:bg-[var(--glyph-hover)] transition-colors"
-          title={collapseTitle}
-          aria-label={collapseTitle}
-        >
-          {chevronDirection === "left" ? (
-            <ChevronLeftIcon className="h-4 w-4" />
-          ) : (
-            <ChevronRightIcon className="h-4 w-4" />
-          )}
-        </button>
-      </div>
+      {actions && (
+        <div className="flex items-center gap-0.5 shrink-0 opacity-0 transition-opacity group-hover/panel:opacity-100 group-focus-within/panel:opacity-100 [@media(hover:none)]:opacity-100">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

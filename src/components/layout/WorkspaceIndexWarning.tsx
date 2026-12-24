@@ -5,7 +5,8 @@ import { TabsContext } from "@/contexts/TabsContext";
 import { indexIncompleteKey, truncatedScan } from "@/lib/workspaceScan";
 
 /**
- * Persistent incomplete-index indicator pinned under the file tree (#436).
+ * Persistent incomplete-index indicator at the foot of the files sidebar,
+ * which does not scroll, so a long tree cannot push it out of view (#436).
  * Unlike the dismissible workspace-notice banner, it stays visible for as long
  * as the workspace index is truncated; the tooltip carries the full message.
  * Reads the context optionally so isolated tests can render without a provider.

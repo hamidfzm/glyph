@@ -56,6 +56,12 @@ export function relativeToRoot(path: string, root: string): string {
   return basename(path);
 }
 
+/** The folders between `root` and the file at `path`, outermost first; none
+ *  when the file sits in `root` or outside it. */
+export function foldersInside(path: string, root: string): string[] {
+  return relativeToRoot(path, root).split(/[\\/]/).slice(0, -1);
+}
+
 /** True when `candidate` is `base` itself or a descendant (file or folder) of it. */
 export function isPathInside(candidate: string, base: string): boolean {
   return (

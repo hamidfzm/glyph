@@ -72,14 +72,14 @@ describe("SyncConfigContext", () => {
       { wrapper: wrap(makeWorkspace()) },
     );
 
-    // The pill starts on "Sync off" (no config loaded).
-    expect(await screen.findByText("Sync off")).toBeInTheDocument();
+    // The pill starts on "Local workspace" (no config loaded).
+    expect(await screen.findByText("Local workspace")).toBeInTheDocument();
 
     // Enabling through the shared context updates the same instance the
     // pill reads from, so it flips without a remount or manual refresh.
     fireEvent.click(screen.getByRole("button", { name: "enable" }));
     await waitFor(() => expect(screen.getByText("Sync configured")).toBeInTheDocument());
-    expect(screen.queryByText("Sync off")).toBeNull();
+    expect(screen.queryByText("Local workspace")).toBeNull();
   });
 
   it("exposes a null workspace path when no workspace is open", async () => {

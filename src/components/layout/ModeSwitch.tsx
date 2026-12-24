@@ -1,0 +1,59 @@
+import { useTranslation } from "react-i18next";
+import { PencilIcon } from "@/components/icons/PencilIcon";
+import { SplitModeIcon } from "@/components/icons/SplitModeIcon";
+import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
+import { useTabsContext } from "@/contexts/TabsContext";
+import { useCanSplit } from "@/hooks/useMediaQuery";
+import { isCanvasFile } from "@/lib/canvasExtensions";
+import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
+import type { FileTab } from "@/lib/tabs";
+import { ActionBarButton } from "./ActionBarButton";
+
+interface ModeSwitchProps {
+  tabId: string;
+  file: FileTab["file"];
+}
+
+/** Read, Edit and Split for a document, as one segmented control. */
+export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
+  const { t } = useTranslation("common");
+  const { setTabMode } = useTabsContext();
+  const canSplit = useCanSplit();
+  // Split is offered only for markdown (canvas is its own editor) and only when
+  // the viewport is wide enough for two panes; phones get view + edit only.
+  const showSplit = !isCanvasFile(file.path) && canSplit;
+  // The rendered mode: a tab stored as split shows as view on a narrow screen,
+  // so the view button, not the (hidden) split button, reads as active.
+  const shownMode = effectiveEditorMode(file.mode, canSplit);
+
+  return (
+    <div className="mode-switch">
+      <ActionBarButton
+        onClick={() => setTabMode(tabId, EDITOR_MODE.view)}
+        label={t("tabBar.viewMode")}
+        title={t("tabBar.view")}
+        active={shownMode === EDITOR_MODE.view}
+      >
+        <ViewModeIcon />
+      </ActionBarButton>
+      <ActionBarButton
+        onClick={() => setTabMode(tabId, EDITOR_MODE.edit)}
+        label={t("tabBar.editMode")}
+        title={t("tabBar.edit")}
+        active={shownMode === EDITOR_MODE.edit}
+      >
+        <PencilIcon />
+      </ActionBarButton>
+      {showSplit && (
+        <ActionBarButton
+          onClick={() => setTabMode(tabId, EDITOR_MODE.split)}
+          label={t("tabBar.splitMode")}
+          title={t("tabBar.split")}
+          active={file.mode === EDITOR_MODE.split}
+        >
+          <SplitModeIcon />
+        </ActionBarButton>
+      )}
+    </div>
+  );
+}

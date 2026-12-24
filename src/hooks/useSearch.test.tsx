@@ -386,6 +386,21 @@ describe("useSearch", () => {
     expect(result.current.matchCount).toBe(1);
   });
 
+  it("does not count a callout's type name, which is clipped from sight", () => {
+    const { result } = setup(
+      '<div class="markdown-alert"><p class="markdown-alert-title">NOTE</p><p>Take note.</p></div>',
+    );
+
+    act(() => {
+      result.current.setQuery("note");
+    });
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(result.current.matchCount).toBe(1);
+  });
+
   describe("in a document React keeps rendering", () => {
     it("lets React remove a highlighted text node", async () => {
       const doc = renderDocument({ text: "alpha beta" });

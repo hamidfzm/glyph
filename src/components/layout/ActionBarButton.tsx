@@ -3,6 +3,7 @@ interface ActionBarButtonProps {
   /** Accessible name. Also the tooltip unless `title` overrides it. */
   label: string;
   title?: string;
+  /** Set on a button that holds a state: it is announced as pressed or not. */
   active?: boolean;
   children: React.ReactNode;
 }
@@ -21,6 +22,7 @@ export function ActionBarButton({
       type="button"
       className="mode-toggle-btn"
       data-active={active || undefined}
+      aria-pressed={active}
       onClick={onClick}
       aria-label={label}
       title={title}

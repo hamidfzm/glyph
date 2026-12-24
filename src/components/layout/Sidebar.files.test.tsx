@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PluginsContext } from "@/contexts/PluginsContext";
+import { SyncConfigProvider } from "@/contexts/SyncConfigProvider";
 import { pickMoveDir } from "@/lib/pickers";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { FileTreeFilter } from "@/lib/plugins/types";
@@ -150,7 +151,7 @@ describe("Sidebar files panel", () => {
       render(
         <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters })}>
           <Wrapper opts={fullOpts}>
-            <Sidebar side="left" />
+            <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
           </Wrapper>
         </PluginsContext.Provider>,
       );
@@ -204,5 +205,58 @@ describe("Sidebar files panel", () => {
       expect(screen.getByText("#personal (1)")).toBeInTheDocument();
       expect(screen.queryByText("#work (2)")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("Sidebar files panel layout", () => {
+  it("leads with the workspace's name and labels the tree", () => {
+    renderSidebar({ workspace: makeWorkspace() });
+    expect(screen.getByText("notes")).toHaveAttribute("title", "/tmp/notes");
+    expect(screen.getByRole("heading", { name: "Files" })).toBeInTheDocument();
+  });
+
+  it("opens the palette from the search field", () => {
+    const onOpenPalette = vi.fn();
+    render(
+      <Wrapper opts={{ activeTab: makeFileTab(), workspace: makeWorkspace() }}>
+        <Sidebar onOpenPalette={onOpenPalette} onOpenSync={null} side="left" />
+      </Wrapper>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Find a file/ }));
+    expect(onOpenPalette).toHaveBeenCalled();
+  });
+
+  it("hides the files sidebar from the brand row", () => {
+    const toggleFiles = vi.fn();
+    renderSidebar({ workspace: makeWorkspace(), toggleFiles });
+    fireEvent.click(screen.getByRole("button", { name: "Hide files sidebar" }));
+    expect(toggleFiles).toHaveBeenCalled();
+  });
+
+  it.each(["combined", "beside", "split"] as const)(
+    "ends the files column with the workspace's sync state in the %s layout",
+    async (sidebarLayout) => {
+      vi.mocked(invoke).mockResolvedValue(null as never);
+      const onOpenSync = vi.fn();
+      const opts = { activeTab: makeFileTab(), workspace: makeWorkspace(), sidebarLayout };
+      render(
+        <Wrapper opts={opts}>
+          <SyncConfigProvider>
+            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="left" />
+            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="right" />
+          </SyncConfigProvider>
+        </Wrapper>,
+      );
+      const sync = await screen.findAllByRole("button", { name: "Local workspace" });
+      expect(sync).toHaveLength(1);
+      fireEvent.click(sync[0]);
+      expect(onOpenSync).toHaveBeenCalled();
+    },
+  );
+
+  it("shows no sync state while cloud sync is off", async () => {
+    renderSidebar({ workspace: makeWorkspace() });
+    await act(async () => {});
+    expect(screen.queryByText("Local workspace")).toBeNull();
   });
 });

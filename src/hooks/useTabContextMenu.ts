@@ -6,6 +6,7 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { useOpenInNewWindow } from "@/hooks/useOpenInNewWindow";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { type ContextMenuPoint, contextMenuPoint } from "@/lib/contextMenuPoint";
+import { isRtl } from "@/lib/locales";
 import { buildTabMenuItems } from "@/lib/tabMenuItems";
 import { tabLabel } from "@/lib/tabs";
 
@@ -14,8 +15,9 @@ interface TabMenuState extends ContextMenuPoint {
   trigger: HTMLElement;
 }
 
-/** Right-click menu for the tab strip. `openAt` suppresses the native menu,
- *  which also stops the app-wide handler in `useContextMenu` from reacting. */
+/** The menu of a tab, raised from the strip or from the header's breadcrumb.
+ *  `openAt` suppresses the native menu, which also stops the app-wide handler
+ *  in `useContextMenu` from reacting; `openBelow` drops the menu from a button. */
 export function useTabContextMenu() {
   const { t } = useTranslation("common");
   const { tabs, closeTabs } = useTabsContext();
@@ -26,9 +28,21 @@ export function useTabContextMenu() {
 
   const openAt = useCallback((e: MouseEvent<HTMLElement>, tabId: string) => {
     e.preventDefault();
-    // The tab's wrapper takes the right-click; its activate button is the tab's only focus stop.
-    const trigger = e.currentTarget.querySelector(".tab-activate") as HTMLElement;
+    // The tab's wrapper takes the right-click; the button inside is its only focus stop.
+    const trigger = e.currentTarget.querySelector("[data-tab-trigger]") as HTMLElement;
     setState({ ...contextMenuPoint(e), tabId, trigger });
+  }, []);
+
+  const openBelow = useCallback((trigger: HTMLElement, tabId: string) => {
+    const rect = trigger.getBoundingClientRect();
+    const alignRight = isRtl();
+    setState({
+      x: alignRight ? rect.right : rect.left,
+      y: rect.bottom,
+      alignRight,
+      tabId,
+      trigger,
+    });
   }, []);
 
   const menu = useMemo<ContextMenuModel | null>(() => {
@@ -42,5 +56,5 @@ export function useTabContextMenu() {
     return { ...placement, label: tabLabel(tab, tabViews, t), items };
   }, [state, tabs, closeTabs, openInNewWindow, tabViews, t]);
 
-  return { menu, openAt, close };
+  return { menu, openAt, openBelow, close };
 }

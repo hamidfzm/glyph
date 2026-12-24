@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { LinkComponent } from "@/components/markdown/LinkComponent";
 import { RenderError } from "@/components/RenderError";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
@@ -64,9 +65,16 @@ export function AIChatMessage({
   }
 
   const calls = turn.toolCalls;
+  const author = (
+    <div className="ai-msg-author">
+      <SparkleIcon />
+      {t("app.name", { ns: "common" })}
+    </div>
+  );
   if (pending) {
     return (
       <div className="ai-msg ai-msg-assistant">
+        {author}
         {calls && <AIToolCalls calls={calls} />}
         <div className="ai-typing" role="status" aria-label={t("thinking")}>
           <span />
@@ -79,6 +87,7 @@ export function AIChatMessage({
 
   return (
     <div className="ai-msg ai-msg-assistant">
+      {author}
       {calls && <AIToolCalls calls={calls} />}
       {turn.content && (
         <div className="markdown-body ai-msg-markdown" dir="auto">
