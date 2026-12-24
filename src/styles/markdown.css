@@ -293,8 +293,10 @@
   width: 1.125em;
   height: 1.125em;
   margin: 0;
-  fill: currentColor;
 }
+
+/* Off the title, whose class is dropped inside several costly layouts. */
+.markdown-body .markdown-alert .octicon { fill: currentColor; }
 
 .markdown-body .markdown-alert-note      { --alert-accent: var(--color-alert-note); }
 .markdown-body .markdown-alert-tip       { --alert-accent: var(--color-alert-tip); }
