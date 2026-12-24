@@ -2,14 +2,24 @@
 // end with an error. Only the page reports how an export went, so an app that
 // misses its death waits forever.
 //
-// Usage: node scripts/check-export-page-death.mjs <glyph binary> <folder to export>
+// Usage: node scripts/check-export-page-death.mjs <glyph binary>
+//
+// For CI: on macOS it ends every web page process that starts meanwhile, a
+// browser's too.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const LIMIT_MS = 60_000;
+// Past the start: WebKit ends the app itself, with an error of its own, when a
+// page process dies while it starts.
+const STARTED_MS = 2_000;
+// Some 20 s of work on a fast machine, so the export is still busy when its page
+// is killed, however long listing the processes takes.
+const NOTES = 500;
+const PARAGRAPHS = 400;
 
 /** Every process as [pid, parent pid, command line]. */
 function processes() {
@@ -57,14 +67,18 @@ function pagesOf(root, before) {
   return pages.filter(isOurs);
 }
 
-const [binary, input] = process.argv.slice(2);
-if (!binary || !input) {
-  console.error("usage: node scripts/check-export-page-death.mjs <glyph binary> <folder to export>");
+const [binary] = process.argv.slice(2);
+if (!binary) {
+  console.error("usage: node scripts/check-export-page-death.mjs <glyph binary>");
   process.exit(2);
 }
-const out = mkdtempSync(path.join(tmpdir(), "glyph-page-death-"));
+const dir = mkdtempSync(path.join(tmpdir(), "glyph-page-death-"));
+const notes = path.join(dir, "notes");
+mkdirSync(notes);
+const text = "Some *text* with a [[note 1]] and `code`.\n\n".repeat(PARAGRAPHS);
+for (let i = 0; i < NOTES; i++) writeFileSync(path.join(notes, `note ${i}.md`), text);
 const before = new Set(processes().map(([pid]) => pid));
-const child = spawn(binary, ["export", input, "--format", "site", "--out", path.join(out, "site")], {
+const child = spawn(binary, ["export", notes, "--format", "site", "--out", path.join(dir, "site")], {
   stdio: ["ignore", "ignore", "pipe"],
   windowsHide: true,
 });
@@ -75,12 +89,12 @@ child.stderr.setEncoding("utf8").on("data", (text) => {
 const ended = new Promise((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
 
 let killed = 0;
+const isRunning = () => child.exitCode === null && child.signalCode === null;
 const deadline = Date.now() + LIMIT_MS;
-while (!killed && child.exitCode === null && Date.now() < deadline) {
+// Until the export ends, not until the first kill: on macOS that one may have been a stranger's.
+while (isRunning() && Date.now() < deadline) {
   const pages = pagesOf(child.pid, before);
-  // WebKit ends the app itself, with an error of its own, when a page process
-  // dies while it starts.
-  if (pages.length > 0) await sleep(500);
+  if (pages.length > 0) await sleep(STARTED_MS);
   for (const pid of pages) {
     try {
       process.kill(pid, "SIGKILL");
@@ -89,23 +103,22 @@ while (!killed && child.exitCode === null && Date.now() < deadline) {
       // It ended by itself in the meantime.
     }
   }
-  if (!killed) await sleep(50);
+  await sleep(100);
 }
-
-// Unreferenced, or the timer would keep this script running after the export ended.
-const result = await Promise.race([ended, sleep(LIMIT_MS, null, { ref: false })]);
-if (!result) child.kill("SIGKILL");
-await ended;
-rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+const hung = isRunning();
+if (hung) child.kill("SIGKILL");
+const { code, signal } = await ended;
+rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 const problem =
-  (!killed && "the export ended before its page process was found") ||
-  (!result && `the export was still waiting ${LIMIT_MS / 1000} s after its page process ended`) ||
-  (result.code !== 1 && `the export ended with ${result.code ?? result.signal}, not 1`) ||
-  (!/Export failed: .*process/.test(stderr) && "stderr does not say the page process ended");
+  (hung && `the export was still running after ${LIMIT_MS / 1000} s`) ||
+  (!killed && "the export ended before its page process was killed") ||
+  (code !== 1 && `the export ended with ${code ?? signal}, not 1`) ||
+  (!stderr.includes("Export failed: the web page process ended unexpectedly") &&
+    "stderr does not say the page process ended");
 console.log(stderr.trim());
 if (problem) {
-  console.error(`FAIL: ${problem}`);
+  console.error(`FAIL: ${problem} (page processes killed: ${killed})`);
   process.exit(1);
 }
-console.log(`ok: ${killed} page process killed, the export ended with 1`);
+console.log(`ok: the export ended with 1 (page processes killed: ${killed})`);

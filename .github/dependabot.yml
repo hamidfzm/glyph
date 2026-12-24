@@ -8,7 +8,8 @@ version: 2
 # One case it cannot cover: a Tauri that moves to a newer gtk does not resolve
 # until src-tauri/Cargo.toml's own `gtk` follows, so the PR carries the npm
 # side alone and every Build job fails that check. Move `gtk` on that branch
-# and update the tauri crates there by hand (#1138).
+# and update the tauri crates there by hand (#1138). `webview2-com` is the same
+# on Windows, where a version other than Tauri's does not compile.
 multi-ecosystem-groups:
   tauri:
     schedule:
@@ -83,6 +84,8 @@ updates:
       - dependency-name: "tauri"
       - dependency-name: "tauri-build"
       - dependency-name: "tauri-plugin-*"
+      # Follows the version Tauri builds against.
+      - dependency-name: "webview2-com"
     groups:
       all-dependencies:
         patterns:

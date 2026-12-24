@@ -1,9 +1,9 @@
 // Process-terminating half of the CLI export pipeline. `std::process::exit`
-// never returns, so this command cannot run inside a unit test; it lives in
-// its own file, excluded from codecov, the same way `menu_runtime.rs` holds
-// the untestable half of the menu pipeline. The testable pieces (the request
-// state and the stdout/stderr routing) live in [`super::export`] with direct
-// tests.
+// never returns and only a real webview reports that its page process ended,
+// so none of this can run inside a unit test; it lives in its own file,
+// excluded from codecov, the same way `menu_runtime.rs` holds the untestable
+// half of the menu pipeline. The testable pieces (the request state and the
+// stdout/stderr routing) live in [`super::export`] with direct tests.
 
 use super::export::{cli_export_output, write_cli_export_outcome, CliExport};
 use tauri::State;
@@ -41,8 +41,9 @@ pub fn finish_cli_export(
 }
 
 /// End a CLI export whose page process ended. Only the page reports how an
-/// export went, so without it this process would wait forever. Returns when no
-/// export is in progress.
+/// export went, so without it this process would wait forever, or on macOS,
+/// where Tauri reloads the page, start over for as long as the page keeps
+/// dying. Returns when no export is in progress.
 #[cfg(desktop)]
 pub fn fail_export_without_page<R: Runtime>(app: &impl Manager<R>) {
     if cli_export_output(&app.state::<CliExport>()).is_ok() {

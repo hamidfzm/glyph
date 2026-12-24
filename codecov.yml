@@ -59,8 +59,10 @@ ignore:
   # MockRuntime. The testable halves live in menu.rs with direct tests.
   - "src-tauri/src/menu_runtime/**"
   # finish_cli_export terminates the process via std::process::exit, which a
-  # unit test cannot survive. The testable halves (CLI export state and the
-  # stdout/stderr routing) live in commands/export.rs with direct tests.
+  # unit test cannot survive, and watch_export_page hooks a real webview, which
+  # scripts/check-export-page-death.mjs covers in CI. The testable halves (CLI
+  # export state and the stdout/stderr routing) live in commands/export.rs with
+  # direct tests.
   - "src-tauri/src/commands/export_runtime.rs"
   # Multi-window runtime wiring (focus/spawn/emit_to real windows + the
   # set_window_workspace / request_open command shims): every line drives the
