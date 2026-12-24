@@ -1,7 +1,8 @@
 // How many levels deep a document may be mounted. Chromium's layout ends the
 // page's process from 230 levels in the worst styles found, far sooner than of
-// plain elements, and React overflows later. src/test/e2e/nestingDepth.spec.ts
-// mounts those styles at this depth in a real engine.
+// plain elements, and React overflows later. `rehypeLayoutLimit` drops those
+// styles first, and src/test/e2e/nestingDepth.spec.ts mounts what is left at this
+// depth in a real engine.
 export const MAX_DEPTH = 160;
 
 // What an embedded or previewed note is charged for the components mounted around it.

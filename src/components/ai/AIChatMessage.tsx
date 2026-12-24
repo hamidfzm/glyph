@@ -8,6 +8,7 @@ import { RenderError } from "@/components/RenderError";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import { MAX_TOOL_CALLS } from "@/lib/ai/toolLoop";
 import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
+import { remarkNestingLimit } from "@/lib/markdown/remarkNestingLimit";
 import { AIQuoteBlock } from "./AIQuoteBlock";
 import { AIReplyImage } from "./AIReplyImage";
 import { AIToolCalls } from "./AIToolCalls";
@@ -83,7 +84,7 @@ export function AIChatMessage({
         <div className="markdown-body ai-msg-markdown" dir="auto">
           <ErrorBoundary fallback={<RenderError />} resetKeys={[turn.content]}>
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={[remarkGfm, remarkNestingLimit]}
               rehypePlugins={[rehypeDepthLimit]}
               components={components}
             >

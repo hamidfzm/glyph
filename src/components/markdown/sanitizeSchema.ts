@@ -132,7 +132,8 @@ const svgAttributes: Record<string, string[]> = {
 //
 // `style` is intentionally allowed: badges and centered headers in GitHub
 // READMEs frequently rely on inline style. Its reach in the web viewer is
-// bounded there (CSP, paint containment) and accepted in the threat model.
+// bounded there (CSP, paint containment) and accepted in the threat model, and
+// `rehypeLayoutLimit` then drops what could keep the layout busy.
 export const markdownSanitizeSchema = {
   ...defaultSchema,
   // xlink:href needs its own protocol entry or it would bypass URL filtering.

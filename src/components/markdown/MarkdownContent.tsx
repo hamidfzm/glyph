@@ -45,6 +45,8 @@ interface MarkdownContentProps {
   lightbox?: boolean;
   /** The depth this document's nesting is counted from; see `rehypeDepthLimit`. */
   depth?: number;
+  /** How many costly layouts it is embedded in; see `rehypeLayoutLimit`. */
+  layouts?: number;
 }
 
 // The markdown rendering core: frontmatter block + ReactMarkdown wired up with
@@ -64,6 +66,7 @@ export function MarkdownContent({
   sourceLines = false,
   lightbox = true,
   depth = 0,
+  layouts = 0,
 }: MarkdownContentProps) {
   const workspaceRoot = useWorkspaceRoot();
   // Extend the ancestor embed chain with this document's file so a nested
@@ -120,8 +123,9 @@ export function MarkdownContent({
         extra: pluginRehype,
         sourceLines,
         mountDepth: depth,
+        mountLayouts: layouts,
       }),
-    [highlightPlugin, pluginRehype, sourceLines, depth],
+    [highlightPlugin, pluginRehype, sourceLines, depth, layouts],
   );
 
   const remarkPlugins = useRemarkPlugins(content, { resolutions, resolutionsPending });
