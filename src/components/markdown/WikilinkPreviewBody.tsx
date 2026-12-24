@@ -18,6 +18,8 @@ interface WikilinkPreviewBodyProps {
   /** Offers a "create note" action for an unresolved target; null when the
    *  workspace cannot accept one. */
   createNote: ((target: string) => Promise<void>) | null;
+  /** The depth the note counts from; see `rehypeDepthLimit`. */
+  depth?: number;
 }
 
 /** What the hover popover shows: a not-found placeholder with an optional
@@ -29,6 +31,7 @@ export function WikilinkPreviewBody({
   heading,
   workspaceFiles,
   createNote,
+  depth,
 }: WikilinkPreviewBodyProps) {
   const { t } = useTranslation("common");
   if (!path) {
@@ -75,6 +78,7 @@ export function WikilinkPreviewBody({
         workspaceFiles={workspaceFiles}
         showFrontmatter={false}
         lightbox={false}
+        depth={depth}
       />
     </div>
   );
