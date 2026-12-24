@@ -52,7 +52,8 @@ describe("document styles", () => {
 
   // `rehypeLayoutLimit` drops the title's class inside three costly layouts.
   it("colors a callout's icon like the text, with or without the title's class", () => {
-    const icon = declarationsFor(markdown, (s) => s === ".markdown-body .markdown-alert .octicon");
+    const selector = ".markdown-body .markdown-alert > :first-child > .octicon";
+    const icon = declarationsFor(markdown, (s) => s === selector);
     expect(icon).toContain("fill: currentColor");
   });
 });
