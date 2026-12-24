@@ -32,6 +32,12 @@ describe("htmlToMarkdown", () => {
     expect(htmlToMarkdown("<p>one<p>two<strong>three")).toBe("one\n\ntwo**three**");
   });
 
+  it.each(["svg", "math"])("converts what surrounds a <template> inside <%s>", (root) => {
+    expect(htmlToMarkdown(`<b>hi</b><${root}><template>x</template></${root}><p>after</p>`)).toBe(
+      "**hi**\n\nafter",
+    );
+  });
+
   it("returns an empty string for markup with no content", () => {
     expect(htmlToMarkdown("")).toBe("");
     expect(htmlToMarkdown("<div><span></span></div>")).toBe("");
