@@ -49,6 +49,13 @@ describe("document styles", () => {
     expect(title).toContain("overflow: hidden");
     expect(title).not.toMatch(/display:\s*none|visibility:\s*hidden|font-size:\s*0/);
   });
+
+  // `rehypeLayoutLimit` drops the title's class inside three costly layouts.
+  it("colors a callout's icon like the text, with or without the title's class", () => {
+    const selector = ".markdown-body .markdown-alert > :first-child > .octicon";
+    const icon = declarationsFor(markdown, (s) => s === selector);
+    expect(icon).toContain("fill: currentColor");
+  });
 });
 
 type Rgb = [number, number, number];
