@@ -62,8 +62,11 @@
   },
   "updateBanner": {
     "available": "<strong>Glyph {{version}}</strong> در دسترس است",
+    "availableFrom": "<strong>Glyph {{version}}</strong> از طریق {{channel}} در دسترس است",
     "currentVersion": "(نسخه فعلی شما {{version}})",
     "download": "دانلود",
+    "copyCommand": "کپی دستور به‌روزرسانی",
+    "openPackagePage": "باز کردن صفحه بسته",
     "dismiss": "بستن اعلان به‌روزرسانی"
   },
   "workspaceBanner": {

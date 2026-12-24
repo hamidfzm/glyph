@@ -150,14 +150,17 @@
     "title": "Updates",
     "check": {
       "label": "Nach Updates suchen",
-      "description": "Beim Start nach einer neueren Version suchen und ein Banner anzeigen, wenn eine verfügbar ist. Es wird nur die installierte Version verglichen; es werden keine Dateien oder persönlichen Daten gesendet."
+      "description": "Beim Start dort, wo du Glyph installiert hast, nach einer neueren Version suchen und ein Banner anzeigen, wenn eine verfügbar ist. Es werden nur Versionsnummern verglichen; es werden keine Dateien oder persönlichen Daten gesendet."
     },
     "checking": "Wird geprüft…",
     "checkNow": "Jetzt prüfen",
     "current": "Du verwendest die neueste Version.",
+    "currentFrom": "Du verwendest die neueste über {{channel}} verfügbare Version.",
     "error": "Suche nach Updates fehlgeschlagen. Versuche es später erneut.",
     "available": "Version {{version}} ist verfügbar.",
-    "download": "Herunterladen"
+    "availableFrom": "Version {{version}} ist über {{channel}} verfügbar.",
+    "download": "Herunterladen",
+    "openPackagePage": "Paketseite öffnen"
   },
   "editor": {
     "title": "Editor",

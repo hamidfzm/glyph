@@ -95,6 +95,9 @@ gtk = "0.19"
 # src/lib.rs). Already in the tree at this version with this feature enabled.
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Threading"] }
+# Where the installer ran from, which tells winget and Chocolatey installs
+# apart (commands/updates/channel.rs). Already in the tree through reqwest.
+windows-registry = "0.6"
 
 # Desktop-only dependencies. The window-state plugin has no mobile equivalent
 # (no OS window state there); git2's vendored OpenSSL and sentry don't

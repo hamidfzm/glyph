@@ -1,35 +1,23 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
-import { checkForUpdate } from "@/lib/updateCheck";
+import { checkForUpdate, type UpdateResult } from "@/lib/updateCheck";
+import { AvailableUpdateRow } from "./AvailableUpdateRow";
 import { Toggle } from "./Toggle";
 
 // Outcome of a manual "Check Now": idle before the first click, then the
 // resolved state of the most recent check.
-type ManualStatus =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "available"; version: string; url: string }
-  | { kind: "current" }
-  | { kind: "error" };
+type ManualStatus = { status: "idle" } | { status: "checking" } | UpdateResult;
 
 export function UpdatesSection() {
   const { t } = useTranslation("settings");
   const { settings, updateSettings } = useSettings();
   const { behavior } = settings;
-  const [status, setStatus] = useState<ManualStatus>({ kind: "idle" });
+  const [check, setCheck] = useState<ManualStatus>({ status: "idle" });
 
   const handleCheck = useCallback(async () => {
-    setStatus({ kind: "checking" });
-    const result = await checkForUpdate();
-    if (result.status === "available") {
-      setStatus({ kind: "available", version: result.latestVersion, url: result.url });
-    } else if (result.status === "current") {
-      setStatus({ kind: "current" });
-    } else {
-      setStatus({ kind: "error" });
-    }
+    setCheck({ status: "checking" });
+    setCheck(await checkForUpdate());
   }, []);
 
   return (
@@ -51,29 +39,24 @@ export function UpdatesSection() {
         className="settings-reset-btn"
         style={{ marginTop: 8 }}
         onClick={handleCheck}
-        disabled={status.kind === "checking"}
+        disabled={check.status === "checking"}
       >
-        {status.kind === "checking" ? t("updates.checking") : t("updates.checkNow")}
+        {check.status === "checking" ? t("updates.checking") : t("updates.checkNow")}
       </button>
 
-      {status.kind === "current" && (
+      {check.status === "current" && (
         <div className="settings-description" style={{ marginTop: 8 }}>
-          {t("updates.current")}
+          {check.channel.manager
+            ? t("updates.currentFrom", { channel: check.channel.manager.name })
+            : t("updates.current")}
         </div>
       )}
-      {status.kind === "error" && (
+      {check.status === "error" && (
         <div className="settings-description" style={{ marginTop: 8 }}>
           {t("updates.error")}
         </div>
       )}
-      {status.kind === "available" && (
-        <div className="settings-description" style={{ marginTop: 8 }}>
-          {t("updates.available", { version: status.version })}{" "}
-          <button type="button" className="settings-link" onClick={() => void openUrl(status.url)}>
-            {t("updates.download")}
-          </button>
-        </div>
-      )}
+      {check.status === "available" && <AvailableUpdateRow update={check} />}
     </div>
   );
 }

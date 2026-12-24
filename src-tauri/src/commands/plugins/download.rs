@@ -13,6 +13,7 @@ use super::registry::{
     REGISTRY_URL,
 };
 use super::InstalledPlugin;
+use crate::http::fetch_capped;
 
 pub struct Marketplace {
     pub(crate) registry_url: String,
@@ -70,7 +71,7 @@ fn client(allows: fn(&str) -> bool) -> Result<reqwest::Client, String> {
         .map_err(|e| format!("cannot build the download client: {e}"))
 }
 
-/// Fetch `url` into memory, refusing a body over `cap` bytes as it streams.
+/// Fetch `url` into memory if the marketplace allows its host.
 async fn download(
     client: &reqwest::Client,
     marketplace: &Marketplace,
@@ -80,26 +81,7 @@ async fn download(
     if !(marketplace.allows)(url) {
         return Err(format!("{url} is outside the marketplace hosts"));
     }
-    let mut response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("download failed: {e}"))?;
-    if !response.status().is_success() {
-        return Err(format!("download failed: {}", response.status()));
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|e| format!("download failed: {e}"))?
-    {
-        if bytes.len() + chunk.len() > cap {
-            return Err(format!("download of {url} exceeds the size limit"));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+    fetch_capped(client.get(url), cap).await
 }
 
 #[cfg(test)]

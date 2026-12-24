@@ -62,8 +62,11 @@
   },
   "updateBanner": {
     "available": "<strong>Glyph {{version}}</strong> 可用",
+    "availableFrom": "<strong>Glyph {{version}}</strong> 可通过 {{channel}} 获取",
     "currentVersion": "(当前版本 {{version}})",
     "download": "下载",
+    "copyCommand": "复制更新命令",
+    "openPackagePage": "打开软件包页面",
     "dismiss": "忽略更新通知"
   },
   "workspaceBanner": {

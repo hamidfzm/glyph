@@ -228,12 +228,18 @@ the export grant, which never covers `.git` below the output folder.
 `default-src 'self'` plus narrow carve-outs. Each exception exists for a
 feature:
 
-- `connect-src https: http:` stays broad for the cloud AI providers, update
-  checks and the plugin marketplace (all HTTPS), for the remote images an
-  export inlines, and for plugins whose declared `network:` hosts serve plain
-  `http`. The Ollama server, which the user can point at any LAN host, is not
-  fetched from the page: Ollama's default allowed origins refuse the Windows
-  page origin (`http://tauri.localhost`), so the backend makes those requests
+- `connect-src https: http:` stays broad for the cloud AI providers and the
+  plugin marketplace (both HTTPS), for the remote images an export inlines,
+  and for plugins whose declared `network:` hosts serve plain `http`. The
+  update check is not fetched from the page: `latest_release` takes no
+  argument, reads which package manager installed Glyph, and asks that
+  manager's fixed HTTPS address (the PPA's carries the Ubuntu series, letters
+  only, and the architecture). It follows no redirect, reads no more than
+  4 MiB of the reply, returns a version number, and never downloads or runs an
+  update. The Ollama
+  server, which the user can point at any LAN host, is not fetched from the
+  page either: Ollama's default allowed origins refuse the Windows page
+  origin (`http://tauri.localhost`), so the backend makes those requests
   (`ollama_open` in [Gated commands](#gated-commands)). A streamed reply is
   read no further than 16 MiB, a line no further than 1 MiB, and an error
   body no further than 64 KiB, so a host the user named cannot grow the

@@ -62,8 +62,11 @@
   },
   "updateBanner": {
     "available": "<strong>Glyph {{version}}</strong> is available",
+    "availableFrom": "<strong>Glyph {{version}}</strong> is available from {{channel}}",
     "currentVersion": "(you have {{version}})",
     "download": "Download",
+    "copyCommand": "Copy Update Command",
+    "openPackagePage": "Open Package Page",
     "dismiss": "Dismiss update notification"
   },
   "workspaceBanner": {
