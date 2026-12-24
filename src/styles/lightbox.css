@@ -70,18 +70,22 @@
 }
 
 /* Collapsed borders stay behind when a sticky header moves, so they are
-   separate: each cell draws its end and bottom edges, the table the others. */
+   separate. The table stands alone here, so it is framed and every cell is
+   padded on both sides. */
 .lightbox-overlay .lightbox-table table {
   width: max-content;
   margin: 0;
   border-collapse: separate;
-  border-top: 1px solid var(--color-border);
-  border-inline-start: 1px solid var(--color-border);
+  border: 1px solid var(--color-border);
 }
 
 .lightbox-overlay .lightbox-table :is(th, td) {
-  border-width: 0 0 1px;
-  border-inline-end-width: 1px;
+  padding-inline: 1em;
+}
+
+/* Opaque: the rows scroll under the sticky head. */
+.lightbox-overlay .lightbox-table th {
+  background: var(--color-surface);
 }
 
 /* The whole head sticks, so a multi-row header keeps its rows apart. */

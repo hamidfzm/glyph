@@ -73,12 +73,31 @@
 .cm-heading-2 { font-size: 1.2em; }
 .cm-heading-3 { font-size: 1.1em; }
 
+/* Where the pane leaves room (editorMargin.ts), a heading's # marks hang in
+   the margin, so its text starts on the body's edge, as it does in Read. The
+   box is as wide as the longest mark, "###### ". */
+.cm-hanging-marks .cm-heading-mark {
+  display: inline-block;
+  width: 7ch;
+  margin-inline-start: -7ch;
+  text-align: end;
+  white-space: pre;
+  font: 400 var(--glyph-text-sm) / 1 var(--glyph-code-font, monospace);
+  color: var(--color-text-tertiary);
+}
+
+/* The highlighter's own span may sit inside the mark, at the heading's size. */
+.cm-hanging-marks .cm-heading-mark * {
+  font: inherit;
+  color: inherit;
+}
+
 .cm-strong { font-weight: 700; color: var(--color-text-primary); }
 .cm-emphasis { font-style: italic; }
 .cm-strikethrough { text-decoration: line-through; color: var(--color-text-tertiary); }
 
 .cm-link { color: var(--color-accent); text-decoration: underline; }
-.cm-url { color: var(--color-accent); opacity: 0.7; }
+.cm-url { color: var(--color-accent); }
 
 .cm-code {
   color: var(--color-text-secondary);
@@ -222,31 +241,36 @@
   position: absolute;
   z-index: 20;
   display: flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 1px;
+  padding: 4px;
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius);
+  border-radius: 10px;
   box-shadow: var(--glyph-shadow);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
 }
 
-
 .cm-format-toolbar-button {
-  min-width: 28px;
-  padding: 3px 6px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
   border: none;
   background: none;
-  border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-primary);
+  border-radius: 7px;
+  color: var(--color-text-secondary);
   font-size: var(--glyph-text-base);
-  line-height: 1.2;
+  line-height: 1;
   cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
 }
 
 .cm-format-toolbar-button:hover {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+  color: var(--color-text-primary);
+}
+
+.cm-format-toolbar-button:active {
+  background: var(--glyph-press);
 }
 
 .cm-format-toolbar-button[data-action="bold"] { font-weight: 700; }

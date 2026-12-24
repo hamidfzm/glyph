@@ -585,6 +585,29 @@ describe("TabBar controls", () => {
     expect(modes).not.toContainElement(screen.getByRole("button", { name: "Command palette" }));
   });
 
+  it("walks the modes with the arrow keys, wrapping at either end", () => {
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    const modes = screen.getByRole("toolbar", { name: "Document mode" });
+    const mode = (name: string) => screen.getByRole("button", { name });
+    mode("View mode").focus();
+    fireEvent.keyDown(modes, { key: "ArrowRight" });
+    expect(mode("Edit mode")).toHaveFocus();
+    fireEvent.keyDown(modes, { key: "ArrowLeft" });
+    fireEvent.keyDown(modes, { key: "ArrowLeft" });
+    expect(mode("Split mode")).toHaveFocus();
+    fireEvent.keyDown(modes, { key: "ArrowDown" });
+    expect(mode("Split mode")).toHaveFocus();
+  });
+
+  it("walks the modes the other way where the control runs right to left", () => {
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    const modes = screen.getByRole("toolbar", { name: "Document mode" });
+    modes.style.direction = "rtl";
+    screen.getByRole("button", { name: "View mode" }).focus();
+    fireEvent.keyDown(modes, { key: "ArrowLeft" });
+    expect(screen.getByRole("button", { name: "Edit mode" })).toHaveFocus();
+  });
+
   it.each([
     [true, "true"],
     [false, null],

@@ -39,7 +39,13 @@ export const glyphEditorTheme = EditorView.theme({
     outline: "1px dotted var(--color-text-tertiary)",
     outlineOffset: "-1px",
   },
-  ".cm-scroller": { overflow: "auto" },
+  // The gutter's width again on the far side (editorMargin.ts), so the text is
+  // centred on the pane, as it is in Read, where the pane has room for both.
+  ".cm-scroller": {
+    overflow: "auto",
+    paddingInlineEnd:
+      "clamp(0px, calc(100% - var(--glyph-content-width, 800px) - var(--glyph-gutter-width, 0px)), var(--glyph-gutter-width, 0px))",
+  },
   ".cm-content": {
     padding: "24px 32px",
     maxWidth: "var(--glyph-content-width, 800px)",
@@ -50,6 +56,8 @@ export const glyphEditorTheme = EditorView.theme({
     lineHeight: "calc(var(--glyph-line-height, 1.7) * 1em)",
     caretColor: "var(--color-text-primary)",
   },
+  // The base theme insets each line by 6px, which Read does not.
+  ".cm-line": { padding: "0" },
   ".cm-gutters": {
     // Must match `.cm-content`: gutters otherwise inherit CodeMirror's base 1.4
     // and each line number floats above the line it belongs to.

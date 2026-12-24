@@ -26,8 +26,25 @@ export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
   // so the view button, not the (hidden) split button, reads as active.
   const shownMode = effectiveEditorMode(file.mode, canSplit);
 
+  // Arrow keys walk the modes, in the direction the control is laid out.
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    const towardEnd = rtl ? "ArrowLeft" : "ArrowRight";
+    const step = event.key === towardEnd ? 1 : -1;
+    const buttons = [...event.currentTarget.querySelectorAll("button")];
+    const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    buttons[(focused + step + buttons.length) % buttons.length]?.focus();
+    event.preventDefault();
+  };
+
   return (
-    <div className="mode-switch">
+    <div
+      className="mode-switch"
+      role="toolbar"
+      aria-label={t("tabBar.modes")}
+      onKeyDown={handleKeyDown}
+    >
       <ActionBarButton
         onClick={() => setTabMode(tabId, EDITOR_MODE.view)}
         label={t("tabBar.viewMode")}

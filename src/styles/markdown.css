@@ -242,16 +242,12 @@
   display: none;
 }
 
+/* A quiet line on the leading edge and no fill, so a quote does not read as a
+   callout, which is the tinted block. */
 .markdown-body blockquote {
   margin: 0 0 1em;
-  padding: 0.5em 1em;
-  border-inline-start: 4px solid var(--color-accent);
-  background: var(--color-surface-secondary);
-  /* Logical corners: square against the accent border, rounded on the far
-     side, in both LTR and RTL. */
-  border-radius: 0;
-  border-start-end-radius: var(--glyph-radius-sm);
-  border-end-end-radius: var(--glyph-radius-sm);
+  padding-inline-start: 1.125em;
+  border-inline-start: 2px solid color-mix(in srgb, var(--color-text-tertiary) 45%, transparent);
   color: var(--color-text-secondary);
 }
 
@@ -518,30 +514,42 @@
   margin: 0;
 }
 
+/* No grid and no stripes: a line under the header and a hairline between rows.
+   The first column starts on the text's own edge. */
 .markdown-body table {
   width: 100%;
   margin: 0 0 1em;
   border-collapse: collapse;
   border-spacing: 0;
+  font-size: 0.9375em;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown-body th,
 .markdown-body td {
-  padding: 0.5em 1em;
-  border: 1px solid var(--color-border);
+  padding-block: 0.6em;
+  padding-inline: 0 1.25em;
+  border-bottom: 1px solid var(--color-border);
   text-align: start;
+  vertical-align: top;
+}
+
+.markdown-body :is(th, td):last-child {
+  padding-inline-end: 0;
 }
 
 .markdown-body th {
   font-weight: 600;
-  background: var(--color-surface-secondary);
+  color: var(--color-text-secondary);
+  border-bottom-color: color-mix(in srgb, var(--color-text-tertiary) 45%, transparent);
 }
 
-.markdown-body tr:nth-child(even) {
-  background: var(--color-surface-secondary);
+.markdown-body tbody tr:last-child td {
+  border-bottom: none;
 }
 
-/* CSV/TSV preview tables */
+/* CSV/TSV preview tables: boxed, so every cell is padded on both sides. */
 .markdown-body .csv-table-wrapper {
   margin: 0 0 1em;
   overflow-x: auto;
@@ -552,21 +560,10 @@
 
 .markdown-body .csv-table {
   margin: 0;
-  border: none;
 }
 
-.markdown-body .csv-table th:first-child,
-.markdown-body .csv-table td:first-child {
-  border-inline-start: none;
-}
-
-.markdown-body .csv-table th:last-child,
-.markdown-body .csv-table td:last-child {
-  border-inline-end: none;
-}
-
-.markdown-body .csv-table tr:first-child th {
-  border-top: none;
+.markdown-body .csv-table :is(th, td) {
+  padding-inline: 1em;
 }
 
 .markdown-body hr {
@@ -696,16 +693,11 @@
   border-bottom: 1px solid var(--color-border);
   text-align: start;
   vertical-align: middle;
-  background: none;
 }
 
 .markdown-body .frontmatter-table tr:last-child > th,
 .markdown-body .frontmatter-table tr:last-child > td {
   border-bottom: none;
-}
-
-.markdown-body .frontmatter-table tr:nth-child(even) {
-  background: none;
 }
 
 .markdown-body .frontmatter-table th {

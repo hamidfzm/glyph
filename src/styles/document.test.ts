@@ -43,6 +43,28 @@ describe("document styles", () => {
     expect(callout).not.toMatch(/border-inline-start|border-left/);
   });
 
+  it("draws a table with a line under each row, and no grid or stripes", () => {
+    const cells = declarationsFor(markdown, (s) => /^\.markdown-body (th|td)$/.test(s));
+    expect(cells).toContain("border-bottom");
+    expect(cells).not.toMatch(/border(-(top|left|right|inline[\w-]*))?:/);
+    expect(cells).not.toContain("background");
+    const rows = declarationsFor(markdown, (s) => /^\.markdown-body (tbody )?tr\b/.test(s));
+    expect(rows).not.toContain("background");
+  });
+
+  it("draws a quote with a line on its leading edge and no fill, apart from a callout", () => {
+    const quote = declarationsFor(markdown, (s) => s === ".markdown-body blockquote");
+    expect(quote).toContain("border-inline-start");
+    expect(quote).not.toContain("background");
+  });
+
+  // Faded, the accent fell under 4.5:1 on the page.
+  it("shows a link's address in Edit at the accent's full strength", () => {
+    const url = declarationsFor(read("styles/editor.css"), (s) => s === ".cm-url");
+    expect(url).toContain("color: var(--color-accent)");
+    expect(url).not.toContain("opacity");
+  });
+
   // The type's name is clipped, never removed: a screen reader still needs it.
   it("keeps a callout's type name in the page while hiding it from sight", () => {
     const title = declarationsFor(markdown, (s) => s === ".markdown-body .markdown-alert-title");
