@@ -2,9 +2,12 @@ import { type ComponentProps, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LinkComponent } from "@/components/markdown/LinkComponent";
+import { RenderError } from "@/components/RenderError";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import { MAX_TOOL_CALLS } from "@/lib/ai/toolLoop";
+import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
 import { AIQuoteBlock } from "./AIQuoteBlock";
 import { AIReplyImage } from "./AIReplyImage";
 import { AIToolCalls } from "./AIToolCalls";
@@ -78,9 +81,15 @@ export function AIChatMessage({
       {calls && <AIToolCalls calls={calls} />}
       {turn.content && (
         <div className="markdown-body ai-msg-markdown" dir="auto">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-            {turn.content}
-          </ReactMarkdown>
+          <ErrorBoundary fallback={<RenderError />} resetKeys={[turn.content]}>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeDepthLimit]}
+              components={components}
+            >
+              {turn.content}
+            </ReactMarkdown>
+          </ErrorBoundary>
         </div>
       )}
       {turn.toolsSkipped && <div className="ai-tool-call-note">{t("tools.unsupported")}</div>}

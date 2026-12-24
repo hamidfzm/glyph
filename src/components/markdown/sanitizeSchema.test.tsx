@@ -13,6 +13,11 @@ function renderHtml(content: string): string {
   return viewerRoot(content).innerHTML.toLowerCase();
 }
 
+it("keeps a document from marking itself as failed to render", () => {
+  // The mark would block every export of it, with words of the document's choosing.
+  expect(renderHtml('<p data-render-error="">text</p>')).toBe("<p>text</p>");
+});
+
 describe("markdownSanitizeSchema inline SVG", () => {
   it("keeps static drawing primitives and gradients", () => {
     const svg = [

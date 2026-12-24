@@ -3,7 +3,8 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "Algo salió mal. Intenta volver a abrir el archivo o reiniciar Glyph."
+    "fallback": "Algo salió mal. Intenta volver a abrir el archivo o reiniciar Glyph.",
+    "content": "Glyph no pudo mostrar este contenido."
   },
   "emptyState": {
     "openHeading": "Abrir un archivo Markdown",
@@ -205,12 +206,9 @@
     "date": "Fecha",
     "tags": "Etiquetas"
   },
-  "notebook": {
-    "errorTitle": "No se pudo mostrar este notebook",
-    "empty": "Este notebook no tiene celdas.",
-    "sourceBanner": "Vista del código fuente en modo de solo lectura. Los notebooks no se pueden editar en Glyph.",
-    "unsupportedInteractive": "La salida interactiva ({{type}}) todavía no es compatible",
-    "unsupported": "Salida no compatible"
+  "sourceView": {
+    "banner": "Vista del código fuente en modo de solo lectura. Este archivo no se puede editar en Glyph.",
+    "paneLabel": "Código fuente (solo lectura)"
   },
   "canvasToolbar": {
     "addCard": "Añadir tarjeta",
@@ -247,7 +245,6 @@
   "fileDialog": {
     "documents": "Documentos",
     "markdown": "Markdown",
-    "notebook": "Jupyter Notebook",
     "d2": "Diagrama D2",
     "newWorkspace": "Espacio de trabajo sin título"
   },

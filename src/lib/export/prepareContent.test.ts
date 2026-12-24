@@ -54,6 +54,11 @@ describe("prepareContent", () => {
     expect(await prepareHtml()).toBe("<p>Document</p>");
   });
 
+  it("refuses a document of which any part failed to render", async () => {
+    setBody('<p>Fine</p><div><p data-render-error="">Could not display this.</p></div>');
+    await expect(prepareHtml()).rejects.toThrow("Could not display this.");
+  });
+
   it("reports the markdown body class", async () => {
     setBody("<p>x</p>");
     expect((await prepareContent({ entries: ENTRIES, includeToc: false }))?.bodyClass).toBe(
@@ -61,10 +66,10 @@ describe("prepareContent", () => {
     );
   });
 
-  it("reads notebook bodies and reports the notebook class", async () => {
-    setBody("<div class='nb-cell'>cell</div>", "notebook-body");
+  it("reads a plugin view's body and reports its class", async () => {
+    setBody("<div class='nb-cell'>cell</div>", "glyph-document-view");
     const result = await prepareContent({ entries: ENTRIES, includeToc: false });
-    expect(result?.bodyClass).toBe("notebook-body");
+    expect(result?.bodyClass).toBe("glyph-document-view");
     expect(result?.html).toContain("cell");
   });
 

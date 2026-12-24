@@ -1,19 +1,19 @@
 import { useCallback } from "react";
 import { useTabsContext } from "@/contexts/TabsContext";
+import { useDocumentView } from "@/hooks/useDocumentView";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { useTaskList } from "@/hooks/useTaskList";
 import { isCanvasFile } from "@/lib/canvasExtensions";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { isImageFile } from "@/lib/imageExtensions";
-import { isNotebookFile } from "@/lib/notebookExtensions";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
 import { CanvasPane } from "./CanvasPane";
+import { DocumentViewPane } from "./DocumentViewPane";
 import { MarkdownEditor, SplitView } from "./editor/lazyEditor";
 import { ImageViewer } from "./markdown/ImageViewer";
 import { MarkdownViewer } from "./markdown/MarkdownViewer";
 import { NoteZoomLayer } from "./markdown/NoteZoomLayer";
-import { NotebookPane } from "./NotebookPane";
 import { PluginTabView } from "./plugins/PluginTabView";
 
 interface TabContentProps {
@@ -52,6 +52,8 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     },
     [activeTabId, activePath, editFencedBlock],
   );
+
+  const { view, readOnly, pending } = useDocumentView(activePath);
 
   const { handleToggle: handleTaskToggle } = useTaskList({ activeTabId, toggleTask });
   // Split needs two panes' width; on a narrow (phone) viewport a split tab
@@ -104,16 +106,20 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
   // document and must still render the editor/viewer shell.
   if (content == null) return null;
 
-  if (isNotebookFile(file.path)) {
+  if (pending) return <div className="flex-1" />;
+
+  if (readOnly) {
     return (
-      <NotebookPane
-        tabId={activeTab.id}
-        file={file}
+      <DocumentViewPane
+        key={`${activeTab.id}:${file.path}`}
+        view={view}
         content={content}
+        filePath={file.path}
         mode={mode}
+        initialScrollTop={file.scrollTop}
+        onScrollChange={saveScrollPosition}
         searchOpen={searchOpen}
         onSearchClose={onSearchClose}
-        onScrollChange={saveScrollPosition}
       />
     );
   }

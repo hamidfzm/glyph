@@ -235,7 +235,7 @@ describe("selectAllContent", () => {
     document.body.innerHTML = AI_REPLY_HTML;
     const notebook = mountDocumentBody(
       '<div class="markdown-body"><p>cell one</p></div><div class="markdown-body"><p>cell two</p></div>',
-      "notebook-body",
+      "glyph-document-view",
     );
 
     selectAllContent(notebook.querySelector("div:last-child p") as Element);

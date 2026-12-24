@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { collectStyles } from "@/lib/export/collectStyles";
 import { buildHtmlDocument } from "@/lib/export/html";
 import type { ExportMeta } from "@/lib/export/meta";
+import { refuseRenderError } from "@/lib/export/refuseRenderError";
+import { exportableRoot } from "@/lib/export/renderReady";
 import { DIAGRAM_THEMES } from "@/lib/export/themedDiagrams";
 import { type ExportFormat, epubMetadata, writeBinary } from "@/lib/export/writeExport";
 
@@ -20,6 +22,8 @@ export async function exportCanvas(
   meta: ExportMeta,
 ): Promise<void> {
   const { buildCanvasBoardHtml, buildCanvasDocumentHtml } = await import("@/lib/canvas/exportDoc");
+  const root = exportableRoot();
+  if (root) refuseRenderError(root);
 
   if (format === "html") {
     const body = await buildCanvasBoardHtml();

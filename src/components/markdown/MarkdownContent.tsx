@@ -1,5 +1,7 @@
 import { useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RenderError } from "@/components/RenderError";
 import { EmbedContext, type EmbedContextValue, useEmbedContext } from "@/contexts/EmbedContext";
 import { LightboxContext } from "@/contexts/LightboxContext";
 import { LightboxProvider } from "@/contexts/LightboxProvider";
@@ -41,12 +43,14 @@ interface MarkdownContentProps {
   sourceLines?: boolean;
   /** Zoomable images and expandable tables. Defaults to true. */
   lightbox?: boolean;
+  /** How deep in another document this one is embedded; see `rehypeDepthLimit`. */
+  depth?: number;
 }
 
 // The markdown rendering core: frontmatter block + ReactMarkdown wired up with
 // the full plugin/component set (GFM, alerts, wikilinks, syntax highlighting,
 // sanitized raw HTML, and whatever plugins contribute). Extracted from
-// MarkdownViewer so both the document viewer and notebook markdown/HTML cells
+// MarkdownViewer so the document viewer and what plugins mount (notebook cells)
 // render identically. Owns no scroll container or search; callers provide those.
 export function MarkdownContent({
   content,
@@ -59,6 +63,7 @@ export function MarkdownContent({
   showFrontmatter = true,
   sourceLines = false,
   lightbox = true,
+  depth = 0,
 }: MarkdownContentProps) {
   const workspaceRoot = useWorkspaceRoot();
   // Extend the ancestor embed chain with this document's file so a nested
@@ -109,8 +114,14 @@ export function MarkdownContent({
   );
 
   const rehypePlugins = useMemo(
-    () => buildRehypePlugins({ highlightPlugin, extra: pluginRehype, sourceLines }),
-    [highlightPlugin, pluginRehype, sourceLines],
+    () =>
+      buildRehypePlugins({
+        highlightPlugin,
+        extra: pluginRehype,
+        sourceLines,
+        mountDepth: depth,
+      }),
+    [highlightPlugin, pluginRehype, sourceLines, depth],
   );
 
   const remarkPlugins = useRemarkPlugins(content, { resolutions, resolutionsPending });
@@ -140,8 +151,13 @@ export function MarkdownContent({
     [onFencedBlockEdit],
   );
 
+  // Here and not around the hosts, so a split view keeps its editor and a
+  // notebook or board loses only the cell or card that threw.
   const body = (
-    <>
+    <ErrorBoundary
+      fallback={<RenderError />}
+      resetKeys={[content, filePath, remarkPlugins, rehypePlugins]}
+    >
       {frontmatter && <FrontmatterBlock data={frontmatter} />}
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
@@ -167,7 +183,7 @@ export function MarkdownContent({
       >
         {content}
       </ReactMarkdown>
-    </>
+    </ErrorBoundary>
   );
 
   return (

@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RenderError } from "@/components/RenderError";
+import { rehypeDepthLimit } from "@/lib/markdown/rehypeDepthLimit";
 import { type RegistryEntry, registryReadmeUrl } from "@/lib/plugins/marketplace";
 import { PluginPermissionsLine } from "./PluginPermissionsLine";
 
@@ -68,26 +71,29 @@ export function PluginDetail({
         ) : readme === null ? (
           <p className="text-[var(--color-text-secondary)]">{t("detailsLoading")}</p>
         ) : (
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ href, children }) => (
-                <a
-                  href={href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    // ReactMarkdown only renders anchors for real links, so
-                    // href is present; a bad value just rejects and is ignored.
-                    void openUrl(String(href)).catch(() => undefined);
-                  }}
-                >
-                  {children}
-                </a>
-              ),
-            }}
-          >
-            {readme}
-          </ReactMarkdown>
+          <ErrorBoundary fallback={<RenderError />} resetKeys={[readme]}>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeDepthLimit]}
+              components={{
+                a: ({ href, children }) => (
+                  <a
+                    href={href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      // ReactMarkdown only renders anchors for real links, so
+                      // href is present; a bad value just rejects and is ignored.
+                      void openUrl(String(href)).catch(() => undefined);
+                    }}
+                  >
+                    {children}
+                  </a>
+                ),
+              }}
+            >
+              {readme}
+            </ReactMarkdown>
+          </ErrorBoundary>
         )}
       </div>
     </div>

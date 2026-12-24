@@ -3,7 +3,8 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten."
+    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten.",
+    "content": "Glyph konnte diesen Inhalt nicht anzeigen."
   },
   "emptyState": {
     "openHeading": "Markdown-Datei öffnen",
@@ -205,12 +206,9 @@
     "date": "Datum",
     "tags": "Tags"
   },
-  "notebook": {
-    "errorTitle": "Dieses Notebook konnte nicht gerendert werden",
-    "empty": "Dieses Notebook hat keine Zellen.",
-    "sourceBanner": "Schreibgeschützte Quellansicht. Notebooks können in Glyph nicht bearbeitet werden.",
-    "unsupportedInteractive": "Interaktive Ausgabe ({{type}}) wird noch nicht unterstützt",
-    "unsupported": "Nicht unterstützte Ausgabe"
+  "sourceView": {
+    "banner": "Schreibgeschützte Quellansicht. Diese Datei kann in Glyph nicht bearbeitet werden.",
+    "paneLabel": "Quelltext (schreibgeschützt)"
   },
   "canvasToolbar": {
     "addCard": "Karte hinzufügen",
@@ -247,7 +245,6 @@
   "fileDialog": {
     "documents": "Dokumente",
     "markdown": "Markdown",
-    "notebook": "Jupyter Notebook",
     "d2": "D2-Diagramm",
     "newWorkspace": "Unbenannter Arbeitsbereich"
   },

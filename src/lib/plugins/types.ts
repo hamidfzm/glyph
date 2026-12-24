@@ -121,9 +121,9 @@ export interface PluginManifest {
    * the non-UI API subset: commands, styles, color schemes, exporters, file
    * types, workspace, assets, spellcheck dictionaries, settings, notify, and
    * registering translations. No
-   * markdown pipeline, panel or overlay mounts, reading the rendered
-   * document, app state (the active document, the vault, navigation),
-   * spell-check engines, or reading translations.
+   * markdown pipeline, document views, panel or overlay mounts, reading the
+   * rendered document, app state (the active document, the vault,
+   * navigation), spell-check engines, or reading translations.
    *
    * Absent defaults to `true`: isolation is the default, and only an explicit
    * `false` opts into full trust, which needs a distinct user grant.
@@ -298,6 +298,49 @@ export interface TabViewContribution extends MountContribution {
 
 /** A tab view as the host holds it, stamped with the plugin that added it. */
 export interface TabViewEntry extends TabViewContribution {
+  pluginId: string;
+}
+
+/** 0.30.0: the open document a {@link DocumentViewContribution} draws. */
+export interface ViewedDocument {
+  /** Absolute path. */
+  readonly path: string;
+  /** Its text now. */
+  getText(): string;
+  /** Run `listener` after the text changes, as when the file changes on disk. */
+  onChange(listener: () => void): Disposer;
+}
+
+/**
+ * 0.30.0: a read-only view of a whole document, for the extensions a plugin
+ * owns. The app scrolls it, searches it, prints and exports what it draws, and
+ * shows the file's source beside it in split mode and in place of it in edit
+ * mode. Nothing is written back to the file.
+ */
+export interface DocumentViewContribution {
+  /** Unique within the plugin. */
+  id: string;
+  /** Extensions without the dot, opened the way a {@link FileTypeContribution}'s are. */
+  extensions: readonly string[];
+  /** The language the source is highlighted as. */
+  language: string;
+  /** Names the document type in the Open File dialog, read whenever it opens. */
+  title: () => string;
+  /**
+   * Draw the document into `el`, and again when {@link ViewedDocument.onChange}
+   * says so. While something in it is still pending, mark its element
+   * `aria-busy="true"` so exports wait. A mount that throws leaves the source
+   * on screen instead. What it draws is exported as it is, links included.
+   */
+  mount: (
+    el: HTMLElement,
+    doc: ViewedDocument,
+    registerCleanup: (cleanup: Disposer) => void,
+  ) => void;
+}
+
+/** A document view as the host holds it, stamped with the plugin that added it. */
+export interface DocumentViewEntry extends DocumentViewContribution {
   pluginId: string;
 }
 
@@ -499,6 +542,12 @@ export interface SpellcheckRegistryApi {
   registerEngine(engine: SpellcheckEngine): Disposer;
 }
 
+/** 0.30.0: options of {@link MarkdownRegistryApi.mount}. */
+export interface MarkdownMountOptions {
+  /** The document the markdown belongs to; its relative images resolve against it. */
+  filePath?: string;
+}
+
 export interface MarkdownRegistryApi {
   /** Add a remark plugin (runs after the built-in remark plugins). */
   registerRemarkPlugin(plugin: MarkdownPlugin): Disposer;
@@ -522,6 +571,16 @@ export interface MarkdownRegistryApi {
     render: ComponentType<FencedRendererProps> | FencedRendererMount,
     options?: FencedRendererOptions,
   ): Disposer;
+  /**
+   * 0.30.0: render `markdown` into `el` the way the app renders a document:
+   * sanitized HTML, highlighting, and whatever plugins add. Give `el` the
+   * `markdown-body` class for the app's styles and leave its content to the app
+   * until the returned disposer runs. `el` must be an element of the plugin's
+   * own that nothing else renders into. To change the markdown, dispose and mount
+   * again on the same element; what did not change stays in place. Throws for
+   * an element that already holds a mount. Not available to sandboxed plugins.
+   */
+  mount(el: HTMLElement, markdown: string, options?: MarkdownMountOptions): Disposer;
 }
 
 /** Read the translations a plugin registered. Not available to sandboxed plugins. */
@@ -546,6 +605,12 @@ export interface DocumentsRegistryApi {
   /** Open files with these extensions as one fenced block; see {@link FileTypeContribution}. */
   registerFileType(fileType: FileTypeContribution): Disposer;
   /**
+   * 0.30.0: open files with these extensions in a view of the plugin's own; see
+   * {@link DocumentViewContribution}. Throws for a malformed view or an
+   * extension the app has a viewer for. Not available to sandboxed plugins.
+   */
+  registerDocumentView(view: DocumentViewContribution): Disposer;
+  /**
    * 0.26.0: the active document, or null when no document tab is active. Needs
    * no permission: a plugin in the app context can read the window anyway. Not
    * available to sandboxed plugins.
@@ -558,8 +623,9 @@ export interface DocumentsRegistryApi {
   onActiveChange(listener: () => void): Disposer;
   /**
    * 0.26.0: the active document's rendered HTML as exporters receive it, or
-   * null when nothing is rendered. Not available to sandboxed plugins: they
-   * see document content only through an export the user runs.
+   * null when nothing is rendered. Rejects when the document, or a part of it,
+   * failed to render. Not available to sandboxed plugins: they see document
+   * content only through an export the user runs.
    */
   getRenderedHtml(): Promise<string | null>;
 }

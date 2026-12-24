@@ -3,10 +3,12 @@
 // with a better home (a type, a Biome rule, a test beside the source) goes
 // there; this file holds the repo-wide ones.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { load } from "js-yaml";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -180,6 +182,29 @@ function plainEntryGuard(text) {
   return SCRIPT_PATH.test(rest) || MODULE.test(rest) || !EXISTS.test(code) || !code.match(REAL_MODULE);
 }
 
+// The argument of an `import()` that names its module in full: a string, or a URL relative to the file.
+const FULL_PATH = /^(?:"([^"]+)"|new URL\(\s*"([^"]+)",\s*import\.meta\.url\s*\)\.href)$/;
+
+/** What a TypeScript file imports at run time, as it names it. A path an `import()` computes is undefined. */
+function runtimeImports(text) {
+  // Its types are erased first, as Node does.
+  const { outputText } = ts.transpileModule(text, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext, verbatimModuleSyntax: true },
+  });
+  const source = ts.createSourceFile("module.js", outputText, ts.ScriptTarget.ESNext);
+  const names = [];
+  const visit = (node) => {
+    if (node.moduleSpecifier) names.push(node.moduleSpecifier.text);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [, name, relative] = node.arguments[0].getText(source).match(FULL_PATH) ?? [];
+      names.push(name ?? relative);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
 /** The lines of each `actions/checkout` step that leaves the token in .git/config. */
 function leakyCheckouts(yaml) {
   const lines = yaml.replaceAll("\r\n", "\n").split("\n");
@@ -199,24 +224,80 @@ function leakyCheckouts(yaml) {
 }
 
 const UPLOADER_ACTIONS = ["actions/checkout", "actions/download-artifact", "codecov/codecov-action"];
+// Bundle analysis has no Codecov action: ci-build.yml sends the stats with two HTTP requests. Each command an
+// uploader may run, with the options that would read its config or program from a file, such as an artifact.
+const UPLOADER_COMMANDS = {
+  curl: /\s"?(-[^\s-]*K|--config\b)/,
+  jq: /\s"?(-[^\s-]*[fL]|--from-file\b|--library-path\b)/,
+};
+// GitHub reads a secret's name in any case, and toJSON(secrets) holds them all.
+const CODECOV_TOKEN = /\bsecrets\s*(\.\s*CODECOV_TOKEN\b|\[\s*['"]CODECOV_TOKEN['"]\s*\])|\btoJSON\(\s*secrets\s*\)/i;
 
 /**
- * The jobs of a workflow that upload to Codecov and also run a command or another action, or unpack an artifact
- * anywhere but the runner's temp folder: in the checkout, one could write the .git config the uploader's git reads.
+ * A bash script without what runs nothing: comments, single-quoted strings, escaped characters and line breaks. It
+ * guards against a job growing an install or a build, not against a script written to slip past it: it knows the
+ * forms the detector test lists.
+ */
+function codeOf(script) {
+  // Left to right, so a quote or # inside another quote is text.
+  return script.replace(/\\\n|\\.|"(\\[\s\S]|[^"\\])*"|'[^']*'|(?<!\S)#.*/g, (token) => {
+    if (token === "\\\n" || token[0] === "#") return "";
+    if (token[0] === "\\") return "_";
+    if (token[0] === "'") return "''";
+    // A command substitution inside double quotes still runs. Its own quotes and comments read as text here, which
+    // can only show more commands.
+    return `"${codeOf(token.slice(1, -1).replace(/['#]/g, "_"))}"`;
+  });
+}
+
+/** The simple commands a bash script runs: each line, pipeline stage, list item and substitution. */
+function commandsOf(script) {
+  return (
+    codeOf(script)
+      .split(/\$\(|[<>]\(|`|\|\|?|&&?|;|\n/)
+      // Past the assignments in front of a command, and the one a substitution fills.
+      .map((part) => part.replace(/^[\s(){}!]*(\w+=\S*(\s+|$))*/, "").trim())
+      .filter(Boolean)
+  );
+}
+
+function uploaderCommand(command) {
+  const name = command.split(/[\s)"]/)[0];
+  return Object.hasOwn(UPLOADER_COMMANDS, name) && !UPLOADER_COMMANDS[name].test(command);
+}
+
+/**
+ * The jobs of a workflow that upload to Codecov or hold its token and also run another action, any command beside
+ * the Codecov action, or unpack an artifact anywhere but the runner's temp folder (in the checkout, one could write
+ * the .git config the uploader's git reads). A token job's run step is bash and runs only curl and jq, neither reading
+ * its config or program from a file; it names none of $GITHUB_ENV, $GITHUB_PATH, $GITHUB_OUTPUT and $GITHUB_STATE,
+ * and holds no ${{ }} expression.
  */
 function unsafeUploaders(yaml) {
+  const workflow = load(yaml) ?? {};
   // GitHub reads an action's owner and name in any case.
   const action = (step) => step.uses?.split("@")[0].toLowerCase();
+  const codecovAction = (job) => (job.steps ?? []).some((step) => action(step) === "codecov/codecov-action");
   const intoCheckout = (step) => {
     if (action(step) !== "actions/download-artifact") return false;
     const path = String(step.with?.path ?? "");
     return !/^\$\{\{\s*runner\.temp\s*\}\}/.test(path) || path.includes("..");
   };
-  return Object.entries(load(yaml)?.jobs ?? {})
+  const unsafe = (job, step) => {
+    if (step.run === undefined) return !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step);
+    // The Codecov action runs git, which a GIT_CONFIG_* line in $GITHUB_ENV reconfigures.
+    if (codecovAction(job)) return true;
+    const shell = step.shell ?? job.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
+    const run = String(step.run);
+    // What a step writes to these files reaches the steps after it, and GitHub writes a ${{ }} value into the script
+    // itself: a value goes through env.
+    const unsafeText = /\bGITHUB_(ENV|PATH|OUTPUT|STATE)\b|\$\{\{/;
+    return shell !== "bash" || unsafeText.test(run) || !commandsOf(run).every(uploaderCommand);
+  };
+  return Object.entries(workflow.jobs ?? {})
     .filter(([, job]) => {
-      const steps = job.steps ?? [];
-      if (!steps.some((step) => action(step) === "codecov/codecov-action")) return false;
-      return steps.some((step) => step.run !== undefined || !UPLOADER_ACTIONS.includes(action(step)) || intoCheckout(step));
+      const uploads = codecovAction(job) || CODECOV_TOKEN.test(JSON.stringify([workflow.env, job]));
+      return uploads && (job.steps ?? []).some((step) => unsafe(job, step));
     })
     .map(([id]) => id);
 }
@@ -270,6 +351,22 @@ describe("tests", () => {
     );
     expect(copies).toEqual([]);
   });
+
+  // Plain Node runs that suite and resolves neither an import without its extension nor the @/ alias. A pull request
+  // only warns when the suite fails, so an import missing its extension reached main (#1191).
+  it("load every module of the built-app smoke in plain Node", () => {
+    const names = runtimeImports(read("src/test/app/smoke.spec.ts"));
+    expect(names, "write each path out in full, or this check cannot load the module").not.toContain(undefined);
+    const loads = names.map((name) => {
+      const module = name.startsWith(".") ? pathToFileURL(path.join(ROOT, "src/test/app", name)).href : name;
+      return `await import(${JSON.stringify(module)});`;
+    });
+    const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", loads.join("\n")], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(status, `give a relative import its .ts extension, and use no @/ alias:\n${stderr}`).toBe(0);
+  });
 });
 
 describe("scripts", () => {
@@ -304,11 +401,12 @@ describe("workflows", () => {
 
   // The Codecov action writes its token to $GITHUB_ENV, where every later step reads it, and runs git and pip,
   // which a package installed earlier in the job can shadow on $GITHUB_PATH (review of #1181). An artifact unpacked
-  // into the checkout can write its .git (review of #1182).
+  // into the checkout can write its .git (review of #1182). The Vite build read the token for bundle analysis, so every
+  // package the build loads could (review of #1182).
   it("upload to Codecov from a job that runs nothing else", () => {
     expect(
       yaml.flatMap((file) => unsafeUploaders(read(file)).map((job) => `${file}: ${job}`)),
-      "hand the reports over as an artifact to a job that only checks out, downloads them under ${{ runner.temp }} and runs the Codecov action",
+      "hand the reports over as an artifact to a job that only checks out, downloads them under ${{ runner.temp }} and runs the Codecov action, or curl and jq in bash",
     ).toEqual([]);
   });
 
@@ -489,6 +587,30 @@ describe("the detectors", () => {
     expect(SNAPSHOT.test("expect(x).toEqual(vaultSnapshot(y))")).toBe(false);
   });
 
+  it("find what a TypeScript file imports at run time, and a path it computes", () => {
+    const code = [
+      'import { type A, b } from "./b.ts";',
+      'import type { C } from "./c";',
+      'import "@/side";',
+      'const d = (await import("@/d")) as typeof import("./types");',
+      "const e = await import(",
+      '  new URL("../e.ts", import.meta.url).href',
+      ");",
+      '// import("./comment")',
+      'const f = ["a string that ends in from", "g", "await import(url);"];',
+    ];
+    expect(runtimeImports(code.join("\n"))).toEqual(["./b.ts", "@/side", "@/d", "../e.ts"]);
+    for (const computed of [
+      "import(name)",
+      'import("./b.ts" + name)',
+      "import(`./${name}.ts`)",
+      "import(new URL(`./${name}.ts`, import.meta.url).href)",
+      'import(new URL("./b.ts", import.meta.url).href.replace("b", name))',
+    ]) {
+      expect(runtimeImports(computed)).toEqual([undefined]);
+    }
+  });
+
   it("catch a temp-folder helper or its recipe however rustfmt wraps it", () => {
     for (const code of [
       "fn unique_tmp(name: &str) -> PathBuf {",
@@ -526,6 +648,10 @@ describe("the detectors", () => {
     expect(unsafeUploaders(workflow(`      - uses: actions/checkout@abc\n${download(`${temp}/reports`)}${upload}`))).toEqual([]);
     expect(unsafeUploaders(workflow(`      # - run: pnpm install\n${upload}`))).toEqual([]);
     expect(unsafeUploaders(workflow(`      - run: pnpm install\n${upload}`))).toEqual(["test"]);
+    // Commands a token job without the action may run, which beside it could reconfigure its git.
+    for (const run of ["curl -o x https://x", `jq -r '"GIT_CONFIG_COUNT=1"' "$RUNNER_TEMP/r/x.json"`]) {
+      expect(unsafeUploaders(workflow(`      - ${JSON.stringify({ run })}\n${upload}`)), run).toEqual(["test"]);
+    }
     expect(unsafeUploaders(workflow(`      - uses: ./.github/actions/rust-setup\n${upload}`).replaceAll("\n", "\r\n"))).toEqual(["test"]);
     expect(unsafeUploaders(workflow("      - { uses: Codecov/Codecov-Action@abc }\n      - name: Test\n        run: cargo test\n"))).toEqual([
       "test",
@@ -536,6 +662,72 @@ describe("the detectors", () => {
       expect(unsafeUploaders(workflow(`${download(path)}${upload}`)), path).toEqual(["test"]);
     }
     expect(unsafeUploaders(workflow(`      - uses: actions/download-artifact@abc\n${upload}`))).toEqual(["test"]);
+  });
+
+  it("catch the Codecov token in a job that runs anything but curl and jq in bash", () => {
+    const token = "${{ secrets.CODECOV_TOKEN }}";
+    // Every workflow also calls a reusable one with the token, which has no steps of its own to check.
+    const workflow = (step, top = "") =>
+      `${top}jobs:\n  up:\n    steps:\n      - ${JSON.stringify(step)}\n  call:\n    uses: ./.github/workflows/x.yml\n    secrets: { CODECOV_TOKEN: "${token}" }\n`;
+    const bash = (run) => workflow({ shell: "bash", env: { TOKEN: token }, run });
+    const upload = [
+      `body=$(jq -n '{a: 1} | .a')`,
+      `url=$(curl --fail -H "Authorization: token $TOKEN" --data "$body" https://x | jq -er .url)`,
+      "# The PUT: it's the stats",
+      `curl --fail --globoff \\\n  --upload-file "$RUNNER_TEMP/s.json" "$url" # | sh`,
+      `curl -H "X-Note: it's #1" https://x/a\\ b`,
+    ].join("\n");
+    expect(unsafeUploaders(bash(upload))).toEqual([]);
+    expect(unsafeUploaders(workflow({ env: { TOKEN: token }, run: upload }))).toEqual(["up"]);
+    for (const run of [
+      "pnpm install",
+      "curl -s https://x | sh",
+      "url=$(node upload.mjs)",
+      "curl https://x && ./upload",
+      'curl "`node x`"',
+      "FOO=1 make",
+      "curl https://x; tar -x",
+      "curl \\\n  https://x\nnpm ci",
+      // A quote, a # or an escape that bash reads as text.
+      "curl --data @<(node evil.js) https://x",
+      `curl "x'"; node evil.js; jq "'"`,
+      "curl \\'; node evil.js; jq \\'",
+      'curl "a #" ; node evil.js',
+      "# it's\nnode evil.js\njq '.x'",
+      `curl -H "X-Note: it's $(node evil.js) and Bob's" https://x`,
+      'curl -H "X-Run: #$(node evil.js)" https://x',
+      // A value for the steps after this one, read from an artifact, or one GitHub writes into the script.
+      'jq -r .e "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_ENV"',
+      `jq -rn '"/tmp/x"' >> "$GITHUB_PATH"`,
+      `jq -r '"n=\\(.n)"' "$RUNNER_TEMP/bundle/x.json" >> "$GITHUB_OUTPUT"`,
+      `jq -rn '"n=x"' >> "$GITHUB_STATE"`,
+      'curl -H "X: ${{ github.event.pull_request.title }}" https://x',
+      // A config or program read from a file, which an artifact could be.
+      'curl -K "$RUNNER_TEMP/bundle/x" https://x',
+      "curl -sSK x https://x",
+      "curl -Kx https://x",
+      "curl -sSKx https://x",
+      "curl -#K x https://x",
+      "curl -sS1K x https://x",
+      "curl --config=x https://x",
+      "jq -f x",
+      "jq -fr x",
+      "jq --from-file x",
+      "jq -L dir -n .",
+      "jq -Ldir -n .",
+      "jq --library-path dir -n .",
+    ]) {
+      expect(unsafeUploaders(bash(run)), run).toEqual(["up"]);
+    }
+    // The bundle analysis token as ci-build.yml once gave it to the build.
+    const build = { uses: "tauri-apps/tauri-action@abc", env: { CODECOV_TOKEN: "${{ matrix.p == 'u' && secrets.CODECOV_TOKEN || '' }}" } };
+    expect(unsafeUploaders(workflow(build))).toEqual(["up"]);
+    expect(unsafeUploaders(workflow({ run: "pnpm build", shell: "bash" }, 'env: { T: "${{ secrets.codecov_token }}" }\n'))).toEqual(["up"]);
+    expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ secrets['CODECOV_TOKEN'] }}" } }))).toEqual(["up"]);
+    expect(unsafeUploaders(workflow({ run: "pnpm build", env: { T: "${{ toJSON(secrets) }}" } }))).toEqual(["up"]);
+    expect(unsafeUploaders(workflow({ run: "pnpm build" }))).toEqual([]);
+    const download = { uses: "actions/download-artifact@abc", with: { path: "dist" } };
+    expect(unsafeUploaders(workflow(download, `env: { T: "${token}" }\n`))).toEqual(["up"]);
   });
 
   it("catch secrets inherited in quotes", () => {
