@@ -14,7 +14,7 @@ import { isPathInside } from "@/lib/paths";
 // leading prefix (drive, `\\?\` verbatim prefix, or UNC root), so it round-trips
 // with the document's own path. A trailing `#heading` on the target is
 // dropped. `..` never climbs above the volume (see volumeSegments); escapes
-// past the workspace are caught separately by isWithinRoot.
+// past the workspace are caught separately by isPathInside.
 export function normalizeRelativePath(docPath: string, target: string): string {
   const cleanTarget = target.split("#")[0];
   // An absolute Unix path starts with one slash, and a backslash in it is part of a name.
@@ -23,10 +23,9 @@ export function normalizeRelativePath(docPath: string, target: string): string {
   // Preserve the leading separator run verbatim (POSIX `/`, UNC/verbatim `\\`)
   // so it isn't collapsed away when we rejoin the segments.
   const lead = isUnix ? "/" : (docPath.match(/^[/\\]+/)?.[0] ?? "");
-  const folders = docPath
-    .slice(lead.length)
-    .split(isUnix ? "/" : /[/\\]/)
-    .slice(0, -1);
+  // An unsaved document's path is only its name, which stands in for its folder.
+  const dir = docPath.replace(isUnix ? /\/[^/]*$/ : /[/\\][^/\\]*$/, "").slice(lead.length);
+  const folders = dir.split(isUnix ? "/" : /[/\\]/);
   const segments = [...folders, ...cleanTarget.split(/[/\\]/)].filter(
     (seg) => seg !== "" && seg !== ".",
   );

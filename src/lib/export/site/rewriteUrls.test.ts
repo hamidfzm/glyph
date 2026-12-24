@@ -141,6 +141,13 @@ describe("rehypeSiteUrls links", () => {
     expect(ctx.assets.size).toBe(0);
   });
 
+  it("publishes a file beside a page whose Unix folder holds a backslash, and no hidden one", async () => {
+    const ctx = makeCtx("/ws/a\\b/page.md", "a/b/page.html");
+    const html = await render("[report](./report.pdf) [env](..%5C.env)", ctx);
+    expect(html).toContain('href="report.pdf"');
+    expect([...ctx.assets]).toEqual([["/ws/a\\b/report.pdf", "a/b/report.pdf"]]);
+  });
+
   it("shares one copy between a link and an image pointing at the same file", async () => {
     const ctx = makeCtx("/ws/other.md", "other.html");
     const html = await render("![p](./pic.png) and [p](./pic.png)", ctx);
