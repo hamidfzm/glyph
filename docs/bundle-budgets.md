@@ -33,6 +33,8 @@ sizes are recorded in the CI step summary for parse-cost context). Each budget
 is the measured size plus roughly 10% headroom, so dependency bumps pass while
 a feature accidentally landing in the wrong chunk does not.
 
+`startup` is kept tighter, since every launch pays for it: raise it by 5,000 bytes at a time, to the first step that fits.
+
 ## What keeps startup small
 
 The startup chunk is the markdown viewer shell: React, the remark/rehype
@@ -99,7 +101,7 @@ artifact; the budget pins today's size so an upstream regression is visible.
 
 1. Build and measure: `pnpm build && pnpm size:check`.
 2. If a group legitimately grew (new feature, dependency bump), set its budget
-   to the new measured size plus ~10% and note the reason in the PR.
+   to the new measured size plus ~10% (`startup`: the next step) and note the reason in the PR.
 3. If a budgeted chunk disappeared or was renamed, update its `prefix`; the
    check fails loudly on prefixes that match nothing, so stale entries cannot
    linger.
