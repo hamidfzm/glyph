@@ -597,7 +597,9 @@ describe("TabBar controls", () => {
     fireEvent.keyDown(modes, { key: "ArrowLeft" });
     expect(mode("Split mode")).toHaveFocus();
     fireEvent.keyDown(modes, { key: "ArrowDown" });
-    expect(fireEvent.keyDown(modes, { key: "ArrowRight", altKey: true })).toBe(true);
+    for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
+      expect(fireEvent.keyDown(modes, { key: "ArrowRight", [modifier]: true })).toBe(true);
+    }
     expect(mode("Split mode")).toHaveFocus();
   });
 

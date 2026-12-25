@@ -552,8 +552,9 @@
   border-bottom-width: 2px;
 }
 
-/* Child combinators: the table's own last row, not a nested table's rows. */
-.markdown-body table > :last-child > tr:last-child > :is(th, td) {
+/* Child combinators: the table's own last row, not a nested table's rows. Not
+   the header's row, which keeps its line in a table that has no other. */
+.markdown-body table > :is(tbody, tfoot):last-child > tr:last-child > :is(th, td) {
   border-bottom: none;
 }
 

@@ -31,7 +31,7 @@ const styleHeading = (selector: string) =>
 describe("editor styles", () => {
   // Faded, the accent fell under 4.5:1 on the page.
   it("shows a link's address in Edit at the accent's full strength", () => {
-    const url = declarationsFor(read("styles/editor.css"), (s) => s === ".cm-url");
+    const url = declarationsFor(everySheet, (s) => s.endsWith(".cm-url"));
     expect(url).toContain("color: var(--color-accent)");
     expect(url).not.toContain("opacity");
   });
@@ -64,6 +64,12 @@ describe("document styles", () => {
     expect(cells).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
     // The first column starts on the text's own edge.
     expect(cells).toMatch(/padding-inline:\s*0 /);
+    const head = declarationsFor(markdown, (s) => s === ".markdown-body thead th");
+    expect(head).toMatch(/border-bottom-width:\s*2px/);
+    // The body's last row, never the header's: a table of a header alone keeps its line.
+    const last =
+      ".markdown-body table > :is(tbody, tfoot):last-child > tr:last-child > :is(th, td)";
+    expect(markdown).toContain(`${last} {\n  border-bottom: none;`);
     const table = declarationsFor(everySheet, styleTable);
     expect(table).not.toMatch(/border(-(top|left|right|inline[\w-]*))?:\s*(?!none|0\b)/);
     expect(table).not.toMatch(/background[\w-]*:\s*(?!var\(--color-surface\))/);
@@ -77,12 +83,20 @@ describe("document styles", () => {
     for (const [css, selector] of boxed) {
       expect(declarationsFor(css, (s) => s === selector)).toMatch(/padding-inline:\s*1em/);
     }
+    const frames = [
+      [markdown, ".markdown-body .csv-table-wrapper"],
+      [read("styles/lightbox.css"), ".lightbox-overlay .lightbox-table table"],
+    ];
+    for (const [css, selector] of frames) {
+      expect(declarationsFor(css, (s) => s === selector)).toMatch(/border:\s*1px solid/);
+    }
     // Lower than either, so the padding above wins wherever its rule sits.
     expect(markdown).toContain(".markdown-body :where(th, td):last-child");
   });
 
   it("draws a quote with a line on its leading edge and no fill, apart from a callout", () => {
-    const quote = declarationsFor(markdown, (s) => s === ".markdown-body blockquote");
+    // Every rule for a quote, in any sheet: a second one could fill it again.
+    const quote = declarationsFor(everySheet, (s) => /\.markdown-body.*\bblockquote$/.test(s));
     expect(quote).toMatch(/border-inline-start:\s*\dpx solid var\(--color-border\)/);
     expect(quote).not.toContain("background");
   });
@@ -96,6 +110,10 @@ describe("document styles", () => {
     );
     expect(captured).toContain("border-bottom");
     expect(captured).not.toContain("color-mix(");
+    // Nor through a token that is one.
+    for (const [, token] of everySheet.matchAll(/(--[\w-]+):\s*color-mix\(/g)) {
+      expect(captured).not.toContain(`var(${token}`);
+    }
   });
 
   // The type's name is clipped, never removed: a screen reader still needs it.

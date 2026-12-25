@@ -52,6 +52,7 @@ describe("heading marks", () => {
     ["a heading set in from the line's start", "  # Indented\n"],
     ["a heading in a quote", "> # Quoted\n"],
     ["a heading in a list item", "- # Item\n"],
+    ["a run with nothing after it", "#\n"],
   ])("leaves %s in the line", (_name, doc) => {
     const { view } = mount(doc);
     expect(marks(view)).toEqual([]);
