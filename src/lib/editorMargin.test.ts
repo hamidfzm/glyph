@@ -45,6 +45,30 @@ describe("heading marks", () => {
     expect(marks(view)).toEqual(["## "]);
   });
 
+  // Each ends in a blank or sits after other text, so only its own guard keeps it out.
+  it.each([
+    ["a setext underline with a blank after it", "Title\n=== \n"],
+    ["a closing run with a blank after it", "Two ## \n"],
+    ["a heading set in from the line's start", "  # Indented\n"],
+    ["a heading in a quote", "> # Quoted\n"],
+    ["a heading in a list item", "- # Item\n"],
+  ])("leaves %s in the line", (_name, doc) => {
+    const { view } = mount(doc);
+    expect(marks(view)).toEqual([]);
+  });
+
+  it("takes a tab, or every space, after the run into the mark", () => {
+    const { view } = mount("#\tTab\n\n##  Two\n");
+    expect(marks(view)).toEqual(["#\t", "##  "]);
+  });
+
+  // Same length, so the viewport stays put and only the new parse reports the change.
+  it("marks a line turned into a heading in place", () => {
+    const { view } = mount("x Title\n");
+    view.dispatch({ changes: { from: 0, to: 1, insert: "#" } });
+    expect(marks(view)).toEqual(["# "]);
+  });
+
   it("marks a heading typed after the editor opened", () => {
     const { view } = mount("text\n");
     view.dispatch({ changes: { from: 0, insert: "## New\n\n" } });
@@ -92,13 +116,26 @@ describe("editor margin", () => {
     expect(plugin.measure()).toEqual({ gutter: 0, room: 32 });
   });
 
-  // CodeMirror rewrites the editor element's class list on focus, so neither lives there.
-  it("writes the gutter's width and the class on the scroller once the editor is laid out", async () => {
-    const { view } = mount("# One\n");
+  const measured = async () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
     await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  // CodeMirror rewrites the editor element's class list on focus, so neither lives there.
+  it("writes the gutter's width on the scroller once the editor is laid out", async () => {
+    const { view } = mount("# One\n");
+    await measured();
     expect(view.scrollDOM.style.getPropertyValue("--glyph-gutter-width")).toBe("0px");
     expect(view.dom.style.getPropertyValue("--glyph-gutter-width")).toBe("");
-    expect(view.dom.classList.contains("cm-hanging-marks")).toBe(false);
+  });
+
+  it("measures again after the document changes, which can widen the gutter", async () => {
+    const { view } = mount("# One\n");
+    await measured();
+    layout(view, rect(0, 30), rect(130, 930));
+    view.dispatch({ changes: { from: 0, insert: "text\n" } });
+    await measured();
+    expect(view.scrollDOM.style.getPropertyValue("--glyph-gutter-width")).toBe("30px");
+    expect(view.scrollDOM.classList.contains("cm-hanging-marks")).toBe(true);
   });
 });

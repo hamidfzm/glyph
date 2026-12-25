@@ -243,11 +243,13 @@
 }
 
 /* A quiet line on the leading edge and no fill, so a quote does not read as a
-   callout, which is the tinted block. */
+   callout, which is the tinted block. A plain token, here and on a table: the
+   PDF export captures a quote or a table as an image when its text needs
+   shaping, and that capture cannot parse a mixed color. */
 .markdown-body blockquote {
   margin: 0 0 1em;
   padding-inline-start: 1.125em;
-  border-inline-start: 2px solid color-mix(in srgb, var(--color-text-tertiary) 45%, transparent);
+  border-inline-start: 3px solid var(--color-border);
   color: var(--color-text-secondary);
 }
 
@@ -521,7 +523,6 @@
   margin: 0 0 1em;
   border-collapse: collapse;
   border-spacing: 0;
-  font-size: 0.9375em;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
@@ -535,17 +536,24 @@
   vertical-align: top;
 }
 
-.markdown-body :is(th, td):last-child {
+/* :where(), so a boxed table's own cell padding wins wherever its rule sits. */
+.markdown-body :where(th, td):last-child {
   padding-inline-end: 0;
 }
 
 .markdown-body th {
   font-weight: 600;
-  color: var(--color-text-secondary);
-  border-bottom-color: color-mix(in srgb, var(--color-text-tertiary) 45%, transparent);
 }
 
-.markdown-body tbody tr:last-child td {
+/* The header's line is the heavier one by width, so it stays the heavier one
+   in a color scheme whose border is its strongest line. */
+.markdown-body thead th {
+  color: var(--color-text-secondary);
+  border-bottom-width: 2px;
+}
+
+/* Child combinators: the table's own last row, not a nested table's rows. */
+.markdown-body table > :last-child > tr:last-child > :is(th, td) {
   border-bottom: none;
 }
 

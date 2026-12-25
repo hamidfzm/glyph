@@ -19,8 +19,8 @@ const headingMark = Decoration.mark({ class: "cm-heading-mark" });
 /** Room the longest mark, `###### `, needs between the gutter and the text, in px. */
 export const HANGING_MARK_ROOM = 56;
 
-/** Each opening run of `#` in view, with the space that follows it. */
-export function headingMarks(view: EditorView): DecorationSet {
+/** Each opening run of `#` in view, with the blank that follows it. */
+function headingMarks(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
   const { doc } = view.state;
   for (const { from, to } of view.visibleRanges) {
@@ -29,11 +29,14 @@ export function headingMarks(view: EditorView): DecorationSet {
       to,
       enter(node) {
         if (node.name !== "HeaderMark") return;
-        // A setext underline and a closing run of marks stay in the line.
+        // A setext underline stays in the line.
         if (!node.node.parent?.name.startsWith("ATXHeading")) return;
+        // So does a closing run, and a heading set in from the line's start (in
+        // a quote or a list item), where a hung mark would cover what precedes it.
         const line = doc.lineAt(node.from);
-        if (node.from !== line.from || doc.sliceString(node.to, node.to + 1) !== " ") return;
-        builder.add(node.from, node.to + 1, headingMark);
+        if (node.from !== line.from) return;
+        const blank = /^[ \t]+/.exec(doc.sliceString(node.to, line.to));
+        if (blank) builder.add(node.from, node.to + blank[0].length, headingMark);
       },
     });
   }
@@ -50,23 +53,26 @@ export const editorMargin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     gutter = -1;
+    // One request object, so the measures a scroll queues collapse into one.
+    readonly request = {
+      key: this,
+      read: () => this.measure(),
+      write: (margin: Margin) => this.apply(margin),
+    };
 
     constructor(readonly view: EditorView) {
       this.decorations = headingMarks(view);
-      this.schedule();
+      view.requestMeasure(this.request);
     }
 
     update(update: ViewUpdate) {
+      // An edit changes the tree too, so the tree and the viewport cover every case.
       const reparsed = syntaxTree(update.startState) !== syntaxTree(update.state);
-      if (update.docChanged || update.viewportChanged || reparsed) {
+      if (update.viewportChanged || reparsed) {
         this.decorations = headingMarks(update.view);
       }
-      if (update.geometryChanged || update.docChanged) this.schedule();
-    }
-
-    // Layout may not be read during an update.
-    schedule() {
-      this.view.requestMeasure({ read: this.measure.bind(this), write: this.apply.bind(this) });
+      // Layout may not be read during an update. A changed document counts as changed geometry.
+      if (update.geometryChanged) this.view.requestMeasure(this.request);
     }
 
     measure(): Margin {

@@ -41,8 +41,11 @@ export const glyphEditorTheme = EditorView.theme({
   },
   // The gutter's width again on the far side (editorMargin.ts), so the text is
   // centred on the pane, as it is in Read, where the pane has room for both.
+  // The scrollbar's room is kept whether or not the text overflows, as Read's
+  // scroller keeps it (DocumentFrame.tsx), so a short document is centred alike.
   ".cm-scroller": {
     overflow: "auto",
+    scrollbarGutter: "stable",
     paddingInlineEnd:
       "clamp(0px, calc(100% - var(--glyph-content-width, 800px) - var(--glyph-gutter-width, 0px)), var(--glyph-gutter-width, 0px))",
   },

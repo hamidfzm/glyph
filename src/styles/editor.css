@@ -245,7 +245,7 @@
   padding: 4px;
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
 }
@@ -256,7 +256,7 @@
   padding: 0 7px;
   border: none;
   background: none;
-  border-radius: 7px;
+  border-radius: var(--glyph-radius-sm);
   color: var(--color-text-secondary);
   font-size: var(--glyph-text-base);
   line-height: 1;

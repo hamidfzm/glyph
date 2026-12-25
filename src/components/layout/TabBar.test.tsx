@@ -590,21 +590,24 @@ describe("TabBar controls", () => {
     const modes = screen.getByRole("toolbar", { name: "Document mode" });
     const mode = (name: string) => screen.getByRole("button", { name });
     mode("View mode").focus();
-    fireEvent.keyDown(modes, { key: "ArrowRight" });
+    // false: the key is taken, so it does not also scroll the page.
+    expect(fireEvent.keyDown(modes, { key: "ArrowRight" })).toBe(false);
     expect(mode("Edit mode")).toHaveFocus();
     fireEvent.keyDown(modes, { key: "ArrowLeft" });
     fireEvent.keyDown(modes, { key: "ArrowLeft" });
     expect(mode("Split mode")).toHaveFocus();
     fireEvent.keyDown(modes, { key: "ArrowDown" });
+    expect(fireEvent.keyDown(modes, { key: "ArrowRight", altKey: true })).toBe(true);
     expect(mode("Split mode")).toHaveFocus();
   });
 
   it("walks the modes the other way where the control runs right to left", () => {
     renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
     const modes = screen.getByRole("toolbar", { name: "Document mode" });
-    modes.style.direction = "rtl";
+    document.documentElement.dir = "rtl";
     screen.getByRole("button", { name: "View mode" }).focus();
     fireEvent.keyDown(modes, { key: "ArrowLeft" });
+    document.documentElement.dir = "";
     expect(screen.getByRole("button", { name: "Edit mode" })).toHaveFocus();
   });
 

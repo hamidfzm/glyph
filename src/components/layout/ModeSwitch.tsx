@@ -5,6 +5,7 @@ import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { isCanvasFile } from "@/lib/canvasExtensions";
+import { isRtl } from "@/lib/locales";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import type { FileTab } from "@/lib/tabs";
 import { ActionBarButton } from "./ActionBarButton";
@@ -29,8 +30,9 @@ export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
   // Arrow keys walk the modes, in the direction the control is laid out.
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-    const towardEnd = rtl ? "ArrowLeft" : "ArrowRight";
+    // With a modifier the key is a shortcut of the system's or the app's.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const towardEnd = isRtl() ? "ArrowLeft" : "ArrowRight";
     const step = event.key === towardEnd ? 1 : -1;
     const buttons = [...event.currentTarget.querySelectorAll("button")];
     const focused = buttons.indexOf(document.activeElement as HTMLButtonElement);

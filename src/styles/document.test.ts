@@ -28,6 +28,15 @@ const everySheet = readdirSync(path.join(process.cwd(), "src"), {
 const styleHeading = (selector: string) =>
   selector.includes(".markdown-body") && /\bh[1-6]\)?(::?[\w-]+)*$/.test(selector);
 
+describe("editor styles", () => {
+  // Faded, the accent fell under 4.5:1 on the page.
+  it("shows a link's address in Edit at the accent's full strength", () => {
+    const url = declarationsFor(read("styles/editor.css"), (s) => s === ".cm-url");
+    expect(url).toContain("color: var(--color-accent)");
+    expect(url).not.toContain("opacity");
+  });
+});
+
 describe("document styles", () => {
   it("draws no rule beneath a heading, in any stylesheet", () => {
     const headings = declarationsFor(everySheet, styleHeading);
@@ -43,26 +52,50 @@ describe("document styles", () => {
     expect(callout).not.toMatch(/border-inline-start|border-left/);
   });
 
+  /** A rule for the cells or rows of a document table; the frontmatter block is a table of its own kind. */
+  const styleTable = (selector: string) =>
+    selector.startsWith(".markdown-body") &&
+    !selector.includes(".frontmatter-table") &&
+    // `declarationsFor` splits on commas, so `:is(th, td)` arrives as `:is(th`.
+    /(\btr|\bth|\btd\)?)(:[\w-]+(\([^)]*\))?)*$/.test(selector);
+
   it("draws a table with a line under each row, and no grid or stripes", () => {
-    const cells = declarationsFor(markdown, (s) => /^\.markdown-body (th|td)$/.test(s));
-    expect(cells).toContain("border-bottom");
-    expect(cells).not.toMatch(/border(-(top|left|right|inline[\w-]*))?:/);
-    expect(cells).not.toContain("background");
-    const rows = declarationsFor(markdown, (s) => /^\.markdown-body (tbody )?tr\b/.test(s));
-    expect(rows).not.toContain("background");
+    const cells = declarationsFor(markdown, (s) => s === ".markdown-body td");
+    expect(cells).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
+    // The first column starts on the text's own edge.
+    expect(cells).toMatch(/padding-inline:\s*0 /);
+    const table = declarationsFor(everySheet, styleTable);
+    expect(table).not.toMatch(/border(-(top|left|right|inline[\w-]*))?:\s*(?!none|0\b)/);
+    expect(table).not.toMatch(/background[\w-]*:\s*(?!var\(--color-surface\))/);
+  });
+
+  it("frames a table that stands alone, and pads its cells on both sides", () => {
+    const boxed = [
+      [markdown, ".markdown-body .csv-table :is(th"],
+      [read("styles/lightbox.css"), ".lightbox-overlay .lightbox-table :is(th"],
+    ];
+    for (const [css, selector] of boxed) {
+      expect(declarationsFor(css, (s) => s === selector)).toMatch(/padding-inline:\s*1em/);
+    }
+    // Lower than either, so the padding above wins wherever its rule sits.
+    expect(markdown).toContain(".markdown-body :where(th, td):last-child");
   });
 
   it("draws a quote with a line on its leading edge and no fill, apart from a callout", () => {
     const quote = declarationsFor(markdown, (s) => s === ".markdown-body blockquote");
-    expect(quote).toContain("border-inline-start");
+    expect(quote).toMatch(/border-inline-start:\s*\dpx solid var\(--color-border\)/);
     expect(quote).not.toContain("background");
   });
 
-  // Faded, the accent fell under 4.5:1 on the page.
-  it("shows a link's address in Edit at the accent's full strength", () => {
-    const url = declarationsFor(read("styles/editor.css"), (s) => s === ".cm-url");
-    expect(url).toContain("color: var(--color-accent)");
-    expect(url).not.toContain("opacity");
+  // The PDF export captures one as an image when its text needs shaping
+  // (preparePdfContent.ts), and that capture cannot parse a mixed color.
+  it("mixes no color in a quote or a table", () => {
+    const captured = declarationsFor(
+      everySheet,
+      (s) => styleTable(s) || /\.markdown-body.*\b(blockquote|table)$/.test(s),
+    );
+    expect(captured).toContain("border-bottom");
+    expect(captured).not.toContain("color-mix(");
   });
 
   // The type's name is clipped, never removed: a screen reader still needs it.
