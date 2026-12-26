@@ -5,10 +5,10 @@ import { useAppMenuKeys } from "@/hooks/useAppMenuKeys";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import type { MenuFlags } from "@/lib/appMenu";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
+import { type HeldFocus, holdFocus } from "@/lib/holdFocus";
 import { isRtl } from "@/lib/locales";
 import { currentPlatform, hasInAppTitleBar } from "@/lib/platform";
 import type { ExporterContribution } from "@/lib/plugins/types";
-import { restoreFocus } from "@/lib/restoreFocus";
 import { AppMenuContext } from "./AppMenuContext";
 
 interface AppMenuProviderProps {
@@ -25,28 +25,25 @@ const GAP = 6;
 export function AppMenuProvider({ children, ...menuProps }: AppMenuProviderProps) {
   const isEnabled = hasInAppTitleBar(currentPlatform());
   const markRef = useRef<HTMLButtonElement>(null);
-  const [opened, setOpened] = useState<{ point: ContextMenuPoint; trigger: HTMLElement } | null>(
-    null,
-  );
+  const [opened, setOpened] = useState<({ point: ContextMenuPoint } & HeldFocus) | null>(null);
 
   const open = useCallback(() => {
-    // What the Edit commands act on, and where focus returns.
-    const trigger = document.activeElement as HTMLElement;
-    // The menu loads on its first opening, and an input method would go on
-    // composing into the document until it is there.
-    trigger.blur();
+    // Before the menu is there: it loads on its first opening, and an input
+    // method would go on composing into the document.
+    const held = holdFocus();
     const mark = markRef.current?.getBoundingClientRect();
     const alignRight = isRtl();
     const x = mark ? (alignRight ? mark.right : mark.left) : 0;
     setOpened({
       point: { x, y: (mark?.bottom ?? 0) + GAP, alignRight },
-      trigger,
+      ...held,
     });
   }, []);
   const close = useCallback(() => {
     setOpened(null);
-    // An open menu hands the focus back itself; one that never came did not take it.
-    if (opened && document.activeElement === document.body) restoreFocus(opened.trigger);
+    // Unless a command, or a press elsewhere, has moved it on.
+    const active = document.activeElement;
+    if (active === document.body || active?.closest('[role="menu"]')) opened?.restoreFocus();
   }, [opened]);
   const isOpen = opened !== null;
   useAppMenuKeys({ isEnabled, isOpen, open, close });

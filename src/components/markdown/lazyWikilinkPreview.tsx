@@ -1,4 +1,5 @@
 import { type ComponentProps, lazy, Suspense } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 // Loads the first time a link is hovered, not at startup.
 const WikilinkPreviewLazy = lazy(() =>
@@ -7,8 +8,10 @@ const WikilinkPreviewLazy = lazy(() =>
 
 export function WikilinkPreview(props: ComponentProps<typeof WikilinkPreviewLazy>) {
   return (
-    <Suspense fallback={null}>
-      <WikilinkPreviewLazy {...props} />
-    </Suspense>
+    <ErrorBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <WikilinkPreviewLazy {...props} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

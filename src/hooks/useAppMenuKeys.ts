@@ -38,7 +38,7 @@ export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKey
         return;
       }
       // The menu loads on its first opening. Until it can take the keys they are
-      // meant for it, not for the document that still has the focus.
+      // meant for it, not for a shortcut or the document.
       if (!isOpen || isSystemKey(e) || document.querySelector(OPEN_MENU)) return;
       e.preventDefault();
       e.stopPropagation();

@@ -11,13 +11,13 @@ import { runEditCommand } from "@/lib/editCommands";
 import { resolveBindings } from "@/lib/keybindings";
 import { currentPlatform } from "@/lib/platform";
 import type { ExporterContribution } from "@/lib/plugins/types";
-import { restoreFocus } from "@/lib/restoreFocus";
 import { ContextMenu } from "./ContextMenu";
 
 interface AppMenuProps {
   point: ContextMenuPoint;
   /** What had focus when the menu opened. */
   trigger: HTMLElement;
+  restoreFocus: () => void;
   flags: MenuFlags;
   handlers: MenuEventHandlers;
   openPalette: () => void;
@@ -29,6 +29,7 @@ interface AppMenuProps {
 export function AppMenu({
   point,
   trigger,
+  restoreFocus,
   flags,
   handlers,
   openPalette,
@@ -58,19 +59,19 @@ export function AppMenu({
         shortcut: shortcut(entry.accelerator),
         disabled: entry.requiresWorkspace && !workspaceOpen,
         onSelect: () => {
-          restoreFocus(trigger);
+          restoreFocus();
           entry.run();
         },
       })),
     onSelect: ({ id, event, payload }) => {
       // First, so that a dialog the command opens hands focus back there too.
-      restoreFocus(trigger);
+      restoreFocus();
       if (id === "open-command-palette") openPalette();
       else if (payload) handlers.aiAction(payload);
       else actions[event]();
     },
     onPredefined: (command) => {
-      restoreFocus(trigger);
+      restoreFocus();
       if (command === "about") void showAbout(t);
       else runEditCommand(command, trigger);
     },

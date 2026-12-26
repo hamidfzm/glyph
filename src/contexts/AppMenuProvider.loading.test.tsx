@@ -12,6 +12,8 @@ vi.mock("@/components/menu/lazyAppMenu", () => ({ AppMenu: vi.fn(() => null) }))
 
 const mark = () => screen.getByRole("button", { name: "Glyph menu" });
 
+const onBlur = vi.fn();
+
 function openFromField() {
   render(
     <AppMenuProvider
@@ -21,7 +23,8 @@ function openFromField() {
       runPluginExporter={vi.fn()}
     >
       <AppMenuButton />
-      <input aria-label="field" />
+      <p>Some text</p>
+      <input aria-label="field" onBlur={onBlur} />
     </AppMenuProvider>,
   );
   const field = screen.getByLabelText("field");
@@ -55,6 +58,30 @@ it.each([
   cancel();
   expect(mark()).toHaveAttribute("aria-expanded", "false");
   expect(field).toHaveFocus();
+});
+
+it("does not count as leaving a field that finishes when it is left", () => {
+  onBlur.mockClear();
+  const field = openFromField();
+  expect(field).not.toHaveFocus();
+  expect(onBlur).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  field.blur();
+  expect(onBlur).toHaveBeenCalledOnce();
+});
+
+it("gives back the text selected in the page, which WebKit drops", () => {
+  openFromField();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  screen.getByLabelText("field").blur();
+  const selection = document.getSelection() as Selection;
+  selection.selectAllChildren(screen.getByText("Some text"));
+
+  fireEvent.keyDown(document.body, { key: "F10" });
+  selection.removeAllRanges();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(selection.toString()).toBe("Some text");
 });
 
 it("closes a menu that failed to load, and leaves the window as it was", () => {
