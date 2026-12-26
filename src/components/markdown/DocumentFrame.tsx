@@ -71,7 +71,9 @@ export function DocumentFrame({
         // editor's `.cm-scroller`, so neither pane needs a ref prop. It is
         // also how `documentBody()` tells the document from other markdown.
         data-scroll-container=""
-        className="absolute inset-0 overflow-y-auto"
+        // The gutter stays for a document too short to scroll, so its text sits
+        // where the editor puts it (editorTheme.ts).
+        className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]"
         // Keep anchor targets a few pixels off the top edge when scrolled to
         // via TOC / `#anchor`. Extra scroll room past the last heading lives
         // on `.markdown-body` as `padding-bottom` so end-of-document targets
