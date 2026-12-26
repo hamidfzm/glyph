@@ -12,6 +12,7 @@ import { useMenuHandlers } from "@/hooks/useMenuHandlers";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
 import { DEFAULT_SETTINGS, EDITOR_MODE } from "@/lib/settings";
+import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 
@@ -199,7 +200,7 @@ describe("useMenuHandlers", () => {
     sidebar = sidebarLayoutValue({ filesVisible: isShown, outlineVisible: isShown });
     const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
     const { handlers, controllers } = renderHandlers(
-      {},
+      { workspace: makeWorkspace() },
       makeControllers(undefined, isShown),
       focusMode,
     );
@@ -215,14 +216,27 @@ describe("useMenuHandlers", () => {
 
   it("leaves focus mode for the commands whose result it would hide", () => {
     const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
-    const { handlers, controllers, onSearchWorkspace } = renderHandlers({}, undefined, focusMode);
+    const { handlers, controllers, onSearchWorkspace } = renderHandlers(
+      { workspace: makeWorkspace() },
+      undefined,
+      focusMode,
+    );
 
     handlers.searchWorkspace();
     handlers.resetView();
-    handlers.aiAction("summarize");
+    handlers.aiAction("explain", "the selected text");
     expect(focusMode.leave).toHaveBeenCalledTimes(3);
     expect(onSearchWorkspace).toHaveBeenCalledOnce();
     expect(sidebar.resetLayout).toHaveBeenCalledOnce();
-    expect(controllers.aiController.runAction).toHaveBeenCalledWith("summarize");
+    expect(controllers.aiController.runAction).toHaveBeenCalledWith("explain", "the selected text");
+  });
+
+  it("stays in focus mode for a files command with no folder open", () => {
+    const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
+    const { handlers } = renderHandlers({}, undefined, focusMode);
+    handlers.searchWorkspace();
+    handlers.toggleFilesSidebar();
+    expect(focusMode.leave).not.toHaveBeenCalled();
+    expect(sidebar.toggleFiles).not.toHaveBeenCalled();
   });
 });

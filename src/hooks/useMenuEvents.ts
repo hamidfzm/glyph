@@ -30,7 +30,7 @@ export interface MenuEventHandlers {
   zoomIn: () => void;
   zoomOut: () => void;
   zoomReset: () => void;
-  aiAction: (action: string) => void;
+  aiAction: (action: string, selection?: string) => void;
   aiChat: () => void;
   readAloud: () => void;
   documentation: () => void;

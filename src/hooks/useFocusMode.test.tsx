@@ -64,15 +64,24 @@ describe("useFocusMode", () => {
     expect(result.current.active).toBe(false);
   });
 
-  it("does not count a dialog that is already closing", () => {
+  it.each([
+    ["a dialog that is closing", '<div role="dialog" inert></div>'],
+    ["a dialog whose wrapper is closing", '<div inert><div role="dialog"></div></div>'],
+    ["a drawing in the document with the role", '<svg role="dialog"></svg>'],
+  ])("leaves past %s", (_case, html) => {
     const { result } = renderActive();
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("inert", "");
-    document.body.append(dialog);
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.append(host);
     pressEscape();
-    dialog.remove();
+    host.remove();
     expect(result.current.active).toBe(false);
+  });
+
+  it("does not leave on the repeats of a held Escape that closed something", () => {
+    const { result } = renderActive();
+    pressEscape({ repeat: true });
+    expect(result.current.active).toBe(true);
   });
 
   it("leaves an Escape that cancels a composition to the input method", () => {

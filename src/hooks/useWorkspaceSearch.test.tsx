@@ -7,6 +7,7 @@ import {
 } from "@/contexts/SidebarLayoutContext";
 import { TabsContext } from "@/contexts/TabsContext";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import { deferred } from "@/test/deferred";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
@@ -28,7 +29,7 @@ function results(total: number) {
 function renderSearch(
   root: string | null = "/ws",
   layout: Partial<SidebarLayoutContextValue> = {},
-  openFile = vi.fn(),
+  openFile = vi.fn(async (): Promise<string | undefined> => "tab-1"),
 ) {
   const sidebar = sidebarLayoutValue(layout);
   let currentRoot = root;
@@ -203,11 +204,54 @@ describe("useWorkspaceSearch", () => {
     expect(result.current.focusWanted).toBe(true);
   });
 
-  it("closes with the folder it searched", () => {
+  it("closes with the folder it searched, and keeps none of its hits", async () => {
+    invoke.mockResolvedValue(TWO_HITS);
     const { result, changeRoot } = renderSearch();
     act(() => result.current.openPanel());
+    act(() => result.current.setQuery("needle"));
+    await waitFor(() => expect(result.current.results.total).toBe(2));
+
     changeRoot("/other");
     expect(result.current.open).toBe(false);
+    expect(result.current.results.files).toEqual([]);
+  });
+
+  it("drops a scan still running when the folder changes", async () => {
+    const scan = deferred<unknown>();
+    invoke.mockReturnValueOnce(scan.promise);
+    const { result, changeRoot } = renderSearch();
+    act(() => result.current.openPanel());
+    act(() => result.current.setQuery("needle"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+
+    changeRoot("/other");
+    await act(async () => scan.resolve(TWO_HITS));
+    expect(result.current.results.files).toEqual([]);
+  });
+
+  it("looks for no line in a file that did not open here", async () => {
+    const cancel = vi.fn();
+    locateWhenRendered.mockReturnValueOnce(cancel);
+    const { result } = renderSearch(
+      "/ws",
+      {},
+      vi.fn(async () => undefined),
+    );
+    const [file] = TWO_HITS.files;
+    await act(async () => result.current.openMatch(file.path, file.matches[0]));
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("takes the focus out of the tree first, so a name being typed there is saved", () => {
+    const field = document.createElement("input");
+    const onBlur = vi.fn();
+    field.addEventListener("blur", onBlur);
+    document.body.append(field);
+    field.focus();
+    const { result } = renderSearch();
+    act(() => result.current.openPanel());
+    expect(onBlur).toHaveBeenCalledOnce();
+    field.remove();
   });
 
   it("opens a hit's file at its line, and says when the jump did not land", () => {

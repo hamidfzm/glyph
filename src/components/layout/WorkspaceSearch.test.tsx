@@ -86,8 +86,11 @@ describe("WorkspaceSearch", () => {
     expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", second);
   });
 
-  it("ignores Enter with no hits", async () => {
-    const { search } = renderSearch();
+  it.each([
+    ["with no hits", {}],
+    ["while a scan runs and the hits are the last query's", { results: TWO_HITS, searching: true }],
+  ])("ignores Enter %s", async (_case, overrides) => {
+    const { search } = renderSearch(overrides);
     await userEvent.keyboard("{Enter}");
     expect(search.openMatch).not.toHaveBeenCalled();
   });

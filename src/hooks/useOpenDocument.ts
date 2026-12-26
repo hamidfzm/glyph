@@ -99,9 +99,19 @@ export function useOpenDocument({
       // picker's own type filters already restricted selection to supported
       // files, so trust them here. (iOS returns `file://` URLs that keep the
       // extension and take the normal path.)
+      // A restore or a history step that finds its note gone moves on; someone
+      // who asked for this file (a recent one, say) is told it did not open.
+      const reportFailure = () => {
+        if (options?.implicit) return;
+        onWorkspaceNoticeRef.current({
+          key: "error.couldntOpenFile",
+          values: { name: displayName(requested) },
+        });
+      };
       const isAndroidContentUri = requested.startsWith("content://");
       if (!isAndroidContentUri && !isSupportedFile(requested) && !isImageFile(requested)) {
         console.warn(`Refusing to open unsupported file: ${requested}`);
+        reportFailure();
         return undefined;
       }
       const tabOn = (path: string) =>
@@ -185,14 +195,7 @@ export function useOpenDocument({
         return landed?.id ?? id;
       } catch (err) {
         console.error("Failed to open file:", err);
-        // A restore or a history step that finds its note gone moves on; someone
-        // who asked for this file (a recent one, say) is told it did not open.
-        if (!options?.implicit) {
-          onWorkspaceNoticeRef.current({
-            key: "error.couldntOpenFile",
-            values: { name: displayName(path) },
-          });
-        }
+        reportFailure();
       }
       return undefined;
     },

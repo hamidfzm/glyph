@@ -5,13 +5,16 @@
   padding-bottom: 8px;
 }
 
-/* Stays in reach while the results scroll under it. */
+/* Stays in reach while the results scroll under it. The sidebar's ground is
+   see-through on macOS, so it is laid on the surface behind it. */
 .workspace-search-bar {
   position: sticky;
   top: 0;
   z-index: 1;
   padding-block: 2px 8px;
-  background: var(--color-surface-secondary);
+  background:
+    linear-gradient(var(--glyph-sidebar-bg), var(--glyph-sidebar-bg)),
+    var(--color-surface);
 }
 
 /* The phone's drawer is see-through, so nothing may scroll under the field. */

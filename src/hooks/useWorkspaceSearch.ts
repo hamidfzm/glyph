@@ -62,11 +62,11 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
   const cancelLocateRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!open || !root) return;
+    // First, so closing or changing the folder also drops a scan under way.
     requestRef.current += 1;
     const request = requestRef.current;
     setLocateFailed(false);
-    if (query.length === 0) {
+    if (!open || !root || query.length === 0) {
       setResults(EMPTY_SEARCH_RESULTS);
       setFailed(false);
       setSearching(false);
@@ -101,6 +101,8 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
   // keyboard shortcut is not, so the guard here keeps all three consistent.
   const openPanel = useCallback(() => {
     if (!root) return;
+    // A name being typed in the tree is saved on blur, and the tree goes away.
+    (document.activeElement as HTMLElement | null)?.blur();
     if (!filesVisible) toggleFiles();
     setOpenRoot(root);
     setFocusWanted(true);
@@ -115,11 +117,15 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     (path: string, match: SearchMatch) => {
       setLocateFailed(false);
       cancelLocateRef.current?.();
-      openFile(path);
-      cancelLocateRef.current = locateWhenRendered(
+      const cancelLocate = locateWhenRendered(
         () => locateLineInDocument(match.line, match.text),
         () => setLocateFailed(true),
       );
+      cancelLocateRef.current = cancelLocate;
+      // Nothing opened here, so there is no line to look for.
+      void openFile(path).then((opened) => {
+        if (opened === undefined) cancelLocate();
+      });
     },
     [openFile],
   );

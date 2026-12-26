@@ -43,6 +43,7 @@ export function useMenuHandlers({
     newDocument,
     closeTab,
     closeWorkspace,
+    workspace,
     setTabMode,
     saveDocument,
   } = useTabsContext();
@@ -72,6 +73,7 @@ export function useMenuHandlers({
     updateSettings("behavior.autoSave", !autoSave);
   }, [autoSave, updateSettings]);
 
+  const hasWorkspace = workspace !== null;
   return useMemo(() => {
     // Focus mode hides the panels, so a command that toggles one there means
     // "show me that": it leaves focus mode with the panel open.
@@ -89,7 +91,11 @@ export function useMenuHandlers({
       toggleAutoSave: handleToggleAutoSave,
       closeTab: closeActiveTab,
       closeWorkspace,
-      toggleFilesSidebar: togglePanel(sidebar.toggleFiles, sidebar.filesVisible),
+      toggleFilesSidebar: () => {
+        // Without a folder there is no files panel to leave focus mode for.
+        if (focusMode.active && !hasWorkspace) return;
+        togglePanel(sidebar.toggleFiles, sidebar.filesVisible)();
+      },
       toggleOutlineSidebar: togglePanel(sidebar.toggleOutline, sidebar.outlineVisible),
       toggleFocusMode: focusMode.toggle,
       resetView: () => {
@@ -100,7 +106,7 @@ export function useMenuHandlers({
       managePlugins: modals.openPlugins,
       find: onFind,
       searchWorkspace: () => {
-        focusMode.leave();
+        if (hasWorkspace) focusMode.leave();
         onSearchWorkspace();
       },
       toggleEdit: handleToggleEdit,
@@ -115,9 +121,9 @@ export function useMenuHandlers({
       zoomIn: () => zoomActions?.zoomIn(),
       zoomOut: () => zoomActions?.zoomOut(),
       zoomReset: () => zoomActions?.zoomReset(),
-      aiAction: (action: string) => {
+      aiAction: (action: string, selection?: string) => {
         focusMode.leave();
-        aiController.runAction(action);
+        aiController.runAction(action, selection);
       },
       aiChat: togglePanel(aiController.togglePanel, aiController.panelOpen),
       readAloud: readAloud.toggle,
@@ -141,6 +147,7 @@ export function useMenuHandlers({
     sidebar.outlineVisible,
     sidebar.resetLayout,
     focusMode,
+    hasWorkspace,
     modals.openSettings,
     modals.openPlugins,
     modals.openWorkspaceSettings,

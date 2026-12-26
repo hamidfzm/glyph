@@ -107,6 +107,25 @@ describe("useTabs opening documents", () => {
     expect(result.current.tabs).toHaveLength(0);
   });
 
+  it("says so for a kind of file that nothing here can open any more", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs({ ...defaultOptions(), onWorkspaceNotice }));
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+
+    await act(async () => {
+      await result.current.openFile("/p/board.excalidraw", { implicit: true });
+    });
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.openFile("/p/board.excalidraw");
+    });
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+      key: "error.couldntOpenFile",
+      values: { name: "board.excalidraw" },
+    });
+  });
+
   it("does not raise another window for an implicit open", async () => {
     // A workspace auto-loading its remembered file, or history replaying an
     // entry, must not yank the user to a window they did not ask for.

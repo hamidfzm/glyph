@@ -8,8 +8,12 @@ export interface FocusMode {
   leave: () => void;
 }
 
-// Anything that closes on Escape. One that is closing is inert already.
-const OPEN_DIALOG = '[role="dialog"]:not([inert])';
+// Anything that closes on Escape. One that is closing is inert already, itself
+// or through its wrapper, and an SVG with the role is a drawing in the document.
+const hasOpenDialog = () =>
+  [...document.querySelectorAll('[role="dialog"]:not(svg)')].some(
+    (dialog) => !dialog.closest("[inert]"),
+  );
 
 /**
  * Focus mode, for as long as the window is open: it is not a setting, because
@@ -33,10 +37,11 @@ export function useFocusMode(hasDocument: boolean): FocusMode {
     // gone by the time the event has bubbled up here.
     let isDialogOpen = false;
     const handleCapture = () => {
-      isDialogOpen = document.querySelector(OPEN_DIALOG) !== null;
+      isDialogOpen = hasOpenDialog();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
+      // A repeat is the same press that may have just closed a dialog.
+      if (event.key !== "Escape" || event.repeat || event.isComposing) return;
       if (!event.defaultPrevented && !isDialogOpen) leave();
     };
     window.addEventListener(KEYBOARD_EVENT.KeyDown, handleCapture, true);
