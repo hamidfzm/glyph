@@ -1,10 +1,21 @@
-# Motion, Materials, and Press States
+# Motion, Surfaces, and Press States
 
-Glyph's interaction foundation (issue #529). Three pieces: an interruptible
-spring layer, translucent materials for floating chrome, and instant press
-feedback. All motion animates only `transform` and `opacity`, and everything
-respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`)
-and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`).
+Glyph's interaction foundation (issue #529): duration and easing tokens, an interruptible spring layer, translucent materials for the sidebar, and instant press feedback. All motion animates only `transform` and `opacity`, and everything respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`) and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`).
+
+## What moves, and for how long
+
+Motion says where something came from; it never makes the user wait. The tokens are in `src/styles/tokens.css`:
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--glyph-fast` | 120 ms | a fade: the tooltip, an overlay's scrim |
+| `--glyph-med` | 160 ms | a small move: a switch's thumb, a prompt |
+| `--glyph-slow` | 200 ms | something arriving from the edge: a toast |
+| `--glyph-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | the easing of a move |
+
+- **What a key starts does not animate.** The palette and Settings snap open and closed when the last input was a key (`src/lib/inputModality.ts`, read by `useSpringPresence`), a switch flipped from the keyboard does not slide, a prompt a key raised does not grow in, and the tooltip of a focused button is there at once.
+- **Colors change at once.** Hover, selection and focus are states, not movement, so they carry no transition. `src/styles/motion.test.ts` holds the settings, palette and floating stylesheets to these rules. The tab bar, the sidebar's buttons, the editor and the document still ease some colors.
+- **Tooltips** (`src/components/layout/TooltipLayer.tsx`) wait half a second on the first button and not at all on the one beside it. A shell button takes part by carrying `data-tip`, and `data-tip-command` for the shortcut, instead of `title`.
 
 ## Springs (`src/lib/spring.ts`)
 
@@ -19,7 +30,8 @@ without a jump because it always continues from its current value and velocity.
 - `createSpringAnimation`: the rAF driver. `animateTo(target, velocity?)`
   retargets (the optional velocity is the gesture handoff), `moveTo(value)`
   hands the value to a drag, `stop()` freezes in place (grabbing a moving
-  surface). Under reduced motion it snaps to the target and settles instantly.
+  surface). `snapTo(target)` arrives at once and settles, which is also what
+  `animateTo` does under reduced motion.
 
 ## Presence (`src/hooks/useSpringPresence.ts`)
 
@@ -41,18 +53,11 @@ release velocity to the settle spring. Dismissals registered in
 `useSidebarLayout`'s `drawerDismissals` let `closeCompactPanels` (backdrop
 tap, opening a file) play the same exit spring before unmounting.
 
-## Materials
+## Surfaces and materials
 
-Floating chrome (command palette, modals, sidebar drawer) sits on
-a translucent layer: `--glyph-material-bg` / `--glyph-material-edge` (theme
-colors in `app.css`) and `--glyph-material-blur` / `--glyph-sidebar-filter`
-(platform vars in `platform.css`), applied in `motion.css`. The inset top
-highlight is the light catching the material's edge. Blur is spent only where
-content actually passes behind the surface: overlays always blur, the docked
-sidebar blurs per platform via `--glyph-sidebar-filter` (macOS vibrancy,
-`none` elsewhere), and the status bar sits on the document's own surface.
-`prefers-reduced-transparency` swaps every material for the solid surface
-color; tune a platform's treatment via the vars rather than per component.
+Dialogs, the command palette and toasts are solid: `--glyph-raised` with `--glyph-shadow-pop`, and `--glyph-scrim` over the page behind a dialog (all in `tokens.css`). A theme that sets only the `--color-*` palette therefore themes them too.
+
+The sidebar is the translucent layer. The compact drawer always sits on `--glyph-material-bg` (`app.css`) blurred by `--glyph-material-blur`, because the document passes behind it; the docked sidebar blurs per platform through `--glyph-sidebar-filter` (macOS vibrancy, `none` elsewhere, both in `platform.css`). `prefers-reduced-transparency` swaps both for a solid surface; tune a platform's treatment through the variables rather than per component. `--glyph-material-edge` is the light catching a surface's top edge.
 
 ## Press states
 
@@ -60,7 +65,7 @@ Feedback lands on pointer-down, never on release:
 
 - Button-like controls compress: the `pressable` class (or the grouped
   `:active` rules in `motion.css` for stylesheet-styled controls).
-- Rows and list items tint: `active:bg-[var(--color-border)]` next to their
-  hover class, or an accent tint where selection already uses accent.
+- Rows and list items tint: `--glyph-press`, next to `--glyph-hover` for their
+  hover.
 
 New interactive controls get one of these on day one.

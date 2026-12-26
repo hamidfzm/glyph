@@ -70,6 +70,10 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
               className="tab-close"
               tabIndex={-1}
               aria-label={t("tabBar.closeTab", { label })}
+              // Empty, so the tab's own native tooltip does not show over this one.
+              title=""
+              data-tip={t("tabBar.closeTab", { label })}
+              data-tip-command={tab.id === activeTabId ? "close-tab" : undefined}
               onClick={() => closeTab(tab.id)}
             >
               <CloseIcon size={12} />

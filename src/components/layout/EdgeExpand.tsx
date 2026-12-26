@@ -23,8 +23,9 @@ export function EdgeExpand({ side, onClick, title, panel }: EdgeExpandProps) {
       data-sidebar-edge={side}
       data-sidebar-edge-panel={panel}
       onClick={onClick}
-      title={title}
       aria-label={title}
+      data-tip={title}
+      data-tip-command={panel === "files" ? "toggle-files-sidebar" : "toggle-outline-sidebar"}
       className={`shrink-0 w-7 flex items-center justify-center ${borderClass} border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)] active:bg-[var(--glyph-press)] transition-colors cursor-pointer`}
       style={{ background: "var(--color-surface-secondary)" }}
     >

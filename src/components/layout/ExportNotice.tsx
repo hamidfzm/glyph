@@ -3,18 +3,12 @@ import { CheckIcon } from "@/components/icons/CheckIcon";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { WarningIcon } from "@/components/icons/WarningIcon";
 import type { ExportNoticeContent } from "@/hooks/useExportNotice";
-import { type ExportNoticeTone, exportNoticeTone } from "@/lib/exportNoticeTone";
+import { exportNoticeTone } from "@/lib/exportNoticeTone";
 
 interface ExportNoticeProps {
   notice: ExportNoticeContent;
   onDismiss: () => void;
 }
-
-const ACCENT_CLASS: Record<ExportNoticeTone, string> = {
-  info: "border-s-[var(--color-accent)] text-[var(--color-accent)]",
-  warning: "border-s-[var(--color-warning,#b45309)] text-[var(--color-warning,#b45309)]",
-  error: "border-s-[var(--color-error)] text-[var(--color-error)]",
-};
 
 /**
  * Toast for an export that needs the user's attention after it ended. A
@@ -33,10 +27,11 @@ export function ExportNotice({ notice, onDismiss }: ExportNoticeProps) {
     <div
       role="alert"
       data-export-ignore="true"
-      className={`pointer-events-auto flex items-start gap-3 max-w-[min(32rem,90vw)] px-4 py-2 rounded-lg border border-[var(--color-border)] border-s-4 bg-[var(--color-surface)] text-sm shadow-lg ${ACCENT_CLASS[tone]}`}
+      className="toast pointer-events-auto"
+      data-tone={tone}
     >
-      <span className="mt-1 shrink-0">{tone === "info" ? <CheckIcon /> : <WarningIcon />}</span>
-      <div className="min-w-0 max-h-[40vh] overflow-y-auto wrap-break-word space-y-3 text-[var(--color-text-primary)]">
+      <span className="toast-icon">{tone === "info" ? <CheckIcon /> : <WarningIcon />}</span>
+      <div className="min-w-0 max-h-[40vh] overflow-y-auto wrap-break-word space-y-3">
         {messages.map((message) => (
           <div key={message.kind}>
             <p>{t(`exportNotice.${message.kind}`)}</p>
@@ -54,7 +49,7 @@ export function ExportNotice({ notice, onDismiss }: ExportNoticeProps) {
       </div>
       <button
         type="button"
-        className="-my-0.5 -mx-1.5 p-1.5 shrink-0 cursor-pointer rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent)]"
+        className="-my-0.75 -mx-1.5 p-1.5 shrink-0 cursor-pointer rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent)]"
         onClick={onDismiss}
         aria-label={t("exportNotice.dismiss")}
       >
