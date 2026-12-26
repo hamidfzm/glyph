@@ -1,6 +1,12 @@
 import { setTheme as setNativeTheme } from "@tauri-apps/api/app";
 import type { Settings } from "@/lib/settings";
-import { CONTENT_WIDTH_MAP, LINE_HEIGHT_MAP, resolveReadingFont } from "@/lib/settingsDisplay";
+import {
+  CONTENT_WIDTH_MAP,
+  cssValueFor,
+  IMAGE_SIZE_MAP,
+  LINE_HEIGHT_MAP,
+  resolveReadingFont,
+} from "@/lib/settingsDisplay";
 
 // Pushes appearance settings onto the document: the dark class plus the native
 // window chrome, and the `--glyph-*` custom properties the stylesheets read.
@@ -35,10 +41,22 @@ export function applyCSSVariables(settings: Settings) {
   root.setProperty("--glyph-font-size", `${appearance.fontSize}px`);
 
   // Line height
-  root.setProperty("--glyph-line-height", LINE_HEIGHT_MAP[appearance.lineHeight] ?? "1.7");
+  root.setProperty(
+    "--glyph-line-height",
+    cssValueFor(LINE_HEIGHT_MAP, appearance.lineHeight, "1.7"),
+  );
 
   // Content width
-  root.setProperty("--glyph-content-width", CONTENT_WIDTH_MAP[appearance.contentWidth] ?? "800px");
+  root.setProperty(
+    "--glyph-content-width",
+    cssValueFor(CONTENT_WIDTH_MAP, appearance.contentWidth, "800px"),
+  );
+
+  root.setProperty(
+    "--glyph-image-max-width",
+    cssValueFor(IMAGE_SIZE_MAP, appearance.imageSize, "100%"),
+  );
+  root.setProperty("--glyph-image-max-height", "80vh");
 
   // Code font
   if (appearance.codeFont) {

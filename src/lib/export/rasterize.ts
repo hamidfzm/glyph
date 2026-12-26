@@ -70,6 +70,9 @@ export async function rasterizeElement(el: HTMLElement, width: string): Promise<
       root.classList.remove("dark");
       // Prose at pdfmake's body size, so a capture matches the text beside it.
       root.style.setProperty("--glyph-font-size", `${BODY_FONT_SIZE / PT_PER_PX}px`);
+      // The Image size setting is a screen preference; the PDF keeps the column.
+      root.style.removeProperty("--glyph-image-max-width");
+      root.style.removeProperty("--glyph-image-max-height");
       clone.style.width = width;
       // Also beats a table's `min-width: 100%`, and gives a math tag its margin.
       clone.style.minWidth = PAGE_MEASURE;

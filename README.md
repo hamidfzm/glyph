@@ -58,7 +58,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 
 ### Appearance
 - System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (macOS vibrancy, Windows Mica)
-- Localized, RTL-aware UI; customizable fonts, size, line height, and content width
+- Localized, RTL-aware UI; customizable fonts, size, line height, content width, and image size
 
 ### AI (optional)
 - Chat sidebar, quick actions (summarize, explain, translate, simplify), and text-to-speech; the assistant can look up notes across the workspace (read-only)

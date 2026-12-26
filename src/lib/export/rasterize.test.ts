@@ -107,10 +107,14 @@ describe("rasterizeElement", () => {
     const darkPaint = "fill: rgb(238, 238, 238); stroke: rgb(238, 238, 238)";
     clone.innerHTML = `<svg style="${darkPaint}"></svg><svg style="${darkPaint}"></svg>`;
     document.body.append(clone);
+    const root = document.documentElement;
+    root.style.setProperty("--glyph-image-max-width", "50%");
+    root.style.setProperty("--glyph-image-max-height", "80vh");
     try {
       lastOptions().onclone(document, clone);
-      const root = document.documentElement;
       expect(root.classList.contains("dark")).toBe(false);
+      expect(root.style.getPropertyValue("--glyph-image-max-width")).toBe("");
+      expect(root.style.getPropertyValue("--glyph-image-max-height")).toBe("");
       expect(root.style.getPropertyValue("--glyph-font-size")).toMatch(/^14\.66+\d*px$/);
       expect(clone.style.width).toBe("fit-content");
       expect(clone.style.minWidth).toBe(PAGE_MEASURE);
