@@ -294,7 +294,7 @@ The UI is localized with [react-i18next](https://react.i18next.com/). Translatio
 
 **Adding a UI string:**
 1. Add the key to the relevant `src/locales/en/<namespace>.json`.
-2. Reference it with `useTranslation("<namespace>")` → `t("my.key")`, or `<Trans>` when the copy contains inline markup (see `EmptyState.tsx`).
+2. Reference it with `useTranslation("<namespace>")` → `t("my.key")`, or `<Trans>` when the copy contains inline markup (see `UpdateBanner.tsx`).
 3. Add the same key to the other locale files (or leave them to translators; the English fallback keeps the UI working meanwhile).
 
 **Translating into a new language:**

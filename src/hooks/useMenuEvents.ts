@@ -12,6 +12,7 @@ export interface MenuEventHandlers {
   closeWorkspace: () => void;
   toggleFilesSidebar: () => void;
   toggleOutlineSidebar: () => void;
+  toggleFocusMode: () => void;
   resetView: () => void;
   openSettings: () => void;
   managePlugins: () => void;
@@ -52,6 +53,7 @@ export function menuEventActions(handlers: MenuEventHandlers): Record<string, ()
     "menu-close-workspace": handlers.closeWorkspace,
     "menu-toggle-files-sidebar": handlers.toggleFilesSidebar,
     "menu-toggle-outline-sidebar": handlers.toggleOutlineSidebar,
+    "menu-toggle-focus-mode": handlers.toggleFocusMode,
     "menu-reset-view": handlers.resetView,
     "menu-open-settings": handlers.openSettings,
     "menu-manage-plugins": handlers.managePlugins,

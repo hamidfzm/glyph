@@ -17,6 +17,7 @@
   "closeTab": "Cerrar pestaña",
   "toggleFilesSidebar": "Mostrar u ocultar barra de archivos",
   "toggleOutlineSidebar": "Mostrar u ocultar barra de esquema",
+  "toggleFocusMode": "Modo de concentración",
   "resetView": "Restablecer vista",
   "openSettings": "Ajustes…",
   "openSyncSettings": "Sincronización en la nube…",

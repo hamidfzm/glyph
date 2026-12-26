@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useWorkspaceRoot } from "@/contexts/TabsContext";
+import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { useTabsContext } from "@/contexts/TabsContext";
+import { locateLineInDocument, locateWhenRendered } from "@/lib/documentHighlight";
 import {
   DEFAULT_SEARCH_OPTIONS,
   EMPTY_SEARCH_RESULTS,
+  type SearchMatch,
   type SearchOptions,
   type SearchResults,
   searchWorkspace,
@@ -20,35 +23,50 @@ export interface WorkspaceSearchController {
   searching: boolean;
   /** True when the last scan was rejected, in practice a bad regex. */
   failed: boolean;
+  /** True when the last opened hit could not be scrolled to. */
+  locateFailed: boolean;
+  /** Set by `openPanel` until the query field has taken the focus. */
+  focusWanted: boolean;
+  onFocused: () => void;
   setQuery: (next: string) => void;
   toggleOption: (key: keyof SearchOptions) => void;
   openPanel: () => void;
   closePanel: () => void;
+  /** Opens the file at `path` and scrolls to the match. */
+  openMatch: (path: string, match: SearchMatch) => void;
 }
 
 /**
- * Owns the vault-wide search overlay: its open state, query, toggles, and the
- * debounced `search_workspace` round-trip. The scan runs on demand rather than
- * against a kept index, so results are current by construction and the file
- * watcher has nothing to invalidate.
+ * Owns the vault-wide search in the files sidebar: its open state, query,
+ * toggles, and the debounced `search_workspace` round-trip. The scan runs on
+ * demand rather than against a kept index, so results are current by
+ * construction and the file watcher has nothing to invalidate.
  */
 export function useWorkspaceSearch(): WorkspaceSearchController {
-  const root = useWorkspaceRoot();
-  const [open, setOpen] = useState(false);
+  const { workspace, openFile } = useTabsContext();
+  const { filesVisible, toggleFiles } = useSidebarLayoutContext();
+  const root = workspace?.root ?? null;
+  // Kept as the root it was opened on, so changing the folder closes it.
+  const [openRoot, setOpenRoot] = useState<string | null>(null);
+  const open = root !== null && openRoot === root;
+  const [focusWanted, setFocusWanted] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<SearchOptions>(DEFAULT_SEARCH_OPTIONS);
   const [results, setResults] = useState<SearchResults>(EMPTY_SEARCH_RESULTS);
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [locateFailed, setLocateFailed] = useState(false);
   // Monotonic request id: a slow scan that resolves after a newer one started
   // must not overwrite the newer results.
   const requestRef = useRef(0);
+  const cancelLocateRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !root) return;
     requestRef.current += 1;
     const request = requestRef.current;
-    if (!root || query.length === 0) {
+    setLocateFailed(false);
+    if (query.length === 0) {
       setResults(EMPTY_SEARCH_RESULTS);
       setFailed(false);
       setSearching(false);
@@ -74,15 +92,37 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     return () => clearTimeout(timer);
   }, [open, query, options, root]);
 
+  // A pending jump outlives a closed panel on purpose (the reader may close it
+  // right after clicking a hit, and a phone's drawer closes by itself); only
+  // unmounting the app abandons it.
+  useEffect(() => () => cancelLocateRef.current?.(), []);
+
   // The menu item and palette entry are already workspace-gated; the raw
   // keyboard shortcut is not, so the guard here keeps all three consistent.
   const openPanel = useCallback(() => {
-    if (root) setOpen(true);
-  }, [root]);
-  const closePanel = useCallback(() => setOpen(false), []);
+    if (!root) return;
+    if (!filesVisible) toggleFiles();
+    setOpenRoot(root);
+    setFocusWanted(true);
+  }, [root, filesVisible, toggleFiles]);
+  const onFocused = useCallback(() => setFocusWanted(false), []);
+  const closePanel = useCallback(() => setOpenRoot(null), []);
   const toggleOption = useCallback((key: keyof SearchOptions) => {
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  const openMatch = useCallback(
+    (path: string, match: SearchMatch) => {
+      setLocateFailed(false);
+      cancelLocateRef.current?.();
+      openFile(path);
+      cancelLocateRef.current = locateWhenRendered(
+        () => locateLineInDocument(match.line, match.text),
+        () => setLocateFailed(true),
+      );
+    },
+    [openFile],
+  );
 
   return {
     open,
@@ -91,9 +131,13 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     results,
     searching,
     failed,
+    locateFailed,
+    focusWanted,
+    onFocused,
     setQuery,
     toggleOption,
     openPanel,
     closePanel,
+    openMatch,
   };
 }

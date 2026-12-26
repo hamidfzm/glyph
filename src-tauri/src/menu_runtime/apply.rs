@@ -34,6 +34,7 @@ fn accelerator_target<'a, R: Runtime>(
         "open-command-palette" => &refs.command_palette,
         "toggle-files-sidebar" => &refs.toggle_files_sidebar,
         "toggle-outline-sidebar" => &refs.toggle_outline_sidebar,
+        "toggle-focus-mode" => &refs.toggle_focus_mode,
         "toggle-edit" => &refs.toggle_edit,
         "ai-chat" => &refs.ai_chat,
         "zoom-in" => &refs.zoom_in,
@@ -121,6 +122,9 @@ pub fn apply_menu_state<R: Runtime>(
         .map_err(stringify)?;
     refs.toggle_edit
         .set_enabled(flags.has_file)
+        .map_err(stringify)?;
+    refs.toggle_focus_mode
+        .set_enabled(flags.has_tab)
         .map_err(stringify)?;
     // Chat works with or without an open document, so it only needs a provider.
     refs.ai_chat
@@ -341,6 +345,9 @@ pub fn apply_menu_labels<R: Runtime>(refs: &MenuItemRefs<R>, l: &MenuLabels) -> 
         .map_err(s)?;
     refs.toggle_outline_sidebar
         .set_text(&l.toggle_outline_sidebar)
+        .map_err(s)?;
+    refs.toggle_focus_mode
+        .set_text(&l.toggle_focus_mode)
         .map_err(s)?;
     refs.zoom_in.set_text(&l.zoom_in).map_err(s)?;
     refs.zoom_out.set_text(&l.zoom_out).map_err(s)?;

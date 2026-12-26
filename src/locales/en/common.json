@@ -8,7 +8,7 @@
   },
   "emptyState": {
     "openHeading": "Open a Markdown file",
-    "openHint": "Drop a file here, use the menu, or press <kbd>{{shortcut}}</kbd>",
+    "openHint": "Open a Markdown file to start reading, or drop one here.",
     "folderHeading": "No file open in this folder",
     "folderHint": "Pick a file from the sidebar to start reading.",
     "newNote": "New Note",
@@ -16,7 +16,12 @@
     "openFile": "Open File",
     "newDocument": "New Document",
     "openFolder": "Open Folder",
-    "newWorkspace": "New Workspace"
+    "newWorkspace": "New Workspace",
+    "start": "Start",
+    "recentFiles": "Recent Files"
+  },
+  "focusMode": {
+    "leave": "Leave Focus Mode"
   },
   "statusBar": {
     "words_one": "{{formatted}} word",
@@ -89,7 +94,6 @@
     "prompt": "Type to search every note in this workspace.",
     "searching": "Searching...",
     "noResults": "No matches",
-    "noWorkspace": "Open a folder to search across notes.",
     "invalidPattern": "That regular expression is not valid.",
     "failed": "Search failed.",
     "locateFailed": "Opened the file, but couldn't scroll to that match.",

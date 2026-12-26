@@ -17,6 +17,7 @@
   "closeTab": "Tab schließen",
   "toggleFilesSidebar": "Dateien-Seitenleiste umschalten",
   "toggleOutlineSidebar": "Gliederungs-Seitenleiste umschalten",
+  "toggleFocusMode": "Fokusmodus",
   "resetView": "Ansicht zurücksetzen",
   "openSettings": "Einstellungen…",
   "openSyncSettings": "Cloud-Synchronisierung…",

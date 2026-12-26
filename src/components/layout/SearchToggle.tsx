@@ -11,6 +11,8 @@ export function SearchToggle({ glyph, label, active, onToggle }: SearchTogglePro
   return (
     <button
       type="button"
+      // Or ".*" reads "*." in a right-to-left interface.
+      dir="ltr"
       className="workspace-search-toggle"
       aria-pressed={active}
       aria-label={label}

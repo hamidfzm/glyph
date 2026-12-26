@@ -9,6 +9,7 @@ import { useCommandPaletteController } from "@/hooks/useCommandPaletteController
 import { useContextMenu } from "@/hooks/useContextMenu";
 import { useDocumentUndoRedo } from "@/hooks/useDocumentUndoRedo";
 import { useErrorReporting } from "@/hooks/useErrorReporting";
+import { useFocusMode } from "@/hooks/useFocusMode";
 import { useMenuEvents } from "@/hooks/useMenuEvents";
 import { useMenuHandlers } from "@/hooks/useMenuHandlers";
 import { useMenuShortcuts } from "@/hooks/useMenuShortcuts";
@@ -36,13 +37,13 @@ import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
 import { ExportToasts } from "./layout/ExportToasts";
+import { LeaveFocusButton } from "./layout/LeaveFocusButton";
 import { Sidebar } from "./layout/Sidebar";
 import { SidebarDrawerBackdrop } from "./layout/SidebarDrawerBackdrop";
 import { StatusBar } from "./layout/StatusBar";
 import { TabBar } from "./layout/TabBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
-import { SearchPanel } from "./modals/SearchPanel";
 import { MarkdownMounts } from "./plugins/MarkdownMounts";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
@@ -73,13 +74,7 @@ export function AppShell() {
     initializing,
     displayContent,
     workspace,
-    openFolder,
-    createWorkspace,
     openFile,
-    openFileDialog,
-    newDocument,
-    createNoteInWorkspace,
-    createCanvasInWorkspace,
     saveDocument,
     flushForClose,
     flushSessionForClose,
@@ -106,6 +101,7 @@ export function AppShell() {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const workspaceSearch = useWorkspaceSearch();
+  const focusMode = useFocusMode(activeTab !== null);
   const modals = useAppModals();
 
   // With autosave off the list is empty, so nothing is scheduled (Save and
@@ -146,6 +142,7 @@ export function AppShell() {
     controllers,
     onFind: openSearch,
     onSearchWorkspace: workspaceSearch.openPanel,
+    focusMode,
   });
   useMenuEvents(menuHandlers);
   useMenuShortcuts({ platform, handlers: menuHandlers });
@@ -186,17 +183,15 @@ export function AppShell() {
       ttsStop: tts.stop,
       ttsSpeaking: tts.speaking,
       ttsAvailable: tts.available,
-      aiAction: aiController.runAction,
+      aiAction: menuHandlers.aiAction,
       aiConfigured: aiController.configured,
       content: displayContent,
     }),
-    [tts, aiController.runAction, aiController.configured, displayContent],
+    [tts, menuHandlers.aiAction, aiController.configured, displayContent],
   );
   const contextMenu = useContextMenu(contextMenuActions);
 
   const showEmptyState = !initializing && !activeTab;
-  // With a workspace open but no tabs, nudge toward the sidebar tree.
-  const folderEmptyHint = workspace !== null && !activeTab;
   // A file tab shows its pane once content has loaded (content != null; the
   // empty string is loaded, not absent), or immediately for images, which carry
   // no text content and render straight from the asset path.
@@ -211,6 +206,7 @@ export function AppShell() {
     // the cutout. The bottom bar and the sidebar add their own floor for the
     // home indicator (see .status-bar and .sidebar-panel).
     <div
+      data-focus-mode={focusMode.active || undefined}
       className="flex flex-col h-full bg-[var(--color-surface)]"
       style={{
         paddingTop: "var(--glyph-safe-top)",
@@ -225,8 +221,10 @@ export function AppShell() {
           side="left"
           onOpenPalette={palette.openPalette}
           onOpenSync={modals.openSyncSettings}
+          search={workspaceSearch}
         />
-        <div className="flex flex-1 min-w-0 flex-col">
+        <div className="relative flex flex-1 min-w-0 flex-col">
+          {focusMode.active && <LeaveFocusButton onLeave={focusMode.leave} />}
           <TabBar
             onToggleAIChat={aiController.configured ? aiController.togglePanel : null}
             aiChatOpen={aiController.panelOpen}
@@ -237,16 +235,7 @@ export function AppShell() {
               <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
             ) : showEmptyState ? (
               <div className="flex-1">
-                <EmptyState
-                  platform={platform}
-                  onNewDocument={newDocument}
-                  onOpenFile={openFileDialog}
-                  onOpenFolder={() => openFolder()}
-                  onNewWorkspace={createWorkspace}
-                  onNewNote={createNoteInWorkspace}
-                  onNewCanvas={createCanvasInWorkspace}
-                  folderEmpty={folderEmptyHint}
-                />
+                <EmptyState />
               </div>
             ) : (
               <div className="flex-1" />
@@ -258,6 +247,7 @@ export function AppShell() {
           side="right"
           onOpenPalette={palette.openPalette}
           onOpenSync={modals.openSyncSettings}
+          search={workspaceSearch}
         />
         <AIChatPanel
           open={aiController.panelOpen}
@@ -292,18 +282,6 @@ export function AppShell() {
         commands={palette.commands}
         onQueryChange={palette.setQuery}
         onClose={palette.close}
-      />
-
-      <SearchPanel
-        open={workspaceSearch.open}
-        query={workspaceSearch.query}
-        options={workspaceSearch.options}
-        results={workspaceSearch.results}
-        searching={workspaceSearch.searching}
-        failed={workspaceSearch.failed}
-        onQueryChange={workspaceSearch.setQuery}
-        onToggleOption={workspaceSearch.toggleOption}
-        onClose={workspaceSearch.closePanel}
       />
 
       <ContextMenu menu={contextMenu.menu} onClose={contextMenu.close} />

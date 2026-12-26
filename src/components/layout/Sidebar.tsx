@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
+import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
 import { EdgeExpand } from "./EdgeExpand";
 import { FilesPanel } from "./FilesPanel";
 import { OutlinePanel } from "./OutlinePanel";
@@ -15,12 +16,13 @@ interface SidebarProps {
   // `null` when cloud sync is off, which leaves the files panel without its
   // sync line (same convention as StatusBar).
   onOpenSync: (() => void) | null;
+  search: WorkspaceSearchController;
 }
 
 // Which physical side each panel occupies and whether it is expanded, for the
 // three sidebar layouts. The panel bodies live in FilesPanel / OutlinePanel;
 // this component is only the placement.
-export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
+export function Sidebar({ side, onOpenPalette, onOpenSync, search }: SidebarProps) {
   const { t } = useTranslation("common");
   const { activeTab, workspace, tocEntries } = useTabsContext();
   const {
@@ -97,7 +99,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesVisible && filesHead}
           footer={filesVisible && filesFoot}
         >
-          {filesVisible && <FilesPanel workspace={workspace} />}
+          {filesVisible && <FilesPanel workspace={workspace} search={search} />}
           {showOutline && <OutlinePanel headerSide={primarySide} />}
         </SidebarPanel>
       );
@@ -116,7 +118,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} />
+          <FilesPanel workspace={workspace} search={search} />
         </SidebarPanel>
       ) : (
         filesEdge(primarySide)
@@ -152,7 +154,7 @@ export function Sidebar({ side, onOpenPalette, onOpenSync }: SidebarProps) {
           header={filesHead}
           footer={filesFoot}
         >
-          <FilesPanel workspace={workspace} />
+          <FilesPanel workspace={workspace} search={search} />
         </SidebarPanel>
       );
     }

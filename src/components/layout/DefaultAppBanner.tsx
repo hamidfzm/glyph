@@ -1,7 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { CloseIcon } from "@/components/icons/CloseIcon";
-import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
+import { FileTextIcon } from "@/components/icons/FileTextIcon";
+import {
+  BANNER_PRIMARY_BUTTON_CLASS,
+  BANNER_TEXT_BUTTON_CLASS,
+} from "@/components/layout/bannerStyles";
 import type { DefaultAppOutcome } from "@/lib/defaultApp";
+import { Banner } from "./Banner";
 
 interface DefaultAppBannerProps {
   /** What "Set as default" came back with when it set nothing; null while asking. */
@@ -18,7 +22,7 @@ interface DefaultAppBannerProps {
  * triggers the platform registration; "Not now" and the close button dismiss
  * for now; "Never" stops it from returning. When the registration set nothing,
  * the question gives way to the same outcome line Settings shows, and only the
- * close button is left. Mirrors {@link UpdateBanner}.
+ * close button is left.
  */
 export function DefaultAppBanner({
   outcome,
@@ -32,50 +36,37 @@ export function DefaultAppBanner({
   const asking = outcome === null;
 
   return (
-    <div
-      data-print-hide="true"
-      className="flex items-center gap-3 px-4 py-2 border-b border-[var(--color-border)] border-s-4 border-s-[var(--color-accent)] bg-[var(--color-banner-bg)] text-sm text-[var(--color-text-primary)] select-none shrink-0"
+    <Banner
+      icon={<FileTextIcon />}
+      dismissLabel={t("defaultAppBanner.dismiss")}
+      onDismiss={asking ? onNotNow : onDismissOutcome}
+      actions={
+        asking && (
+          <>
+            <button
+              type="button"
+              className={BANNER_PRIMARY_BUTTON_CLASS}
+              onClick={onSetDefault}
+              disabled={busy}
+            >
+              {t("defaultAppBanner.setDefault")}
+            </button>
+            <button type="button" className={BANNER_TEXT_BUTTON_CLASS} onClick={onNotNow}>
+              {t("defaultAppBanner.notNow")}
+            </button>
+            <button type="button" className={BANNER_TEXT_BUTTON_CLASS} onClick={onNever}>
+              {t("defaultAppBanner.never")}
+            </button>
+          </>
+        )
+      }
     >
       {/* Present from the first render so the outcome is announced when it replaces the question. */}
-      <span role="status" className="me-auto">
+      <span role="status">
         {asking
           ? t("defaultAppBanner.message")
           : t(`defaultApp.outcome.${outcome}`, { ns: "settings" })}
       </span>
-      {asking && (
-        <>
-          <button
-            type="button"
-            className={BANNER_PRIMARY_BUTTON_CLASS}
-            onClick={onSetDefault}
-            disabled={busy}
-          >
-            {t("defaultAppBanner.setDefault")}
-          </button>
-          <button
-            type="button"
-            className="cursor-pointer text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-            onClick={onNotNow}
-          >
-            {t("defaultAppBanner.notNow")}
-          </button>
-          <button
-            type="button"
-            className="cursor-pointer text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-            onClick={onNever}
-          >
-            {t("defaultAppBanner.never")}
-          </button>
-        </>
-      )}
-      <button
-        type="button"
-        className="cursor-pointer text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-        onClick={asking ? onNotNow : onDismissOutcome}
-        aria-label={t("defaultAppBanner.dismiss")}
-      >
-        <CloseIcon size={14} />
-      </button>
-    </div>
+    </Banner>
   );
 }

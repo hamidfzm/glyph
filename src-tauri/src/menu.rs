@@ -212,6 +212,7 @@ pub fn menu_action_for_id(id: &str) -> Option<MenuAction> {
         "close" => Some(MenuAction::CloseWindow),
         "toggle-files-sidebar" => emit("menu-toggle-files-sidebar"),
         "toggle-outline-sidebar" => emit("menu-toggle-outline-sidebar"),
+        "toggle-focus-mode" => emit("menu-toggle-focus-mode"),
         "open-command-palette" => emit("menu-open-command-palette"),
         "open-settings" => emit("menu-open-settings"),
         "manage-plugins" => emit("menu-manage-plugins"),
@@ -595,6 +596,10 @@ mod tests {
         assert_eq!(
             menu_action_for_id("toggle-outline-sidebar"),
             Some(emit("menu-toggle-outline-sidebar"))
+        );
+        assert_eq!(
+            menu_action_for_id("toggle-focus-mode"),
+            Some(emit("menu-toggle-focus-mode"))
         );
         assert_eq!(
             menu_action_for_id("open-command-palette"),

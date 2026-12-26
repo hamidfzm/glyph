@@ -124,6 +124,9 @@ pub fn build_menu<R: Runtime>(
         MenuItemBuilder::with_id(mid("toggle-outline-sidebar"), "Toggle Outline Sidebar")
             .accelerator("CmdOrCtrl+\\")
             .build(handle)?;
+    let toggle_focus_mode = MenuItemBuilder::with_id(mid("toggle-focus-mode"), "Focus Mode")
+        .accelerator("CmdOrCtrl+.")
+        .build(handle)?;
 
     let zoom_in = MenuItemBuilder::with_id(mid("zoom-in"), "Zoom In")
         .accelerator("CmdOrCtrl+=")
@@ -153,6 +156,7 @@ pub fn build_menu<R: Runtime>(
             .separator()
             .item(&toggle_files_sidebar)
             .item(&toggle_outline_sidebar)
+            .item(&toggle_focus_mode)
             .item(&toggle_edit)
             .separator()
             .item(&zoom_in)
@@ -336,6 +340,7 @@ pub fn build_menu<R: Runtime>(
         command_palette,
         toggle_files_sidebar,
         toggle_outline_sidebar,
+        toggle_focus_mode,
         toggle_edit,
         zoom_in,
         zoom_out,

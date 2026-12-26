@@ -1,16 +1,12 @@
-import { CanvasIcon } from "@/components/icons/CanvasIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
-import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
-import { ImageIcon } from "@/components/icons/ImageIcon";
 import { InlineRenameInput } from "@/components/layout/InlineRenameInput";
 import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
 import type { FileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { isCanvasFile } from "@/lib/canvasExtensions";
-import { isImageFile } from "@/lib/imageExtensions";
 import { parentDir, stem } from "@/lib/paths";
 import type { DirEntry } from "@/lib/tabs";
+import { FileIcon } from "./FileIcon";
 
 const INDENT_PX = 12;
 
@@ -123,13 +119,7 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         title={entry.path}
       >
         <span className="w-3 shrink-0" aria-hidden="true" />
-        {isCanvasFile(entry.name) ? (
-          <CanvasIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : isImageFile(entry.name) ? (
-          <ImageIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : (
-          <FileTextIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        )}
+        <FileIcon path={entry.name} className={isActive ? "opacity-90" : "opacity-60"} />
         <span className="truncate">{entry.name}</span>
       </button>
     </li>

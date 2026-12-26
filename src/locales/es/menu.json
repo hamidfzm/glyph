@@ -30,6 +30,7 @@
   "commandPalette": "Paleta de comandos…",
   "toggleFilesSidebar": "Mostrar u ocultar barra de archivos",
   "toggleOutlineSidebar": "Mostrar u ocultar barra de esquema",
+  "toggleFocusMode": "Modo de concentración",
   "zoomIn": "Acercar",
   "zoomOut": "Alejar",
   "actualSize": "Tamaño real",
