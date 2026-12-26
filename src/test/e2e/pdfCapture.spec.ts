@@ -71,7 +71,7 @@ test.beforeAll(async () => {
   appCss = await buildAppCss();
 });
 
-async function openProbe(page: Page) {
+async function openProbe(page: Page, pageStyle = "") {
   await runCspProbe(page, {
     csp: shippedCsp,
     runJs: 'import "/probe.js";',
@@ -80,14 +80,17 @@ async function openProbe(page: Page) {
       "/app.css": { contentType: "text/css", body: appCss },
     },
     // In the head: a capture clones the head and the block's own line only.
-    // html2canvas reads the page's own background with every block.
-    headHtml:
-      '<link rel="stylesheet" href="/app.css">' +
-      `<style>html { background: oklch(0.95 0.02 250); } body { background: ${MIXED}; }</style>`,
+    headHtml: `<link rel="stylesheet" href="/app.css"><style>${pageStyle}</style>`,
     bodyHtml: BODY,
     titlePrefix: "PROBE_",
   });
 }
+
+const captureWidth = (page: Page, selector: string) =>
+  page.evaluate(
+    async (asked) => (await (window as never as { capture: Capture }).capture(asked)).width,
+    selector,
+  );
 
 for (const [block, selector] of [
   ["paragraph that holds wikilinks", "#paragraph"],
@@ -97,13 +100,19 @@ for (const [block, selector] of [
 ]) {
   test(`captures a right-to-left ${block}`, async ({ page }) => {
     await openProbe(page);
-    const width = await page.evaluate(
-      async (asked) => (await (window as never as { capture: Capture }).capture(asked)).width,
-      selector,
-    );
-    expect(width).toBeGreaterThan(0);
+    expect(await captureWidth(page, selector)).toBeGreaterThan(0);
   });
 }
+
+// html2canvas reads the page's own background with every block.
+test("captures a block on a page whose own background it cannot parse", async ({ page }) => {
+  await openProbe(
+    page,
+    `html { background: oklch(0.95 0.02 250); } body { background: ${MIXED}; }`,
+  );
+  // Plain itself, so only the page's colors are in the way.
+  expect(await captureWidth(page, "#lined")).toBeGreaterThan(0);
+});
 
 test("captures the colors of a document's own style as the page paints them", async ({ page }) => {
   await openProbe(page);
