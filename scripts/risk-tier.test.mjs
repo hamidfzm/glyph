@@ -369,7 +369,7 @@ describe("risk tier", () => {
     expect(tierOf(".claude/rules/frontend.md")).toBe(1);
     expect(tierOf(".claude/rules/security.md")).toBe(1);
     expect(tierOf("src/lib/export/pdf.ts")).toBe(2);
-    expect(tierOf("src/lib/canvas/exportDoc.ts")).toBe(2);
+    expect(tierOf("src/lib/export/viewExport.ts")).toBe(2);
   });
 
   it("reads a rename as a deletion and an addition, and a deleted test as T1, in a real repository", () => {

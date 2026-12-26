@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildViewPage } from "@/lib/export/viewExport";
 import { blockDraws } from "@/lib/plugins/blockDraws";
-import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "./exportDoc";
+import { canvasExports } from "./exports";
+
+const buildCanvasBoardHtml = () => buildViewPage(canvasExports, document.body, "html");
+const buildCanvasDocumentHtml = (format: "epub" | "docx" = "docx") =>
+  buildViewPage(canvasExports, document.body, format);
 
 // happy-dom reports zero offsets, so each node gets explicit offset geometry.
 function addBox(world: HTMLElement, className: string, rect: [number, number, number, number]) {
@@ -28,7 +33,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("buildCanvasBoardHtml", () => {
+describe("the canvas's HTML page", () => {
   it("returns null when no board is mounted", async () => {
     expect(await buildCanvasBoardHtml()).toBeNull();
   });
@@ -211,7 +216,7 @@ describe("Mermaid diagrams in a card", () => {
     const world = mountWorld();
     addDiagramCard(world);
     addDiagramCard(world);
-    expect(drawnIn(await buildCanvasDocumentHtml(["light"]))).toEqual(["light", "light"]);
+    expect(drawnIn(await buildCanvasDocumentHtml("epub"))).toEqual(["light", "light"]);
     expect(drawnIn(await buildCanvasDocumentHtml())).toEqual(["screen", "screen"]);
   });
 
@@ -219,7 +224,7 @@ describe("Mermaid diagrams in a card", () => {
     const world = mountWorld();
     addDiagramCard(world);
     const last = addDiagramCard(world);
-    const pending = buildCanvasDocumentHtml(["light"]);
+    const pending = buildCanvasDocumentHtml("epub");
     last.remove();
     expect(drawnIn(await pending)).toEqual(["light", "light"]);
   });
@@ -244,7 +249,7 @@ it("leaves out what a card shows only in the app, in both exports", async () => 
   }
 });
 
-describe("buildCanvasDocumentHtml", () => {
+describe("the canvas's EPUB and DOCX page", () => {
   it("returns null when no board is mounted", async () => {
     expect(await buildCanvasDocumentHtml()).toBeNull();
   });

@@ -201,9 +201,11 @@ function blocksForNode(node: Node): Content[] {
     return Array.from(el.childNodes).flatMap((c) => blocksForNode(c));
   }
 
-  // Inline-level element at block position (e.g. a bare <span>): render its
-  // inline content, so inline math inside it is reduced to its source.
-  const inline = inlinePdf(el);
+  // Inline-level element at block position (e.g. a bare <a>): wrapped, since
+  // inlinePdf reads a node's children and would drop the element's own link or style.
+  const wrapper = document.createElement("div");
+  wrapper.append(el.cloneNode(true));
+  const inline = inlinePdf(wrapper);
   return inline.length ? [{ text: inline, margin: [0, 0, 0, 8] }] : [];
 }
 

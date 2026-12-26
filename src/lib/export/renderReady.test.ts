@@ -99,6 +99,16 @@ describe("waitForRenderIdle", () => {
     await expect(waitForRenderIdle(2000)).resolves.toEqual({ settled: true });
   });
 
+  it.each([
+    ["the element it was given", '<div aria-busy="true"></div>'],
+    ["an element inside it", '<div><div aria-busy="true"></div></div>'],
+  ])("waits on a plugin's editable view that marks %s busy", async (_what, html) => {
+    document.body.innerHTML = `<div data-editable-view="">${html}</div>`;
+    await expect(waitForRenderIdle(300)).resolves.toEqual({ settled: false });
+    document.querySelector("[aria-busy]")?.setAttribute("aria-busy", "false");
+    await expect(waitForRenderIdle(2000)).resolves.toEqual({ settled: true });
+  });
+
   it("gives up at the deadline so one stuck diagram cannot hang the process", async () => {
     setBody('<div data-fenced-language="mermaid"><div aria-busy="true"></div></div>');
     await expect(waitForRenderIdle(300)).resolves.toEqual({ settled: false });

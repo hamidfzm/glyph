@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildCanvasBoardModel } from "./exportModel";
+import { convertHtmlToPdf } from "@/lib/export/htmlToPdf";
+import { buildViewBoard } from "@/lib/export/viewExport";
+import { canvasExports } from "./exports";
+
+const exportedBoard = () => buildViewBoard(canvasExports, document.body);
 
 // happy-dom reports zero offsets, so each node gets explicit offset geometry.
 function addBox(world: HTMLElement, className: string, rect: [number, number, number, number]) {
@@ -27,20 +31,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("buildCanvasBoardModel", () => {
+describe("the canvas's PDF board", () => {
   it("returns null when no board is mounted", async () => {
-    expect(await buildCanvasBoardModel()).toBeNull();
+    expect(await exportedBoard()).toBeNull();
   });
 
   it("shifts card geometry into the export frame (origin includes the margin)", async () => {
     const world = mountWorld();
     addBox(world, "glyph-canvas-node", [100, 50, 200, 80]);
 
-    const model = await buildCanvasBoardModel();
+    const model = await exportedBoard();
     // Single node: origin is (100-48, 50-48); the card lands at the margin.
     expect(model?.width).toBe(200 + 96);
     expect(model?.height).toBe(80 + 96);
-    expect(model?.cards[0]).toMatchObject({ kind: "card", x: 48, y: 48, width: 200, height: 80 });
+    expect(model?.boxes[0]).toMatchObject({ kind: "card", x: 48, y: 48, width: 200, height: 80 });
   });
 
   it("classifies groups, extracts labels, and keeps backgrounds light", async () => {
@@ -49,13 +53,13 @@ describe("buildCanvasBoardModel", () => {
     group.innerHTML = '<div class="glyph-canvas-node-group-label">Plans</div>';
     addBox(world, "glyph-canvas-node", [10, 10, 100, 50]);
 
-    const model = await buildCanvasBoardModel();
-    const g = model?.cards[0];
+    const model = await exportedBoard();
+    const g = model?.boxes[0];
     expect(g).toMatchObject({ kind: "group", label: "Plans" });
     expect(g?.borderColor).toBeTruthy();
     // Paper palette regardless of the app theme: PDF text is dark on light.
     expect(g?.background).toBe("#f2f2f4");
-    expect(model?.cards[1].background).toBe("#ffffff");
+    expect(model?.boxes[1].background).toBe("#ffffff");
   });
 
   it("captures card markdown with checkboxes replaced by ascii markers", async () => {
@@ -68,10 +72,10 @@ describe("buildCanvasBoardModel", () => {
     const boxes = card.querySelectorAll("input");
     boxes[0].checked = true; // property only, like a live React checkbox
 
-    const model = await buildCanvasBoardModel();
-    expect(model?.cards[0].html).toContain("[x] ship");
-    expect(model?.cards[0].html).toContain("[ ] wait");
-    expect(model?.cards[0].html).not.toContain("<input");
+    const model = await exportedBoard();
+    expect(model?.boxes[0].content?.innerHTML).toContain("[x] ship");
+    expect(model?.boxes[0].content?.innerHTML).toContain("[ ] wait");
+    expect(model?.boxes[0].content?.innerHTML).not.toContain("<input");
   });
 
   it("leaves out what a card shows only in the app", async () => {
@@ -83,7 +87,7 @@ describe("buildCanvasBoardModel", () => {
       '<div data-export-ignore="">live</div></div>' +
       '<span class="markdown-media-print" data-export-ignore="">clip.mp4</span></div>';
 
-    const html = (await buildCanvasBoardModel())?.cards[0].html;
+    const html = (await exportedBoard())?.boxes[0].content?.innerHTML;
     expect(html).toContain("<p>kept</p>");
     expect(html).not.toContain("live");
     expect(html).not.toContain("secret properties");
@@ -98,9 +102,16 @@ describe("buildCanvasBoardModel", () => {
     const file = addBox(world, "glyph-canvas-node", [0, 100, 200, 60]);
     file.innerHTML = '<div class="glyph-canvas-node-file" title="notes/plan.md"></div>';
 
-    const model = await buildCanvasBoardModel();
-    expect(model?.cards[0].linkUrl).toBe("https://glyph.dev");
-    expect(model?.cards[1].fileName).toBe("plan.md");
+    const model = await exportedBoard();
+    expect(model?.boxes[0].content?.innerHTML).toBe(
+      '<a href="https://glyph.dev">https://glyph.dev</a>',
+    );
+    expect(model?.boxes[1].content?.innerHTML).toBe("<em>plan.md</em>");
+    const drawn = JSON.stringify(
+      model?.boxes.map(({ content }) => convertHtmlToPdf(content?.innerHTML ?? "")),
+    );
+    expect(drawn).toContain('"link":"https://glyph.dev"');
+    expect(drawn).toContain('"italics":true');
   });
 
   it("bakes the edges svg with concrete attributes and a shifted viewBox", async () => {
@@ -117,8 +128,8 @@ describe("buildCanvasBoardModel", () => {
         "</svg>",
     );
 
-    const model = await buildCanvasBoardModel();
-    const svg = model?.edgesSvg ?? "";
+    const model = await exportedBoard();
+    const svg = model?.edges ?? "";
     expect(svg).toContain('viewBox="52 2 296 176"');
     expect(svg).toContain('d="M10 20 C 1 2, 3 4, 50 60"');
     expect(svg).toContain('points="1,2 3,4 5,6"');
@@ -139,7 +150,7 @@ describe("buildCanvasBoardModel", () => {
   it("produces an empty svg shell when the board has no edges", async () => {
     const world = mountWorld();
     addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
-    const model = await buildCanvasBoardModel();
-    expect(model?.edgesSvg).toMatch(/^<svg[^>]*><\/svg>$/);
+    const model = await exportedBoard();
+    expect(model?.edges).toMatch(/^<svg[^>]*><\/svg>$/);
   });
 });

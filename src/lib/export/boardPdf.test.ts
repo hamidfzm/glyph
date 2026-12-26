@@ -1,14 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
+import type { ExportedBoard } from "@/lib/plugins/types";
 import { embeddedFaces, ROBOTO_FACES } from "@/test/pdfFaces";
-import { buildCanvasPdf } from "./canvasPdf";
+import { buildBoardPdf } from "./boardPdf";
 
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
-const MODEL: CanvasBoardModel = {
+function content(html: string): HTMLElement {
+  const el = document.createElement("div");
+  el.innerHTML = html;
+  return el;
+}
+
+const MODEL: ExportedBoard = {
   width: 500,
   height: 400,
-  cards: [
+  boxes: [
     {
       kind: "group",
       x: 10,
@@ -27,7 +33,7 @@ const MODEL: CanvasBoardModel = {
       height: 100,
       borderColor: "rgb(48, 209, 88)",
       background: "rgb(255, 255, 255)",
-      html: "<h1>Card</h1><p>☑ done</p>",
+      content: content("<h1>Card</h1><p>☑ done</p>"),
     },
     {
       kind: "card",
@@ -37,7 +43,7 @@ const MODEL: CanvasBoardModel = {
       height: 60,
       borderColor: "rgb(200, 200, 205)",
       background: "rgb(255, 255, 255)",
-      linkUrl: "https://jsoncanvas.org",
+      content: content('<a href="https://jsoncanvas.org">https://jsoncanvas.org</a>'),
     },
     {
       kind: "card",
@@ -47,7 +53,7 @@ const MODEL: CanvasBoardModel = {
       height: 60,
       borderColor: "rgb(200, 200, 205)",
       background: "rgb(255, 255, 255)",
-      fileName: "plan.md",
+      content: content("<em>plan.md</em>"),
     },
     // An unlabelled group and an empty card draw only their rectangles, and
     // fully transparent colours fall back to the visible defaults.
@@ -70,7 +76,7 @@ const MODEL: CanvasBoardModel = {
       background: "rgba(0, 0, 0, 0)",
     },
   ],
-  edgesSvg:
+  edges:
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" width="500" height="400">' +
     '<path d="M100 100 C 150 100, 150 200, 200 200" fill="none" stroke="#8e8e93" stroke-width="2"/>' +
     '<polygon points="200,200 192,196 192,204" fill="#8e8e93"/>' +
@@ -78,22 +84,23 @@ const MODEL: CanvasBoardModel = {
     "</svg>",
 };
 
-describe("buildCanvasPdf", () => {
+describe("buildBoardPdf", () => {
   it("produces a valid PDF with the board-sized page", async () => {
-    const bytes = await buildCanvasPdf(MODEL, { title: "board", author: "me" });
+    const bytes = await buildBoardPdf(MODEL, { title: "board", author: "me" });
     expect(bytes.length).toBeGreaterThan(1000);
     expect(String.fromCharCode(...bytes.slice(0, 5))).toBe("%PDF-");
     // The custom page size survives into the produced document.
     const text = new TextDecoder("latin1").decode(bytes);
     expect(text).toContain("/MediaBox [0 0 500 400]");
+    expect(text.includes("/URI (https://jsoncanvas.org/)")).toBe(true);
   });
 
   it("draws card text in the four Roboto faces", async () => {
-    const bytes = await buildCanvasPdf(
+    const bytes = await buildBoardPdf(
       {
         width: 320,
         height: 100,
-        cards: [
+        boxes: [
           {
             kind: "card",
             x: 10,
@@ -102,10 +109,12 @@ describe("buildCanvasPdf", () => {
             height: 80,
             borderColor: "rgb(200, 200, 205)",
             background: "rgb(255, 255, 255)",
-            html: "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
+            content: content(
+              "<p>plain <strong>bold</strong> <em>italic</em> <strong><em>both</em></strong></p>",
+            ),
           },
         ],
-        edgesSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100"></svg>',
+        edges: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100"></svg>',
       },
       { title: "board" },
     );
@@ -113,12 +122,12 @@ describe("buildCanvasPdf", () => {
   });
 
   it("renders an empty board (no cards, bare svg) without throwing", async () => {
-    const bytes = await buildCanvasPdf(
+    const bytes = await buildBoardPdf(
       {
         width: 100,
         height: 100,
-        cards: [],
-        edgesSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>',
+        boxes: [],
+        edges: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>',
       },
       { title: "empty" },
     );

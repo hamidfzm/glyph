@@ -44,7 +44,7 @@ export const ONE_WAY_DOORS = [
   ["src/lib/plugins/sandbox/", "plugin sandbox"],
   ["src/components/markdown/sanitizeSchema.ts", "Markdown sanitizer (INV-5)"],
   ["src/lib/export/pdf.ts", "mounts a document's rendered HTML into the page"],
-  ["src/lib/canvas/exportDoc.ts", "mounts a document's rendered HTML into the page"],
+  ["src/lib/export/viewExport.ts", "puts a document's rendered HTML into an exported file"],
   ["src/lib/telemetry.ts", "telemetry: a leaked path cannot be recalled"],
   ["src/lib/sentry.ts", "telemetry: the SDK calls telemetry makes"],
   ["src-tauri/src/telemetry.rs", "telemetry: a leaked path cannot be recalled"],

@@ -325,6 +325,64 @@ export interface ViewedDocument {
   commit(text: string): boolean;
 }
 
+/** 0.30.0: what an editable view shows once the user has picked a file and it has settled. */
+export interface DocumentViewSnapshot {
+  /** The element the view drew into, for geometry and computed styles. Leave it as it is. */
+  live: HTMLElement;
+  /**
+   * A copy of it to build the export from, with every checkbox as on screen.
+   * The app embeds the images of what you return and removes what a plugin's
+   * block shows only in the app. Move nodes out of the copy rather than cloning
+   * them, so that `html` and `epub` get their diagrams drawn for the page.
+   */
+  copy: HTMLElement;
+}
+
+export type DocumentViewPageFormat = "html" | "epub" | "docx";
+
+/** 0.30.0: a rectangle of an {@link ExportedBoard}, in CSS pixels from the board's top left. */
+export interface ExportedBox {
+  /** A group is drawn under the edges, a card over them. */
+  kind: "group" | "card";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** A color as `#rrggbb` or the `rgb()` a computed style gives. */
+  borderColor: string;
+  /** A color in the same forms; the text on it is dark. */
+  background: string;
+  /** Small text at the top of a group. */
+  label?: string;
+  /** What a card holds: the element's children become selectable text, vector drawings, and PNG or JPEG images. */
+  content?: HTMLElement;
+}
+
+/** 0.30.0: a drawing laid out on one page of its own size. */
+export interface ExportedBoard {
+  /** In CSS pixels. */
+  width: number;
+  height: number;
+  boxes: ExportedBox[];
+  /** An SVG document of the board's size for the lines between boxes, with no CSS of its own. */
+  edges: string;
+}
+
+/**
+ * 0.30.0: how an editable view is exported. Both functions answer at once,
+ * without a promise, and return null when there is nothing to export.
+ */
+export interface DocumentViewExports {
+  /**
+   * The page for a format that carries HTML. The app's styles and the plugin's
+   * travel with `html` and `epub`; `docx` keeps text, headings, lists,
+   * tables, and links alone.
+   */
+  page(view: DocumentViewSnapshot, format: DocumentViewPageFormat): HTMLElement | null;
+  /** The board drawn to PDF. */
+  board(view: DocumentViewSnapshot): ExportedBoard | null;
+}
+
 /**
  * 0.30.0: a view of a whole document, for the extensions a plugin owns. Unless
  * it is `editable`, the app scrolls it, searches it, prints and exports what it
@@ -343,17 +401,21 @@ export interface DocumentViewContribution {
   /**
    * The view edits the document through {@link ViewedDocument.commit}. It then
    * fills the tab in view and edit mode alike, scrolls itself, and has no
-   * split mode, find, print, or export. Commit what the user is typing when
-   * its field loses focus, which the app sees to before it saves or closes the
-   * tab or changes its mode, and in a cleanup, the last moment a commit is
-   * taken. Undo keys pressed in a text field are left to that field.
+   * split mode, find, or print, and an export only through {@link exports}.
+   * Commit what the user is typing when its field loses focus, which the app
+   * sees to before it saves, exports or closes the tab or changes its mode, and
+   * in a cleanup, the last moment a commit is taken. Undo keys pressed in a
+   * text field are left to that field.
    */
   editable?: boolean;
+  /** How an `editable` view is exported; without it, it is not. */
+  exports?: DocumentViewExports;
   /**
    * Draw the document into `el`, and again when {@link ViewedDocument.onChange}
    * says so. While something in it is still pending, mark its element
    * `aria-busy="true"` so exports wait. A mount that throws leaves the source
-   * on screen instead. What it draws is exported as it is, links included.
+   * on screen instead. What a view that is not `editable` draws is
+   * exported as it is, links included.
    */
   mount: (
     el: HTMLElement,
