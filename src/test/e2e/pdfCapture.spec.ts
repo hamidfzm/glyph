@@ -59,6 +59,9 @@ const BODY = `
   <ul id="marker" style="list-style-image: linear-gradient(oklch(0.6 0.2 30), oklch(0.6 0.2 30))">
     <li>متن</li>
   </ul>
+  <blockquote id="lines" style="border-inline-start-color: ${MIXED}">
+    <table><tbody><tr><td style="border-bottom: 1px solid ${MIXED}">متن</td></tr></tbody></table>
+  </blockquote>
   <p id="lined" dir="ltr" style="font-size: 40px; line-height: normal; color: rgb(0 0 0);
     padding-bottom: 4px; border-bottom: 2px solid rgb(255 0 0)">Hxpg</p>
 </div>`;
@@ -97,6 +100,7 @@ for (const [block, selector] of [
   ["list that holds wikilinks", "#list"],
   ["quote that holds wikilinks", "#quote"],
   ["list whose marker is a gradient", "#marker"],
+  ["quote and table whose lines are mixed colors", "#lines"],
 ]) {
   test(`captures a right-to-left ${block}`, async ({ page }) => {
     await openProbe(page);

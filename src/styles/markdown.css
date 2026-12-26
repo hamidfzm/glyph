@@ -243,9 +243,7 @@
 }
 
 /* A quiet line on the leading edge and no fill, so a quote does not read as a
-   callout, which is the tinted block. A plain token, here and on a table: the
-   PDF export captures a quote or a table as an image when its text needs
-   shaping, and that capture cannot parse a mixed color. */
+   callout, which is the tinted block. */
 .markdown-body blockquote {
   margin: 0 0 1em;
   padding-inline-start: 1.125em;
