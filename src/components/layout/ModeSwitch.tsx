@@ -59,6 +59,7 @@ export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
         onClick={() => setTabMode(tabId, EDITOR_MODE.edit)}
         label={t("tabBar.editMode")}
         title={t("tabBar.edit")}
+        command="toggle-edit"
         active={shownMode === EDITOR_MODE.edit}
       >
         <PencilIcon />

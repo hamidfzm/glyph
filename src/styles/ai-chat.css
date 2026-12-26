@@ -25,7 +25,7 @@
 .ai-chat-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 9px;
   /* The same height as the document's header, so with one tab open their
      rules line up. */
   min-height: 62px;
@@ -37,10 +37,21 @@
 .ai-chat-header h3 {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 9px;
   font-size: var(--glyph-text-md);
   font-weight: 600;
   margin: 0;
+}
+
+/* The document the chat reads. A long name gives way to the title and buttons. */
+.ai-chat-document {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--glyph-text-sm);
+  color: var(--color-text-secondary);
 }
 
 .ai-chat-header h3 svg,
@@ -50,7 +61,9 @@
 
 .ai-chat-header-actions {
   display: flex;
+  flex-shrink: 0;
   gap: 4px;
+  margin-inline-start: auto;
 }
 
 .ai-chat-header-btn {
@@ -125,6 +138,11 @@
   font-size: var(--glyph-text-md);
   max-width: 100%;
   padding: 0;
+}
+
+/* A reply is mostly lists, so its items stand apart like its paragraphs. */
+.ai-msg-markdown > :is(ol, ul) > li {
+  margin: 12px 0;
 }
 
 .ai-msg-markdown ol > li::marker {
@@ -252,7 +270,7 @@
   gap: 8px;
   margin-top: 2px;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--glyph-fast) ease;
 }
 
 .ai-msg-assistant:hover .ai-msg-actions,

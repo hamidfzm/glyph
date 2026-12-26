@@ -16,6 +16,9 @@
   --glyph-track: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
   /* Menus, popovers and toolbars that float over the page. */
   --glyph-raised: var(--color-surface);
+  /* What dims the page behind a dialog, and the shadow of what floats over it. */
+  --glyph-scrim: rgba(20, 22, 30, 0.28);
+  --glyph-shadow-pop: 0 8px 28px rgba(20, 22, 30, 0.13), 0 1px 3px rgba(20, 22, 30, 0.08);
   --glyph-scrollbar: color-mix(in srgb, var(--color-text-primary) 28%, transparent);
 
   --glyph-text-xs: 11.5px;
@@ -23,6 +26,12 @@
   --glyph-text-base: 13px;
   --glyph-text-md: 14px;
   --glyph-text-lg: 20px;
+
+  /* Motion, on transform and opacity only: docs/motion.md. */
+  --glyph-fast: 120ms;
+  --glyph-med: 160ms;
+  --glyph-slow: 200ms;
+  --glyph-ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* A color scheme, or a plugin stylesheet that sets the accent, gets the fill
@@ -32,4 +41,6 @@
   --glyph-accent-fill-hover: #3855d4;
   --glyph-accent-soft: color-mix(in srgb, var(--color-accent) 17%, var(--color-surface));
   --glyph-raised: color-mix(in srgb, var(--color-surface) 95%, #ffffff);
+  --glyph-scrim: rgba(0, 0, 0, 0.5);
+  --glyph-shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
 }

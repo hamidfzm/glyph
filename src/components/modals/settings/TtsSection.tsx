@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
 import { useSystemVoices } from "@/hooks/useSystemVoices";
+import { Range } from "./Range";
 
 /** Read-aloud settings: which system voice speaks and how fast. */
 export function TtsSection() {
@@ -46,17 +47,15 @@ export function TtsSection() {
 
       <div className="settings-row">
         <span className="settings-label">{t("ai.speed.label")}</span>
-        <div className="settings-range">
-          <input
-            type="range"
-            min={0.5}
-            max={2.0}
-            step={0.1}
-            value={ai.ttsSpeed}
-            onChange={(e) => updateSettings("ai.ttsSpeed", Number(e.target.value))}
-          />
-          <span className="settings-range-value">{ai.ttsSpeed.toFixed(1)}x</span>
-        </div>
+        <Range
+          label={t("ai.speed.label")}
+          value={ai.ttsSpeed}
+          min={0.5}
+          max={2.0}
+          step={0.1}
+          display={`${ai.ttsSpeed.toFixed(1)}x`}
+          onChange={(v) => updateSettings("ai.ttsSpeed", v)}
+        />
       </div>
     </div>
   );

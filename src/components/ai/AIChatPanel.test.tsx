@@ -263,19 +263,26 @@ describe("AIChatPanel document name", () => {
       </TabsContext.Provider>,
     );
 
-  it("names the document the chat reads in the composer", () => {
-    renderPanel(activeFile);
-    expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
+  const names = (container: HTMLElement) =>
+    [".ai-chat-header .ai-chat-document", ".ai-composer-context"].map(
+      (place) => container.querySelector(place)?.textContent,
+    );
+
+  it("names the document the chat reads in the header and the composer", () => {
+    const { container } = renderPanel(activeFile);
+    expect(names(container)).toEqual(["Sync engine.md", "Sync engine.md"]);
+    // Beside the title, not part of it.
+    expect(screen.getByRole("heading", { name: "AI Chat" })).toBeInTheDocument();
   });
 
   // Its path still goes to the model as context, so it is still named.
   it("names an open document that is empty", () => {
-    renderPanel({ ...activeFile, content: "" }, false);
-    expect(screen.getByText("Sync engine.md")).toBeInTheDocument();
+    const { container } = renderPanel({ ...activeFile, content: "" }, false);
+    expect(names(container)).toEqual(["Sync engine.md", "Sync engine.md"]);
   });
 
   it("names none when the active tab is not a file", () => {
     const { container } = renderPanel(null, false);
-    expect(container.querySelector(".ai-composer-context")).toBeNull();
+    expect(names(container)).toEqual([undefined, undefined]);
   });
 });

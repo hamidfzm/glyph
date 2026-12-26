@@ -68,14 +68,7 @@ export function BehaviorTab() {
         <div className="settings-section">
           <div className="settings-section-title">{t("behavior.recentFiles.title")}</div>
           {behavior.recentFiles.map((file) => (
-            <div
-              key={file}
-              style={{
-                fontSize: "var(--glyph-text-sm)",
-                color: "var(--color-text-secondary)",
-                padding: "3px 0",
-              }}
-            >
+            <div key={file} className="settings-path">
               {file}
             </div>
           ))}

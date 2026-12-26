@@ -1,0 +1,84 @@
+/* The small surfaces that float over the window: toasts and the tooltip. The
+   prefix keeps a document's own `tooltip` class out of these rules, and nested
+   layouts of these counted (rehypeLayoutLimit.ts). */
+
+.glyph-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(32rem, 90vw);
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--glyph-raised);
+  box-shadow: var(--glyph-shadow-pop);
+  color: var(--color-text-primary);
+  font-size: var(--glyph-text-base);
+  line-height: 20px;
+  animation: toast-in var(--glyph-slow) var(--glyph-ease);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* As tall as the first line of text, so it centers on it. The tone is the icon's alone. */
+.glyph-toast-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 20px;
+  color: var(--color-accent);
+}
+
+.glyph-toast[data-tone="warning"] .glyph-toast-icon {
+  color: var(--color-alert-warning);
+}
+
+.glyph-toast[data-tone="error"] .glyph-toast-icon {
+  color: var(--color-error);
+}
+
+/* Dark in both themes, so it stands off the light surfaces it points at. */
+.glyph-tooltip {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  gap: 8px;
+  max-width: min(320px, 90vw);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #24262c;
+  color: #ffffff;
+  font-family: var(--glyph-font);
+  font-size: var(--glyph-text-sm);
+  line-height: 1.4;
+  pointer-events: none;
+  animation: tooltip-in var(--glyph-fast) ease-out;
+}
+
+:root.dark .glyph-tooltip {
+  background: #3a3c43;
+}
+
+/* Reached by keyboard, or from the button beside it: no waiting, no motion. */
+.glyph-tooltip[data-instant] {
+  animation: none;
+}
+
+.glyph-tooltip kbd {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: inherit;
+  direction: ltr;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}

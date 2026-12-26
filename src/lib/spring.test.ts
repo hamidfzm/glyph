@@ -124,6 +124,18 @@ describe("createSpringAnimation", () => {
     expect(withVelocity).toBeGreaterThan(0.5 - still);
   });
 
+  it("snapTo ends a running spring at the new target and settles", () => {
+    const raf = stubRaf();
+    const onSettle = vi.fn();
+    const spring = createSpringAnimation({ initial: 0, onFrame: () => {}, onSettle });
+    spring.animateTo(1);
+    raf.frame();
+    spring.snapTo(0);
+    expect(spring.value()).toBe(0);
+    expect(onSettle).toHaveBeenCalledExactlyOnceWith(0);
+    expect(raf.pendingCount()).toBe(0);
+  });
+
   it("snaps instantly under reduced motion", () => {
     stubMatchMedia(true);
     const raf = stubRaf();

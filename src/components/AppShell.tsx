@@ -36,6 +36,7 @@ import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
 import { ExportToasts } from "./layout/ExportToasts";
+import { TooltipLayer } from "./layout/lazyTooltipLayer";
 import { Sidebar } from "./layout/Sidebar";
 import { SidebarDrawerBackdrop } from "./layout/SidebarDrawerBackdrop";
 import { StatusBar } from "./layout/StatusBar";
@@ -309,6 +310,8 @@ export function AppShell() {
       <ContextMenu menu={contextMenu.menu} onClose={contextMenu.close} />
 
       <AppModals modals={modals} />
+
+      <TooltipLayer />
     </div>
   );
 }

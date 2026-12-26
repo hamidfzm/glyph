@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SearchIcon } from "@/components/icons/SearchIcon";
 import { useSpringPresence } from "@/hooks/useSpringPresence";
 import { useVaultQuery } from "@/hooks/useVaultQuery";
 import { type Command, type CommandSection, rankCommands } from "@/lib/commands";
@@ -118,16 +119,19 @@ export function CommandPalette({
       data-print-hide="true"
     >
       <div className="command-palette">
-        <input
-          ref={inputRef}
-          type="text"
-          className="command-palette-input"
-          placeholder={t("palette.placeholder")}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          aria-label={t("palette.queryLabel")}
-        />
+        <div className="command-palette-query">
+          <SearchIcon />
+          <input
+            ref={inputRef}
+            type="text"
+            className="command-palette-input"
+            placeholder={t("palette.placeholder")}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-label={t("palette.queryLabel")}
+          />
+        </div>
         <div className="command-palette-results">
           {sections.length === 0 ? (
             <div className="command-palette-empty">{t("palette.empty")}</div>

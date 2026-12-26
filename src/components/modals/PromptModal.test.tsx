@@ -27,6 +27,19 @@ describe("PromptModal", () => {
     expect(screen.getByText("Index.md")).toBeInTheDocument();
   });
 
+  it("skips its opening animation when a key raised it, whatever is pressed later", () => {
+    fireEvent.pointerDown(document.body);
+    const { unmount } = render(<PromptModal {...defaultProps} />);
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("data-instant");
+    unmount();
+
+    fireEvent.keyDown(document.body, { key: "F2" });
+    const { rerender } = render(<PromptModal {...defaultProps} />);
+    fireEvent.pointerDown(screen.getByRole("dialog"));
+    rerender(<PromptModal {...defaultProps} />);
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-instant");
+  });
+
   it("is described by the children it names when it has no message", () => {
     render(
       <PromptModal {...defaultProps} message={undefined} describedBy="first second">

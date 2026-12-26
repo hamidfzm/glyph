@@ -31,26 +31,26 @@ describe("Sidebar files panel", () => {
       tabs: { createNote, createFolder, collapseAll },
     });
 
-    fireEvent.click(screen.getByTitle("New note"));
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
     await waitFor(() => expect(createNote).toHaveBeenCalledWith("/tmp/notes"));
-    fireEvent.click(screen.getByTitle("New folder"));
+    fireEvent.click(screen.getByRole("button", { name: "New folder" }));
     await waitFor(() => expect(createFolder).toHaveBeenCalledWith("/tmp/notes"));
 
-    fireEvent.click(screen.getByTitle("Collapse all"));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
     expect(collapseAll).toHaveBeenCalledOnce();
   });
 
   it("file toolbar expands all when nothing is expanded", () => {
     const expandAll = vi.fn();
     renderSidebar({ workspace: makeWorkspace(), tabs: { expandAll } });
-    fireEvent.click(screen.getByTitle("Expand all"));
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
     expect(expandAll).toHaveBeenCalledOnce();
   });
 
   it("closes the workspace from the files toolbar", () => {
     const closeWorkspace = vi.fn();
     renderSidebar({ workspace: makeWorkspace(), tabs: { closeWorkspace } });
-    fireEvent.click(screen.getByTitle("Close workspace"));
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
     expect(closeWorkspace).toHaveBeenCalledOnce();
   });
 
@@ -189,8 +189,8 @@ describe("Sidebar files panel", () => {
 
     it("hides the tree-only toolbar actions while a filter replaces the tree", () => {
       renderFiltered(work);
-      expect(screen.queryByTitle("New note")).not.toBeInTheDocument();
-      expect(screen.getByTitle("Close workspace")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Close workspace" })).toBeInTheDocument();
     });
 
     it("shows the newest filter when plugins register more than one", () => {
