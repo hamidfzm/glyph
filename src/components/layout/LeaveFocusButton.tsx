@@ -38,11 +38,11 @@ export function LeaveFocusButton({ onLeave }: { onLeave: () => void }) {
       type="button"
       data-print-hide="true"
       data-awake={awake || undefined}
-      className="leave-focus"
+      className="glyph-leave-focus"
       onClick={onLeave}
     >
       {t("focusMode.leave")}
-      <span className="leave-focus-key">Esc</span>
+      <span className="glyph-leave-focus-key">Esc</span>
     </button>
   );
 }

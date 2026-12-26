@@ -13,8 +13,10 @@
   display: none !important;
 }
 
-/* The way out. Under the find bar (z-index 50), which shares its corner. */
-.leave-focus {
+/* The way out. Under the find bar (z-index 50), which shares its corner. A
+   document can name this class too: the glyph- prefix makes the layout limit
+   count it (rehypeLayoutLimit.ts). */
+.glyph-leave-focus {
   position: absolute;
   top: 16px;
   inset-inline-end: 20px;
@@ -35,27 +37,27 @@
   transition: opacity 160ms ease;
 }
 
-.leave-focus:hover {
+.glyph-leave-focus:hover {
   border-color: var(--color-accent);
 }
 
-.leave-focus[data-awake],
-.leave-focus:hover,
-.leave-focus:focus-visible {
+.glyph-leave-focus[data-awake],
+.glyph-leave-focus:hover,
+.glyph-leave-focus:focus-visible {
   opacity: 1;
 }
 
-.leave-focus-key {
+.glyph-leave-focus-key {
   color: var(--color-text-secondary);
 }
 
 /* A finger does not hover, and there may be no Escape key. */
 @media (hover: none) {
-  .leave-focus {
+  .glyph-leave-focus {
     opacity: 1;
   }
 
-  .leave-focus-key {
+  .glyph-leave-focus-key {
     display: none;
   }
 }
