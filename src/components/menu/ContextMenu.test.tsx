@@ -98,10 +98,27 @@ describe("ContextMenu", () => {
     document.removeEventListener("keydown", behind);
   });
 
-  it.each(["F4", " "])("leaves Alt+%s to the window", (key) => {
+  it("claims every key but those that press a row or move on, so none types behind it", () => {
     render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
-    expect(fireEvent.keyDown(document.body, { key, altKey: true })).toBe(true);
-    expect(fireEvent.keyDown(screen.getByRole("menu"), { key, altKey: true })).toBe(true);
+    const panel = screen.getByRole("menu");
+    const row = screen.getByRole("menuitem", { name: "File" });
+    for (const target of [panel, row, document.body]) {
+      for (const key of ["q", "1", "Backspace", "Delete"]) {
+        expect(fireEvent.keyDown(target, { key })).toBe(false);
+      }
+      expect(fireEvent.keyDown(target, { key: "Shift", shiftKey: true })).toBe(true);
+    }
+    expect(fireEvent.keyDown(panel, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(document.body, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(row, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(row, { key: " " })).toBe(true);
+    expect(fireEvent.keyDown(row, { key: "Tab" })).toBe(true);
+  });
+
+  it("leaves Alt+F4 to the window, but not Alt+Space, which would press the focused item", () => {
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    expect(fireEvent.keyDown(document.body, { key: "F4", altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByRole("menu"), { key: " ", altKey: true })).toBe(false);
   });
 
   it("claims the Escape it closes on, so what it opened over stays open", () => {

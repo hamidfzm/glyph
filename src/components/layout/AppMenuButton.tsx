@@ -13,7 +13,9 @@ export function AppMenuButton() {
   if (!menu) return <GlyphMark />;
 
   const handleClick = () => {
-    if (!wasOpen.current) menu.open();
+    // Again here for a menu that is still loading, which no press closes.
+    if (wasOpen.current) menu.close();
+    else menu.open();
     wasOpen.current = false;
   };
 

@@ -63,6 +63,13 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
         e.stopPropagation();
         return;
       }
+      // WebKit types a key nobody claims at the document's caret, even with the
+      // focus in the menu. A row still needs Enter and Space, and Tab moves on.
+      const pressesRow =
+        (e.key === "Enter" || e.key === " ") &&
+        isInside(e) &&
+        (e.target as Element).closest("button");
+      if (!pressesRow && e.key !== "Tab" && !isSystemKey(e)) e.preventDefault();
       if (e.key !== "Escape") return;
       // From a submenu it goes back one level, which the submenu's panel does.
       const panel = isInside(e) && (e.target as Element).closest("[role=menu]");

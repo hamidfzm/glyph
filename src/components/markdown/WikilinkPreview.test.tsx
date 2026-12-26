@@ -1,11 +1,10 @@
+import { platform } from "@tauri-apps/plugin-os";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppMenuContext, type AppMenuContextValue } from "@/contexts/AppMenuContext";
 import { EmbedContext, type EmbedContextValue } from "@/contexts/EmbedContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { readNoteCached } from "@/lib/noteContentCache";
-import { appMenuValue } from "@/test/fixtures/appMenu";
 import { WikilinkPreview } from "./WikilinkPreview";
 
 // Stub the nested renderer so these tests exercise WikilinkPreview's own logic
@@ -37,19 +36,13 @@ const tabsApi = {
   openFile: vi.fn(),
 };
 
-function renderPreview(
-  props: Partial<PreviewProps> = {},
-  workspaceFiles = ["/w/Note.md"],
-  appMenu: AppMenuContextValue | null = null,
-) {
+function renderPreview(props: Partial<PreviewProps> = {}, workspaceFiles = ["/w/Note.md"]) {
   const embed: EmbedContextValue = { chain: [], workspaceFiles };
   const tabs = { workspace: { root: "/w" }, ...tabsApi } as unknown as TabsContextValue;
   const ui: ReactNode = (
     <TabsContext.Provider value={tabs}>
       <EmbedContext.Provider value={embed}>
-        <AppMenuContext.Provider value={appMenu}>
-          <WikilinkPreview {...defaultProps} {...props} />
-        </AppMenuContext.Provider>
+        <WikilinkPreview {...defaultProps} {...props} />
       </EmbedContext.Provider>
     </TabsContext.Provider>
   );
@@ -207,23 +200,27 @@ describe("WikilinkPreview", () => {
 
   // A preview over the window's buttons would take the click meant for Close.
   it.each([
-    ["below the title row the page draws", appMenuValue(), "62px"],
-    ["at the window's edge under a native title bar", null, "8px"],
-  ])("stays %s, however tall the note", async (_name, appMenu, top) => {
+    ["below the title row the page draws", "windows", "62px"],
+    ["at the window's edge under a native title bar", "macos", "8px"],
+  ] as const)("stays %s, however tall the note", async (_name, os, top) => {
+    vi.mocked(platform).mockReturnValue(os);
+    vi.stubGlobal("innerHeight", 420);
     document.documentElement.style.setProperty("--glyph-title-row", "62px");
     const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(2000);
     const anchor = document.createElement("a");
-    anchor.getBoundingClientRect = () => ({ top: 400, bottom: 418, left: 900 }) as DOMRect;
+    anchor.getBoundingClientRect = () => ({ top: 300, bottom: 318, left: 900 }) as DOMRect;
     vi.mocked(readNoteCached).mockResolvedValueOnce("body");
 
-    renderPreview({ anchor }, undefined, appMenu);
+    renderPreview({ anchor });
     const { style } = await screen.findByRole("dialog");
     height.mockRestore();
     document.documentElement.style.removeProperty("--glyph-title-row");
+    vi.mocked(platform).mockReturnValue("macos");
+    vi.unstubAllGlobals();
 
     expect(style.top).toBe(top);
     const bottom = Number.parseFloat(style.top) + Number.parseFloat(style.maxHeight);
-    expect(bottom).toBeLessThanOrEqual(window.innerHeight - 8);
+    expect(bottom).toBeLessThanOrEqual(420 - 8);
   });
 
   it("flips above the link when it would not fit below", async () => {

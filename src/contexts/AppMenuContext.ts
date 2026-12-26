@@ -3,6 +3,7 @@ import { createContext, type RefObject, useContext } from "react";
 export interface AppMenuContextValue {
   isOpen: boolean;
   open: () => void;
+  close: () => void;
   /** The mark on screen, which the menu opens under. */
   markRef: RefObject<HTMLButtonElement | null>;
 }

@@ -43,6 +43,11 @@ describe("title bar styles", () => {
     expect(declarationsFor(css, (s) => s === ".tab-bar")).toContain("overflow: clip");
   });
 
+  it("narrows the chat panel before its own buttons pass under the window's", () => {
+    const css = read("styles/ai-chat.css");
+    expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");
+  });
+
   it.each(["[data-scroll-container]", ".markdown-host"])(
     "keeps what %s shows from covering the window's buttons, except in print",
     (host) => {
