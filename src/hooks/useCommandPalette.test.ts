@@ -54,6 +54,15 @@ describe("useCommandPalette", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it("opens from inside the editor on Linux", () => {
+    const editor = document.createElement("div");
+    editor.className = "cm-editor";
+    document.body.appendChild(editor);
+    const { result } = renderHook(() => useCommandPalette({ platform: "linux" }));
+    dispatch({ code: "KeyK", key: "k", ctrlKey: true }, editor);
+    expect(result.current.open).toBe(true);
+  });
+
   it("clears the query when opened via the shortcut", () => {
     const { result } = renderHook(() => useCommandPalette({ platform: "macos" }));
     act(() => result.current.openPalette());

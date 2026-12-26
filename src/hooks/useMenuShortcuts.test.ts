@@ -1,5 +1,9 @@
 import { renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
+import type { MenuFlags } from "@/lib/appMenu";
+import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { MenuEventHandlers } from "./useMenuEvents";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 
@@ -69,9 +73,33 @@ function dispatch(init: KeyboardEventInit) {
   return event;
 }
 
-function setup(platform: "windows" | "linux" | "macos" = "windows") {
+const FLAGS: MenuFlags = {
+  hasTab: true,
+  hasFile: true,
+  hasContent: true,
+  hasWorkspace: true,
+  aiConfigured: true,
+  ttsAvailable: true,
+  hasDirty: false,
+  autoSave: false,
+  canShareLink: true,
+};
+
+function setup(
+  platform: "windows" | "linux" | "macos" = "windows",
+  initialFlags: MenuFlags = FLAGS,
+  overrides: Record<string, string> = {},
+) {
   const handlers = makeHandlers();
-  const view = renderHook(() => useMenuShortcuts({ platform, handlers }));
+  const value = {
+    settings: { ...DEFAULT_SETTINGS, keybindings: { overrides } },
+  } as SettingsContextValue;
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(SettingsContext.Provider, { value }, children);
+  const view = renderHook((flags) => useMenuShortcuts({ platform, handlers, flags }), {
+    initialProps: initialFlags,
+    wrapper,
+  });
   return { ...view, handlers };
 }
 
@@ -115,6 +143,24 @@ describe("useMenuShortcuts", () => {
     // The palette has a dedicated document listener; handling it here as well
     // would toggle it open and shut again.
     expect(handlers.openSettings).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a disabled item, nor leaves its key to the webview", () => {
+    const { handlers, rerender } = setup("linux", { ...FLAGS, hasFile: false });
+    const find = () => dispatch({ code: "KeyF", key: "f", ctrlKey: true });
+    expect(find().defaultPrevented).toBe(true);
+    expect(handlers.find).not.toHaveBeenCalled();
+
+    rerender(FLAGS);
+    find();
+    expect(handlers.find).toHaveBeenCalledOnce();
+  });
+
+  it("runs the command a user put on a key over the one it is the default of", () => {
+    const { handlers } = setup("windows", FLAGS, { "open-settings": "CmdOrCtrl+N" });
+    dispatch({ code: "KeyN", key: "n", ctrlKey: true });
+    expect(handlers.openSettings).toHaveBeenCalledOnce();
+    expect(handlers.newDocument).not.toHaveBeenCalled();
   });
 
   it("stays off on macOS, where the native accelerators are delivered", () => {

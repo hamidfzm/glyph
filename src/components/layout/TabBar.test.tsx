@@ -145,7 +145,9 @@ describe("TabBar as the title bar", () => {
 
   it("puts the header, which the window buttons share, over the row of tabs", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
-    const rows = [...container.children].map((row) => row.className);
+    const rows = [...(container.querySelector(".tab-bar")?.children ?? [])].map(
+      (row) => row.className,
+    );
     expect(rows).toEqual(["tab-bar-container", "tab-strip"]);
   });
 

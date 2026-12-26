@@ -181,7 +181,7 @@ export interface CommandContribution {
   id: string;
   title: string;
   run: () => void | Promise<void>;
-  /** 0.26.0: also list it in this native menu (desktop). */
+  /** 0.26.0: also list it in this menu (desktop). */
   menu?: "file" | "view";
   /**
    * 0.26.0: the default keyboard shortcut, as an accelerator such as

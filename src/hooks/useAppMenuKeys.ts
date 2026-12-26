@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { OPEN_MODAL } from "@/lib/openModal";
 
 interface UseAppMenuKeysOptions {
   isEnabled: boolean;
@@ -19,7 +20,8 @@ export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKey
     const toggle = () => {
       if (isOpen) close();
       // A dialog holds the focus, and the menu would act on what is behind it.
-      else if (!document.querySelector('[aria-modal="true"]')) open();
+      // Only one menu is open at a time.
+      else if (!document.querySelector(`${OPEN_MODAL}, [role="menu"]`)) open();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       const hasOtherModifier = e.ctrlKey || e.shiftKey || e.metaKey;
@@ -27,7 +29,7 @@ export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKey
       isAltAlone = e.key === "Alt" && !hasOtherModifier && (isAltAlone || !e.repeat);
       if (e.key !== "F10" || hasOtherModifier || e.altKey) return;
       e.preventDefault();
-      toggle();
+      if (!e.repeat) toggle();
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key !== "Alt" || !isAltAlone) return;

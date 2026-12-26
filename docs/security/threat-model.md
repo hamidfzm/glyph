@@ -587,7 +587,9 @@ but fix the method, path and headers.
   `core:window:allow-minimize` and `core:window:allow-toggle-maximize`
   (`src/lib/windowCommands.ts`, and Tauri's drag regions). None takes a path or
   returns anything. A compromised renderer can move, minimize or maximize a
-  Glyph window, and already could close one. Accepted.
+  Glyph window, and already could close one. Accepted. A document cannot reach
+  the buttons: paint containment keeps a fixed position it sets on itself inside
+  its own scroller (`src/styles/title-bar.css`).
 
 ## Git repositories in a workspace
 

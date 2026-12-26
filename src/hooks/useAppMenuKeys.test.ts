@@ -62,11 +62,28 @@ describe("useAppMenuKeys", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("does not open over a dialog", () => {
-    document.body.innerHTML = '<div role="dialog" aria-modal="true"></div>';
+  it.each([
+    ["a dialog", '<div role="dialog" aria-modal="true"></div>'],
+    ["another menu", '<div role="menu"></div>'],
+  ])("does not open over %s", (_name, html) => {
+    document.body.innerHTML = html;
     const { open } = setup();
     down("F10");
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens over a palette that is still closing", () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true" inert></div>';
+    const { open } = setup();
+    down("F10");
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("opens once while F10 is held", () => {
+    const { open } = setup();
+    down("F10");
+    expect(down("F10", { repeat: true })).toBe(false);
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it("does nothing where the system has a menu bar", () => {

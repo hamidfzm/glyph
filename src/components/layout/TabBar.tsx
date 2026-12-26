@@ -48,14 +48,16 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
   // useful.
   if (tabs.length === 0) {
     return (
-      <div
-        className="tab-bar-container"
-        data-print-hide="true"
-        data-tauri-drag-region={titleBarDrag}
-      >
-        {mark}
-        <div className="tab-bar-scroll" />
-        <TabBarActions onOpenPalette={onOpenPalette} />
+      <div className="tab-bar">
+        <div
+          className="tab-bar-container"
+          data-print-hide="true"
+          data-tauri-drag-region={titleBarDrag}
+        >
+          {mark}
+          <div className="tab-bar-scroll" />
+          <TabBarActions onOpenPalette={onOpenPalette} />
+        </div>
       </div>
     );
   }
@@ -85,7 +87,7 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
   );
 
   return (
-    <>
+    <div className="tab-bar">
       <div
         className="tab-bar-container"
         data-print-hide="true"
@@ -133,6 +135,6 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
           {strip}
         </div>
       )}
-    </>
+    </div>
   );
 }

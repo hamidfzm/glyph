@@ -27,6 +27,24 @@
   height: calc(var(--glyph-title-row) - 1px);
 }
 
+/* A prompt outranks everything it can be raised over (1100), but the window can
+   still be closed there too. */
+:root:has(.prompt-overlay) .window-controls {
+  z-index: 1101;
+}
+
+/* A document can style itself, down to a fixed position over the window's
+   buttons. Paint containment keeps all of it inside its own scroller. */
+[data-scroll-container] {
+  contain: paint;
+}
+
+@media print {
+  [data-scroll-container] {
+    contain: none;
+  }
+}
+
 .window-button {
   display: flex;
   flex: 1;
@@ -92,6 +110,21 @@
 .document-column:has(~ .sidebar-panel:not(.sidebar-drawer)),
 .document-column:has(~ .ai-chat-panel[data-open="true"]) {
   --titlebar-end: 0px;
+}
+
+/* In a column this narrow the header's own buttons do not fit beside them, so
+   the header starts below. A wider column holds a mode switch and five buttons. */
+.tab-bar {
+  flex-shrink: 0;
+  container-type: inline-size;
+}
+
+@container (width < 440px) {
+  [data-platform="windows"] .tab-bar-container,
+  [data-platform="linux"] .tab-bar-container {
+    padding-block-start: min(var(--titlebar-end), var(--glyph-title-row));
+    padding-inline-end: 20px;
+  }
 }
 
 /* A sidebar there is too narrow to share its top row with them. */

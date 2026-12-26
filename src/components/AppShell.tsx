@@ -153,7 +153,7 @@ export function AppShell() {
     onSearchWorkspace: workspaceSearch.openPanel,
   });
   useMenuEvents(menuHandlers);
-  useMenuShortcuts({ platform, handlers: menuHandlers });
+  useMenuShortcuts({ platform, handlers: menuHandlers, flags: menuFlags });
   usePluginCommandShortcuts(platform);
   useNativeKeybindings();
 

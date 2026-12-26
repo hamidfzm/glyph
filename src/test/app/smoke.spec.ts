@@ -147,21 +147,39 @@ test("the title row carries the window's buttons and the app menu", { skip }, as
   );
   assert.deepEqual(row, { buttons: 3, trailing: true });
 
+  // A document can carry a fixed position of its own, and must not cover them.
+  const topmost = await execute<string>(
+    session,
+    `const cover = document.createElement("div");
+     cover.style.cssText = "position: fixed; inset: 0; z-index: 9999";
+     document.querySelector("[data-scroll-container]").append(cover);
+     const close = document.querySelector(".window-controls [data-close]");
+     const { left, top } = close.getBoundingClientRect();
+     const hit = document.elementFromPoint(left + 20, top + 20);
+     cover.remove();
+     return close.contains(hit) ? "the close button" : hit.outerHTML.slice(0, 80);`,
+  );
+  assert.equal(topmost, "the close button");
+
   // Its panel is laid out by stylesheets and inline styles the production CSP
-  // has to let through.
-  await execute(session, "document.querySelector('button[aria-label=\"Glyph menu\"]').click()");
+  // has to let through. Revealing the window resizes it, which closes a menu
+  // this opened before then, so open it until it stays.
   await waitFor("the app menu to open under the mark", () =>
     execute<boolean>(
       session,
-      `const menu = document.querySelector("[role=menu]");
-       const mark = document.querySelector('button[aria-label="Glyph menu"]');
-       return !!menu && menu.querySelectorAll("[role=menuitem]").length === 5 &&
+      `const mark = document.querySelector('button[aria-label="Glyph menu"]');
+       const menu = document.querySelector("[role=menu]");
+       if (!menu) {
+         mark.click();
+         return false;
+       }
+       return menu.querySelectorAll("[role=menuitem]").length === 5 &&
          menu.getBoundingClientRect().top >= mark.getBoundingClientRect().bottom;`,
     ),
   );
   await execute(
     session,
-    "document.querySelector('button[aria-label=\"Glyph menu\"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))",
+    "document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))",
   );
   await waitFor("the app menu to close", () =>
     execute<boolean>(session, "return document.querySelector('[role=menu]') === null"),

@@ -5,6 +5,8 @@
 // menu's accelerators (which the Rust side rebuilds when a binding changes). `CmdOrCtrl`
 // resolves to Cmd on macOS and Ctrl elsewhere.
 
+import type { MenuFlags } from "@/lib/appMenu";
+
 export type CommandCategory = "File" | "Edit" | "View" | "Application" | "Plugins";
 
 export interface BindableCommand {
@@ -21,6 +23,9 @@ export interface BindableCommand {
    *  remap rebuilds the native accelerator on macOS (via the Rust
    *  `apply_keybindings` command). */
   nativeMenu: boolean;
+  /** What the menu item's `enabled` lists, for its shortcut to heed too:
+   *  menu.json itself loads with the menu, not at startup. */
+  enabled?: (keyof MenuFlags)[];
 }
 
 // Order here is the display order in the Hotkeys settings pane.
@@ -55,6 +60,8 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     category: "File",
     defaultAccelerator: "CmdOrCtrl+S",
     event: "menu-save",
+    // Always runs: saving a clean document does nothing, and the item can still
+    // be disabled just after a key.
     nativeMenu: true,
   },
   {
@@ -64,6 +71,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+P",
     event: "menu-print",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "close-tab",
@@ -72,6 +80,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+W",
     event: "menu-close-tab",
     nativeMenu: true,
+    enabled: ["hasTab"],
   },
   {
     id: "close",
@@ -88,6 +97,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+F",
     event: "menu-find",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "search-workspace",
@@ -96,6 +106,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+Shift+F",
     event: "menu-search-workspace",
     nativeMenu: true,
+    enabled: ["hasWorkspace"],
   },
   {
     id: "undo",
@@ -202,6 +213,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+E",
     event: "menu-toggle-edit",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "ai-chat",
@@ -210,6 +222,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+Shift+A",
     event: "menu-ai-chat",
     nativeMenu: true,
+    enabled: ["aiConfigured"],
   },
   {
     id: "zoom-in",

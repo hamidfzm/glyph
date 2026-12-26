@@ -11,9 +11,10 @@ interface UseCommandPaletteOptions {
 }
 
 // Owns the command palette's open state, the query string, and the global
-// Cmd/Ctrl+K binding. The keyboard listener defers to CodeMirror when focus is
-// inside the editor pane so users can still type "k" with the modifier without
-// hijacking the editor's chord-style shortcuts.
+// Cmd/Ctrl+K binding. On Windows and macOS the keyboard listener defers to
+// CodeMirror when focus is inside the editor pane so users can still type "k"
+// with the modifier without hijacking the editor's chord-style shortcuts. On
+// Linux it opens from there as well, as it always has.
 export function useCommandPalette({ platform }: UseCommandPaletteOptions) {
   const { settings } = useSettings();
   const overrides = settings.keybindings.overrides;
@@ -42,7 +43,7 @@ export function useCommandPalette({ platform }: UseCommandPaletteOptions) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!binding || !matchesAccelerator(event, binding, platform)) return;
       const target = event.target as Element | null;
-      if (target?.closest(".cm-editor")) return;
+      if (platform !== "linux" && target?.closest(".cm-editor")) return;
       event.preventDefault();
       toggle();
     };
@@ -50,7 +51,7 @@ export function useCommandPalette({ platform }: UseCommandPaletteOptions) {
     return () => document.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
   }, [platform, toggle, overrides]);
 
-  // The native View menu's "Command Palette…" item emits this event so users
+  // The native macOS View menu's "Command Palette…" item emits this event so users
   // who don't know the Cmd/Ctrl+K accelerator can still discover the feature.
   useEffect(() => {
     const unsubscribe = subscribe("menu-open-command-palette", () => openPalette());

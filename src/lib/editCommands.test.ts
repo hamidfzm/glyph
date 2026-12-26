@@ -1,3 +1,5 @@
+import { EditorView } from "@codemirror/view";
+import { getCM, vim } from "@replit/codemirror-vim";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
@@ -81,10 +83,17 @@ describe("runEditCommand", () => {
     expect(window.getSelection()?.containsNode(body.lastElementChild as Node, true)).toBe(true);
   });
 
-  it("leaves Select All to an editor that takes the shortcut", () => {
-    const editor = mountInput();
-    editor.addEventListener("keydown", (e) => e.preventDefault());
-    runEditCommand("selectAll", editor);
+  // Its Ctrl+A adds one to the number under the cursor.
+  it("selects the editor's whole document, and changes nothing under Vim", async () => {
+    const doc = "7\n".repeat(300);
+    const view = new EditorView({ doc, extensions: [vim()], parent: document.body });
+    expect(getCM(view)?.state.vim?.insertMode).toBe(false);
+
+    runEditCommand("selectAll", view.contentDOM);
+    await vi.waitFor(() => expect(view.state.selection.main.to).toBe(doc.length));
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.doc.toString()).toBe(doc);
     expect(execCommand).not.toHaveBeenCalled();
+    view.destroy();
   });
 });

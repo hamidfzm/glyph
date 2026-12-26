@@ -13,8 +13,8 @@ export function useNativeMenuLabels() {
     // Only macOS has a native menu, or a set_menu_labels command.
     if (!isMac(currentPlatform())) return;
     const push = async () => {
-      // Nothing else mounts useTranslation("menu"), so the active locale's menu
-      // bundle isn't pulled in by render; load it explicitly before reading.
+      // Only the in-app menu mounts useTranslation("menu"), and macOS has none,
+      // so load the active locale's bundle explicitly before reading.
       await i18n.loadNamespaces("menu");
       const en = (i18n.getResourceBundle("en", "menu") ?? {}) as Record<string, string>;
       const active = (i18n.getResourceBundle(i18n.language, "menu") ?? {}) as Record<

@@ -80,6 +80,19 @@ describe("ContextMenu", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps shortcuts from what is behind it, and lets Alt through to close it", () => {
+    const behind = vi.fn();
+    document.addEventListener("keydown", behind);
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    const panel = screen.getByRole("menu");
+
+    expect(fireEvent.keyDown(panel, { key: "o", ctrlKey: true })).toBe(false);
+    expect(behind).not.toHaveBeenCalled();
+    fireEvent.keyDown(panel, { key: "Alt", altKey: true });
+    expect(behind).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", behind);
+  });
+
   it("claims the Escape it closes on, so what it opened over stays open", () => {
     const onEscapeBehind = vi.fn();
     window.addEventListener("keydown", onEscapeBehind);

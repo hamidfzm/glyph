@@ -8,16 +8,15 @@ function isEditable(target: HTMLElement): boolean {
   return target.matches("input, textarea") || target.isContentEditable;
 }
 
-/** Offer `target` the event its keyboard shortcut or the browser would have
- *  sent, and report whether it took it. The editor does: it keeps its own
- *  selection and undo history, and draws only the lines in view. */
-function isTaken(target: HTMLElement, event: Event): boolean {
-  return !target.dispatchEvent(event);
-}
-
-function selectAll(target: HTMLElement): void {
-  const init = { key: "a", code: "KeyA", ctrlKey: true, bubbles: true, cancelable: true };
-  if (isTaken(target, new KeyboardEvent("keydown", init))) return;
+async function selectAll(target: HTMLElement): Promise<void> {
+  // Through the editor's own state: the browser knows only the lines in view,
+  // and the shortcut means something else to Vim.
+  if (target.closest(".cm-content")) {
+    const { EditorView } = await import("@codemirror/view");
+    const view = EditorView.findFromDOM(target);
+    view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    return;
+  }
   if (isEditable(target)) {
     document.execCommand("selectAll");
     return;
@@ -34,13 +33,14 @@ async function paste(target: HTMLElement): Promise<void> {
   const clipboardData = new DataTransfer();
   clipboardData.setData("text/plain", text);
   const init = { clipboardData, bubbles: true, cancelable: true };
-  if (isTaken(target, new ClipboardEvent("paste", init))) return;
+  // The editor takes it, which keeps its own undo history.
+  if (!target.dispatchEvent(new ClipboardEvent("paste", init))) return;
   if (isEditable(target)) document.execCommand("insertText", false, text);
 }
 
 /** Run an Edit menu command on `target`, which has focus. */
 export function runEditCommand(command: EditCommand, target: HTMLElement): void {
   if (command === "paste") void paste(target);
-  else if (command === "selectAll") selectAll(target);
+  else if (command === "selectAll") void selectAll(target);
   else document.execCommand(command);
 }
