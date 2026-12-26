@@ -527,7 +527,7 @@ but fix the method, path and headers.
   since paste has to read the clipboard and this is the only read that works
   without the extra prompt.
   `clipboard-manager:allow-write-text` backs Copy Share Link
-  (`src/hooks/useShareLink.ts`): it runs from a native menu item, a click that
+  (`src/hooks/useShareLink.ts`): it runs from a native menu item on macOS, a click that
   carries no user activation, and WebKit refuses
   `navigator.clipboard.writeText()` without one. Every other copy still uses
   the browser clipboard API. Nothing ties the write to the command either, so
@@ -581,6 +581,13 @@ but fix the method, path and headers.
 - **Desktop.** `capabilities/desktop.json` holds `window-state:default` alone.
   There is no CLI plugin: nothing in the renderer needs the launch arguments,
   so there is no command that returns them.
+- **Title bar.** On Windows and Linux Glyph draws its own title bar, so
+  `capabilities/title-bar.json` (`platforms: [windows, linux]`) holds the three
+  window commands it needs: `core:window:allow-start-dragging`,
+  `core:window:allow-minimize` and `core:window:allow-toggle-maximize`
+  (`src/lib/windowCommands.ts`, and Tauri's drag regions). None takes a path or
+  returns anything. A compromised renderer can move, minimize or maximize a
+  Glyph window, and already could close one. Accepted.
 
 ## Git repositories in a workspace
 

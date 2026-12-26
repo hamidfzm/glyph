@@ -13,6 +13,7 @@ function noopHandlers(overrides: Partial<MenuEventHandlers> = {}): MenuEventHand
     toggleAutoSave: vi.fn(),
     closeTab: vi.fn(),
     closeWorkspace: vi.fn(),
+    closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
     resetView: vi.fn(),

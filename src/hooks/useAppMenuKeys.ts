@@ -1,0 +1,53 @@
+import { useEffect } from "react";
+import { KEYBOARD_EVENT } from "@/lib/keyboard";
+
+interface UseAppMenuKeysOptions {
+  isEnabled: boolean;
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
+}
+
+/** Opens and closes the app menu with F10, and with Alt pressed and released
+ *  on its own, as a menu bar does. Alt held for a shortcut, a click or a scroll
+ *  is not on its own, and neither is the Alt of an Alt+Tab. */
+export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKeysOptions): void {
+  useEffect(() => {
+    if (!isEnabled) return;
+    let isAltAlone = false;
+
+    const toggle = () => {
+      if (isOpen) close();
+      // A dialog holds the focus, and the menu would act on what is behind it.
+      else if (!document.querySelector('[aria-modal="true"]')) open();
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const hasOtherModifier = e.ctrlKey || e.shiftKey || e.metaKey;
+      // AltGraph has a key name of its own.
+      isAltAlone = e.key === "Alt" && !hasOtherModifier && (isAltAlone || !e.repeat);
+      if (e.key !== "F10" || hasOtherModifier || e.altKey) return;
+      e.preventDefault();
+      toggle();
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== "Alt" || !isAltAlone) return;
+      isAltAlone = false;
+      // Or the system opens the window's own menu for it.
+      e.preventDefault();
+      toggle();
+    };
+    const handleInterrupt = () => {
+      isAltAlone = false;
+    };
+
+    const interruptions = ["pointerdown", "wheel", "blur"];
+    window.addEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
+    for (const type of interruptions) window.addEventListener(type, handleInterrupt, true);
+    return () => {
+      window.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
+      for (const type of interruptions) window.removeEventListener(type, handleInterrupt, true);
+    };
+  }, [isEnabled, isOpen, open, close]);
+}

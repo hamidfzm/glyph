@@ -7,6 +7,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { isMac } from "@/lib/platform";
 import {
   isCommandAvailable,
   isMenuCommand,
@@ -14,16 +15,10 @@ import {
   pluginBindingId,
 } from "@/lib/plugins/commandBindings";
 
-// macOS and GTK deliver a native menu item's accelerator themselves; handling
-// it here as well would run the command twice (see useMenuShortcuts).
-function deliversMenuAccelerators(platform: Platform): boolean {
-  return platform === "macos" || platform === "linux";
-}
-
 /**
  * Runs plugin commands from their keyboard shortcuts, resolved through the
- * user's bindings (Settings, Hotkeys). A command listed in a native menu is
- * left to the menu where the platform delivers its accelerator.
+ * user's bindings (Settings, Hotkeys). A command listed in the native macOS menu
+ * is left to it: its item's key equivalent runs the command already.
  */
 export function usePluginCommandShortcuts(platform: Platform): void {
   const { settings } = useSettings();
@@ -36,7 +31,7 @@ export function usePluginCommandShortcuts(platform: Platform): void {
     const resolved = resolveBindings(overrides, pluginBindableCommands(commands));
     const bindings = commands.flatMap((command) => {
       const accelerator = resolved.get(pluginBindingId(command));
-      const menuDelivers = isMenuCommand(command) && deliversMenuAccelerators(platform);
+      const menuDelivers = isMenuCommand(command) && isMac(platform);
       if (!accelerator || menuDelivers) return [];
       return [{ accelerator, command }];
     });

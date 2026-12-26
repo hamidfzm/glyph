@@ -1,0 +1,90 @@
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountDocumentBody } from "@/test/mountDocumentBody";
+import { runEditCommand } from "./editCommands";
+
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ readText: vi.fn() }));
+
+// jsdom has neither.
+class FakeDataTransfer {
+  private data = new Map<string, string>();
+  setData = (type: string, value: string) => void this.data.set(type, value);
+  getData = (type: string) => this.data.get(type) ?? "";
+}
+class FakeClipboardEvent extends Event {
+  clipboardData: DataTransfer;
+  constructor(type: string, init: ClipboardEventInit) {
+    super(type, init);
+    this.clipboardData = init.clipboardData as DataTransfer;
+  }
+}
+
+const execCommand = vi.fn(() => true);
+
+function mountInput(): HTMLInputElement {
+  const input = document.createElement("input");
+  document.body.append(input);
+  return input;
+}
+
+describe("runEditCommand", () => {
+  beforeEach(() => {
+    vi.stubGlobal("DataTransfer", FakeDataTransfer);
+    vi.stubGlobal("ClipboardEvent", FakeClipboardEvent);
+    Object.assign(document, { execCommand });
+    execCommand.mockClear();
+    vi.mocked(readText).mockReset().mockResolvedValue("pasted");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it.each(["cut", "copy"] as const)("leaves %s to the browser", (command) => {
+    runEditCommand(command, mountInput());
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith(command);
+  });
+
+  it("pastes text into a plain field", async () => {
+    runEditCommand("paste", mountInput());
+    await vi.waitFor(() =>
+      expect(execCommand).toHaveBeenCalledExactlyOnceWith("insertText", false, "pasted"),
+    );
+  });
+
+  it("hands the editor a paste of its own, and inserts nothing twice", async () => {
+    const editor = mountInput();
+    let received = "";
+    editor.addEventListener("paste", (e) => {
+      received = (e as ClipboardEvent).clipboardData?.getData("text/plain") ?? "";
+      e.preventDefault();
+    });
+    runEditCommand("paste", editor);
+    await vi.waitFor(() => expect(received).toBe("pasted"));
+    expect(execCommand).not.toHaveBeenCalled();
+  });
+
+  it("pastes nothing outside a field, or from a clipboard it cannot read", async () => {
+    runEditCommand("paste", document.body);
+    vi.mocked(readText).mockRejectedValue(new Error("no text"));
+    runEditCommand("paste", mountInput());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(execCommand).not.toHaveBeenCalled();
+  });
+
+  it("selects a field's text, or the whole document from anywhere else", () => {
+    const body = mountDocumentBody("<p>one</p><p>two</p>");
+    runEditCommand("selectAll", mountInput());
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith("selectAll");
+
+    runEditCommand("selectAll", document.body);
+    expect(window.getSelection()?.containsNode(body.lastElementChild as Node, true)).toBe(true);
+  });
+
+  it("leaves Select All to an editor that takes the shortcut", () => {
+    const editor = mountInput();
+    editor.addEventListener("keydown", (e) => e.preventDefault());
+    runEditCommand("selectAll", editor);
+    expect(execCommand).not.toHaveBeenCalled();
+  });
+});

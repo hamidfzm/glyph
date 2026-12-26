@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
-import { isMobilePlatform } from "@/lib/platform";
+import { currentPlatform } from "@/lib/platform";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { CommandEntry, ExporterEntry } from "@/lib/plugins/types";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
@@ -16,7 +16,10 @@ const plugins = vi.hoisted(() => ({
   current: null as { exporters: unknown; commands: unknown } | null,
 }));
 vi.mock("@/contexts/PluginsContext", () => ({ usePluginsOptional: () => plugins.current }));
-vi.mock("@/lib/platform", () => ({ isMobilePlatform: vi.fn(() => false) }));
+vi.mock("@/lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/platform")>()),
+  currentPlatform: vi.fn(() => "macos"),
+}));
 vi.mock("@/lib/tauriEvent", () => ({ subscribe: vi.fn(() => () => {}) }));
 
 function exporter(id: string, label: string, pluginId = "com.x.slides"): ExporterEntry {
@@ -72,6 +75,15 @@ function menuEntry(key: string, label: string, over: Record<string, unknown> = {
   return { key, label, accelerator: null, requiresWorkspace: false, ...over };
 }
 
+/** The lists last sent to the native menu. */
+function expectListed(entries: Partial<Record<"export" | "file" | "view", unknown>>) {
+  return waitFor(() =>
+    expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
+      entries: { export: [], view: [], file: [], ...entries },
+    }),
+  );
+}
+
 function pickMenuItem(menu: "export" | "file" | "view", key: string) {
   const [, handler] = vi.mocked(subscribe).mock.calls.at(-1) as [string, (e: unknown) => void];
   handler({ payload: { menu, key } });
@@ -81,7 +93,7 @@ describe("usePluginMenuItems", () => {
   beforeEach(() => {
     vi.mocked(invoke).mockReset().mockResolvedValue(0);
     vi.mocked(subscribe).mockClear();
-    vi.mocked(isMobilePlatform).mockReturnValue(false);
+    vi.mocked(currentPlatform).mockReturnValue("macos");
   });
 
   it("lists exporters and view commands in the native menu, keyed by plugin and id", async () => {
@@ -97,58 +109,33 @@ describe("usePluginMenuItems", () => {
 
     renderHook(() => usePluginMenuItems(vi.fn()));
 
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [{ key: "com.x.slides/slides", label: "Slides…" }],
-        view: [menuEntry("com.x.slides/present", "Slide Show")],
-        file: [],
-      }),
-    );
+    await expectListed({
+      export: [menuEntry("com.x.slides/slides", "Slides…")],
+      view: [menuEntry("com.x.slides/present", "Slide Show")],
+    });
   });
 
   it("re-lists when a plugin registers or unloads", async () => {
     const { exporters } = setUp();
     renderHook(() => usePluginMenuItems(vi.fn()));
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [],
-        view: [],
-        file: [],
-      }),
-    );
+    await expectListed({});
 
     let dispose = () => {};
     act(() => {
       dispose = exporters.register(exporter("slides", "Slides"));
     });
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [{ key: "com.x.slides/slides", label: "Slides…" }],
-        view: [],
-        file: [],
-      }),
-    );
+    await expectListed({
+      export: [menuEntry("com.x.slides/slides", "Slides…")],
+    });
 
     act(() => dispose());
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [],
-        view: [],
-        file: [],
-      }),
-    );
+    await expectListed({});
   });
 
   it("lists nothing without a plugins provider", async () => {
     plugins.current = null;
     renderHook(() => usePluginMenuItems(vi.fn()));
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [],
-        view: [],
-        file: [],
-      }),
-    );
+    await expectListed({});
   });
 
   it("runs the picked exporter or command", () => {
@@ -178,16 +165,10 @@ describe("usePluginMenuItems", () => {
     const runPluginExporter = vi.fn();
     renderHook(() => usePluginMenuItems(runPluginExporter));
 
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [
-          { key: "com.a/deck", label: "Deck A…" },
-          { key: "com.b/deck", label: "Deck B…" },
-        ],
-        view: [menuEntry("com.a/present", "Slide Show"), menuEntry("com.b/present", "Slide Show")],
-        file: [],
-      }),
-    );
+    await expectListed({
+      export: [menuEntry("com.a/deck", "Deck A…"), menuEntry("com.b/deck", "Deck B…")],
+      view: [menuEntry("com.a/present", "Slide Show"), menuEntry("com.b/present", "Slide Show")],
+    });
 
     pickMenuItem("view", "com.b/present");
     expect(runB).toHaveBeenCalledOnce();
@@ -224,9 +205,9 @@ describe("usePluginMenuItems", () => {
     expect(runPluginExporter).not.toHaveBeenCalled();
   });
 
-  it("skips the native menu on mobile", () => {
+  it.each(["windows", "linux", "android"] as const)("tells no native menu on %s", (platform) => {
     setUp();
-    vi.mocked(isMobilePlatform).mockReturnValue(true);
+    vi.mocked(currentPlatform).mockReturnValue(platform);
     renderHook(() => usePluginMenuItems(vi.fn()));
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -255,18 +236,14 @@ describe("usePluginMenuItems", () => {
 
     renderHook(() => usePluginMenuItems(vi.fn()));
 
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith("set_plugin_menu_items", {
-        export: [],
-        view: [],
-        file: [
-          menuEntry("com.x.notes/today", "Open Today's Note", {
-            accelerator: "CmdOrCtrl+Shift+T",
-            requiresWorkspace: true,
-          }),
-        ],
-      }),
-    );
+    await expectListed({
+      file: [
+        menuEntry("com.x.notes/today", "Open Today's Note", {
+          accelerator: "CmdOrCtrl+Shift+T",
+          requiresWorkspace: true,
+        }),
+      ],
+    });
   });
 
   it("lists the shortcut the user rebound the command to", async () => {
@@ -276,14 +253,9 @@ describe("usePluginMenuItems", () => {
 
     renderHook(() => usePluginMenuItems(vi.fn()), { wrapper });
 
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith(
-        "set_plugin_menu_items",
-        expect.objectContaining({
-          file: [expect.objectContaining({ accelerator: "CmdOrCtrl+Alt+D" })],
-        }),
-      ),
-    );
+    await expectListed({
+      file: [expect.objectContaining({ accelerator: "CmdOrCtrl+Alt+D" })],
+    });
   });
 
   it("lists a command without a usable shortcut with no accelerator", async () => {
@@ -292,12 +264,7 @@ describe("usePluginMenuItems", () => {
 
     renderHook(() => usePluginMenuItems(vi.fn()));
 
-    await waitFor(() =>
-      expect(invoke).toHaveBeenLastCalledWith(
-        "set_plugin_menu_items",
-        expect.objectContaining({ file: [expect.objectContaining({ accelerator: null })] }),
-      ),
-    );
+    await expectListed({ file: [expect.objectContaining({ accelerator: null })] });
   });
 
   it("runs a picked file command while its condition holds", () => {

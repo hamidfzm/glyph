@@ -1,0 +1,77 @@
+import { fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useAppMenuKeys } from "./useAppMenuKeys";
+
+function setup(over: { isEnabled?: boolean; isOpen?: boolean } = {}) {
+  const open = vi.fn();
+  const close = vi.fn();
+  renderHook(() => useAppMenuKeys({ isEnabled: true, isOpen: false, open, close, ...over }));
+  return { open, close };
+}
+
+const down = (key: string, init: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(document.body, { key, ...init });
+const up = (key: string) => fireEvent.keyUp(document.body, { key });
+
+describe("useAppMenuKeys", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("opens on F10 and on Alt pressed alone", () => {
+    const { open } = setup();
+    expect(down("F10")).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+
+    down("Alt");
+    down("Alt", { repeat: true });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(up("Alt")).toBe(false);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes an open menu with the same keys", () => {
+    const { open, close } = setup({ isOpen: true });
+    down("F10");
+    down("Alt");
+    up("Alt");
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a shortcut", () => down("ArrowLeft", { altKey: true })],
+    ["a press", () => fireEvent.pointerDown(document.body)],
+    ["a scroll", () => fireEvent.wheel(document.body)],
+    ["a switch to another window", () => fireEvent.blur(window)],
+  ])("leaves Alt alone when it was held for %s", (_name, interrupt) => {
+    const { open } = setup();
+    down("Alt");
+    interrupt();
+    up("Alt");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("leaves Alt with another modifier, AltGr and Shift+F10 alone", () => {
+    const { open } = setup();
+    down("Alt", { ctrlKey: true });
+    up("Alt");
+    down("AltGraph");
+    up("AltGraph");
+    down("F10", { shiftKey: true });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does not open over a dialog", () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true"></div>';
+    const { open } = setup();
+    down("F10");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does nothing where the system has a menu bar", () => {
+    const { open } = setup({ isEnabled: false });
+    down("F10");
+    expect(open).not.toHaveBeenCalled();
+  });
+});

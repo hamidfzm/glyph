@@ -34,6 +34,7 @@ function makeHandlers(): MenuEventHandlers {
     toggleAutoSave: vi.fn(),
     closeTab: vi.fn(),
     closeWorkspace: vi.fn(),
+    closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
     resetView: vi.fn(),
@@ -68,17 +69,21 @@ function dispatch(init: KeyboardEventInit) {
   return event;
 }
 
-function setup(platform: "windows" | "macos" = "windows") {
+function setup(platform: "windows" | "linux" | "macos" = "windows") {
   const handlers = makeHandlers();
   const view = renderHook(() => useMenuShortcuts({ platform, handlers }));
   return { ...view, handlers };
 }
 
 describe("useMenuShortcuts", () => {
-  // Regression: every command whose only trigger was a native menu accelerator
-  // (Open, Find, Print, zoom, ...) did nothing on Windows, because nothing in
-  // the Tauri stack calls TranslateAcceleratorW on muda's accelerator table.
+  // With no native menu on Windows and Linux, nothing else runs these.
   it.each([
+    ["starts a document on Ctrl+N", { code: "KeyN", key: "n" }, "newDocument"],
+    [
+      "closes the window on Ctrl+Shift+W",
+      { code: "KeyW", key: "w", shiftKey: true },
+      "closeWindow",
+    ],
     ["opens a file on Ctrl+O", { code: "KeyO", key: "o" }, "openFile"],
     ["opens a folder on Ctrl+Shift+O", { code: "KeyO", key: "o", shiftKey: true }, "openFolder"],
     ["saves on Ctrl+S", { code: "KeyS", key: "s" }, "save"],
@@ -96,6 +101,12 @@ describe("useMenuShortcuts", () => {
     const event = dispatch({ ...init, ctrlKey: true });
     expect(handlers[handlerKey as keyof MenuEventHandlers]).toHaveBeenCalledOnce();
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("runs them on Linux too", () => {
+    const { handlers } = setup("linux");
+    dispatch({ code: "KeyO", key: "o", ctrlKey: true });
+    expect(handlers.openFile).toHaveBeenCalledOnce();
   });
 
   it("leaves the command palette to its own listener so it cannot fire twice", () => {

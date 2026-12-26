@@ -306,5 +306,12 @@
     "imagesNeedFolder": "Wähle den Ordner dieses Dokuments, um seine Bilder anzuzeigen.",
     "noFolderImages": "Keines der Bilder dieses Dokuments liegt in diesem Ordner. Wähle den Ordner, in dem das Dokument liegt.",
     "invalidLink": "Dieser Link enthält kein Dokument, das Glyph öffnen kann. Eventuell wurde er beim Teilen gekürzt."
+  },
+  "titleBar": {
+    "menu": "Glyph-Menü",
+    "minimize": "Minimieren",
+    "maximize": "Maximieren",
+    "restore": "Wiederherstellen",
+    "close": "Schließen"
   }
 }

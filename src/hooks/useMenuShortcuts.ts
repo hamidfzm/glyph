@@ -6,6 +6,7 @@ import { matchesAccelerator } from "@/lib/accelerator";
 import { BINDABLE_COMMANDS } from "@/lib/bindableCommands";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { hasInAppTitleBar } from "@/lib/platform";
 
 interface UseMenuShortcutsOptions {
   platform: Platform;
@@ -18,19 +19,9 @@ interface UseMenuShortcutsOptions {
 const HANDLED_ELSEWHERE = new Set(["open-command-palette"]);
 
 /**
- * Keyboard fallback for the native menu accelerators, which never fire on
- * Windows.
- *
- * muda builds a Win32 accelerator table, but that table only does anything if
- * the host's message loop calls `TranslateAcceleratorW` (muda exposes
- * `Menu::haccel()` for exactly this). Tauri's windowing layer never does, so
- * every command whose only trigger is a menu accelerator (Open, Save, Find,
- * Print, zoom, ...) does nothing while its menu item still works when clicked.
- *
- * The other platforms deliver accelerators themselves, so the fallback stays
- * off there to avoid running an action twice: macOS attaches them as NSMenuItem
- * key equivalents (handled before the responder chain) and GTK adds an accel
- * group to the window (handled before the focused widget).
+ * Runs the menu commands' shortcuts where Glyph draws the menu itself: with no
+ * native menu, nothing else does. On macOS the native items' key equivalents
+ * run them, so this stays off rather than run each one twice.
  *
  * Commands registered with `nativeMenu: false` already have their own document
  * listeners and are skipped, as is anything in HANDLED_ELSEWHERE.
@@ -40,9 +31,7 @@ export function useMenuShortcuts({ platform, handlers }: UseMenuShortcutsOptions
   const overrides = settings.keybindings.overrides;
 
   useEffect(() => {
-    // Windows only: see the note above on how each platform delivers (or fails
-    // to deliver) menu accelerators.
-    if (platform !== "windows") return;
+    if (!hasInAppTitleBar(platform)) return;
     const resolved = resolveBindings(overrides);
     const actions = menuEventActions(handlers);
     const bindings = BINDABLE_COMMANDS.flatMap((command) => {

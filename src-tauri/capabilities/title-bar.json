@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "title-bar",
+  "description": "What the in-app title bar does in place of the native one, which Glyph draws on Windows and Linux only",
+  "platforms": ["windows", "linux"],
+  "windows": ["main", "w*"],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize"
+  ]
+}

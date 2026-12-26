@@ -1,8 +1,8 @@
 // The single source of truth for every user-customizable keyboard shortcut.
 //
 // A binding is stored as a Tauri-style accelerator string ("CmdOrCtrl+Shift+O")
-// so the same value drives both the in-app keydown matcher and the native menu
-// accelerators (which the Rust side rebuilds when a binding changes). `CmdOrCtrl`
+// so the same value drives both the in-app keydown matcher and the native macOS
+// menu's accelerators (which the Rust side rebuilds when a binding changes). `CmdOrCtrl`
 // resolves to Cmd on macOS and Ctrl elsewhere.
 
 export type CommandCategory = "File" | "Edit" | "View" | "Application" | "Plugins";
@@ -17,13 +17,22 @@ export interface BindableCommand {
   /** The `menu-*` event this command dispatches, when it routes through the menu
    *  action bus. Omitted for in-app-only commands like undo/redo. */
   event?: string;
-  /** True when the command appears in the native menu, so a remap rebuilds the
-   *  native accelerator (via the Rust `apply_keybindings` command). */
+  /** True when the command appears in the app menu (`src-tauri/menu.json`), so a
+   *  remap rebuilds the native accelerator on macOS (via the Rust
+   *  `apply_keybindings` command). */
   nativeMenu: boolean;
 }
 
 // Order here is the display order in the Hotkeys settings pane.
 export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
+  {
+    id: "new",
+    label: "New Document",
+    category: "File",
+    defaultAccelerator: "CmdOrCtrl+N",
+    event: "menu-new",
+    nativeMenu: true,
+  },
   {
     id: "open",
     label: "Open File",
@@ -69,6 +78,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     label: "Close Window",
     category: "File",
     defaultAccelerator: "CmdOrCtrl+Shift+W",
+    event: "menu-close-window",
     nativeMenu: true,
   },
   {

@@ -96,13 +96,12 @@ describe("usePluginCommandShortcuts", () => {
     expect(today.run).toHaveBeenCalledOnce();
   });
 
-  // Native menu accelerators never fire on Windows, so a menu command needs the
-  // in-app listener there; on macOS and Linux the menu runs it, and handling it
-  // here too would run it twice.
+  // On macOS the native menu runs a menu command, and handling it here too
+  // would run it twice.
   it.each([
     ["windows", { ctrlKey: true }, 1],
     ["macos", { metaKey: true }, 0],
-    ["linux", { ctrlKey: true }, 0],
+    ["linux", { ctrlKey: true }, 1],
   ] as const)("on %s runs a menu command %i time(s) itself", (platform, modifier, times) => {
     const today = command({ menu: "file" });
     setup([today], { platform });
