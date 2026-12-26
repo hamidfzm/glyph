@@ -8,6 +8,14 @@ function isEditable(target: HTMLElement): boolean {
   return target.matches("input, textarea") || target.isContentEditable;
 }
 
+/** Focus the editor, which also shows the browser what is selected in it. */
+async function focusEditor(content: Element) {
+  const { EditorView } = await import("@codemirror/view");
+  const view = EditorView.findFromDOM(content as HTMLElement);
+  view?.focus();
+  return view;
+}
+
 async function selectAll(target: HTMLElement): Promise<void> {
   // In the editor, through its own state: the browser knows only the lines in
   // view, and the shortcut means something else to Vim.
@@ -25,9 +33,7 @@ async function selectAll(target: HTMLElement): Promise<void> {
   // editor is the document, and takes focus for what is done with the text.
   const content = editor ?? document.querySelector<HTMLElement>(".document-column .cm-content");
   if (!content) return;
-  const { EditorView } = await import("@codemirror/view");
-  const view = EditorView.findFromDOM(content as HTMLElement);
-  view?.focus();
+  const view = await focusEditor(content);
   view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
 }
 
@@ -44,9 +50,17 @@ async function paste(target: HTMLElement): Promise<void> {
   if (isEditable(target)) document.execCommand("insertText", false, text);
 }
 
+async function cutOrCopy(command: "cut" | "copy", target: HTMLElement): Promise<void> {
+  // WebKitGTK drops the editor's selection once the menu takes the focus, and
+  // the browser copies nothing without one.
+  const editor = target.closest(".cm-content");
+  if (editor) await focusEditor(editor);
+  document.execCommand(command);
+}
+
 /** Run an Edit menu command on `target`, which has focus. */
 export function runEditCommand(command: EditCommand, target: HTMLElement): void {
   if (command === "paste") void paste(target);
   else if (command === "selectAll") void selectAll(target);
-  else document.execCommand(command);
+  else void cutOrCopy(command, target);
 }

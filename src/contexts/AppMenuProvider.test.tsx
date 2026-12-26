@@ -57,6 +57,7 @@ function setup(over: Partial<typeof defaultProps> = {}) {
     <PluginsContext.Provider value={pluginsContextValue({ exporters, commands })}>
       <AppMenuProvider {...defaultProps} {...over}>
         <AppMenuButton />
+        <p>Some text</p>
         <input aria-label="field" />
       </AppMenuProvider>
     </PluginsContext.Provider>,
@@ -105,6 +106,17 @@ describe("the app menu", () => {
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(field).toHaveFocus();
+  });
+
+  it("gives back the text selected in the page on Escape", async () => {
+    setup();
+    const selection = document.getSelection() as Selection;
+    selection.selectAllChildren(screen.getByText("Some text"));
+    await openMenu();
+    // As WebKit does once the menu takes the focus.
+    selection.removeAllRanges();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(selection.toString()).toBe("Some text");
   });
 
   it("runs a command after the focus is back, so a dialog it opens returns it there too", async () => {

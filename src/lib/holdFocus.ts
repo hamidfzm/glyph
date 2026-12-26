@@ -9,8 +9,8 @@ export interface HeldFocus {
 /** Take the focus from what has it, until `restoreFocus` gives it back. */
 export function holdFocus(): HeldFocus {
   const trigger = document.activeElement as HTMLElement;
-  // WebKit drops text selected in the page once the focus moves. A field, and
-  // the editor, keep their own.
+  // WebKit drops text selected in the page once the focus moves. A field keeps
+  // its own, and the editor's is brought back by the command that needs it.
   const selection = document.getSelection();
   const isOwnSelection = isEditableTarget(trigger) || !selection || selection.isCollapsed;
   let range = isOwnSelection ? null : selection.getRangeAt(0).cloneRange();

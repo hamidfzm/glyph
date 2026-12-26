@@ -47,6 +47,29 @@ describe("runEditCommand", () => {
     expect(execCommand).toHaveBeenCalledExactlyOnceWith(command);
   });
 
+  // WebKitGTK leaves the page without it once the menu has had the focus.
+  it.each(["cut", "copy"] as const)(
+    "shows the browser the editor's selection to %s",
+    async (command) => {
+      const view = new EditorView({
+        doc: "one two",
+        selection: { anchor: 4, head: 7 },
+        parent: document.body,
+      });
+      document.getSelection()?.removeAllRanges();
+      let selected = "";
+      execCommand.mockImplementationOnce(() => {
+        selected = String(document.getSelection());
+        return true;
+      });
+
+      runEditCommand(command, view.contentDOM);
+      await vi.waitFor(() => expect(execCommand).toHaveBeenCalledExactlyOnceWith(command));
+      expect(selected).toBe("two");
+      view.destroy();
+    },
+  );
+
   it("pastes text into a plain field", async () => {
     runEditCommand("paste", mountInput());
     await vi.waitFor(() =>
