@@ -16,3 +16,20 @@ it("gives the selection back once, so that a later one stands", () => {
   restoreFocus();
   expect(selection.toString()).toBe("Second");
 });
+
+it("leaves the editor scrolled where it was", () => {
+  document.body.innerHTML = '<div class="cm-scroller"><div tabindex="0"></div></div>';
+  const scroller = document.body.firstElementChild as HTMLElement;
+  const editor = scroller.firstElementChild as HTMLElement;
+  editor.focus();
+  scroller.scrollTop = 1000;
+
+  const { restoreFocus } = holdFocus();
+  // As WebKitGTK does for a selection longer than the window.
+  editor.addEventListener("focus", () => {
+    scroller.scrollTop = 200;
+  });
+  restoreFocus();
+  expect(editor).toHaveFocus();
+  expect(scroller.scrollTop).toBe(1000);
+});

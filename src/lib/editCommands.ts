@@ -1,4 +1,4 @@
-import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { selectAllContent } from "@/lib/contextMenuItems";
 import { documentBody } from "@/lib/documentBody";
 
@@ -51,11 +51,19 @@ async function paste(target: HTMLElement): Promise<void> {
 }
 
 async function cutOrCopy(command: "cut" | "copy", target: HTMLElement): Promise<void> {
-  // WebKitGTK drops the editor's selection once the menu takes the focus, and
-  // the browser copies nothing without one.
   const editor = target.closest(".cm-content");
-  if (editor) await focusEditor(editor);
-  document.execCommand(command);
+  if (!editor) {
+    document.execCommand(command);
+    return;
+  }
+  // WebKitGTK drops the editor's selection once the menu takes the focus, and
+  // refuses the command for a mere caret, where the editor takes the line. Ask
+  // the editor itself, and put what it hands over on the clipboard.
+  await focusEditor(editor);
+  const clipboardData = new DataTransfer();
+  const init = { clipboardData, bubbles: true, cancelable: true };
+  if (editor.dispatchEvent(new ClipboardEvent(command, init))) return;
+  await writeText(clipboardData.getData("text/plain")).catch(() => undefined);
 }
 
 /** Run an Edit menu command on `target`, which has focus. */

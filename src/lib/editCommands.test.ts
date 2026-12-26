@@ -1,15 +1,19 @@
 import { EditorView } from "@codemirror/view";
 import { getCM, vim } from "@replit/codemirror-vim";
-import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { runEditCommand } from "./editCommands";
 
-vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ readText: vi.fn() }));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  readText: vi.fn(),
+  writeText: vi.fn(() => Promise.resolve()),
+}));
 
 // jsdom has neither.
 class FakeDataTransfer {
   private data = new Map<string, string>();
+  clearData = () => this.data.clear();
   setData = (type: string, value: string) => void this.data.set(type, value);
   getData = (type: string) => this.data.get(type) ?? "";
 }
@@ -35,6 +39,7 @@ describe("runEditCommand", () => {
     vi.stubGlobal("ClipboardEvent", FakeClipboardEvent);
     Object.assign(document, { execCommand });
     execCommand.mockClear();
+    vi.mocked(writeText).mockClear();
     vi.mocked(readText).mockReset().mockResolvedValue("pasted");
   });
   afterEach(() => {
@@ -47,28 +52,22 @@ describe("runEditCommand", () => {
     expect(execCommand).toHaveBeenCalledExactlyOnceWith(command);
   });
 
-  // WebKitGTK leaves the page without it once the menu has had the focus.
-  it.each(["cut", "copy"] as const)(
-    "shows the browser the editor's selection to %s",
-    async (command) => {
-      const view = new EditorView({
-        doc: "one two",
-        selection: { anchor: 4, head: 7 },
-        parent: document.body,
-      });
-      document.getSelection()?.removeAllRanges();
-      let selected = "";
-      execCommand.mockImplementationOnce(() => {
-        selected = String(document.getSelection());
-        return true;
-      });
+  it.each([
+    ["copy", { anchor: 4, head: 7 }, "two", "one two\nthree"],
+    ["cut", { anchor: 4, head: 7 }, "two", "one \nthree"],
+    // With nothing selected the editor takes the line.
+    ["copy", { anchor: 4 }, "one two", "one two\nthree"],
+  ] as const)("has the editor %s at %o", async (command, selection, copied, left) => {
+    const view = new EditorView({ doc: "one two\nthree", selection, parent: document.body });
+    // WebKitGTK leaves the page without it once the menu has had the focus.
+    document.getSelection()?.removeAllRanges();
 
-      runEditCommand(command, view.contentDOM);
-      await vi.waitFor(() => expect(execCommand).toHaveBeenCalledExactlyOnceWith(command));
-      expect(selected).toBe("two");
-      view.destroy();
-    },
-  );
+    runEditCommand(command, view.contentDOM);
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(copied));
+    expect(view.state.doc.toString()).toBe(left);
+    expect(execCommand).not.toHaveBeenCalled();
+    view.destroy();
+  });
 
   it("pastes text into a plain field", async () => {
     runEditCommand("paste", mountInput());

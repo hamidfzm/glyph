@@ -10,7 +10,7 @@ export interface HeldFocus {
 export function holdFocus(): HeldFocus {
   const trigger = document.activeElement as HTMLElement;
   // WebKit drops text selected in the page once the focus moves. A field keeps
-  // its own, and the editor's is brought back by the command that needs it.
+  // its own, and so does the editor, whose place typing goes on from.
   const selection = document.getSelection();
   const isOwnSelection = isEditableTarget(trigger) || !selection || selection.isCollapsed;
   let range = isOwnSelection ? null : selection.getRangeAt(0).cloneRange();
@@ -22,9 +22,13 @@ export function holdFocus(): HeldFocus {
   trigger.blur();
   window.removeEventListener("focusout", keepQuiet, true);
 
+  const scroller = trigger.closest(".cm-scroller");
   const restoreFocus = () => {
+    const top = scroller?.scrollTop ?? 0;
     if (trigger === document.body) (document.activeElement as HTMLElement | null)?.blur();
     else trigger.focus({ preventScroll: true });
+    // WebKitGTK scrolls to a long selection all the same.
+    if (scroller) scroller.scrollTop = top;
     if (!range) return;
     selection?.removeAllRanges();
     selection?.addRange(range);
