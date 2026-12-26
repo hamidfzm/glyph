@@ -46,6 +46,24 @@ describe("useDocumentUndoRedo", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it.each([
+    ["<textarea></textarea>", false],
+    ["<input>", false],
+    ["<div contenteditable='true'></div>", false],
+    ["<input type='checkbox'>", true],
+    ["<button></button>", true],
+  ])("in a plugin's editable view, from %s, undoes the document: %s", (html, undoes) => {
+    const onUndo = vi.fn();
+    renderHook(() =>
+      useDocumentUndoRedo({ activeTabId: "tab-1", platform: "macos", onUndo, onRedo: vi.fn() }),
+    );
+    document.body.innerHTML = `<div data-editable-view>${html}</div>`;
+    const target = document.querySelector("[data-editable-view] > *") as Element;
+    const event = dispatch({ code: "KeyZ", key: "z", metaKey: true }, target);
+    expect(onUndo).toHaveBeenCalledTimes(undoes ? 1 : 0);
+    expect(event.defaultPrevented).toBe(undoes);
+  });
+
   it("calls onRedo for Shift+Cmd+Z", () => {
     const onUndo = vi.fn();
     const onRedo = vi.fn();

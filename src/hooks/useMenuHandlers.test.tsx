@@ -89,6 +89,39 @@ function renderHandlers(
 }
 
 describe("useMenuHandlers", () => {
+  it("commits the field of a plugin's editable view before it saves", () => {
+    document.body.innerHTML = "<div data-editable-view><input></div>";
+    const field = document.querySelector("input") as HTMLInputElement;
+    const order: string[] = [];
+    field.addEventListener("blur", () => order.push("commit"));
+    field.focus();
+    const saveDocument = vi.fn(async () => order.push("save") > 0);
+    renderHandlers({ activeTabId: "tab-1", saveDocument }).handlers.save();
+    document.body.innerHTML = "";
+    expect(order).toEqual(["commit", "save"]);
+  });
+
+  it("leaves the caret in the field it saved", () => {
+    document.body.innerHTML = "<div data-editable-view><input></div>";
+    const field = document.querySelector("input") as HTMLInputElement;
+    field.focus();
+    renderHandlers({ activeTabId: "tab-1" }).handlers.save();
+    expect(field).toHaveFocus();
+    document.body.innerHTML = "";
+  });
+
+  it("commits the field of a plugin's editable view before it changes the mode", () => {
+    document.body.innerHTML = "<div data-editable-view><input></div>";
+    const field = document.querySelector("input") as HTMLInputElement;
+    const order: string[] = [];
+    field.addEventListener("blur", () => order.push("commit"));
+    field.focus();
+    const setTabMode = vi.fn(() => void order.push("mode"));
+    renderHandlers({ activeTabId: "tab-1", setTabMode }).handlers.toggleEdit();
+    document.body.innerHTML = "";
+    expect(order).toEqual(["commit", "mode"]);
+  });
+
   it("saves the active document, and does nothing without one", () => {
     const withTab = renderHandlers({ activeTabId: "tab-1" });
     withTab.handlers.save();

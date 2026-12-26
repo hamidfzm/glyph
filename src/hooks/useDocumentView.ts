@@ -8,8 +8,8 @@ import type { DocumentViewEntry } from "@/lib/plugins/types";
 export interface DocumentViewState {
   /** The plugin view that draws the file, if one is registered. */
   view: DocumentViewEntry | undefined;
-  /** The file never opens in an editor: a plugin draws it, or it is a notebook. */
-  readOnly: boolean;
+  /** The file never opens in the text editor: a plugin draws it, or it is a notebook. */
+  ownPane: boolean;
   /** The plugin that draws the file is still starting with the app. */
   pending: boolean;
 }
@@ -20,12 +20,12 @@ export function useDocumentView(path: string | null): DocumentViewState {
   const pluginsStarting = usePluginsOptional()?.initialLoadDone === false;
   const notebookOn = useSettings().settings.corePlugins.notebook;
 
-  if (path === null) return { view: undefined, readOnly: false, pending: false };
+  if (path === null) return { view: undefined, ownPane: false, pending: false };
   const view = documentViewFor(path, views);
   const notebook = isNotebookFile(path);
   return {
     view,
-    readOnly: view !== undefined || notebook,
+    ownPane: view !== undefined || notebook,
     // Its JSON can run to megabytes: highlighting it only to throw it away
     // would stall the launch, and a headless export could snapshot it.
     pending: notebook && !view && notebookOn && pluginsStarting,

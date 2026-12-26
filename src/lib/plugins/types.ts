@@ -307,15 +307,29 @@ export interface ViewedDocument {
   readonly path: string;
   /** Its text now. */
   getText(): string;
-  /** Run `listener` after the text changes, as when the file changes on disk. */
+  /**
+   * Run `listener` after the text changes other than by the view's own
+   * {@link commit}, as when the file changes on disk or an edit is undone.
+   */
   onChange(listener: () => void): Disposer;
+  /** Whether the tab is being read or edited; always `view` for a view that is not `editable`. */
+  getMode(): "view" | "edit";
+  /** Run `listener` after {@link getMode} changes. */
+  onModeChange(listener: () => void): Disposer;
+  /**
+   * Make `text` the whole document, as one step of the tab's undo history and
+   * unsaved until the app saves it like any other edit. False when the view or
+   * its tab is gone and nothing changed. Throws for a view that is not
+   * `editable`.
+   */
+  commit(text: string): boolean;
 }
 
 /**
- * 0.30.0: a read-only view of a whole document, for the extensions a plugin
- * owns. The app scrolls it, searches it, prints and exports what it draws, and
- * shows the file's source beside it in split mode and in place of it in edit
- * mode. Nothing is written back to the file.
+ * 0.30.0: a view of a whole document, for the extensions a plugin owns. Unless
+ * it is `editable`, the app scrolls it, searches it, prints and exports what it
+ * draws, and shows the file's source beside it in split mode and in place of it
+ * in edit mode, and nothing is written back to the file.
  */
 export interface DocumentViewContribution {
   /** Unique within the plugin. */
@@ -326,6 +340,15 @@ export interface DocumentViewContribution {
   language: string;
   /** Names the document type in the Open File dialog, read whenever it opens. */
   title: () => string;
+  /**
+   * The view edits the document through {@link ViewedDocument.commit}. It then
+   * fills the tab in view and edit mode alike, scrolls itself, and has no
+   * split mode, find, print, or export. Commit what the user is typing when
+   * its field loses focus, which the app sees to before it saves or closes the
+   * tab or changes its mode, and in a cleanup, the last moment a commit is
+   * taken. Undo keys pressed in a text field are left to that field.
+   */
+  editable?: boolean;
   /**
    * Draw the document into `el`, and again when {@link ViewedDocument.onChange}
    * says so. While something in it is still pending, mark its element

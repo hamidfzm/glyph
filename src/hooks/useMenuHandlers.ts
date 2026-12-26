@@ -7,6 +7,7 @@ import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
+import { blurEditableView } from "@/lib/plugins/documentViews";
 import { nextEditorMode } from "@/lib/settings";
 
 interface UseMenuHandlersOptions {
@@ -56,13 +57,18 @@ export function useMenuHandlers({
   const canSplit = useCanSplit();
   const handleToggleEdit = useCallback(() => {
     if (!activeTabId) return;
+    blurEditableView();
     // nextEditorMode treats an undefined mode as view, so no fallback branch
     // is needed at the call site.
     setTabMode(activeTabId, nextEditorMode(activeFile?.mode, canSplit));
   }, [activeTabId, activeFile?.mode, setTabMode, canSplit]);
 
   const handleSave = useCallback(() => {
-    if (activeTabId) saveDocument(activeTabId);
+    if (!activeTabId) return;
+    const field = blurEditableView();
+    saveDocument(activeTabId);
+    // Saving mid-sentence must not end the typing.
+    field?.focus();
   }, [activeTabId, saveDocument]);
 
   const handleToggleAutoSave = useCallback(() => {

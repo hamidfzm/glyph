@@ -28,6 +28,34 @@ export function registerDocumentView(view: DocumentViewEntry): Disposer {
   };
 }
 
+/** Marks the element an editable view draws into. */
+export const EDITABLE_VIEW_ATTRIBUTE = "data-editable-view";
+
+const TYPING_FIELD = [
+  "textarea",
+  "[contenteditable]",
+  "input:not([type=checkbox], [type=radio], [type=button], [type=range], [type=color])",
+].join(", ");
+
+/** Whether `target` is a text field in an editable view, which has an undo of its own. */
+export function isEditableViewField(target: Element): boolean {
+  return (
+    target.closest(TYPING_FIELD) !== null && target.closest(`[${EDITABLE_VIEW_ATTRIBUTE}]`) !== null
+  );
+}
+
+/**
+ * Take the focus off a field in an editable view, so the plugin commits what
+ * was typed there. Returns the field, or null when none had the focus.
+ */
+export function blurEditableView(): HTMLElement | null {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement)) return null;
+  if (!focused.closest(`[${EDITABLE_VIEW_ATTRIBUTE}]`)) return null;
+  focused.blur();
+  return focused;
+}
+
 /** The view registered for `path`; the earliest registration wins, as for file types. */
 export function documentViewFor(
   path: string,

@@ -4,8 +4,10 @@ import { SplitModeIcon } from "@/components/icons/SplitModeIcon";
 import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useCanSplit } from "@/hooks/useMediaQuery";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isRtl } from "@/lib/locales";
+import { documentViewFor, documentViews } from "@/lib/plugins/documentViews";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import type { FileTab } from "@/lib/tabs";
 import { ActionBarButton } from "./ActionBarButton";
@@ -20,9 +22,12 @@ export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
   const { t } = useTranslation("common");
   const { setTabMode } = useTabsContext();
   const canSplit = useCanSplit();
-  // Split is offered only for markdown (canvas is its own editor) and only when
-  // the viewport is wide enough for two panes; phones get view + edit only.
-  const showSplit = !isCanvasFile(file.path) && canSplit;
+  const views = useRegistryEntries(documentViews);
+  const isOwnEditor =
+    isCanvasFile(file.path) || documentViewFor(file.path, views)?.editable === true;
+  // Split needs a source beside the document, which a canvas or a plugin's
+  // editable view has none of, and a viewport wide enough for two panes.
+  const showSplit = !isOwnEditor && canSplit;
   // The rendered mode: a tab stored as split shows as view on a narrow screen,
   // so the view button, not the (hidden) split button, reads as active.
   const shownMode = effectiveEditorMode(file.mode, canSplit);

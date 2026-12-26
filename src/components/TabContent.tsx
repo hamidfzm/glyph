@@ -37,10 +37,8 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     toggleTask,
   } = useTabsContext();
 
-  const handleCanvasChange = useCallback(
-    (serialized: string) => {
-      if (activeTabId) commitEdit(activeTabId, serialized);
-    },
+  const handleCommit = useCallback(
+    (text: string) => activeTabId !== null && commitEdit(activeTabId, text),
     [activeTabId, commitEdit],
   );
 
@@ -53,7 +51,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     [activeTabId, activePath, editFencedBlock],
   );
 
-  const { view, readOnly, pending } = useDocumentView(activePath);
+  const { view, ownPane, pending } = useDocumentView(activePath);
 
   const { handleToggle: handleTaskToggle } = useTaskList({ activeTabId, toggleTask });
   // Split needs two panes' width; on a narrow (phone) viewport a split tab
@@ -108,7 +106,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
 
   if (pending) return <div className="flex-1" />;
 
-  if (readOnly) {
+  if (ownPane) {
     return (
       <DocumentViewPane
         key={`${activeTab.id}:${file.path}`}
@@ -116,6 +114,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
         content={content}
         filePath={file.path}
         mode={mode}
+        onCommit={handleCommit}
         initialScrollTop={file.scrollTop}
         onScrollChange={saveScrollPosition}
         searchOpen={searchOpen}
@@ -131,7 +130,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
         file={file}
         content={content}
         onOpenFile={handleOpenWikilink}
-        onChange={handleCanvasChange}
+        onChange={handleCommit}
       />
     );
   }

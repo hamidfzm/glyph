@@ -109,10 +109,10 @@ describe("useTabs programmatic edits", () => {
     }
   });
 
-  it("commitEdit in view mode keeps a clean leftover edit buffer in step", async () => {
+  it("toggleTask in view mode keeps a clean leftover edit buffer in step", async () => {
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        read_file: async () => "A",
+        read_file: async () => "- [ ] a",
         write_file: async () => undefined,
       }) as typeof invoke,
     );
@@ -120,7 +120,7 @@ describe("useTabs programmatic edits", () => {
     await waitFor(() => expect(result.current.initializing).toBe(false));
 
     await act(async () => {
-      await result.current.openFile("/p/board.canvas");
+      await result.current.openFile("/p/tasks.md");
     });
     const tabId = result.current.tabs[0].id;
 
@@ -134,47 +134,39 @@ describe("useTabs programmatic edits", () => {
     });
 
     await act(async () => {
-      await result.current.commitEdit(tabId, "VIEW-MODE-COMMIT");
+      await result.current.toggleTask(tabId, 1);
     });
     if (result.current.tabs[0].kind === "file") {
       // Both content and the leftover buffer must advance, or the pane (which
-      // renders the buffer when there is one) would show the pre-commit board.
-      expect(result.current.tabs[0].file.content).toBe("VIEW-MODE-COMMIT");
-      expect(result.current.tabs[0].file.editContent).toBe("VIEW-MODE-COMMIT");
+      // renders the buffer when there is one) would show the unticked box.
+      expect(result.current.tabs[0].file.content).toBe("- [x] a");
+      expect(result.current.tabs[0].file.editContent).toBe("- [x] a");
       expect(result.current.tabs[0].file.dirty).toBe(false);
     }
   });
 
-  it("commitEdit in view mode writes to disk and is undoable", async () => {
+  it("commitEdit in view mode stays unsaved until the tab is saved, and is undoable", async () => {
     const writeFile = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(invoke).mockImplementation(
-      makeInvoker({
-        read_file: async () => "A",
-        write_file: writeFile as unknown as Invoker,
-      }) as typeof invoke,
-    );
+    mockWriteFile(writeFile, { read_file: async () => "A" });
     const { result } = renderHook(() => useTabs(defaultOptions()));
     await waitFor(() => expect(result.current.initializing).toBe(false));
-
     await act(async () => {
       await result.current.openFile("/p/board.canvas");
     });
     const tabId = result.current.tabs[0].id;
 
-    await act(async () => {
-      await result.current.commitEdit(tabId, "B");
-    });
-    expect(writeFile).toHaveBeenCalledWith("write_file", { path: "/p/board.canvas", content: "B" });
-    if (result.current.tabs[0].kind === "file") {
-      expect(result.current.tabs[0].file.content).toBe("B");
-    }
+    act(() => expect(result.current.commitEdit(tabId, "B")).toBe(true));
+    expect(fileOf(result)).toMatchObject({ mode: "view", editContent: "B", dirty: true });
+    expect(writeFile).not.toHaveBeenCalled();
 
+    await act(async () => {
+      await result.current.saveDocument(tabId);
+    });
+    expect(writesOf(writeFile)).toEqual([{ path: "/p/board.canvas", content: "B" }]);
     await act(async () => {
       await result.current.undoEdit(tabId);
     });
-    if (result.current.tabs[0].kind === "file") {
-      expect(result.current.tabs[0].file.content).toBe("A");
-    }
+    expect(fileOf(result)).toMatchObject({ content: "A", editContent: "A", dirty: false });
   });
 
   it("commitEdit in edit mode mutates editContent and ignores no-op writes", async () => {
@@ -247,7 +239,7 @@ describe("useTabs programmatic edits", () => {
 
   it("an edit asked while a rename waits on a write is written at the new path only", async () => {
     const { writeFile, started, release } = holdWrites(1, {
-      read_file: async () => "A",
+      read_file: async () => "- [ ] a\n- [ ] b",
       rename_path: renamesTo("/p/ws/b.md"),
     });
     const { result } = renderHook(() => useTabs(defaultOptions()));
@@ -255,7 +247,7 @@ describe("useTabs programmatic edits", () => {
 
     let first: Promise<void> | undefined;
     await act(async () => {
-      first = result.current.commitEdit(tabId, "B");
+      first = result.current.toggleTask(tabId, 1);
       await started[0].promise;
     });
     let renaming: Promise<string | null> | undefined;
@@ -264,22 +256,51 @@ describe("useTabs programmatic edits", () => {
     });
     let second: Promise<void> | undefined;
     act(() => {
-      second = result.current.commitEdit(tabId, "C");
+      second = result.current.toggleTask(tabId, 2);
     });
     await act(async () => {
       release[0].resolve();
       await Promise.all([first, renaming, second]);
     });
 
-    // C runs after the rename, and writing a.md would bring the old file back beside b.md.
+    // The second runs after the rename, and writing a.md would bring the old file back beside b.md.
     expect(writesOf(writeFile)).toEqual([
-      { path: "/p/ws/a.md", content: "B" },
-      { path: "/p/ws/b.md", content: "C" },
+      { path: "/p/ws/a.md", content: expect.stringContaining("- [x] a") },
+      { path: "/p/ws/b.md", content: expect.stringContaining("- [x] b") },
     ]);
     expect(fileOf(result).path).toBe("/p/ws/b.md");
-    expect(fileOf(result).content).toBe("C");
+    expect(fileOf(result).content).toContain("- [x] b");
     expect(fileOf(result).dirty).toBe(false);
   });
+
+  it.each(["undoEdit", "redoEdit"] as const)(
+    "a commit made while %s is written keeps its undo step",
+    async (step) => {
+      mockWriteFile(vi.fn().mockResolvedValue(undefined), { read_file: async () => "one" });
+      const { result } = renderHook(() => useTabs(defaultOptions()));
+      const tabId = await openWorkspaceNote(result);
+      act(() => void result.current.commitEdit(tabId, "two"));
+      await act(async () => void (await result.current.saveDocument(tabId)));
+      if (step === "redoEdit") await act(() => result.current.undoEdit(tabId));
+
+      const { started, release } = holdWrites(1);
+      const before = fileOf(result).editContent;
+      let stepping: Promise<void> | undefined;
+      await act(async () => {
+        stepping = result.current[step](tabId);
+        await started[0].promise;
+      });
+      act(() => void result.current.commitEdit(tabId, "three"));
+      await act(async () => {
+        release[0].resolve();
+        await stepping;
+      });
+      expect(fileOf(result)).toMatchObject({ editContent: "three", dirty: true });
+
+      await act(() => result.current.undoEdit(tabId));
+      expect(fileOf(result).editContent).toBe(before);
+    },
+  );
 
   it("commitEdit is a no-op for an unknown tab id", async () => {
     const { result } = renderHook(() => useTabs(defaultOptions()));
@@ -350,12 +371,12 @@ describe("useTabs programmatic edits", () => {
     }
   });
 
-  it("commitEdit records no undo entry when the disk write fails", async () => {
+  it("toggleTask records no undo entry when the disk write fails", async () => {
     const writeFile = vi.fn().mockRejectedValue(new Error("disk full"));
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        read_file: async () => "A",
+        read_file: async () => "- [ ] a",
         write_file: writeFile as unknown as Invoker,
       }) as typeof invoke,
     );
@@ -363,16 +384,16 @@ describe("useTabs programmatic edits", () => {
     await waitFor(() => expect(result.current.initializing).toBe(false));
 
     await act(async () => {
-      await result.current.openFile("/p/board.canvas");
+      await result.current.openFile("/p/tasks.md");
     });
     const tabId = result.current.tabs[0].id;
 
     await act(async () => {
-      await result.current.commitEdit(tabId, "B");
+      await result.current.toggleTask(tabId, 1);
     });
     expect(writeFile).toHaveBeenCalledOnce();
     if (result.current.tabs[0].kind === "file") {
-      expect(result.current.tabs[0].file.content).toBe("A");
+      expect(result.current.tabs[0].file.content).toBe("- [ ] a");
     }
 
     // Nothing was pushed onto the history stack, so undo has nothing to write.

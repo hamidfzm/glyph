@@ -23,6 +23,7 @@ import { useWorkspaceTree } from "@/hooks/useWorkspaceTree";
 import { useWriteQueue } from "@/hooks/useWriteQueue";
 import { isCliExportProcess } from "@/lib/cliExport";
 import { basename, isPathInside, movedPath } from "@/lib/paths";
+import { blurEditableView } from "@/lib/plugins/documentViews";
 import { closeOverlays } from "@/lib/plugins/overlays";
 import { EDITOR_MODE, type EditorMode } from "@/lib/settings";
 import { type FileTab, fileTabs, type PersistedTab, removeTabs } from "@/lib/tabs";
@@ -220,8 +221,14 @@ export function useTabs(options: UseTabsOptions) {
       // writes they start finish before the tabs are checked.
       const closedOverlay = flushSync(closeOverlays);
       if (closedOverlay) await writesSettled();
-      const dirtyTabs = () =>
-        fileTabs(stateRef.current).filter((tab) => tab.file.dirty && (!inScope || inScope(tab)));
+      const dirtyTabs = () => {
+        // Text in a plugin view's field joins its tab as the field loses focus.
+        // Asked each round, since the user can type there while a save runs.
+        blurEditableView();
+        return fileTabs(stateRef.current).filter(
+          (tab) => tab.file.dirty && (!inScope || inScope(tab)),
+        );
+      };
       const dirty = dirtyTabs();
       if (dirty.length === 0) return true;
 

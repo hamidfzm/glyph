@@ -7,6 +7,7 @@ import {
   type SidebarLayoutContextValue,
 } from "@/contexts/SidebarLayoutContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { CommandEntry, TabViewEntry } from "@/lib/plugins/types";
 import { activeFileOf, type FileTab, type PluginTab, type Tab } from "@/lib/tabs";
@@ -385,6 +386,29 @@ describe("TabBar", () => {
     expect(screen.getByLabelText("View mode")).toBeInTheDocument();
     expect(screen.getByLabelText("Edit mode")).toBeInTheDocument();
     expect(screen.queryByLabelText("Split mode")).not.toBeInTheDocument();
+  });
+
+  it("offers Split for a plugin's view unless the view edits the document itself", () => {
+    const view = {
+      pluginId: "demo",
+      extensions: ["board"],
+      language: "json",
+      title: () => "Board",
+      mount: vi.fn(),
+    };
+    const tab = makeFileTab(0);
+    const board: FileTab = { ...tab, file: { ...tab.file, path: "/p/plan.board" } };
+    const removeReadOnly = registerDocumentView({ ...view, id: "read" });
+    renderTabBar({ tabs: [board], activeTabId: "tab-0" });
+    expect(screen.getByLabelText("Split mode")).toBeInTheDocument();
+
+    act(removeReadOnly);
+    let removeEditable = () => {};
+    act(() => {
+      removeEditable = registerDocumentView({ ...view, id: "edit", editable: true });
+    });
+    expect(screen.queryByLabelText("Split mode")).not.toBeInTheDocument();
+    act(() => removeEditable());
   });
 
   it("keeps the Split button for markdown files", () => {
