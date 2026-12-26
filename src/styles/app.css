@@ -26,10 +26,7 @@
   --color-surface: #ffffff;
   --color-surface-secondary: #f6f7fa;
   --color-surface-tertiary: #eceef4;
-  /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%.
-     The canvas board avoids color-mix()/color() because its PNG export
-     re-renders the DOM through html2canvas, which can't parse modern color
-     functions and aborts the whole capture on the first one it meets. */
+  /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%. */
   --glyph-canvas-group-bg: rgba(246, 247, 250, 0.6);
   --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
   --color-text-primary: #202332;
@@ -48,8 +45,7 @@
   --color-alert-caution: #cf222e;
   --color-error: #bd0012;
   --color-error-bg: rgba(189, 0, 18, 0.08);
-  /* Translucent material for floating chrome (palette, modals, drawer).
-     Plain rgba, not color-mix, for the same html2canvas reason as above. */
+  /* Translucent material for floating chrome (palette, modals, drawer). */
   --glyph-material-bg: rgba(246, 247, 250, 0.9);
   --glyph-material-edge: rgba(255, 255, 255, 0.35);
 }
@@ -104,10 +100,11 @@ body {
 }
 
 /* html2canvas finds a font's baseline from a 1px image it sets beside a word
-   (its `SMALL_IMAGE`). As a block, which the reset makes of every image, that
-   one drops to a line of its own, and a PDF capture draws each line of text
-   that much too low: through a wikilink's line instead of above it. */
-img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+   (its `SMALL_IMAGE`), in a box of its own at the end of the body. As a block,
+   which the reset makes of every image, that one drops to a line of its own,
+   and a PDF capture draws each line of text that much too low: through a
+   wikilink's line instead of above it. */
+body > div > img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
   display: inline;
 }
 

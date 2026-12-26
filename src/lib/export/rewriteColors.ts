@@ -1,7 +1,8 @@
-// html2canvas reads a color from these properties and parses only the rgb and
-// hsl forms: any other throws, and the whole capture with it. A mixed color
-// computes to `color(srgb ...)`, and a document's own style can name any space.
-const COLOR_PROPERTIES = [
+// html2canvas reads a color from these properties, a gradient's stops among
+// them, and parses only the rgb and hsl forms: any other throws, and the whole
+// capture with it. A mixed color computes to `color(srgb ...)`, and a
+// document's own style can name any space.
+export const COLOR_PROPERTIES = [
   "color",
   "background-color",
   "background-image",
@@ -10,18 +11,29 @@ const COLOR_PROPERTIES = [
   "border-bottom-color",
   "border-left-color",
   "box-shadow",
+  "list-style-image",
   "text-shadow",
   "text-decoration-color",
   "-webkit-text-stroke-color",
 ];
 
-// A computed color is flat: `calc()` and the colors a mix names are resolved.
-const UNPARSED_COLOR = /\b(?:color|lab|lch|oklab|oklch)\([^()]*\)/g;
+// An image's address first, to leave it as it is: it is the document's to
+// write, and may read as a color. A computed color is flat: `calc()` and the
+// colors a mix names are resolved.
+const ADDRESS_OR_COLOR =
+  /url\((?:"(?:[^"\\]|\\.)*"|[^)]*)\)|\b(?:color|lab|lch|oklab|oklch)\([^()]*\)/g;
+
+// Unlikely to be asked for, and no harm if it is: that color stays as it was.
+const NO_COLOR = "#010203";
 
 /** The color as the browser paints it, read back from a pixel. */
 function paintedColor(ctx: CanvasRenderingContext2D, color: string): string {
-  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillStyle = NO_COLOR;
   ctx.fillStyle = color;
+  // A canvas keeps its fill at a color it cannot read. Left as it is, that one
+  // fails the capture, which beats painting the block in another color.
+  if (ctx.fillStyle === NO_COLOR) return color;
+  ctx.clearRect(0, 0, 1, 1);
   ctx.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
   return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
@@ -38,20 +50,24 @@ export function rewriteColors(doc: Document, clone: HTMLElement): void {
   const nodes = [doc.documentElement, doc.body, clone, ...clone.querySelectorAll<HTMLElement>("*")];
   const painted = new Map<string, string>();
   let ctx: CanvasRenderingContext2D | undefined;
-  const repaint = (color: string) => {
-    // A 2D context is never refused for a canvas of one pixel.
-    ctx ??= doc.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-    if (!painted.has(color)) painted.set(color, paintedColor(ctx, color));
-    return painted.get(color)!;
+  const repaint = (found: string) => {
+    if (found.startsWith("url(")) return found;
+    if (!ctx) {
+      const canvas = doc.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      // A 2D context is never refused for one pixel.
+      ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    }
+    if (!painted.has(found)) painted.set(found, paintedColor(ctx, found));
+    return painted.get(found)!;
   };
   // All reads before any write, so the clone restyles once, not per node.
   const rewrites = nodes.flatMap((node) => {
     const style = view.getComputedStyle(node);
     return COLOR_PROPERTIES.map((property) => {
       const value = style.getPropertyValue(property);
-      // An image's address is the document's to write, and may read as a color.
-      const plain = value.includes("url(") ? value : value.replace(UNPARSED_COLOR, repaint);
-      return { node, property, value, plain };
+      return { node, property, value, plain: value.replace(ADDRESS_OR_COLOR, repaint) };
     }).filter(({ value, plain }) => plain !== value);
   });
   for (const { node, property, plain } of rewrites) {

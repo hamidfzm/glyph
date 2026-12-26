@@ -33,13 +33,15 @@ const BROKEN =
   '<a class="wikilink wikilink--broken" href="#" data-wikilink="Missing" data-wikilink-broken="">Missing</a>';
 const TEXT = `این متن به ${LINK} و ${BROKEN} پیوند دارد.`;
 
-// Every color html2canvas reads, in forms a stylesheet or a document's own
-// style attribute can give it.
+// Every color html2canvas reads but a list marker's, in forms a stylesheet or a
+// document's own style attribute can give it.
 const MIXED = "color-mix(in srgb, rgb(255 0 0) 50%, rgb(0 0 255))";
+const CLEAR_GIF = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const OWN_STYLE = [
   "padding: 24px",
   `background-color: ${MIXED}`,
-  "background-image: linear-gradient(transparent, oklch(0.6 0.2 250 / 0))",
+  // A gradient beside an image, whose address is not to be rewritten.
+  `background-image: url(${CLEAR_GIF}), linear-gradient(transparent, oklch(0.6 0.2 250 / 0))`,
   "color: oklch(0.3 0.1 250)",
   `border: 2px solid color-mix(in oklab, red, blue)`,
   `box-shadow: 0 0 2px ${MIXED}`,
@@ -54,6 +56,9 @@ const BODY = `
   <ul id="list"><li>${TEXT}</li></ul>
   <blockquote id="quote"><p>${TEXT}</p></blockquote>
   <p id="own" style="${OWN_STYLE}">متن</p>
+  <ul id="marker" style="list-style-image: linear-gradient(oklch(0.6 0.2 30), oklch(0.6 0.2 30))">
+    <li>متن</li>
+  </ul>
   <p id="lined" dir="ltr" style="font-size: 40px; line-height: normal; color: rgb(0 0 0);
     padding-bottom: 4px; border-bottom: 2px solid rgb(255 0 0)">Hxpg</p>
 </div>`;
@@ -75,18 +80,26 @@ async function openProbe(page: Page) {
       "/app.css": { contentType: "text/css", body: appCss },
     },
     // In the head: a capture clones the head and the block's own line only.
-    headHtml: '<link rel="stylesheet" href="/app.css">',
+    // html2canvas reads the page's own background with every block.
+    headHtml:
+      '<link rel="stylesheet" href="/app.css">' +
+      `<style>html { background: oklch(0.95 0.02 250); } body { background: ${MIXED}; }</style>`,
     bodyHtml: BODY,
     titlePrefix: "PROBE_",
   });
 }
 
-for (const block of ["paragraph", "list", "quote"]) {
-  test(`captures a right-to-left ${block} that holds wikilinks`, async ({ page }) => {
+for (const [block, selector] of [
+  ["paragraph that holds wikilinks", "#paragraph"],
+  ["list that holds wikilinks", "#list"],
+  ["quote that holds wikilinks", "#quote"],
+  ["list whose marker is a gradient", "#marker"],
+]) {
+  test(`captures a right-to-left ${block}`, async ({ page }) => {
     await openProbe(page);
     const width = await page.evaluate(
-      async (selector) => (await (window as never as { capture: Capture }).capture(selector)).width,
-      `#${block}`,
+      async (asked) => (await (window as never as { capture: Capture }).capture(asked)).width,
+      selector,
     );
     expect(width).toBeGreaterThan(0);
   });
