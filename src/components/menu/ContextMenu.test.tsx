@@ -83,13 +83,18 @@ describe("ContextMenu", () => {
   it("keeps shortcuts from what is behind it, and lets Alt through to close it", () => {
     const behind = vi.fn();
     document.addEventListener("keydown", behind);
-    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
-    const panel = screen.getByRole("menu");
+    const { unmount } = render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
 
-    expect(fireEvent.keyDown(panel, { key: "o", ctrlKey: true })).toBe(false);
-    expect(behind).not.toHaveBeenCalled();
-    fireEvent.keyDown(panel, { key: "Alt", altKey: true });
+    // Focus can be in the menu or, for the document's own, still behind it.
+    for (const target of [screen.getByRole("menu"), document.body]) {
+      expect(fireEvent.keyDown(target, { key: "o", ctrlKey: true })).toBe(false);
+      expect(behind).not.toHaveBeenCalled();
+    }
+    fireEvent.keyDown(document.body, { key: "Alt", altKey: true });
     expect(behind).toHaveBeenCalledOnce();
+
+    unmount();
+    expect(fireEvent.keyDown(document.body, { key: "o", ctrlKey: true })).toBe(true);
     document.removeEventListener("keydown", behind);
   });
 

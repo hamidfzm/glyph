@@ -75,7 +75,7 @@ describe("the menu definition", () => {
       const command = BINDABLE_COMMANDS.find(({ id }) => id === entry.id);
       expect(entry.accelerator, entry.id).toBe(command?.defaultAccelerator);
       if (command) expect(entry.event, entry.id).toBe(command.event);
-      // Saving a clean document does nothing, so its shortcut always runs.
+      // Save's shortcut always runs (bindableCommands.ts says why).
       if (command && command.id !== "save") {
         expect(command.enabled, entry.id).toEqual(entry.enabled);
       }

@@ -29,18 +29,22 @@
 
 /* A prompt outranks everything it can be raised over (1100), but the window can
    still be closed there too. */
-:root:has(.prompt-overlay) .window-controls {
+:root:has([aria-modal="true"].prompt-overlay) .window-controls {
   z-index: 1101;
 }
 
 /* A document can style itself, down to a fixed position over the window's
-   buttons. Paint containment keeps all of it inside its own scroller. */
-[data-scroll-container] {
+   buttons. Paint containment keeps all of it inside whatever shows it: the
+   document's scroller, a link's preview, and the plugin views and panels, which
+   can mount Markdown too. */
+[data-scroll-container],
+.markdown-host {
   contain: paint;
 }
 
 @media print {
-  [data-scroll-container] {
+  [data-scroll-container],
+  .markdown-host {
     contain: none;
   }
 }
@@ -113,13 +117,15 @@
 }
 
 /* In a column this narrow the header's own buttons do not fit beside them, so
-   the header starts below. A wider column holds a mode switch and five buttons. */
+   the header starts below.
+   ponytail: a wider column holds a mode switch and seven buttons. Plugins can add
+   more, and would then need the header to measure itself. */
 .tab-bar {
   flex-shrink: 0;
   container-type: inline-size;
 }
 
-@container (width < 440px) {
+@container (width < 560px) {
   [data-platform="windows"] .tab-bar-container,
   [data-platform="linux"] .tab-bar-container {
     padding-block-start: min(var(--titlebar-end), var(--glyph-title-row));

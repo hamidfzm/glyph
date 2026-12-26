@@ -64,7 +64,9 @@ describe("useAppMenuKeys", () => {
 
   it.each([
     ["a dialog", '<div role="dialog" aria-modal="true"></div>'],
-    ["another menu", '<div role="menu"></div>'],
+    ["a right-click menu", '<div><div role="menu" aria-orientation="vertical"></div></div>'],
+    ["the editor's menu", '<div class="cm-editor-menu"></div>'],
+    ["the spelling menu", '<div class="spellcheck-menu"></div>'],
   ])("does not open over %s", (_name, html) => {
     document.body.innerHTML = html;
     const { open } = setup();
@@ -72,8 +74,15 @@ describe("useAppMenuKeys", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("opens over a palette that is still closing", () => {
-    document.body.innerHTML = '<div role="dialog" aria-modal="true" inert></div>';
+  it.each([
+    ["a palette that is still closing", '<div role="dialog" aria-modal="true" inert></div>'],
+    // The sanitizer keeps both.
+    [
+      "a document that calls a drawing a menu",
+      '<div id="root"><main><svg role="menu"></svg><p class="cm-editor-menu"></p></main></div>',
+    ],
+  ])("opens over %s", (_name, html) => {
+    document.body.innerHTML = html;
     const { open } = setup();
     down("F10");
     expect(open).toHaveBeenCalledOnce();

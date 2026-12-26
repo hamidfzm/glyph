@@ -109,13 +109,6 @@ export function MenuPanel({
       onBack();
       return;
     }
-    // Shortcuts wait until the menu is closed. Alt itself closes the app menu.
-    if (e.ctrlKey || e.metaKey || e.altKey) {
-      if (e.key === "Alt" || e.key === "Control" || e.key === "Meta") return;
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
     const next = menuKeyTarget(
       e.key,
       rows.map((row) => row.textContent ?? ""),

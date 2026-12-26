@@ -63,6 +63,13 @@ describe("WikilinkPreview", () => {
     expect(nested).toHaveAttribute("data-filepath", "/w/Note.md");
   });
 
+  // title-bar.css keeps what is in such a host from covering the window's buttons.
+  it("keeps what the note positions inside itself", async () => {
+    vi.mocked(readNoteCached).mockResolvedValueOnce("# Note");
+    renderPreview();
+    expect((await screen.findByTestId("nested")).closest(".markdown-host")).not.toBeNull();
+  });
+
   it("previews only the linked section", async () => {
     vi.mocked(readNoteCached).mockResolvedValueOnce("## A\nalpha\n## B\nbeta");
     renderPreview({ heading: "B" });

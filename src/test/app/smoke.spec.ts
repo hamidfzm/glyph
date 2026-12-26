@@ -148,18 +148,20 @@ test("the title row carries the window's buttons and the app menu", { skip }, as
   assert.deepEqual(row, { buttons: 3, trailing: true });
 
   // A document can carry a fixed position of its own, and must not cover them.
-  const topmost = await execute<string>(
-    session,
-    `const cover = document.createElement("div");
-     cover.style.cssText = "position: fixed; inset: 0; z-index: 9999";
-     document.querySelector("[data-scroll-container]").append(cover);
-     const close = document.querySelector(".window-controls [data-close]");
-     const { left, top } = close.getBoundingClientRect();
-     const hit = document.elementFromPoint(left + 20, top + 20);
-     cover.remove();
-     return close.contains(hit) ? "the close button" : hit.outerHTML.slice(0, 80);`,
+  // Until the window is revealed it has no size to hit anything in.
+  await waitFor("the close button to stay above the document", () =>
+    execute<boolean>(
+      session,
+      `const cover = document.createElement("div");
+       cover.style.cssText = "position: fixed; inset: 0; z-index: 9999";
+       document.querySelector("[data-scroll-container]").append(cover);
+       const close = document.querySelector(".window-controls [data-close]");
+       const { left, top } = close.getBoundingClientRect();
+       const hit = document.elementFromPoint(left + 20, top + 20);
+       cover.remove();
+       return close.contains(hit);`,
+    ),
   );
-  assert.equal(topmost, "the close button");
 
   // Its panel is laid out by stylesheets and inline styles the production CSP
   // has to let through. Revealing the window resizes it, which closes a menu

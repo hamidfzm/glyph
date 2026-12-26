@@ -75,7 +75,7 @@ export function SidebarPanel({
         {header}
         {/* The blocks keep their own height and the column scrolls: one that
             shrank instead would let its content paint over the next. */}
-        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">{children}</div>
+        <div className="markdown-host flex-1 min-h-0 flex flex-col overflow-y-auto">{children}</div>
         {footer}
       </div>
       <ResizeHandle

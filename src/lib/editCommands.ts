@@ -9,20 +9,26 @@ function isEditable(target: HTMLElement): boolean {
 }
 
 async function selectAll(target: HTMLElement): Promise<void> {
-  // Through the editor's own state: the browser knows only the lines in view,
-  // and the shortcut means something else to Vim.
-  if (target.closest(".cm-content")) {
-    const { EditorView } = await import("@codemirror/view");
-    const view = EditorView.findFromDOM(target);
-    view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
-    return;
-  }
-  if (isEditable(target)) {
+  // In the editor, through its own state: the browser knows only the lines in
+  // view, and the shortcut means something else to Vim.
+  const editor = target.closest(".cm-content");
+  if (!editor && isEditable(target)) {
     document.execCommand("selectAll");
     return;
   }
   const body = documentBody();
-  if (body) selectAllContent(body);
+  if (!editor && body) {
+    selectAllContent(body);
+    return;
+  }
+  // With focus elsewhere, such as on the button that switched to Edit, the
+  // editor is the document, and takes focus for what is done with the text.
+  const content = editor ?? document.querySelector<HTMLElement>(".document-column .cm-content");
+  if (!content) return;
+  const { EditorView } = await import("@codemirror/view");
+  const view = EditorView.findFromDOM(content as HTMLElement);
+  view?.focus();
+  view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
 }
 
 // execCommand("paste") is blocked in the WebView, so the text is read through

@@ -55,6 +55,14 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     // Captured and claimed, so the Escape that dismisses the menu does not
     // also close what it opened over (the lightbox).
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Shortcuts wait until the menu is closed, wherever focus is: a
+      // right-click menu over the document does not take it.
+      const isModifier = ["Alt", "Control", "Meta", "AltGraph"].includes(e.key);
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !isModifier) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (e.key !== "Escape") return;
       // From a submenu it goes back one level, which the submenu's panel does.
       const panel = isInside(e) && (e.target as Element).closest("[role=menu]");

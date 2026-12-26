@@ -9,6 +9,11 @@ interface UseAppMenuKeysOptions {
   close: () => void;
 }
 
+// Every menu hangs off the body: a right-click menu in a portal of its own, the
+// editor's two directly. A document can name a role or a class, but never be there.
+const OPEN_MENU =
+  'body > div > [role="menu"][aria-orientation], body > .cm-editor-menu, body > .spellcheck-menu';
+
 /** Opens and closes the app menu with F10, and with Alt pressed and released
  *  on its own, as a menu bar does. Alt held for a shortcut, a click or a scroll
  *  is not on its own, and neither is the Alt of an Alt+Tab. */
@@ -21,7 +26,7 @@ export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKey
       if (isOpen) close();
       // A dialog holds the focus, and the menu would act on what is behind it.
       // Only one menu is open at a time.
-      else if (!document.querySelector(`${OPEN_MODAL}, [role="menu"]`)) open();
+      else if (!document.querySelector(`${OPEN_MODAL}, ${OPEN_MENU}`)) open();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       const hasOtherModifier = e.ctrlKey || e.shiftKey || e.metaKey;

@@ -60,8 +60,8 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     category: "File",
     defaultAccelerator: "CmdOrCtrl+S",
     event: "menu-save",
-    // Always runs: saving a clean document does nothing, and the item can still
-    // be disabled just after a key.
+    // Always runs, unlike its item: a new document without a change can still be
+    // saved to a file, and the item can lag behind the last key typed.
     nativeMenu: true,
   },
   {

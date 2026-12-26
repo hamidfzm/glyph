@@ -96,4 +96,15 @@ describe("runEditCommand", () => {
     expect(execCommand).not.toHaveBeenCalled();
     view.destroy();
   });
+
+  it("selects the editor's document when focus is on a button beside it", async () => {
+    document.body.innerHTML = '<div class="document-column"><button>Edit mode</button></div>';
+    const column = document.body.firstElementChild as HTMLElement;
+    const view = new EditorView({ doc: "one\ntwo", parent: column });
+
+    runEditCommand("selectAll", column.firstElementChild as HTMLElement);
+    await vi.waitFor(() => expect(view.state.selection.main.to).toBe(7));
+    expect(view.hasFocus).toBe(true);
+    view.destroy();
+  });
 });
