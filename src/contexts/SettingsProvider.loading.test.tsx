@@ -23,7 +23,7 @@ describe("loading persisted settings", () => {
   it("merges saved settings over defaults on mount", async () => {
     mockStore({
       appearance: { theme: "dark", fontSize: 22 },
-      layout: { filesSidebarVisible: false },
+      layout: { filesSidebarVisible: false, swapSidebarSides: true },
     });
 
     render(
@@ -40,6 +40,7 @@ describe("loading persisted settings", () => {
     expect(screen.getByTestId("theme").textContent).toBe("dark");
     expect(screen.getByTestId("font-size").textContent).toBe("22");
     expect(screen.getByTestId("sidebar").textContent).toBe("false");
+    expect(screen.getByTestId("swap-sides").textContent).toBe("true");
     expect(screen.getByTestId("appearance-keys").textContent).toBe(
       Object.keys(DEFAULT_SETTINGS.appearance).sort().join(","),
     );

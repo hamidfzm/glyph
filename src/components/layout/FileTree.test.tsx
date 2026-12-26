@@ -94,6 +94,31 @@ describe("FileTree rendering", () => {
     expect(inner.style.paddingLeft).toBe("");
   });
 
+  // IconBase.test.tsx covers what the class does; a row that opted out would point the wrong way.
+  it("lets every folder's chevron follow the direction the tree is laid out in", () => {
+    const folder = (name: string, parent: string): DirEntry => ({
+      name,
+      path: `${parent}/${name}`,
+      isDirectory: true,
+      modified: 0,
+    });
+    renderFileTree({
+      nodes: new Map([
+        ["/root", [folder("rootOpen", "/root"), folder("rootShut", "/root")]],
+        [
+          "/root/rootOpen",
+          [folder("innerOpen", "/root/rootOpen"), folder("innerShut", "/root/rootOpen")],
+        ],
+        ["/root/rootOpen/innerOpen", []],
+      ]),
+      expanded: new Set(["/root/rootOpen", "/root/rootOpen/innerOpen"]),
+    });
+    for (const name of ["rootOpen", "rootShut", "innerOpen", "innerShut"]) {
+      const chevron = screen.getByRole("button", { name }).querySelector("svg");
+      expect(chevron?.classList.contains("glyph-mirrored")).toBe(true);
+    }
+  });
+
   it("calls onOpenFile when clicking a file", () => {
     const { props } = renderFileTree();
     fireEvent.click(screen.getByText("post.md"));

@@ -341,6 +341,14 @@ pub fn run() {
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
 
+    // Elsewhere `watch_export_page` notices this, for an export's window alone.
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        commands::export_runtime::fail_export_without_page(webview);
+        // What Tauri does itself where no hook is set.
+        let _ = webview.reload();
+    });
+
     let builder = manage_state(builder)
         .setup(move |app| setup_app(app, &args))
         .on_window_event(handle_window_event)

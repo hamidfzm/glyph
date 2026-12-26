@@ -102,6 +102,7 @@ export function TestConsumer({ attack }: { attack?: { path: string; value: unkno
       <span data-testid="theme">{settings.appearance.theme}</span>
       <span data-testid="font-size">{settings.appearance.fontSize}</span>
       <span data-testid="sidebar">{String(settings.layout.filesSidebarVisible)}</span>
+      <span data-testid="swap-sides">{String(settings.layout.swapSidebarSides)}</span>
       <span data-testid="settings-keys">{Object.keys(settings).sort().join(",")}</span>
       <span data-testid="appearance-keys">{Object.keys(settings.appearance).sort().join(",")}</span>
       <span data-testid="claude-key">{settings.ai.apiKeys.claude ?? ""}</span>
