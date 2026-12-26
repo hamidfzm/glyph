@@ -1,6 +1,7 @@
 /* Focus mode: only the document is left on screen. The chrome is hidden rather
    than unmounted, so a sidebar, a chat draft and a dismissed notice are as they
-   were on the way out. A warning stays: a save that failed has to be seen. */
+   were on the way out. A warning stays: a save that failed has to be seen.
+   Important, as an open chat panel and others set their own display later. */
 [data-focus-mode] .app-banner:not([data-warning]),
 [data-focus-mode] .sidebar-panel,
 [data-focus-mode] .sidebar-drawer-backdrop,
@@ -9,7 +10,7 @@
 [data-focus-mode] .tab-bar-container,
 [data-focus-mode] .status-bar,
 [data-focus-mode] .ai-chat-panel {
-  display: none;
+  display: none !important;
 }
 
 /* The way out. Under the find bar (z-index 50), which shares its corner. */

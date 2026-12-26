@@ -163,19 +163,20 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
             onToggle={() => toggleOption("regex")}
           />
         </div>
+        {/* Up here because the end of a capped list is hundreds of rows away. */}
+        {search.locateFailed && (
+          <p className="workspace-search-note">{t("workspaceSearch.locateFailed")}</p>
+        )}
+        {results.truncated && (
+          <p className="workspace-search-note">{t("workspaceSearch.truncated")}</p>
+        )}
+        {results.oversized > 0 && (
+          <p className="workspace-search-note">
+            {t("workspaceSearch.oversized", { count: results.oversized })}
+          </p>
+        )}
       </div>
-      {search.locateFailed && (
-        <p className="workspace-search-note">{t("workspaceSearch.locateFailed")}</p>
-      )}
       {renderBody()}
-      {results.truncated && (
-        <p className="workspace-search-note">{t("workspaceSearch.truncated")}</p>
-      )}
-      {results.oversized > 0 && (
-        <p className="workspace-search-note">
-          {t("workspaceSearch.oversized", { count: results.oversized })}
-        </p>
-      )}
     </search>
   );
 }

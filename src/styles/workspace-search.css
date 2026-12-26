@@ -138,6 +138,11 @@
   text-align: start;
 }
 
+/* The notes make the bar taller. Three of them on two lines each fit in this. */
+.workspace-search-bar:has(.workspace-search-note) ~ * .workspace-search-row {
+  scroll-margin-top: 180px;
+}
+
 .workspace-search-row:hover,
 .workspace-search-row[data-selected="true"] {
   background: var(--glyph-accent-soft);

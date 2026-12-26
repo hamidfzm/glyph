@@ -49,6 +49,8 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
   // Kept as the root it was opened on, so changing the folder closes it.
   const [openRoot, setOpenRoot] = useState<string | null>(null);
   const open = root !== null && openRoot === root;
+  // Forgotten rather than remembered, or coming back to it would reopen it.
+  if (openRoot !== null && !open) setOpenRoot(null);
   const [focusWanted, setFocusWanted] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<SearchOptions>(DEFAULT_SEARCH_OPTIONS);

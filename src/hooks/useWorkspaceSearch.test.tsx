@@ -216,6 +216,14 @@ describe("useWorkspaceSearch", () => {
     expect(result.current.results.files).toEqual([]);
   });
 
+  it("stays closed when the folder it was left open in comes back", () => {
+    const { result, changeRoot } = renderSearch();
+    act(() => result.current.openPanel());
+    changeRoot("/other");
+    changeRoot("/ws");
+    expect(result.current.open).toBe(false);
+  });
+
   it("drops a scan still running when the folder changes", async () => {
     const scan = deferred<unknown>();
     invoke.mockReturnValueOnce(scan.promise);

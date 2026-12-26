@@ -149,6 +149,17 @@ describe("WorkspaceSearch", () => {
     expect(screen.getByText(/Narrow the search/)).toBeInTheDocument();
   });
 
+  // At the end of the list it would be hundreds of rows out of sight.
+  it("keeps the notes about a list in the bar that stays put", () => {
+    renderSearch({
+      results: { ...TWO_HITS, truncated: true, oversized: 2 },
+      locateFailed: true,
+    });
+    for (const note of [/Narrow the search/, /too large to search/, /couldn't scroll/]) {
+      expect(screen.getByText(note).closest(".workspace-search-bar")).not.toBeNull();
+    }
+  });
+
   it("forwards typed input to the query", async () => {
     const { search } = renderSearch();
     await userEvent.type(screen.getByRole("textbox"), "x");

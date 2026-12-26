@@ -47,7 +47,7 @@ export function EmptyState() {
   const recentFiles = mobile ? [] : settings.behavior.recentFiles;
 
   return (
-    <div className="grid h-full overflow-y-auto p-8 select-none">
+    <div className="grid grid-cols-[minmax(0,1fr)] h-full overflow-y-auto p-8 select-none">
       <div className="w-[min(640px,100%)] m-auto">
         <header className="flex items-center gap-3.5 mb-8 ps-2.5">
           {/* The sidebar already carries the mark while a folder is open. */}

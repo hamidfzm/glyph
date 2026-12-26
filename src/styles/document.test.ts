@@ -37,6 +37,17 @@ describe("editor styles", () => {
   });
 });
 
+describe("focus mode styles", () => {
+  // An open chat panel's own display once outranked this and stayed on screen.
+  it("hides the chrome over any display its own styles set", () => {
+    const hidden = declarationsFor(
+      read("styles/focus-mode.css"),
+      (s) => s === "[data-focus-mode] .ai-chat-panel",
+    );
+    expect(hidden).toContain("display: none !important");
+  });
+});
+
 describe("document styles", () => {
   it("draws no rule beneath a heading, in any stylesheet", () => {
     const headings = declarationsFor(everySheet, styleHeading);
