@@ -105,7 +105,7 @@ export function WorkspaceSettingsModal({
                   type="button"
                   key={entry.id}
                   className="settings-tab"
-                  data-active={activeTab === entry.id}
+                  aria-current={activeTab === entry.id ? "page" : undefined}
                   onClick={() => onTabChange(entry.id)}
                 >
                   {entry.label}
@@ -113,8 +113,8 @@ export function WorkspaceSettingsModal({
               ))}
             </nav>
 
-            {/* `settings-sync` carries the segmented-control and init-banner
-                styles, which key off it as a direct parent. */}
+            {/* `settings-sync` carries the init banner's style, which keys off it
+                as a direct parent. */}
             <div
               className={`settings-body settings-workspace${activeTab === "sync" ? " settings-sync" : ""}`}
             >

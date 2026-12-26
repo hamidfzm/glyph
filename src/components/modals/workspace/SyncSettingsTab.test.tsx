@@ -53,7 +53,7 @@ describe("SyncSettingsTab rendering", () => {
     await waitFor(() => expect(remote.value).toBe("https://example.com/r.git"));
   });
 
-  it("Conflict policy segmented control updates data-active per option", async () => {
+  it("Conflict policy segmented control marks the chosen option as pressed", async () => {
     routeInvoke({
       sync_get_config: () => null,
       sync_default_author: () => ({ name: null, email: null }),
@@ -69,16 +69,16 @@ describe("SyncSettingsTab rendering", () => {
     const localBtn = screen.getByRole("button", { name: "Keep local" });
 
     // Default: "prompt" is selected.
-    expect(promptBtn).toHaveAttribute("data-active", "true");
-    expect(remoteBtn).toHaveAttribute("data-active", "false");
-    expect(localBtn).toHaveAttribute("data-active", "false");
+    expect(promptBtn).toHaveAttribute("aria-pressed", "true");
+    expect(remoteBtn).toHaveAttribute("aria-pressed", "false");
+    expect(localBtn).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(remoteBtn);
-    expect(remoteBtn).toHaveAttribute("data-active", "true");
-    expect(promptBtn).toHaveAttribute("data-active", "false");
+    expect(remoteBtn).toHaveAttribute("aria-pressed", "true");
+    expect(promptBtn).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(localBtn);
-    expect(localBtn).toHaveAttribute("data-active", "true");
+    expect(localBtn).toHaveAttribute("aria-pressed", "true");
 
     // Save uses the latest chosen policy.
     fireEvent.change(screen.getByPlaceholderText("https://github.com/you/notes.git"), {

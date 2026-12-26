@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { restoreMatchMedia, stubMatchMedia } from "@/test/matchMedia";
 import { restoreRaf, stubRaf } from "@/test/raf";
@@ -67,6 +67,23 @@ describe("useSpringPresence", () => {
     expect(Math.abs(resumed - midway)).toBeLessThan(0.2);
     act(() => raf.settle());
     expect(surface.style.getPropertyValue("--presence")).toBe("1");
+  });
+
+  it("opens and closes instantly from the keyboard, and springs again after a press", () => {
+    const raf = stubRaf();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    const { rerender } = render(<Probe open />);
+    expect(screen.getByTestId("surface").style.getPropertyValue("--presence")).toBe("1");
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    rerender(<Probe open={false} />);
+    expect(screen.queryByTestId("surface")).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+    rerender(<Probe open />);
+    expect(screen.getByTestId("surface").style.getPropertyValue("--presence")).toBe("0");
+    act(() => raf.settle());
+    expect(screen.getByTestId("surface").style.getPropertyValue("--presence")).toBe("1");
   });
 
   it("opens and closes instantly under reduced motion", () => {

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
+import { usePlatform } from "@/hooks/usePlatform";
+import { acceleratorKeys } from "@/lib/accelerator";
 import type { RankedCommand } from "@/lib/commands";
 
 interface CommandPaletteItemProps {
@@ -10,14 +12,17 @@ interface CommandPaletteItemProps {
 }
 
 // A single result row in the command palette: optional leading icon, title
-// (with fuzzy-match highlights), optional subtitle, and optional shortcut hint.
+// (with fuzzy-match highlights), optional subtitle, and the shortcut's keys.
 export function CommandPaletteItem({
   row,
   selected,
   onActivate,
   onHover,
 }: CommandPaletteItemProps) {
-  const { icon: Icon, iconSvg } = row.command;
+  const { icon: Icon, iconSvg, subtitle } = row.command;
+  // The palette's hints read "Cmd/Ctrl+O"; the key drawn is this platform's own.
+  const shortcut = row.command.shortcut?.replace("Cmd/Ctrl", "CmdOrCtrl");
+  const platform = usePlatform();
   return (
     <button
       type="button"
@@ -38,11 +43,14 @@ export function CommandPaletteItem({
       <span className="command-palette-title">
         {renderHighlight(row.command.title, row.matches)}
       </span>
-      {row.command.subtitle && (
-        <span className="command-palette-subtitle">{row.command.subtitle}</span>
-      )}
-      {row.command.shortcut && (
-        <span className="command-palette-shortcut">{row.command.shortcut}</span>
+      {/* Isolated: a path keeps its own direction inside a right-to-left row. */}
+      {subtitle && <bdi className="command-palette-subtitle">{subtitle}</bdi>}
+      {shortcut && (
+        <span className="command-palette-shortcut">
+          {acceleratorKeys(shortcut, platform).map((key) => (
+            <kbd key={key}>{key}</kbd>
+          ))}
+        </span>
       )}
     </button>
   );

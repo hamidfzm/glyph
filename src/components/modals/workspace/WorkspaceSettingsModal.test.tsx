@@ -222,7 +222,7 @@ describe("WorkspaceSettingsModal", () => {
     renderInWorkspace(<WorkspaceSettingsModal {...defaultProps} />);
     const tab = screen.getByRole("button", { name: "Website" });
     await user.click(tab);
-    expect(tab).toHaveAttribute("data-active", "true");
+    expect(tab).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("combobox", { name: /theme/i })).toBeInTheDocument();
   });
 
@@ -232,8 +232,8 @@ describe("WorkspaceSettingsModal", () => {
 
     expect(await screen.findByRole("button", { name: "Save config" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cloud Sync" })).toHaveAttribute(
-      "data-active",
-      "true",
+      "aria-current",
+      "page",
     );
   });
 
@@ -263,8 +263,8 @@ describe("WorkspaceSettingsModal", () => {
     await user.click(screen.getByRole("button", { name: "Daily Notes" }));
     expect(screen.getByText("notes panel")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Daily Notes" })).toHaveAttribute(
-      "data-active",
-      "true",
+      "aria-current",
+      "page",
     );
     expect(screen.queryByRole("textbox", { name: /site title/i })).not.toBeInTheDocument();
   });

@@ -33,7 +33,7 @@ type Rgb = [number, number, number];
 const over = (top: Rgb, share: number, under: Rgb) =>
   under.map((c, i) => top[i] * share + c * (1 - share)) as Rgb;
 
-/** A token's color, following `var()`, mixing a `color-mix()` of two tokens, and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
+/** A token's color, following `var()`, mixing a `color-mix()` of two tokens or of one with white, and laying a translucent one (a `color-mix()` with transparent, an `rgba()`) over `under`. */
 function color(tokens: Tokens, token: string, under?: Rgb): Rgb {
   const value = tokens.get(token) ?? "";
   const alias = value.match(/^var\((--[\w-]+)\)$/);
@@ -42,6 +42,8 @@ function color(tokens: Tokens, token: string, under?: Rgb): Rgb {
   if (tint && under) return over(color(tokens, tint[1]), Number(tint[2]) / 100, under);
   const mix = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, var\((--[\w-]+)\)\)$/);
   if (mix) return over(color(tokens, mix[1]), Number(mix[2]) / 100, color(tokens, mix[3]));
+  const raised = value.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, #ffffff\)$/);
+  if (raised) return over(color(tokens, raised[1]), Number(raised[2]) / 100, [255, 255, 255]);
   const rgba = value.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
   if (rgba && under) return over(rgba.slice(1, 4).map(Number) as Rgb, Number(rgba[4]), under);
   const hex = value.match(/^#([\da-f]{6})$/i);
@@ -104,10 +106,14 @@ describe.each([
 
   const page = color(tokens, "--color-surface");
   const sidebar = color(tokens, "--color-surface-secondary");
-  // A palette or modal: its material over the page, which its overlay dims with 40% black.
-  const dialog = color(tokens, "--glyph-material-bg", over([0, 0, 0], 0.4, page));
+  // The palette, a modal or a toast.
+  const dialog = color(tokens, "--glyph-raised");
 
   it.each(TEXT)("%s reads in a dialog", (text) => {
+    expect(contrast(color(tokens, text), dialog)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it.each(["--color-alert-warning", "--color-error"])("%s reads in a dialog", (text) => {
     expect(contrast(color(tokens, text), dialog)).toBeGreaterThanOrEqual(AA);
   });
 

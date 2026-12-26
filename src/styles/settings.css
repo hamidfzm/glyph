@@ -1,37 +1,40 @@
-/* Settings Modal Overlay */
+/* The overlay and frame shared by Settings, Workspace Settings and the prompts.
+   Background, shadow and the opening spring are in motion.css. */
 .settings-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--glyph-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100;
-  animation: settings-fade-in 0.15s ease-out;
+  animation: settings-fade-in var(--glyph-fast) ease-out;
 }
 
 @keyframes settings-fade-in {
   from { opacity: 0; }
-  to { opacity: 1; }
 }
 
-/* Settings Modal.
-   Background and box-shadow come from the material rules in motion.css. */
 .settings-modal {
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius-lg);
+  border-radius: 14px;
   width: 640px;
   max-width: 90vw;
   height: 520px;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  animation: settings-slide-up 0.15s ease-out;
+  overflow: hidden;
+  animation: settings-pop var(--glyph-med) var(--glyph-ease);
   font-size: var(--glyph-text-base);
   line-height: 1.5;
   font-family: var(--glyph-font);
   /* Native apps don't let you select chrome text; keep the modal unselectable. */
   user-select: none;
+}
+
+@keyframes settings-pop {
+  from { transform: scale(0.97); opacity: 0; }
 }
 
 /* ...but editable fields stay selectable so users can copy/edit values such as
@@ -41,9 +44,21 @@
   user-select: text;
 }
 
-@keyframes settings-slide-up {
-  from { transform: translateY(10px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+/* Settings itself: the sections run the full height beside the pane. */
+.settings-dialog {
+  flex-direction: row;
+  width: min(880px, 94vw);
+  max-width: none;
+  height: min(640px, 88vh);
+  max-height: none;
+}
+
+.settings-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .settings-header {
@@ -61,12 +76,26 @@
   margin: 0;
 }
 
+.settings-dialog .settings-header {
+  padding-block: 16px 8px;
+  padding-inline: 28px 16px;
+  border-bottom: none;
+}
+
+.settings-dialog .settings-header h3 {
+  margin: 0;
+  font-size: var(--glyph-text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
 .settings-close {
   appearance: none;
   background: none;
   border: none;
   cursor: pointer;
-  padding: 4px;
+  padding: 7px;
   color: var(--color-text-secondary);
   border-radius: var(--glyph-radius-sm);
   line-height: 1;
@@ -84,30 +113,50 @@
   min-height: 0;
 }
 
-/* Tab Navigation — vertical sidebar down the left edge */
+/* The sections, on the quiet ground the app's own sidebar has. */
 .settings-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   padding: 12px 8px;
   width: 148px;
   flex-shrink: 0;
   overflow-y: auto;
-  border-inline-end: 1px solid var(--color-border);
+  background: var(--color-surface-secondary);
+}
+
+.settings-dialog .settings-nav {
+  width: 200px;
+  padding-block: 14px;
+}
+
+.settings-nav h2 {
+  margin: 0;
+  padding: 2px 10px 10px;
+  font-size: var(--glyph-text-md);
+  font-weight: 600;
 }
 
 .settings-tab {
   appearance: none;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 9px;
   background: none;
   border: none;
   cursor: pointer;
-  padding: 7px 12px;
-  font-size: var(--glyph-text-sm);
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: var(--glyph-text-base);
   text-align: start;
   color: var(--color-text-secondary);
-  font-weight: 500;
   border-radius: var(--glyph-radius-sm);
-  transition: color 0.15s, background-color 0.15s;
+}
+
+/* The first section of each group but the first. */
+.settings-tab[data-group-start] {
+  margin-top: 12px;
 }
 
 .settings-tab:hover {
@@ -115,11 +164,14 @@
   background: var(--glyph-hover);
 }
 
-/* Primary text, as on any selected row: the accent is too faint on its own tint. */
-.settings-tab[data-active="true"] {
+.settings-tab[aria-current="page"] {
   color: var(--color-text-primary);
-  font-weight: 500;
+  font-weight: 600;
   background: var(--glyph-accent-soft);
+}
+
+.settings-tab[aria-current="page"] svg {
+  color: var(--color-accent);
 }
 
 /* Settings Body — native macOS overlay scrollbar */
@@ -130,9 +182,13 @@
   min-height: 0;
 }
 
+.settings-dialog .settings-body {
+  padding: 8px 28px 24px;
+}
+
 /* Settings Sections */
 .settings-section {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .settings-section:last-child {
@@ -140,50 +196,65 @@
 }
 
 .settings-section-title {
-  font-size: var(--glyph-text-xs);
+  font-size: var(--glyph-text-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--color-text-tertiary);
-  margin-bottom: 10px;
+  padding-bottom: 2px;
 }
 
-/* Setting Row */
+/* Setting Row, with a hairline to the next one of its group. */
 .settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0;
-  gap: 16px;
+  min-height: 46px;
+  padding: 9px 0;
+  gap: 24px;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-row > div:first-child {
+  min-width: 0;
 }
 
 .settings-label {
   font-size: var(--glyph-text-base);
   color: var(--color-text-primary);
-  flex-shrink: 0;
 }
 
 .settings-description {
-  font-size: var(--glyph-text-xs);
+  max-width: 60ch;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-tertiary);
-  margin-top: 2px;
+  margin-top: 1px;
+}
+
+/* Text on a line of its own between the rows, rather than under a label. */
+.settings-section > .settings-description {
+  padding-block: 9px;
+}
+
+.settings-description[data-tone="error"] {
+  color: var(--color-error);
 }
 
 /* An action inside a description line, styled as a link. */
 .settings-link {
   color: var(--color-accent);
-  text-decoration: underline;
+  font-weight: 500;
   cursor: pointer;
 }
 
-/* Full-width search box at the top of the Hotkeys pane. */
-.settings-hotkey-search {
-  width: 100%;
+.settings-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Per-preset keymap quick-reference shown under the keymap selector. */
 .settings-keymap-help {
-  margin-top: 10px;
   line-height: 1.6;
 }
 
@@ -200,36 +271,54 @@
   padding: 0 4px;
 }
 
-/* Controls — native macOS style select */
-.settings-select {
-  appearance: auto;
-  background: var(--color-surface-secondary);
+/* Text fields and selects share one box. */
+.settings-select,
+.settings-input {
+  height: 32px;
+  padding: 0 10px;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
-  padding: 4px 8px;
-  font-size: var(--glyph-text-sm);
-  color: var(--color-text-primary);
-  cursor: pointer;
   font-family: inherit;
+  font-size: var(--glyph-text-base);
+  color: var(--color-text-primary);
 }
 
-.settings-select:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent);
+.settings-select {
+  appearance: none;
+  min-width: 184px;
+  max-width: 100%;
+  padding-inline-end: 28px;
+  background: var(--color-surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808590' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E")
+    right 8px center / 13px no-repeat;
+  cursor: pointer;
+}
+
+[dir="rtl"] .settings-select {
+  background-position: left 8px center;
 }
 
 .settings-input {
-  background: var(--color-surface-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius-sm);
-  padding: 4px 8px;
-  font-size: var(--glyph-text-sm);
-  color: var(--color-text-primary);
-  width: 180px;
-  font-family: inherit;
+  width: 220px;
+  min-width: 0;
 }
 
+/* Full-width search box at the top of the Hotkeys pane. */
+.settings-hotkey-search {
+  width: 100%;
+}
+
+.settings-input::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 1;
+}
+
+:is(.settings-select, .settings-input):hover {
+  border-color: color-mix(in srgb, var(--color-text-tertiary) 60%, transparent);
+}
+
+.settings-select:focus,
 .settings-input:focus {
   outline: none;
   border-color: var(--color-accent);
@@ -241,20 +330,37 @@
   letter-spacing: 0.1em;
 }
 
-/* Range Slider — custom macOS-like appearance */
+/* Range slider. Its component sets `--fill`, how far along the value is. */
 .settings-range {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .settings-range input[type="range"] {
+  --fill-toward: right;
   -webkit-appearance: none;
   appearance: none;
-  width: 120px;
+  width: 148px;
+  height: 18px;
+  background: none;
+  border-radius: var(--glyph-radius-sm);
+  cursor: pointer;
+}
+
+[dir="rtl"] .settings-range input[type="range"] {
+  --fill-toward: left;
+}
+
+.settings-range input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
-  background: var(--glyph-track);
   border-radius: 2px;
+  background: linear-gradient(
+    to var(--fill-toward),
+    var(--glyph-accent-fill) var(--fill),
+    var(--glyph-track) var(--fill)
+  );
 }
 
 .settings-range input[type="range"]::-webkit-slider-thumb {
@@ -262,26 +368,26 @@
   appearance: none;
   width: 16px;
   height: 16px;
-  background: white;
+  margin-top: -6px;
+  background: var(--glyph-on-accent);
   border-radius: 50%;
-  border: 0.5px solid rgba(0, 0, 0, 0.15);
-  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
+  border: 1px solid rgba(20, 22, 30, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .settings-range-value {
-  font-size: var(--glyph-text-xs);
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
-  min-width: 32px;
+  min-width: 42px;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
-/* Toggle Switch — macOS style */
+/* Toggle switch */
 .settings-toggle {
   position: relative;
-  width: 32px;
-  height: 18px;
+  width: 34px;
+  height: 20px;
   flex-shrink: 0;
 }
 
@@ -295,16 +401,13 @@
 .settings-toggle-track {
   position: absolute;
   inset: 0;
-  background: var(--glyph-track);
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
-  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-text-tertiary) 60%, var(--color-surface));
+  border-radius: 10px;
   cursor: pointer;
-  transition: background 0.25s ease;
 }
 
 .settings-toggle input:checked + .settings-toggle-track {
   background: var(--glyph-accent-fill);
-  border-color: transparent;
 }
 
 /* The input itself is invisible, so its track carries the ring. */
@@ -315,15 +418,20 @@
 
 .settings-toggle-thumb {
   position: absolute;
-  top: 1.5px;
-  inset-inline-start: 1.5px;
-  width: 15px;
-  height: 15px;
-  background: white;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--glyph-on-accent);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform 0.25s ease;
+  transition: transform var(--glyph-med) var(--glyph-ease);
   pointer-events: none;
+}
+
+/* Flipped from the keyboard, it does not slide. */
+.settings-toggle input:focus-visible ~ .settings-toggle-thumb {
+  transition: none;
 }
 
 .settings-toggle input:checked ~ .settings-toggle-thumb {
@@ -336,13 +444,19 @@
   transform: translateX(-14px);
 }
 
-/* Segmented Control — macOS style */
+/* Segmented control */
 .settings-segmented {
   display: flex;
-  background: var(--color-surface-secondary);
-  border-radius: var(--glyph-radius-sm);
+  flex-shrink: 0;
+  width: fit-content;
+  background: var(--color-surface-tertiary);
+  border-radius: var(--glyph-radius);
   padding: 2px;
-  gap: 1px;
+}
+
+/* In dark the tertiary surface is the dialog's own, so the track is the darker one. */
+:root.dark .settings-segmented {
+  background: var(--color-surface-secondary);
 }
 
 .settings-segmented button {
@@ -350,12 +464,13 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 3px 10px;
-  font-size: var(--glyph-text-xs);
+  min-width: 48px;
+  min-height: 26px;
+  padding: 3px 11px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
-  border-radius: calc(var(--glyph-radius-sm) - 2px);
+  border-radius: var(--glyph-radius-sm);
   font-weight: 500;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
   font-family: inherit;
 }
 
@@ -363,10 +478,53 @@
   color: var(--color-text-primary);
 }
 
-.settings-segmented button[data-active="true"] {
+.settings-segmented button[aria-pressed="true"] {
   background: var(--glyph-raised);
   color: var(--color-text-primary);
-  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* A shortcut in the Hotkeys pane; pressing it records a new one. */
+.settings-hotkey {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-keycap {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--glyph-radius-sm);
+  font-size: var(--glyph-text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.settings-keycap:hover {
+  border-color: var(--color-text-tertiary);
+  color: var(--color-text-primary);
+}
+
+.settings-keycap[data-conflict] {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.settings-keycap[data-recording] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--glyph-accent-soft);
+}
+
+/* A file path listed on its own line. */
+.settings-path {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+  font-size: var(--glyph-text-sm);
+  color: var(--color-text-secondary);
 }
 
 /* Settings Footer */
@@ -379,13 +537,19 @@
   flex-shrink: 0;
 }
 
+.settings-dialog .settings-footer {
+  padding-inline: 28px;
+  font-size: var(--glyph-text-sm);
+  color: var(--color-text-tertiary);
+}
+
 .settings-reset-btn {
   appearance: none;
   background: none;
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 10px;
-  font-size: var(--glyph-text-xs);
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   cursor: pointer;
   font-family: inherit;
@@ -394,6 +558,59 @@
 .settings-reset-btn:hover {
   background: var(--glyph-hover);
   color: var(--color-text-primary);
+}
+
+/* No room for two columns: Settings fills the window, and its sections run in
+   a row over the pane. */
+@media (max-width: 720px) {
+  .settings-dialog {
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: var(--glyph-safe-top) var(--glyph-safe-right) var(--glyph-safe-bottom)
+      var(--glyph-safe-left);
+    border: none;
+    border-radius: 0;
+  }
+
+  .settings-dialog .settings-nav {
+    flex-direction: row;
+    width: auto;
+    padding-block: 8px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+
+  .settings-nav h2 {
+    display: none;
+  }
+
+  .settings-tab {
+    min-height: 40px;
+  }
+
+  .settings-dialog .settings-tab[data-group-start] {
+    margin: 0;
+  }
+
+  .settings-dialog .settings-row {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  /* A switch is small enough to stay beside its label. */
+  .settings-dialog .settings-row:has(> .settings-toggle) {
+    flex-wrap: nowrap;
+  }
+
+  .settings-dialog :is(.settings-header, .settings-body, .settings-footer) {
+    padding-inline: 16px;
+  }
+
+  .settings-dialog .settings-segmented {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
 }
 
 /* Cloud Sync modal */
@@ -439,52 +656,33 @@
   gap: 8px;
   margin-top: 18px;
 }
-.settings-sync .settings-segmented {
-  display: flex;
-  gap: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius-sm);
-  overflow: hidden;
-  width: fit-content;
-}
-.settings-sync .settings-segmented-option {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  padding: 6px 14px;
-  font: inherit;
-  font-size: var(--glyph-text-sm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-/* The group clips its corners, and an outset ring with them. */
-.settings-sync .settings-segmented-option:focus-visible {
-  outline-offset: -2px;
-}
-.settings-sync .settings-segmented-option:not(:first-child) {
-  border-inline-start: 1px solid var(--color-border);
-}
-.settings-sync .settings-segmented-option[data-active="true"] {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
-}
 .settings-primary-btn,
 .settings-secondary-btn,
 .settings-danger-btn {
   appearance: none;
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
-  padding: 6px 14px;
+  min-height: 32px;
+  padding: 0 14px;
   font: inherit;
-  font-size: var(--glyph-text-sm);
+  font-weight: 500;
   cursor: pointer;
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   color: var(--color-text-primary);
+}
+.settings-secondary-btn:hover:not(:disabled) {
+  border-color: var(--color-text-tertiary);
+}
+.settings-danger-btn:hover:not(:disabled) {
+  background: var(--color-error-bg);
 }
 .settings-primary-btn {
   background: var(--glyph-accent-fill);
   color: var(--glyph-on-accent);
   border-color: transparent;
+}
+.settings-primary-btn:hover:not(:disabled) {
+  background: var(--glyph-accent-fill-hover);
 }
 .settings-primary-btn:disabled,
 .settings-secondary-btn:disabled,
@@ -494,7 +692,7 @@
 }
 .settings-danger-btn {
   color: var(--color-error);
-  border-color: rgba(229, 62, 62, 0.4);
+  border-color: color-mix(in srgb, var(--color-error) 40%, transparent);
 }
 
 /* Per-slot actions in the Privacy tab's Secrets list. */
@@ -523,7 +721,7 @@
   gap: 4px;
 }
 .settings-sync-status .settings-warning {
-  color: var(--color-warning, #b45309);
+  color: var(--color-alert-warning);
 }
 
 /* Init-repo banner shown when the workspace isn't a git repo yet. */
@@ -535,9 +733,9 @@
   margin-bottom: 12px;
   padding: 10px 12px;
   background: var(--color-surface-secondary);
-  border: 1px solid var(--color-warning, #b45309);
+  border: 1px solid var(--color-alert-warning);
   border-radius: var(--glyph-radius-sm);
-  color: var(--color-warning, #b45309);
+  color: var(--color-alert-warning);
   font-size: var(--glyph-text-base);
 }
 
@@ -547,7 +745,7 @@
   margin: 12px 0;
   padding: 10px 12px;
   background: var(--color-surface-secondary);
-  border: 1px solid var(--color-warning, #b45309);
+  border: 1px solid var(--color-alert-warning);
   border-radius: var(--glyph-radius-sm);
   font-size: var(--glyph-text-base);
   color: var(--color-text-primary);
@@ -593,7 +791,7 @@
   color: var(--color-text-secondary);
 }
 .status-sync-indicator[data-tone="warn"] {
-  color: var(--color-warning, #b45309);
+  color: var(--color-alert-warning);
 }
 .status-sync-indicator[data-tone="error"] {
   color: var(--color-error);
@@ -609,19 +807,31 @@
   outline: none;
 }
 
+/* One quiet block: no rules between its title, message and buttons. */
 .prompt-modal {
-  width: 420px;
+  width: 400px;
   height: auto;
 }
 
+/* Raised by a key, it is there at once. */
+.prompt-overlay[data-instant],
+.prompt-overlay[data-instant] .prompt-modal {
+  animation: none;
+}
+
+.prompt-modal .settings-header {
+  padding: 20px 20px 4px;
+  border-bottom: none;
+}
+
 .prompt-body {
-  padding: 16px 20px;
+  padding: 0 20px;
   overflow-y: auto;
 }
 
 .prompt-body p {
   margin: 0 0 8px;
-  color: var(--color-text-primary);
+  color: var(--color-text-secondary);
 }
 
 .prompt-detail {
@@ -634,7 +844,7 @@
   padding-inline-start: 18px;
   list-style: disc;
   overflow-wrap: anywhere;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   /* The enclosing modal is unselectable; these file names are worth copying. */
   user-select: text;
 }
@@ -649,8 +859,11 @@
 }
 
 .prompt-footer {
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  padding: 20px;
+  border-top: none;
 }
 
 /* A plugin README renders through .markdown-body inside the Settings Plugins tab,

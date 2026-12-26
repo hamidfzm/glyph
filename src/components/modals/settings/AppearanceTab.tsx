@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
 import { ColorSchemeSetting } from "./ColorSchemeSetting";
 import { LanguageSetting } from "./LanguageSetting";
+import { Range } from "./Range";
 import { Segmented } from "./Segmented";
 
 interface AppearanceTabProps {
@@ -66,17 +67,15 @@ export function AppearanceTab({ onOpenPlugins }: AppearanceTabProps) {
 
         <div className="settings-row">
           <span className="settings-label">{t("appearance.fontSize.label")}</span>
-          <div className="settings-range">
-            <input
-              type="range"
-              min={14}
-              max={22}
-              step={1}
-              value={appearance.fontSize}
-              onChange={(e) => updateSettings("appearance.fontSize", Number(e.target.value))}
-            />
-            <span className="settings-range-value">{appearance.fontSize}px</span>
-          </div>
+          <Range
+            label={t("appearance.fontSize.label")}
+            value={appearance.fontSize}
+            min={14}
+            max={22}
+            step={1}
+            display={`${appearance.fontSize}px`}
+            onChange={(v) => updateSettings("appearance.fontSize", v)}
+          />
         </div>
 
         <div className="settings-row">
