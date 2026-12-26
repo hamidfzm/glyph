@@ -127,7 +127,7 @@
   width: 100%;
   padding: 6px 8px;
   /* Clear of the field that stays put above the results. */
-  scroll-margin-block: 48px 8px;
+  scroll-margin-block: var(--search-bar-height) 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -138,9 +138,8 @@
   text-align: start;
 }
 
-/* The notes make the bar taller. Three of them on two lines each fit in this. */
-.workspace-search-bar:has(.workspace-search-note) ~ * .workspace-search-row {
-  scroll-margin-top: 180px;
+.sidebar-drawer .workspace-search-row {
+  scroll-margin-top: 8px;
 }
 
 .workspace-search-row:hover,

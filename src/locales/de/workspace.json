@@ -1,7 +1,8 @@
 {
   "error": {
     "couldntOpen": "Dieser Ordner konnte nicht geöffnet werden: {{error}}",
-    "couldntOpenFile": "\"{{name}}\" konnte nicht geöffnet werden. Die Datei wurde vielleicht verschoben oder gelöscht, oder Glyph kann sie nicht lesen."
+    "couldntOpenFile": "\"{{name}}\" konnte nicht geöffnet werden. Die Datei wurde vielleicht verschoben oder gelöscht, oder Glyph kann sie nicht lesen.",
+    "couldntShowMatch": "Datei geöffnet, aber der Treffer konnte nicht angezeigt werden."
   },
   "notice": {
     "nestedWorkspace": "Dieser Ordner liegt innerhalb eines anderen Glyph-Arbeitsbereichs (\"{{path}}\"). Verschachtelte Arbeitsbereiche werden nicht unterstützt.",

@@ -17,7 +17,6 @@ export function searchController(
     results: EMPTY_SEARCH_RESULTS,
     searching: false,
     failed: false,
-    locateFailed: false,
     focusWanted: false,
     onFocused: vi.fn(),
     setQuery: vi.fn(),

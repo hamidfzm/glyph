@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
@@ -24,7 +24,16 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   const { compact, closeCompactPanels } = useSidebarLayoutContext();
   const { query, options, results, focusWanted, onFocused, toggleOption } = search;
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  // The bar covers the top of the list, by more the longer its notes are, so a
+  // row scrolls clear of its real height. Every render: a selection is one, and
+  // this runs before the row scrolls.
+  useLayoutEffect(() => {
+    rootRef.current?.style.setProperty("--search-bar-height", `${barRef.current?.offsetHeight}px`);
+  });
 
   // Flat view of the grouped results, in render order, for arrow-key stepping.
   const hits = useMemo(
@@ -124,7 +133,7 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   };
 
   return (
-    <search className="workspace-search" onKeyDown={handleKeyDown}>
+    <search ref={rootRef} className="workspace-search" onKeyDown={handleKeyDown}>
       <PanelHeader
         label={t("workspaceSearch.title")}
         actions={
@@ -133,7 +142,7 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
           </ToolbarButton>
         }
       />
-      <div className="workspace-search-bar">
+      <div ref={barRef} className="workspace-search-bar">
         <div className="workspace-search-field">
           <input
             ref={inputRef}
@@ -164,9 +173,6 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
           />
         </div>
         {/* Up here because the end of a capped list is hundreds of rows away. */}
-        {search.locateFailed && (
-          <p className="workspace-search-note">{t("workspaceSearch.locateFailed")}</p>
-        )}
         {results.truncated && (
           <p className="workspace-search-note">{t("workspaceSearch.truncated")}</p>
         )}

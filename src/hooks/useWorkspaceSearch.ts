@@ -23,8 +23,6 @@ export interface WorkspaceSearchController {
   searching: boolean;
   /** True when the last scan was rejected, in practice a bad regex. */
   failed: boolean;
-  /** True when the last opened hit could not be scrolled to. */
-  locateFailed: boolean;
   /** Set by `openPanel` until the query field has taken the focus. */
   focusWanted: boolean;
   onFocused: () => void;
@@ -43,7 +41,7 @@ export interface WorkspaceSearchController {
  * construction and the file watcher has nothing to invalidate.
  */
 export function useWorkspaceSearch(): WorkspaceSearchController {
-  const { workspace, openFile } = useTabsContext();
+  const { workspace, openFile, showWorkspaceNotice } = useTabsContext();
   const { filesVisible, toggleFiles } = useSidebarLayoutContext();
   const root = workspace?.root ?? null;
   // Kept as the root it was opened on, so changing the folder closes it.
@@ -57,7 +55,6 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
   const [results, setResults] = useState<SearchResults>(EMPTY_SEARCH_RESULTS);
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [locateFailed, setLocateFailed] = useState(false);
   // Monotonic request id: a slow scan that resolves after a newer one started
   // must not overwrite the newer results.
   const requestRef = useRef(0);
@@ -67,7 +64,6 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     // First, so closing or changing the folder also drops a scan under way.
     requestRef.current += 1;
     const request = requestRef.current;
-    setLocateFailed(false);
     if (!open || !root || query.length === 0) {
       setResults(EMPTY_SEARCH_RESULTS);
       setFailed(false);
@@ -117,11 +113,11 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
 
   const openMatch = useCallback(
     (path: string, match: SearchMatch) => {
-      setLocateFailed(false);
       cancelLocateRef.current?.();
       const cancelLocate = locateWhenRendered(
         () => locateLineInDocument(match.line, match.text),
-        () => setLocateFailed(true),
+        // A notice rather than a note in the panel, which a phone's drawer hides.
+        () => showWorkspaceNotice({ key: "error.couldntShowMatch" }),
       );
       cancelLocateRef.current = cancelLocate;
       // Nothing opened here, so there is no line to look for.
@@ -129,7 +125,7 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
         if (opened === undefined) cancelLocate();
       });
     },
-    [openFile],
+    [openFile, showWorkspaceNotice],
   );
 
   return {
@@ -139,7 +135,6 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     results,
     searching,
     failed,
-    locateFailed,
     focusWanted,
     onFocused,
     setQuery,

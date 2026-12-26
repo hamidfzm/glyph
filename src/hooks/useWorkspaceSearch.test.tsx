@@ -32,12 +32,14 @@ function renderSearch(
   openFile = vi.fn(async (): Promise<string | undefined> => "tab-1"),
 ) {
   const sidebar = sidebarLayoutValue(layout);
+  const showWorkspaceNotice = vi.fn();
   let currentRoot = root;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <TabsContext.Provider
       value={tabsContextValue({
         workspace: currentRoot ? makeWorkspace({ root: currentRoot }) : null,
         openFile,
+        showWorkspaceNotice,
       })}
     >
       <SidebarLayoutContext.Provider value={sidebar}>{children}</SidebarLayoutContext.Provider>
@@ -48,7 +50,7 @@ function renderSearch(
     currentRoot = next;
     hook.rerender();
   };
-  return { ...hook, sidebar, openFile, changeRoot };
+  return { ...hook, sidebar, openFile, showWorkspaceNotice, changeRoot };
 }
 
 beforeEach(() => {
@@ -263,7 +265,7 @@ describe("useWorkspaceSearch", () => {
   });
 
   it("opens a hit's file at its line, and says when the jump did not land", () => {
-    const { result, openFile } = renderSearch();
+    const { result, openFile, showWorkspaceNotice } = renderSearch();
     const [file] = TWO_HITS.files;
     act(() => result.current.openMatch(file.path, file.matches[1]));
 
@@ -271,11 +273,9 @@ describe("useWorkspaceSearch", () => {
     const [locate, onFail] = locateWhenRendered.mock.calls[0];
     locate();
     expect(locateLineInDocument).toHaveBeenCalledWith(9, "needle");
-    act(() => onFail?.());
-    expect(result.current.locateFailed).toBe(true);
-
-    act(() => result.current.openMatch(file.path, file.matches[0]));
-    expect(result.current.locateFailed).toBe(false);
+    expect(showWorkspaceNotice).not.toHaveBeenCalled();
+    onFail?.();
+    expect(showWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({ key: "error.couldntShowMatch" });
   });
 
   it("drops a pending jump for a newer one, and keeps it when the search closes", () => {

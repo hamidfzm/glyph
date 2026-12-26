@@ -134,11 +134,6 @@ describe("WorkspaceSearch", () => {
       { results: { ...TWO_HITS, oversized: 2 } },
       "2 files were too large to search.",
     ],
-    [
-      "a jump that did not land",
-      { locateFailed: true },
-      "Opened the file, but couldn't scroll to that match.",
-    ],
   ])("says so for %s", (_case, overrides, message) => {
     renderSearch(overrides);
     expect(screen.getByText(message)).toBeInTheDocument();
@@ -151,13 +146,23 @@ describe("WorkspaceSearch", () => {
 
   // At the end of the list it would be hundreds of rows out of sight.
   it("keeps the notes about a list in the bar that stays put", () => {
-    renderSearch({
-      results: { ...TWO_HITS, truncated: true, oversized: 2 },
-      locateFailed: true,
-    });
-    for (const note of [/Narrow the search/, /too large to search/, /couldn't scroll/]) {
+    renderSearch({ results: { ...TWO_HITS, truncated: true, oversized: 2 } });
+    for (const note of [/Narrow the search/, /too large to search/]) {
       expect(screen.getByText(note).closest(".workspace-search-bar")).not.toBeNull();
     }
+  });
+
+  it("scrolls the selected row clear of the bar, however tall its notes make it", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(137);
+    const heights: string[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      const view = this.closest<HTMLElement>(".workspace-search");
+      heights.push(view?.style.getPropertyValue("--search-bar-height") ?? "");
+    });
+    renderSearch({ results: TWO_HITS });
+    await userEvent.keyboard("{ArrowDown}");
+    vi.restoreAllMocks();
+    expect(heights).toEqual(["137px", "137px"]);
   });
 
   it("forwards typed input to the query", async () => {

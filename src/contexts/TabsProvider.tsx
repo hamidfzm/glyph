@@ -71,6 +71,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       tocEntries,
       readTocEntries,
       workspaceNotice: workspaceNotice.notice,
+      showWorkspaceNotice: workspaceNotice.show,
       dismissWorkspaceNotice: workspaceNotice.dismiss,
     }),
     [
@@ -79,6 +80,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       tocEntries,
       readTocEntries,
       workspaceNotice.notice,
+      workspaceNotice.show,
       workspaceNotice.dismiss,
     ],
   );
