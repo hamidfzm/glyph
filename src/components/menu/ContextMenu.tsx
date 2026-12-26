@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
+import { isSystemKey } from "@/lib/keyboard";
 import { MenuPanel } from "./MenuPanel";
 
 export interface ContextMenuModel extends ContextMenuPoint {
@@ -57,10 +58,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Shortcuts wait until the menu is closed, wherever focus is: a
       // right-click menu over the document does not take it.
-      // The window's own keys, Alt+F4 and Alt+Space, still reach the system.
-      const isModifier = ["Alt", "Control", "Meta", "AltGraph"].includes(e.key);
-      const isWindowKey = e.altKey && (e.key === "F4" || e.key === " ");
-      if ((e.ctrlKey || e.metaKey || e.altKey) && !isModifier && !isWindowKey) {
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !isSystemKey(e)) {
         e.preventDefault();
         e.stopPropagation();
         return;

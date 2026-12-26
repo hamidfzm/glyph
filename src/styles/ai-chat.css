@@ -9,7 +9,10 @@
   /* Width comes from settings (layout.aiPanelWidth) as an inline style; the
      max is a hard guard matching AI_PANEL_WIDTH_MAX_FRACTION. */
   max-width: 45vw;
-  flex-shrink: 0;
+  /* Beside sidebars too wide for the window it narrows, so that its own buttons
+     stay clear of the window's. */
+  flex-shrink: 1;
+  min-width: 0;
   min-height: 0;
   background: var(--color-surface);
   border-inline-start: 1px solid var(--color-border);

@@ -102,6 +102,23 @@ describe("useAppMenuKeys", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it("holds keys back from the document until an opened menu is there to take them", () => {
+    const behind = vi.fn();
+    document.body.addEventListener("keydown", behind);
+    const { close } = setup({ isOpen: true });
+    expect(down("f")).toBe(false);
+    expect(down("s", { ctrlKey: true })).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    expect(down("Escape")).toBe(false);
+    expect(close).toHaveBeenCalledOnce();
+    expect(behind).not.toHaveBeenCalled();
+    expect(down("F4", { altKey: true })).toBe(true);
+
+    document.body.innerHTML = '<div class="cm-editor-menu"></div>';
+    expect(down("f")).toBe(true);
+    document.body.removeEventListener("keydown", behind);
+  });
+
   it("opens once while F10 is held", () => {
     const { open } = setup();
     down("F10");

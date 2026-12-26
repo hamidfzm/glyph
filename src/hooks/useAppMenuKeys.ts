@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { isSystemKey, KEYBOARD_EVENT } from "@/lib/keyboard";
 import { OPEN_MODAL } from "@/lib/openModal";
 
 interface UseAppMenuKeysOptions {
@@ -32,9 +32,17 @@ export function useAppMenuKeys({ isEnabled, isOpen, open, close }: UseAppMenuKey
       const hasOtherModifier = e.ctrlKey || e.shiftKey || e.metaKey;
       // AltGraph has a key name of its own.
       isAltAlone = e.key === "Alt" && !hasOtherModifier && (isAltAlone || !e.repeat);
-      if (e.key !== "F10" || hasOtherModifier || e.altKey) return;
+      if (e.key === "F10" && !hasOtherModifier && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+        return;
+      }
+      // The menu loads on its first opening. Until it can take the keys they are
+      // meant for it, not for the document that still has the focus.
+      if (!isOpen || isSystemKey(e) || document.querySelector(OPEN_MENU)) return;
       e.preventDefault();
-      if (!e.repeat) toggle();
+      e.stopPropagation();
+      if (e.key === "Escape") close();
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key !== "Alt" || !isAltAlone) return;
