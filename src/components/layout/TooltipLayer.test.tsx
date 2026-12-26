@@ -28,8 +28,19 @@ function renderButtons(overrides: Record<string, string> = {}) {
   );
 }
 
+const Labelled = ({ label }: { label?: string }) => (
+  <>
+    {label && (
+      <ActionBarButton label={label} onClick={vi.fn()}>
+        <span />
+      </ActionBarButton>
+    )}
+    <TooltipLayer />
+  </>
+);
+
 const button = (name: string) => screen.getByRole("button", { name });
-const tooltip = () => document.querySelector<HTMLElement>(".tooltip");
+const tooltip = () => document.querySelector<HTMLElement>(".glyph-tooltip");
 const hover = (el: Element, pointerType = "mouse") => fireEvent.pointerOver(el, { pointerType });
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
@@ -124,6 +135,16 @@ describe("TooltipLayer", () => {
     expect(tooltip()).toHaveTextContent("Edit");
     expect(tooltip()).toHaveAttribute("data-instant");
     fireEvent.keyDown(button("Edit mode"), { key: "Escape" });
+    expect(tooltip()).toBeNull();
+  });
+
+  it.each(["Unfollow", undefined])("goes when its button's label becomes %s", async (label) => {
+    const { rerender } = render(<Labelled label="Follow" />);
+    hover(button("Follow"));
+    wait(500);
+    expect(tooltip()).toHaveTextContent("Follow");
+
+    await act(async () => rerender(<Labelled label={label} />));
     expect(tooltip()).toBeNull();
   });
 

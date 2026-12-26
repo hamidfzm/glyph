@@ -21,18 +21,31 @@ export function useTooltipTarget(): TooltipTarget | null {
   useEffect(() => {
     let hovered: Element | null = null;
     let timer = 0;
-    let shown = false;
+    let shown: HTMLElement | null = null;
+    let shownTip: string | undefined;
     let hiddenAt = Number.NEGATIVE_INFINITY;
+
+    // A button that is gone, or says something else now, takes its tooltip with it.
+    const observer = new MutationObserver(() => {
+      if (!shown?.isConnected || shown.dataset.tip !== shownTip) hide();
+    });
 
     const hide = () => {
       window.clearTimeout(timer);
+      observer.disconnect();
       if (shown) hiddenAt = performance.now();
-      shown = false;
+      shown = null;
       setTarget(null);
     };
     const show = (button: HTMLElement, instant: boolean) => {
-      shown = true;
+      shown = button;
+      shownTip = button.dataset.tip;
       setTarget({ button, instant });
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ["data-tip"],
+      });
     };
     const tipOf = (event: Event) =>
       (event.target as Element).closest?.<HTMLElement>("[data-tip]") ?? null;
@@ -69,7 +82,7 @@ export function useTooltipTarget(): TooltipTarget | null {
     }
     window.addEventListener("resize", hide, options);
     return () => {
-      window.clearTimeout(timer);
+      hide();
       listeners.abort();
     };
   }, []);

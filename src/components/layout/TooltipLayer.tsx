@@ -48,7 +48,7 @@ export function TooltipLayer() {
       ref={ref}
       // A new element per button, so each one's fade starts over.
       key={tip}
-      className="tooltip"
+      className="glyph-tooltip"
       aria-hidden="true"
       data-print-hide="true"
       data-instant={target.instant || undefined}

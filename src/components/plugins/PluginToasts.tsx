@@ -24,10 +24,10 @@ export function PluginToasts({ toasts }: { toasts: readonly PluginToast[] }) {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className="toast select-none"
+          className="glyph-toast select-none"
           data-tone={toast.tone}
         >
-          <span className="toast-icon">
+          <span className="glyph-toast-icon">
             {toast.tone === "error" ? <WarningIcon /> : <InfoIcon />}
           </span>
           <span className="min-w-0 wrap-break-word">{toast.message}</span>

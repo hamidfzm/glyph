@@ -12,6 +12,9 @@ export interface SpringConfig {
 /** Default for UI chrome: no overshoot, quick settle. */
 export const SPRING_DEFAULT: SpringConfig = { response: 0.3, dampingRatio: 1 };
 
+/** For what opens over the page: within 1% of its end in 200 ms. */
+export const SPRING_SURFACE: SpringConfig = { response: 0.1, dampingRatio: 1 };
+
 export interface SpringState {
   value: number;
   velocity: number;

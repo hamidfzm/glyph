@@ -1,6 +1,8 @@
-/* The small surfaces that float over the window: toasts and the tooltip. */
+/* The small surfaces that float over the window: toasts and the tooltip. The
+   prefix keeps a document's own `tooltip` class out of these rules, and nested
+   layouts of these counted (rehypeLayoutLimit.ts). */
 
-.toast {
+.glyph-toast {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -25,7 +27,7 @@
 }
 
 /* As tall as the first line of text, so it centers on it. The tone is the icon's alone. */
-.toast-icon {
+.glyph-toast-icon {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -33,16 +35,16 @@
   color: var(--color-accent);
 }
 
-.toast[data-tone="warning"] .toast-icon {
+.glyph-toast[data-tone="warning"] .glyph-toast-icon {
   color: var(--color-alert-warning);
 }
 
-.toast[data-tone="error"] .toast-icon {
+.glyph-toast[data-tone="error"] .glyph-toast-icon {
   color: var(--color-error);
 }
 
 /* Dark in both themes, so it stands off the light surfaces it points at. */
-.tooltip {
+.glyph-tooltip {
   position: fixed;
   z-index: 120;
   display: flex;
@@ -59,16 +61,16 @@
   animation: tooltip-in var(--glyph-fast) ease-out;
 }
 
-:root.dark .tooltip {
+:root.dark .glyph-tooltip {
   background: #3a3c43;
 }
 
 /* Reached by keyboard, or from the button beside it: no waiting, no motion. */
-.tooltip[data-instant] {
+.glyph-tooltip[data-instant] {
   animation: none;
 }
 
-.tooltip kbd {
+.glyph-tooltip kbd {
   flex-shrink: 0;
   color: rgba(255, 255, 255, 0.72);
   font-family: inherit;

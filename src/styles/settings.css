@@ -15,6 +15,12 @@
   from { opacity: 0; }
 }
 
+/* Opened by a key, it is there at once. */
+.settings-overlay[data-instant],
+.settings-overlay[data-instant] .settings-modal {
+  animation: none;
+}
+
 .settings-modal {
   border: 1px solid var(--color-border);
   border-radius: 14px;
@@ -560,17 +566,22 @@
   color: var(--color-text-primary);
 }
 
-/* No room for two columns: Settings fills the window, and its sections run in
-   a row over the pane. */
-@media (max-width: 720px) {
+/* On a phone, held either way, Settings fills the window. */
+@media (max-width: 720px), (max-height: 480px) {
   .settings-dialog {
-    flex-direction: column;
     width: 100%;
     height: 100%;
     padding: var(--glyph-safe-top) var(--glyph-safe-right) var(--glyph-safe-bottom)
       var(--glyph-safe-left);
     border: none;
     border-radius: 0;
+  }
+}
+
+/* No room for two columns: the sections run in a row over the pane. */
+@media (max-width: 720px) {
+  .settings-dialog {
+    flex-direction: column;
   }
 
   .settings-dialog .settings-nav {
@@ -811,12 +822,6 @@
 .prompt-modal {
   width: 400px;
   height: auto;
-}
-
-/* Raised by a key, it is there at once. */
-.prompt-overlay[data-instant],
-.prompt-overlay[data-instant] .prompt-modal {
-  animation: none;
 }
 
 .prompt-modal .settings-header {

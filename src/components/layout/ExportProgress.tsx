@@ -22,8 +22,13 @@ export function ExportProgress({ format, progress }: ExportProgressProps) {
       ? t("exportProgress.exportingPages", { done: progress.done, total: progress.total })
       : t("exportProgress.exporting", { format: t(`exportProgress.${format}`) });
   return (
-    <div role="status" aria-live="polite" data-export-ignore="true" className="toast select-none">
-      <span aria-hidden="true" className="toast-icon">
+    <div
+      role="status"
+      aria-live="polite"
+      data-export-ignore="true"
+      className="glyph-toast select-none"
+    >
+      <span aria-hidden="true" className="glyph-toast-icon">
         <span className="h-4 w-4 rounded-full border-2 border-[var(--color-border)] border-t-[var(--color-accent)] animate-spin" />
       </span>
       {label}

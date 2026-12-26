@@ -52,21 +52,34 @@ describe("useSpringPresence", () => {
     act(() => raf.settle());
 
     rerender(<Probe open={false} />);
-    act(() => {
-      raf.frame();
-      raf.frame();
-    });
-    const midway = Number(screen.getByTestId("surface").style.getPropertyValue("--presence"));
+    act(() => raf.frame());
+    const surface = screen.getByTestId("surface");
+    const midway = Number(surface.style.getPropertyValue("--presence"));
     expect(midway).toBeLessThan(1);
 
     rerender(<Probe open />);
-    const surface = screen.getByTestId("surface");
+    expect(screen.getByTestId("surface")).toBe(surface);
     expect(surface.hasAttribute("inert")).toBe(false);
     act(() => raf.frame());
     const resumed = Number(surface.style.getPropertyValue("--presence"));
-    expect(Math.abs(resumed - midway)).toBeLessThan(0.2);
+    expect(resumed).toBeGreaterThan(0);
+    expect(resumed).toBeLessThan(1);
     act(() => raf.settle());
     expect(surface.style.getPropertyValue("--presence")).toBe("1");
+  });
+
+  it("is as good as open, and closed again, in 200 ms", () => {
+    const raf = stubRaf();
+    fireEvent.pointerDown(document.body);
+    const { rerender } = render(<Probe open />);
+    const run200ms = () => act(() => Array.from({ length: 12 }, () => raf.frame()));
+    const surface = screen.getByTestId("surface");
+    const presence = () => Number(surface.style.getPropertyValue("--presence"));
+    run200ms();
+    expect(presence()).toBeGreaterThan(0.99);
+    rerender(<Probe open={false} />);
+    run200ms();
+    expect(presence()).toBeLessThan(0.01);
   });
 
   it("opens and closes instantly from the keyboard, and springs again after a press", () => {

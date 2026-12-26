@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startedFromKeyboard } from "@/lib/inputModality";
-import { createSpringAnimation, type SpringAnimation } from "@/lib/spring";
+import { createSpringAnimation, SPRING_SURFACE, type SpringAnimation } from "@/lib/spring";
 
 /**
  * Mount/unmount presence driven by a spring. The hook writes `--presence`
@@ -24,6 +24,7 @@ export function useSpringPresence(open: boolean) {
     if (!el) return;
     springRef.current ??= createSpringAnimation({
       initial: 0,
+      config: SPRING_SURFACE,
       onFrame: (value) => {
         elRef.current?.style.setProperty("--presence", String(value));
       },

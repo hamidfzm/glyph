@@ -27,10 +27,10 @@ export function ExportNotice({ notice, onDismiss }: ExportNoticeProps) {
     <div
       role="alert"
       data-export-ignore="true"
-      className="toast pointer-events-auto"
+      className="glyph-toast pointer-events-auto"
       data-tone={tone}
     >
-      <span className="toast-icon">{tone === "info" ? <CheckIcon /> : <WarningIcon />}</span>
+      <span className="glyph-toast-icon">{tone === "info" ? <CheckIcon /> : <WarningIcon />}</span>
       <div className="min-w-0 max-h-[40vh] overflow-y-auto wrap-break-word space-y-3">
         {messages.map((message) => (
           <div key={message.kind}>

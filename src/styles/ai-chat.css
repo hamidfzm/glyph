@@ -141,7 +141,7 @@
 }
 
 /* A reply is mostly lists, so its items stand apart like its paragraphs. */
-.ai-msg-markdown li {
+.ai-msg-markdown > :is(ol, ul) > li {
   margin: 12px 0;
 }
 

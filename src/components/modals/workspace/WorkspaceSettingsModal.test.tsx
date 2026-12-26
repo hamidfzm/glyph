@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -214,6 +214,19 @@ describe("WorkspaceSettingsModal", () => {
     await user.click(screen.getByRole("button", { name: /save/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/permission denied/);
+  });
+
+  it("skips its opening animation when a key opened it", async () => {
+    mockConfigFile(null);
+    fireEvent.pointerDown(document.body);
+    const { unmount } = renderInWorkspace(<WorkspaceSettingsModal {...defaultProps} />);
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("data-instant");
+    unmount();
+
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    renderInWorkspace(<WorkspaceSettingsModal {...defaultProps} />);
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-instant");
+    expect(await screen.findByRole("combobox", { name: /theme/i })).toBeInTheDocument();
   });
 
   it("keeps the active tab selected when its nav button is clicked", async () => {
