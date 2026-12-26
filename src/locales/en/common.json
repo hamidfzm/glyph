@@ -53,6 +53,7 @@
     "edit": "Edit",
     "splitMode": "Split mode",
     "split": "Split",
+    "modes": "Document mode",
     "aiChat": "AI Chat",
     "commandPalette": "Command palette",
     "contextMenu": {
