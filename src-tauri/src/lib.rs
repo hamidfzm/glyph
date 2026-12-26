@@ -354,6 +354,7 @@ pub fn run() {
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::file::read_file,
+            commands::file::read_media_file,
             commands::file::write_file,
             commands::file::write_binary_file,
             commands::file::create_dir_all,

@@ -10,6 +10,7 @@ import { convertHtmlToPdf } from "./htmlToPdf";
 import type { PdfMetadata } from "./pdf";
 import { loadPdfEngine } from "./pdfEngine";
 import { cssColorToHex, LINK_COLOR } from "./pdfInline";
+import { buildWithRepairs } from "./pdfRepairs";
 
 /** Mirrors the on-screen card content padding (canvas.css: 10px 14px). */
 const CARD_PAD_X = 14;
@@ -55,6 +56,22 @@ export async function buildCanvasPdf(
   meta: PdfMetadata,
 ): Promise<Uint8Array> {
   const engine = await loadPdfEngine();
+  const draw = (html: string) => engine.createPdf({ content: convertHtmlToPdf(html) }).getBuffer();
+  return buildWithRepairs(draw, async (repair) => {
+    const cards = await Promise.all(
+      model.cards.map(async (card) =>
+        card.html ? { ...card, html: await repair(card.html) } : card,
+      ),
+    );
+    return renderBoard(engine, { ...model, cards }, meta);
+  });
+}
+
+async function renderBoard(
+  engine: Awaited<ReturnType<typeof loadPdfEngine>>,
+  model: CanvasBoardModel,
+  meta: PdfMetadata,
+): Promise<Uint8Array> {
   const content: Content[] = [];
 
   // Paint order matches the board: groups behind, then edges, then cards.

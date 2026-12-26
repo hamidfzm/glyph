@@ -1,5 +1,6 @@
 import { mediaLabel, mediaMimeType } from "@/lib/mediaExtensions";
 import { basename } from "@/lib/paths";
+import { isAssetUrl, isUnfetchable, readLocalFile } from "./localAssets";
 
 /** A media file carried inside an export container (currently EPUB only). */
 export interface PackagedMedia {
@@ -17,12 +18,11 @@ export interface PackagedMedia {
 // name, which is what DOCX, PDF, and plain HTML can represent.
 
 /** The playable local source: the element's own, else its first source child.
- *  A `data-media-path` always arrives with the `src` it was resolved from, so
- *  requiring both is a guard rather than a case. */
+ *  Beside a loose file a path arrives before its `src`, which waits for the
+ *  backend's answer, so only one that has both counts. */
 function localSource(el: Element): { path: string; url: string } | null {
-  const holder = el.hasAttribute("data-media-path")
-    ? el
-    : el.querySelector("source[data-media-path]");
+  const playable = "[data-media-path][src]";
+  const holder = el.matches(playable) ? el : el.querySelector(`source${playable}`);
   const path = holder?.getAttribute("data-media-path");
   const url = holder?.getAttribute("src");
   return path && url ? { path, url } : null;
@@ -68,23 +68,30 @@ function fallbackNodes(el: Element, doc: Document): Element[] {
   return nodes;
 }
 
-// Read a media file through the asset protocol, refusing anything over `budget`
-// before its body is touched: a large recording must not be pulled into memory
-// only to be discarded. A read that throws (an unreachable network share, a
-// scheme the CSP refuses) is a fallback, never an aborted export.
+// Read a local media file, refusing anything over `budget` before its body is
+// touched: a large recording must not be pulled into memory only to be
+// discarded. A read that throws (an unreachable network share, a file the
+// backend refuses) is a fallback, never an aborted export.
 async function readUnderBudget(url: string, budget: number): Promise<Uint8Array | null> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    // No declared length means no way to refuse before buffering, and the asset
-    // protocol always declares one, so treat its absence as too big to read.
-    const declared = res.headers.get("content-length");
-    if (declared === null || Number(declared) > budget) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    return bytes.byteLength > budget ? null : bytes;
+    const bytes = isUnfetchable(url)
+      ? await readLocalFile(url, budget)
+      : await fetchUnderBudget(url, budget);
+    // The file may have grown since its size was judged.
+    return bytes && bytes.byteLength <= budget ? bytes : null;
   } catch {
     return null;
   }
+}
+
+async function fetchUnderBudget(url: string, budget: number): Promise<Uint8Array | null> {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  // No declared length means no way to refuse before buffering, and the asset
+  // protocol always declares one, so treat its absence as too big to read.
+  const declared = res.headers.get("content-length");
+  if (declared === null || Number(declared) > budget) return null;
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 /**
@@ -93,7 +100,8 @@ async function readUnderBudget(url: string, budget: number): Promise<Uint8Array 
  * a book of several near-limit recordings would be assembled in memory and
  * shipped over IPC as one array, so the total has to be bounded too. Files that
  * fit are packaged and their elements rewritten to the in-container href;
- * everything else, remote sources included, degrades to poster plus name.
+ * everything else, remote sources included, degrades to poster plus name. The
+ * local posters are left for the image pass, and the paths for `dropLocalPaths`.
  */
 export async function packageExportMedia(
   clone: HTMLElement,
@@ -116,7 +124,8 @@ export async function packageExportMedia(
       budget -= file.bytes.byteLength;
     }
     el.setAttribute("src", file.href);
-    el.removeAttribute("poster");
+    // A remote poster would have the reader contact its host on opening the book.
+    if (!isAssetUrl(el.getAttribute("poster") ?? "")) el.removeAttribute("poster");
     // Child sources would still point at asset: URLs the container cannot
     // resolve, and the packaged file is the one the reader should play.
     for (const source of Array.from(el.querySelectorAll("source"))) source.remove();
@@ -126,10 +135,6 @@ export async function packageExportMedia(
   // its children removed and a fallen-back one was replaced whole. It renders
   // nothing, but its asset: URL would carry an absolute local path into output.
   for (const el of Array.from(clone.querySelectorAll("source"))) el.remove();
-  // The absolute path is an app-side detail; it never belongs in output.
-  for (const el of Array.from(clone.querySelectorAll("[data-media-path]"))) {
-    el.removeAttribute("data-media-path");
-  }
   return packaged;
 }
 

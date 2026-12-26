@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMAGE_EXTENSIONS, isImageFile, isSvgFile } from "./imageExtensions";
+import { IMAGE_EXTENSIONS, imageMimeType, isImageFile, isSvgFile } from "./imageExtensions";
 import { isSupportedFile } from "./notebookExtensions";
 
 describe("isImageFile", () => {
@@ -21,6 +21,17 @@ describe("isImageFile", () => {
     expect(isImageFile("board.canvas")).toBe(false);
     expect(isImageFile("noext")).toBe(false);
     expect(isImageFile("")).toBe(false);
+  });
+});
+
+describe("imageMimeType", () => {
+  it("declares a type for every image the app opens, and for nothing else", () => {
+    for (const ext of IMAGE_EXTENSIONS) {
+      expect(imageMimeType(`/a.b/pic.${ext.toUpperCase()}`)).toMatch(/^image\//);
+    }
+    expect(imageMimeType("scan.jpg")).toBe("image/jpeg");
+    expect(imageMimeType("clip.mp4")).toBeUndefined();
+    expect(imageMimeType("pic.constructor")).toBeUndefined();
   });
 });
 

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blockDraws } from "@/lib/plugins/blockDraws";
 import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "./exportDoc";
@@ -85,12 +86,51 @@ describe("buildCanvasBoardHtml", () => {
       '<img src="http://asset.localhost/pic.png" /><img src="https://x.dev/web.png" />';
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["img-bytes"])) }),
+      vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["img-bytes"]) }),
     );
 
     const html = await buildCanvasBoardHtml();
     expect(html).toContain('src="data:');
     expect(html).toContain('src="https://x.dev/web.png"');
+  });
+
+  it.each([
+    ["board", buildCanvasBoardHtml],
+    ["document", buildCanvasDocumentHtml],
+  ])(
+    "packs a local poster and icon into the %s export, and drops one it cannot read",
+    async (_kind, build) => {
+      const node = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 100, 50]);
+      node.innerHTML =
+        '<div class="glyph-canvas-node-text">' +
+        '<video id="read" poster="asset://localhost/cover.png"></video>' +
+        '<video id="gone" poster="asset://localhost/gone.png"></video>' +
+        '<video id="remote" poster="https://x.dev/cover.png"></video>' +
+        '<svg><image href="asset://localhost/icon.png"></image></svg></div>';
+      vi.mocked(invoke).mockImplementation(async (_command, args) => {
+        if ((args as { path: string }).path.includes("gone")) throw "Failed to read file";
+        return new ArrayBuffer(3);
+      });
+
+      const page = new DOMParser().parseFromString((await build()) ?? "", "text/html");
+      expect(page.querySelector("#read")?.getAttribute("poster")).toMatch(/^data:/);
+      expect(page.querySelector("#gone")?.hasAttribute("poster")).toBe(false);
+      expect(page.querySelector("#remote")?.getAttribute("poster")).toBe("https://x.dev/cover.png");
+      expect(page.querySelector("image")?.getAttribute("href")).toMatch(/^data:/);
+    },
+  );
+
+  it("leaves a relative image that never resolved as written", async () => {
+    const node = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 100, 50]);
+    node.innerHTML = '<img src="pic.png" /><svg><image href="icon.png"></image></svg>';
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const html = await buildCanvasBoardHtml();
+    // From the app's page, both would answer with the app's own index.html.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(html).toContain('src="pic.png"');
+    expect(html).toContain('href="icon.png"');
   });
 
   it("leaves data URIs and srcless images untouched", async () => {
@@ -105,13 +145,13 @@ describe("buildCanvasBoardHtml", () => {
     expect(html).toContain('src="data:image/png;base64,AAAA"');
   });
 
-  it("drops images whose bytes cannot be read back", async () => {
+  it("leaves the name of an image whose bytes cannot be read back", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
     node.innerHTML = '<img src="http://asset.localhost/corrupt.png" />';
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["x"])) }),
+      vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) }),
     );
     class FailingReader {
       onload: (() => void) | null = null;
@@ -124,17 +164,20 @@ describe("buildCanvasBoardHtml", () => {
     vi.stubGlobal("FileReader", FailingReader);
 
     const html = await buildCanvasBoardHtml();
-    expect(html).not.toContain("<img");
+    expect(html).toContain('<img alt="corrupt.png">');
   });
 
-  it("drops images whose source cannot be read", async () => {
+  it("leaves the name of an image whose source cannot be read, and nothing of a blob", async () => {
     const world = mountWorld();
     const node = addBox(world, "glyph-canvas-node", [0, 0, 100, 50]);
-    node.innerHTML = '<img src="http://asset.localhost/missing.png" />';
+    node.innerHTML =
+      '<img src="http://asset.localhost/%2Fws%2Fmissing.png" /><img src="blob:x" />' +
+      '<video poster="blob:x"></video>';
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("gone")));
 
     const html = await buildCanvasBoardHtml();
-    expect(html).not.toContain("<img");
+    expect(html?.match(/<img[^>]*>/g)).toEqual(['<img alt="missing.png">']);
+    expect(html).toContain("<video");
   });
 });
 

@@ -1,5 +1,6 @@
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { DOCUMENT_VIEW_CLASS, documentBody } from "@/lib/documentBody";
+import { dropLocalPaths, embedImage, imageReferences } from "./localAssets";
 import { type PackagedMedia, packageExportMedia } from "./mediaAssets";
 import {
   inlineCodeColors,
@@ -25,6 +26,9 @@ export interface PrepareOptions {
   // Bytes of media a container-backed target (EPUB) may package. 0, the
   // default, degrades every media element to its poster plus name.
   mediaLimit?: number;
+  // The HTML goes back into the app's own page, not into a file: an image that
+  // could not be inlined keeps the local URL that still shows it there.
+  inPage?: boolean;
 }
 
 export interface PreparedContent {
@@ -45,30 +49,6 @@ export interface PreparedContent {
 // `[data-export-ignore]` covers non-button opt-outs.
 const STRIP_SELECTOR = "button, [data-export-ignore]";
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-// Inline an image asset as a base64 data URI so the export is portable and
-// offline. Already-inlined (data:) values are left alone; a fetch failure
-// leaves the original untouched rather than dropping the image.
-async function embedAsset(el: Element, attr: "src" | "href"): Promise<void> {
-  const value = el.getAttribute(attr);
-  if (!value || value.startsWith("data:")) return;
-  try {
-    const res = await fetch(value);
-    if (!res.ok) return;
-    el.setAttribute(attr, await blobToDataUrl(await res.blob()));
-  } catch {
-    // Leave the original; the reader may still resolve it.
-  }
-}
-
 /**
  * Clone the active document's rendered body (markdown or a plugin's view), strip
  * app-only UI, make task checkboxes non-interactive, inline images, and
@@ -86,6 +66,7 @@ export async function prepareContent({
   pdf = false,
   diagramThemes = [],
   mediaLimit = 0,
+  inPage = false,
 }: PrepareOptions): Promise<PreparedContent | null> {
   const body = documentBody();
   if (!body) return null;
@@ -145,12 +126,12 @@ export async function prepareContent({
     }
   }
 
-  await Promise.all([
-    ...Array.from(clone.querySelectorAll("img")).map((el) => embedAsset(el, "src")),
-    // SVG <image> icons carry asset: URLs from the live DOM; inline them too
-    // or exported files leak absolute local paths that resolve nowhere.
-    ...Array.from(clone.querySelectorAll("image")).map((el) => embedAsset(el, "href")),
-  ]);
+  // A remote image that cannot be read keeps its URL: the reader may still
+  // resolve it. A relative one never resolved (an unsaved document) and stays
+  // as written: fetched, it is the app's own page.
+  const images = imageReferences(clone).filter(({ url }) => /^(https?|asset|blob):/i.test(url));
+  await Promise.all(images.map(embedImage));
+  if (!inPage) dropLocalPaths(clone);
 
   if (includeToc && entries.length > 0) {
     clone.insertBefore(buildTocElement(entries), clone.firstChild);
