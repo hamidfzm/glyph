@@ -1,21 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { cspDirectives, mergePatch } from "@/lib/devCsp";
+import { mergePatch } from "@/lib/devCsp";
 
 const resolve = (file) => path.join(import.meta.dirname, "..", file);
 const readJson = (file) => JSON.parse(readFileSync(resolve(file), "utf8"));
 
-function withoutMediaSrc(policy) {
-  const rest = cspDirectives(policy);
-  delete rest["media-src"];
-  return rest;
-}
-
 const LINUX_CONFIG = "src-tauri/tauri.linux.conf.json";
 const shared = readJson("src-tauri/tauri.conf.json");
 const linux = mergePatch(shared, existsSync(resolve(LINUX_CONFIG)) ? readJson(LINUX_CONFIG) : {});
-const isAssetSource = (source) => source.startsWith("asset:") || source.includes("asset.localhost");
 
 describe("the platform configs", () => {
   // An editor checks a file against its $schema alone, and a platform file is
@@ -41,15 +34,8 @@ describe("the Linux bundle", () => {
   });
 });
 
-describe.each(["csp", "devCsp"])("the Linux %s", (key) => {
-  // A second layer: the startup keeps Tauri's GStreamer plugin, which reads
-  // asset:// files past the asset scope, out of the web processes, and this
-  // keeps a document from asking for one at all.
-  it("loads no media over the asset protocol", () => {
-    expect(cspDirectives(linux.app.security[key])["media-src"].filter(isAssetSource)).toEqual([]);
-  });
-
-  it("differs from the other platforms' in media-src alone", () => {
-    expect(withoutMediaSrc(linux.app.security[key])).toEqual(withoutMediaSrc(shared.app.security[key]));
+describe("the Linux content security policy", () => {
+  it("is the other platforms'", () => {
+    expect(linux.app.security).toEqual(shared.app.security);
   });
 });

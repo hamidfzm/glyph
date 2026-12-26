@@ -254,8 +254,8 @@ feature:
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
-- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above;
-  `media-src` on Linux does not, see the next item),
+- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above, on
+  Linux through the media guard for audio and video, see the next items),
   `data:`/`blob:` for exports and diagram rendering, and `https:`/`http:`
   because documents legitimately embed remote images and media; a remote fetch
   exposes the viewer's IP to the embedded host, same as any markdown viewer.
@@ -273,32 +273,10 @@ feature:
   does, and sanitizes the label HTML inside like any other. It drops `name` as well, since a named
   image or form in a label would become a property of the page's `document`. Of what D2's pass
   sanitized, only the diagram's SVG is put in the page.
-- On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
-  video by reading the file itself: the asset scope never sees the request,
-  so any `asset://` URI that reaches GStreamer reads a file the user can
-  read, and its load or error shows whether a path exists. The plugin ships
-  in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
-  the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages,
-  which take only the media guard from the .deb's `usr/lib`, as
-  `scripts/media-guard.test.mjs` checks). The CSP does not cover every
-  way there: remote media that `media-src` allows can name one, as a
-  QuickTime reference movie's redirect does, and so do HLS and DASH
-  playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
-  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `build_app`, the one place
-  the app is built, undoes the two environment changes Tauri's build makes
-  for the plugin (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`)
-  before the first webview starts, and no web process loads it;
-  `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs`
-  fails if either survives `build_app`. A dev build run by the CLI keeps the
-  plugin on the `GST_PLUGIN_PATH` the CLI sets, and an AppImage that bundled
-  GStreamer would carry it on its own plugin path, which
-  `scripts/tauri-config.test.mjs` keeps from shipping.
-  `tauri.linux.conf.json` also leaves the asset sources out of `media-src`,
-  so local audio and video do not play on Linux, as before Tauri 2.13.
-  `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
-  policy drifts from the shared one in any other directive. A desktop dev
-  build sends that policy too (below) but keeps the plugin, so there only the media guard (next item), which claims `asset` as well once the plugin is loaded, keeps a remote file's redirect off it.
-- The same redirects reach every other local source GStreamer has. `media-src` judges only the first URL of a video or audio element, and GStreamer, which plays media in the web process, follows a remote file's own redirects without asking WebKit (a QuickTime reference movie, a segment of an HLS playlist), so a remote file could point it at `file://` and a canvas could read the frames. Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit extension found through `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`, `data`, `appsrc`) at a rank above every plugin's, and refuses to start: a redirect to `file://`, `fd://`, a camera or any other local source plays nothing. A Linux build cannot compile without it. A package that leaves it out runs unguarded, with only a line on standard error at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check and the built-app smoke test (every web process maps the guard) keep from happening. An app whose files are removed while it runs, as a Homebrew upgrade removes the old version's, opens its next windows unguarded too, with the same line, until it restarts. The guard covers the sources GStreamer looks up by URI. From GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`, `mssdemux2`) open a `file://` URI themselves, and what keeps them out is WebKit, which never lets them be picked; look at the guard again if WebKit starts to use them.
+- On Linux, WebKit hands `asset://` audio and video to GStreamer, which plays media in the web process, and never to Tauri's asset protocol handler, where the asset scope is checked. The media guard (`src-tauri/linux/media-guard.c`, a WebKit extension in every web process, more in the next item) has the only source there for it, and that source opens nothing: it sends the URI to the app process over WebKit's message channel, and `open_media` in `src-tauri/src/media_guard.rs` answers with the open file, or with nothing. The app resolves the path's links first and opens the file only when the asset scope allows where they lead, asks the scope again about the path the open file really has, so a link swapped in between gains nothing, and takes regular files alone. The page may read what plays, as it may read an image: the scope is read access.
+- A remote file can name an `asset://` URI as well: a QuickTime reference movie's redirect reaches GStreamer without WebKit or the CSP seeing it. So the app also wants the media key, 128 random bits made at each launch, which it puts in each window's own page (not in a frame, so a sandboxed plugin never has it) and which `mediaSrc` in `src/components/markdown/resolveAssetRef.ts` adds to the URL of a document's local media, never to a remote one. A redirect cannot know the key, so it opens no local file, inside the scope or out. The key is no credential: it opens nothing the page could not already read, it is worth something only in a message from one of the app's own web processes, and it dies with the app. The app's answer never repeats it, neither does the source's error, and no export writes it: a document's packages the file or names it (`packageExportMedia`), and a canvas's drops a local player's URL (`removeChrome`).
+- Tauri ships a GStreamer plugin of its own for `asset://`, in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages, which take only the media guard from the .deb's `usr/lib`, as `scripts/media-guard.test.mjs` checks). It reads the file itself, past the scope, so any `asset://` URI that reached it would read a file the user can read. `build_app`, the one place the app is built, undoes the two environment changes Tauri's build makes for it (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`) before the first webview starts, so no web process loads it; `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs` fails if either survives `build_app`. The guard adds `asset` to that allowlist itself, inside the web process, so one that runs without the guard plays no local media at all. A dev build run by the CLI keeps the plugin on the `GST_PLUGIN_PATH` the CLI sets, and there the guard's source outranks it. An AppImage that bundled GStreamer would carry it on its own plugin path, which `scripts/tauri-config.test.mjs` keeps from shipping.
+- The same redirects reach every other local source GStreamer has. `media-src` judges only the first URL of a video or audio element, and GStreamer follows a remote file's own redirects without asking WebKit (a QuickTime reference movie, and a segment of an HLS or DASH playlist once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set), so a remote file could point it at `file://` and a canvas could read the frames. Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit extension found through `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`, `data`, `appsrc`) and `asset`, which its own source above answers, at a rank above every plugin's, and refuses to start: a redirect to `file://`, `fd://`, a camera or any other local source plays nothing. A Linux build cannot compile without it. A package that leaves it out runs unguarded, with only a line on standard error at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check and the built-app smoke test (every web process maps the guard) keep from happening. An app whose files are removed while it runs, as a Homebrew upgrade removes the old version's, opens its next windows unguarded too, with the same line, until it restarts. The guard covers the sources GStreamer looks up by URI. From GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`, `mssdemux2`) open a `file://` URI themselves, and what keeps them out is WebKit, which never lets them be picked; look at the guard again if WebKit starts to use them.
 - The maps core plugin loads OpenStreetMap tiles under the same `https:`
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a

@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef } from "react";
 import type { ExtraProps } from "react-markdown";
 import { useAssetRef } from "@/hooks/useAssetRef";
+import { mediaSrc } from "./resolveAssetRef";
 
 interface MarkdownMediaSourceProps extends ComponentPropsWithoutRef<"source">, ExtraProps {
   filePath: string | undefined;
@@ -17,5 +18,5 @@ export function MarkdownMediaSource({
 }: MarkdownMediaSourceProps) {
   const resolved = useAssetRef(src, filePath);
   if (!resolved.src) return null;
-  return <source {...rest} src={resolved.src} data-media-path={resolved.path} />;
+  return <source {...rest} src={mediaSrc(resolved)} data-media-path={resolved.path} />;
 }

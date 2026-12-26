@@ -48,7 +48,8 @@ pub fn setup_app(
         .cloned()
         .ok_or("tauri.conf.json declares no window")?;
     let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?;
-    crate::media_guard::guard(app.handle(), builder).build()?;
+    let window = crate::media_guard::guard(app.handle(), builder).build()?;
+    crate::media_guard::answer(&window)?;
 
     for (file, auto_save) in STORES {
         let mut builder = app.store_builder(file);

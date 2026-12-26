@@ -138,6 +138,24 @@ describe("buildCanvasBoardHtml", () => {
   });
 });
 
+describe("media in a card", () => {
+  it.each([
+    ["board", buildCanvasBoardHtml],
+    ["document", buildCanvasDocumentHtml],
+  ])("keeps a remote player and no local file's URL in the %s export", async (_kind, build) => {
+    const node = addBox(mountWorld(), "glyph-canvas-node", [0, 0, 100, 50]);
+    const local =
+      'src="asset://localhost/home/u/clip.webm?key=c0ffee" data-media-path="/home/u/clip.webm"';
+    node.innerHTML =
+      `<div class="glyph-canvas-node-text"><video ${local}></video><video><source ${local}></video>` +
+      '<audio src="https://x.dev/talk.mp3"></audio></div>';
+
+    const html = await build();
+    expect(html).toContain('src="https://x.dev/talk.mp3"');
+    expect(html).not.toMatch(/c0ffee|home/);
+  });
+});
+
 describe("checkbox state sync", () => {
   // React drives the `checked` property; cloneNode/innerHTML serialize the
   // attribute, which goes stale after the first toggle.

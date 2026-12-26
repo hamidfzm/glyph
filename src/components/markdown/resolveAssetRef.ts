@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { resolveWorkspacePath } from "@/lib/relativePath";
+import { mediaKey } from "@/lib/windowContext";
 
 // Strip a Windows verbatim ("\\?\", or UNC "\\?\UNC\") path prefix, which a path
 // the backend declined to respell still carries. It tells the OS to read the
@@ -39,4 +40,13 @@ export function resolveAssetRef(
   const resolved = resolveWorkspacePath(filePath, src, root);
   if (resolved === null) return { src: undefined, path: undefined };
   return { src: toAssetUrl(resolved), path: resolved };
+}
+
+// The URL a <video>, <audio> or <source> plays a resolved reference from. On
+// Linux the app opens a local file for a player only when its URL carries the
+// key, so that a remote file cannot send the player to one
+// (src-tauri/src/media_guard.rs). A remote URL never gets it.
+export function mediaSrc({ src, path }: ResolvedAssetRef): string | undefined {
+  const key = mediaKey();
+  return src && path && key ? `${src}?key=${key}` : src;
 }

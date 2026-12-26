@@ -197,8 +197,9 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
 /// WebKit's GStreamer protocol allowlist. The plugin reads any file an
 /// `asset://` URI names, unchecked by the asset scope, and remote media leads
 /// GStreamer there past the CSP: a QuickTime reference movie redirects to one.
-/// Glyph plays no local media on Linux, so `build_app` puts both back before
-/// the first webview starts (docs/security/threat-model.md).
+/// Glyph plays local media through the media guard's own source instead, which
+/// extends the allowlist itself (see media_guard.rs), so `build_app` puts both
+/// back before the first webview starts (docs/security/threat-model.md).
 #[cfg(target_os = "linux")]
 struct MediaEnv([(&'static str, Option<std::ffi::OsString>); 2]);
 
@@ -1172,14 +1173,11 @@ mod tests {
     // Each (directive, source) pair backs a shipped surface: WASM for
     // Mermaid/D2, blob/data scripts for the plugin worker sandbox, remote
     // schemes for document-embedded images/media, https for AI providers and
-    // the marketplace, inline styles for theme injection. Linux replaces
-    // `media-src` without the asset sources, so its remote media is checked too.
+    // the marketplace, inline styles for theme injection.
     #[test]
     fn csp_keeps_every_surface_the_app_depends_on() {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        let linux: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         let sec = &conf["app"]["security"];
         let sources = |csp: &serde_json::Value, key: &str, directive: &str| -> Vec<String> {
             csp[directive]
@@ -1201,6 +1199,8 @@ mod tests {
                 ("img-src", "data:"),
                 ("img-src", "blob:"),
                 ("media-src", "https:"),
+                ("media-src", "http:"),
+                ("media-src", "asset:"),
                 ("connect-src", "'self'"),
                 ("connect-src", "https:"),
                 ("connect-src", "ipc:"),
@@ -1214,11 +1214,6 @@ mod tests {
             }
             assert_eq!(sources(csp, key, "object-src"), ["'none'"], "{key}");
             assert_eq!(sources(csp, key, "frame-src"), ["'none'"], "{key}");
-            let linux_media = sources(&linux["app"]["security"][key], key, "media-src");
-            assert!(
-                linux_media.iter().any(|s| s == "https:"),
-                "{key}: Linux media-src must keep https:"
-            );
         }
         let allow = sec["assetProtocol"]["scope"]["allow"].as_array().unwrap();
         assert!(allow.is_empty(), "asset scope must stay empty at rest");

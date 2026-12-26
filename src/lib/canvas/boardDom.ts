@@ -21,6 +21,12 @@ export function removeChrome(clone: Element): void {
   for (const block of clone.querySelectorAll("[data-fenced-source]")) {
     block.removeAttribute("data-fenced-source");
   }
+  // Only the app can play a local file, and its URL holds the file's path and,
+  // on Linux, the media key.
+  for (const media of clone.querySelectorAll("[data-media-path]")) {
+    media.removeAttribute("data-media-path");
+    media.removeAttribute("src");
+  }
 }
 
 export interface Board {

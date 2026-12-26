@@ -123,9 +123,9 @@ jobs:
       - name: The .rpm carries the MIME package
         if: matrix.platform == 'ubuntu-22.04'
         run: rpm -qlp src-tauri/target/release/bundle/rpm/*.rpm | grep -qx /usr/share/mime/packages/glyph.xml
-      # Without it the app still runs, and media in a document can open local
-      # files again (src-tauri/src/media_guard.rs). The AppImage is bundled on
-      # pushes to main only.
+      # Without it the app still runs, but local media does not play and remote
+      # media can open local files again (src-tauri/src/media_guard.rs). The
+      # AppImage is bundled on pushes to main only.
       - name: Linux bundles carry the media guard
         if: matrix.platform == 'ubuntu-22.04'
         run: |
