@@ -136,10 +136,39 @@ test("every web process of the app loads the media guard", { skip: skipNotLinux 
   }
 });
 
+test("the title row carries the window's buttons and the app menu", { skip }, async () => {
+  const row = await execute<{ buttons: number; trailing: boolean }>(
+    session,
+    `const controls = document.querySelector(".window-controls");
+     return {
+       buttons: controls.querySelectorAll("button").length,
+       trailing: Math.abs(controls.getBoundingClientRect().right - innerWidth) < 1,
+     };`,
+  );
+  assert.deepEqual(row, { buttons: 3, trailing: true });
+
+  // Its panel is laid out by stylesheets and inline styles the production CSP
+  // has to let through.
+  await execute(session, "document.querySelector('button[aria-label=\"Glyph menu\"]').click()");
+  await waitFor("the app menu to open under the mark", () =>
+    execute<boolean>(
+      session,
+      `const menu = document.querySelector("[role=menu]");
+       const mark = document.querySelector('button[aria-label="Glyph menu"]');
+       return !!menu && menu.querySelectorAll("[role=menuitem]").length === 5 &&
+         menu.getBoundingClientRect().top >= mark.getBoundingClientRect().bottom;`,
+    ),
+  );
+  await execute(
+    session,
+    "document.querySelector('button[aria-label=\"Glyph menu\"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))",
+  );
+  await waitFor("the app menu to close", () =>
+    execute<boolean>(session, "return document.querySelector('[role=menu]') === null"),
+  );
+});
+
 test("edit mode shows the document in the editor", { skip }, async () => {
-  // Click the toggle rather than sending Ctrl+E: on Linux that accelerator
-  // belongs to the native GTK menu, which synthesized WebDriver key events
-  // may never reach.
   await execute(session, "document.querySelector('button[aria-label=\"Edit mode\"]').click()");
   await waitFor("the editor to show the alpha body", async () => {
     const text = await execute<string>(

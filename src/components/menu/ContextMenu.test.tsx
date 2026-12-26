@@ -1,10 +1,23 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import { ContextMenu, type ContextMenuModel } from "./ContextMenu";
 
 function menu(items: ContextMenuItem[]) {
   return { x: 10, y: 20, items };
+}
+
+function fileMenu(): ContextMenuItem {
+  const action = (label: string): ContextMenuItem => ({ kind: "action", label, onSelect: vi.fn() });
+  return {
+    kind: "submenu",
+    label: "File",
+    items: [
+      action("Open…"),
+      { kind: "separator" },
+      { kind: "submenu", label: "Export", items: [action("PDF…"), action("HTML…")] },
+    ],
+  };
 }
 
 describe("ContextMenu", () => {
@@ -35,7 +48,7 @@ describe("ContextMenu", () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.getByRole("menu")).toHaveAttribute("data-print-hide", "true");
+    expect(screen.getByRole("menu").closest("[data-print-hide=true]")).not.toBeNull();
   });
 
   it("renders separators between groups", () => {
@@ -195,38 +208,141 @@ describe("ContextMenu", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: "AI" }));
 
-    // The nested panel must anchor to its trigger row (absolute), never to the
-    // viewport (fixed): `start-full` against the viewport put the whole
-    // submenu off-screen, which read as the AI menu doing nothing.
-    const panels = screen.getAllByRole("menu");
-    const submenuPanel = panels[panels.length - 1];
-    expect(submenuPanel.className).toContain("absolute");
-    expect(submenuPanel.className).not.toContain("fixed");
-
     fireEvent.click(screen.getByRole("menuitem", { name: "Summarize Document" }));
     expect(onSelect).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("toggles a submenu closed when its parent is clicked again", () => {
+  it("keeps a submenu open when its row is clicked again", () => {
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    const row = screen.getByRole("menuitem", { name: "File" });
+    fireEvent.click(row);
+    fireEvent.click(row);
+    expect(screen.getByRole("menuitem", { name: "Open…" })).toBeInTheDocument();
+  });
+
+  it("opens submenus at any depth, one per panel", () => {
     render(
       <ContextMenu
-        menu={menu([
-          {
-            kind: "submenu",
-            label: "AI",
-            items: [{ kind: "action", label: "Summarize Document", onSelect: vi.fn() }],
-          },
-        ])}
+        menu={menu([fileMenu(), { kind: "submenu", label: "Help", items: [] }])}
         onClose={vi.fn()}
       />,
     );
+    fireEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Export" }));
+    expect(screen.getByRole("menu", { name: "Export" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "AI" }));
-    expect(screen.getByRole("menuitem", { name: "Summarize Document" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Help" }));
+    expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+    expect(screen.queryByRole("menu", { name: "Export" })).toBeNull();
+    expect(screen.getByRole("menu", { name: "Help" })).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "AI" }));
-    expect(screen.queryByRole("menuitem", { name: "Summarize Document" })).toBeNull();
+  it("leaves a submenu open when the open menu is rebuilt", () => {
+    const { rerender } = render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    rerender(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    expect(screen.getByRole("menu", { name: "File" })).toBeInTheDocument();
+  });
+
+  // A panel taller than the window scrolls, which is no reason to close it.
+  it("stays open while it scrolls itself", () => {
+    const onClose = vi.fn();
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={onClose} />);
+    fireEvent.scroll(screen.getByRole("menu"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("item states", () => {
+    it("lists a disabled item that does nothing", () => {
+      const onSelect = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <ContextMenu
+          menu={menu([{ kind: "action", label: "Save", disabled: true, onSelect }])}
+          onClose={onClose}
+        />,
+      );
+      const item = screen.getByRole("menuitem", { name: "Save" });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(item);
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])("says whether a check item is on (%s)", (checked) => {
+      render(
+        <ContextMenu
+          menu={menu([{ kind: "action", label: "Auto Save", checked, onSelect: vi.fn() }])}
+          onClose={vi.fn()}
+        />,
+      );
+      const item = screen.getByRole("menuitemcheckbox", { name: "Auto Save" });
+      expect(item).toHaveAttribute("aria-checked", String(checked));
+    });
+
+    it("shows a shortcut beside the name, not in it", () => {
+      render(
+        <ContextMenu
+          menu={menu([
+            { kind: "action", label: "Open", shortcut: "Ctrl+Shift+O", onSelect: vi.fn() },
+          ])}
+          onClose={vi.fn()}
+        />,
+      );
+      const item = screen.getByRole("menuitem", { name: "Open" });
+      expect(item).toHaveAttribute("aria-keyshortcuts", "Control+Shift+O");
+      expect(screen.getByText("Ctrl+Shift+O")).toBeInTheDocument();
+    });
+  });
+
+  describe("submenus under the pointer", () => {
+    const over = (name: string) =>
+      fireEvent.pointerOver(screen.getByRole("menuitem", { name }), { pointerType: "mouse" });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function open() {
+      render(
+        <ContextMenu
+          menu={menu([fileMenu(), { kind: "action", label: "Copy", onSelect: vi.fn() }])}
+          onClose={vi.fn()}
+        />,
+      );
+    }
+    const wait = () => act(() => vi.advanceTimersByTime(200));
+
+    it("opens after a pause and closes over another row", () => {
+      open();
+      over("File");
+      expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+      wait();
+      expect(screen.getByRole("menu", { name: "File" })).toBeInTheDocument();
+      over("Copy");
+      wait();
+      expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+    });
+
+    it("stays open when the pointer crosses another row to reach it", () => {
+      open();
+      over("File");
+      wait();
+      over("Copy");
+      fireEvent.pointerEnter(screen.getByRole("menu", { name: "File" }));
+      wait();
+      expect(screen.getByRole("menu", { name: "File" })).toBeInTheDocument();
+    });
+
+    it("does not take focus from outside the menu", () => {
+      open();
+      over("Copy");
+      expect(document.body).toHaveFocus();
+    });
   });
 
   it("clamps the menu back inside the viewport when it would overflow", () => {
@@ -358,6 +474,57 @@ describe("ContextMenu", () => {
       item("First").focus();
       expect(press("Enter")).toBe(true);
       expect(press("ArrowDown")).toBe(false);
+    });
+  });
+
+  describe("submenus from the keyboard", () => {
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+    const item = (name: string) => screen.getByRole("menuitem", { name });
+
+    function open() {
+      const onClose = vi.fn();
+      render(<ContextMenu menu={menu([fileMenu()])} onClose={onClose} />);
+      item("File").focus();
+      return onClose;
+    }
+
+    afterEach(() => {
+      document.documentElement.dir = "";
+    });
+
+    it.each([
+      ["ltr", "ArrowRight", "ArrowLeft"],
+      ["rtl", "ArrowLeft", "ArrowRight"],
+    ])("in %s opens with %s and goes back with %s", (dir, inward, outward) => {
+      document.documentElement.dir = dir;
+      open();
+      press(outward);
+      expect(screen.queryByRole("menu", { name: "File" })).toBeNull();
+      press(inward);
+      expect(item("Open…")).toHaveFocus();
+      press("ArrowDown");
+      press(inward);
+      expect(item("PDF…")).toHaveFocus();
+      press(outward);
+      expect(item("Export")).toHaveFocus();
+      expect(screen.queryByRole("menu", { name: "Export" })).toBeNull();
+    });
+
+    it("goes back one level on Escape, and closes from the first", () => {
+      const onClose = open();
+      press("ArrowRight");
+      press("Escape");
+      expect(item("File")).toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+      press("Escape");
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("jumps to the row starting with a letter", () => {
+      open();
+      press("ArrowRight");
+      press("e");
+      expect(item("Export")).toHaveFocus();
     });
   });
 

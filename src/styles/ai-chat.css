@@ -28,8 +28,10 @@
   justify-content: space-between;
   /* The same height as the document's header, so with one tab open their
      rules line up. */
-  min-height: 62px;
-  padding: 0 20px;
+  min-height: var(--glyph-title-row);
+  padding: 0;
+  /* Always the last column, so the window's buttons are over it. */
+  padding-inline: 20px max(20px, calc(var(--glyph-window-controls) + 9px));
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }

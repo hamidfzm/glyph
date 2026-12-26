@@ -3,6 +3,7 @@ import { FolderIcon } from "@/components/icons/FolderIcon";
 import { OutlineIcon } from "@/components/icons/OutlineIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { ContextMenu } from "@/components/menu/ContextMenu";
+import { useAppMenu, useTitleBarDrag } from "@/contexts/AppMenuContext";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
@@ -13,6 +14,7 @@ import { isImageFile } from "@/lib/imageExtensions";
 import { isMobile } from "@/lib/platform";
 import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
 import { ActionBarButton } from "./ActionBarButton";
+import { AppMenuButton } from "./AppMenuButton";
 import { ModeSwitch } from "./ModeSwitch";
 import { TabBarActions } from "./TabBarActions";
 import { TabBreadcrumb } from "./TabBreadcrumb";
@@ -26,23 +28,32 @@ interface TabBarProps {
   onOpenPalette: () => void;
 }
 
-/** The header of the document column, and the row of tabs over it. */
+/** The header of the document column, and the row of tabs under it. */
 export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProps) {
   const { t } = useTranslation("common");
-  const { tabs, activeTabId, closeTab, openFileDialog, tocEntries } = useTabsContext();
-  const { outlineVisible, toggleOutline } = useSidebarLayoutContext();
+  const { tabs, activeTabId, closeTab, openFileDialog, tocEntries, workspace } = useTabsContext();
+  const { filesVisible, outlineVisible, toggleOutline } = useSidebarLayoutContext();
   const tabViews = useRegistryEntries(usePluginsOptional()?.tabViews);
   const { menu, openAt, openBelow, close: closeMenu } = useTabContextMenu();
   // Mobile has no native menu or keyboard shortcut, so the header carries the
   // in-app controls: opening a file and toggling the outline drawer.
   const mobile = isMobile(usePlatform());
+  // The files sidebar carries the mark, and with it the app menu, while it shows.
+  const hasBrandRow = workspace !== null && filesVisible;
+  const mark = useAppMenu() && !hasBrandRow && <AppMenuButton />;
+  const titleBarDrag = useTitleBarDrag();
   // With nothing open the header still carries the action buttons: on mobile
   // they are the only route to the palette and to plugin commands like the
   // graph, and "workspace open, no document open" is when that one is most
   // useful.
   if (tabs.length === 0) {
     return (
-      <div className="tab-bar-container" data-print-hide="true">
+      <div
+        className="tab-bar-container"
+        data-print-hide="true"
+        data-tauri-drag-region={titleBarDrag}
+      >
+        {mark}
         <div className="tab-bar-scroll" />
         <TabBarActions onOpenPalette={onOpenPalette} />
       </div>
@@ -75,12 +86,12 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
 
   return (
     <>
-      {hasStrip && !mobile && (
-        <div className="tab-strip" data-print-hide="true">
-          {strip}
-        </div>
-      )}
-      <div className="tab-bar-container" data-print-hide="true">
+      <div
+        className="tab-bar-container"
+        data-print-hide="true"
+        data-tauri-drag-region={titleBarDrag}
+      >
+        {mark}
         {hasStrip && mobile ? strip : breadcrumb}
         {mobile && (
           <div className="mode-toggle">
@@ -117,6 +128,11 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
         )}
         <ContextMenu menu={menu} onClose={closeMenu} />
       </div>
+      {hasStrip && !mobile && (
+        <div className="tab-strip" data-print-hide="true">
+          {strip}
+        </div>
+      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-/* The open tabs, in a slim row over the header once there is a second one. */
+/* The open tabs, in a slim row under the header once there is a second one. */
 .tab-strip {
   display: flex;
   padding: 5px 12px;
@@ -13,8 +13,9 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 62px;
-  padding: 0 20px;
+  min-height: var(--glyph-title-row);
+  padding: 0;
+  padding-inline: 20px max(20px, calc(var(--titlebar-end, 0px) + 9px));
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
   flex-shrink: 0;

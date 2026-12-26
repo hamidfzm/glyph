@@ -1,0 +1,108 @@
+/* The title bar Glyph draws on Windows and Linux. It is no row of its own: the
+   window's buttons sit over the trailing end of the top row, and whatever
+   column ends up under them leaves them room. */
+:root {
+  --glyph-window-controls: 0px;
+  --glyph-title-row: 62px;
+}
+
+[data-platform="windows"] {
+  --glyph-window-controls: 138px;
+}
+
+[data-platform="linux"] {
+  --glyph-window-controls: 116px;
+}
+
+/* Over a dialog's backdrop (100), since the window can still be closed there,
+   and under the full-screen overlays (200), which cover the title bar. */
+.window-controls {
+  position: absolute;
+  z-index: 110;
+  top: 0;
+  inset-inline-end: 0;
+  display: flex;
+  width: var(--glyph-window-controls);
+  /* The row's rule stays in view. */
+  height: calc(var(--glyph-title-row) - 1px);
+}
+
+.window-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.window-button:hover {
+  color: var(--color-text-primary);
+}
+
+.window-button-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.window-button:hover .window-button-face {
+  background: var(--glyph-hover);
+}
+
+.window-button:active .window-button-face {
+  background: var(--glyph-press);
+}
+
+/* Windows' own red, which is the same in both themes. */
+[data-platform="windows"] .window-button[data-close]:hover {
+  color: #ffffff;
+}
+
+[data-platform="windows"] .window-button[data-close]:hover .window-button-face {
+  background: #c42b1c;
+}
+
+[data-platform="windows"] .window-button[data-close]:active .window-button-face {
+  background: #b3271a;
+}
+
+/* Linux desktops mark a button with a small circle. */
+[data-platform="linux"] .window-controls {
+  padding-inline-end: 8px;
+}
+
+[data-platform="linux"] .window-button-face {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+/* Which column the buttons are over. The document's, unless another one is
+   docked after it; an edge strip is 28px of the width they need. */
+.document-column {
+  --titlebar-end: var(--glyph-window-controls);
+}
+
+.document-column:has(~ [data-sidebar-edge]) {
+  --titlebar-end: max(0px, var(--glyph-window-controls) - 28px);
+}
+
+.document-column:has(~ .sidebar-panel:not(.sidebar-drawer)),
+.document-column:has(~ .ai-chat-panel[data-open="true"]) {
+  --titlebar-end: 0px;
+}
+
+/* A sidebar there is too narrow to share its top row with them. */
+.sidebar-title-strip {
+  display: none;
+  flex-shrink: 0;
+  height: var(--glyph-title-row);
+}
+
+.sidebar-panel:not(:has(~ .sidebar-panel, ~ .ai-chat-panel[data-open="true"]))
+  .sidebar-title-strip,
+.sidebar-drawer .sidebar-title-strip {
+  display: block;
+}

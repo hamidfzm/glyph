@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppMenuContext } from "@/contexts/AppMenuContext";
 import { PluginsContext } from "@/contexts/PluginsContext";
 import {
   SidebarLayoutContext,
@@ -10,7 +11,9 @@ import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { CommandEntry, TabViewEntry } from "@/lib/plugins/types";
 import { activeFileOf, type FileTab, type PluginTab, type Tab } from "@/lib/tabs";
+import { appMenuValue } from "@/test/fixtures/appMenu";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
+import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { TabBar } from "./TabBar";
@@ -69,6 +72,8 @@ interface RenderOpts {
   sidebar?: Partial<SidebarLayoutContextValue>;
   tabViews?: TabViewEntry[];
   commands?: CommandEntry[];
+  /** Whether Glyph draws the title bar, as it does on Windows and Linux. */
+  hasTitleBar?: boolean;
 }
 
 function buildContext(opts: RenderOpts): TabsContextValue {
@@ -121,9 +126,11 @@ function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null
   const plugins = pluginsContextValue({ tabViews, commands });
   return {
     ...render(
-      <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
-        <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
-      </Wrapper>,
+      <AppMenuContext.Provider value={opts.hasTitleBar ? appMenuValue() : null}>
+        <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
+          <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
+        </Wrapper>
+      </AppMenuContext.Provider>,
     ),
     value,
     sidebar,
@@ -131,6 +138,62 @@ function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null
     tabViews,
   };
 }
+
+describe("TabBar as the title bar", () => {
+  const workspace = makeWorkspace();
+  const mark = () => screen.queryByRole("button", { name: "Glyph menu" });
+
+  it("puts the header, which the window buttons share, over the row of tabs", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+    const rows = [...container.children].map((row) => row.className);
+    expect(rows).toEqual(["tab-bar-container", "tab-strip"]);
+  });
+
+  it.each([
+    ["with a document open", makeTabs(1)],
+    ["with nothing open", []],
+  ])("carries the app menu while the files sidebar is hidden, %s", (_, tabs) => {
+    const { container } = renderTabBar({
+      tabs,
+      activeTabId: tabs[0]?.id,
+      workspace,
+      sidebar: { filesVisible: false },
+      hasTitleBar: true,
+    });
+    expect(mark()).toBeInTheDocument();
+    expect(container.querySelector(".tab-bar-container")).toHaveAttribute(
+      "data-tauri-drag-region",
+      "deep",
+    );
+  });
+
+  it("leaves the app menu to the files sidebar while that shows", () => {
+    renderTabBar({
+      tabs: makeTabs(1),
+      activeTabId: "tab-0",
+      workspace,
+      sidebar: { filesVisible: true },
+      hasTitleBar: true,
+    });
+    expect(mark()).toBeNull();
+  });
+
+  it("carries the app menu when no folder is open, as there is no files sidebar", () => {
+    renderTabBar({
+      tabs: makeTabs(1),
+      activeTabId: "tab-0",
+      sidebar: { filesVisible: true },
+      hasTitleBar: true,
+    });
+    expect(mark()).toBeInTheDocument();
+  });
+
+  it("has neither where the system draws the title bar", () => {
+    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    expect(mark()).toBeNull();
+    expect(container.querySelector("[data-tauri-drag-region]")).toBeNull();
+  });
+});
 
 describe("TabBar", () => {
   it("keeps the action buttons but shows no tabs when nothing is open", () => {

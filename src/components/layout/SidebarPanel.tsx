@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useTitleBarDrag } from "@/contexts/AppMenuContext";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useDrawerGesture } from "@/hooks/useDrawerGesture";
 import { usePanelResize } from "@/hooks/usePanelResize";
@@ -29,6 +30,7 @@ export function SidebarPanel({
 }) {
   const { t } = useTranslation("common");
   const { compact, closeCompactPanels, drawerDismissals } = useSidebarLayoutContext();
+  const titleBarDrag = useTitleBarDrag();
   const { size, handleProps } = usePanelResize({
     size: width,
     min: SIDEBAR_WIDTH_MIN,
@@ -67,6 +69,9 @@ export function SidebarPanel({
       {...(compact ? drawer.handlers : {})}
     >
       <div className="flex-1 min-w-0 flex flex-col">
+        {titleBarDrag && side === "right" && (
+          <div className="sidebar-title-strip" data-tauri-drag-region={titleBarDrag} />
+        )}
         {header}
         {/* The blocks keep their own height and the column scrolls: one that
             shrank instead would let its content paint over the next. */}
