@@ -19,6 +19,7 @@ function makeActions(over: Partial<AppActions> = {}): AppActions {
     closeWorkspace: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
+    toggleFocusMode: vi.fn(),
     resetView: vi.fn(),
     openSettings: vi.fn(),
     openSyncSettings: vi.fn(),
@@ -253,6 +254,7 @@ describe("useAppCommands", () => {
     find("Zoom Out").run();
     find("Reset Zoom").run();
     find("Read Aloud").run();
+    find("Focus Mode").run();
     find("Go Back").run();
     find("Go Forward").run();
     expect(actions.openFile).toHaveBeenCalledOnce();
@@ -262,6 +264,7 @@ describe("useAppCommands", () => {
     expect(actions.closeTab).toHaveBeenCalledOnce();
     expect(actions.toggleFilesSidebar).toHaveBeenCalledOnce();
     expect(actions.toggleOutlineSidebar).toHaveBeenCalledOnce();
+    expect(actions.toggleFocusMode).toHaveBeenCalledOnce();
     expect(actions.resetView).toHaveBeenCalledOnce();
     expect(actions.openSettings).toHaveBeenCalledOnce();
     expect(actions.find).toHaveBeenCalledOnce();

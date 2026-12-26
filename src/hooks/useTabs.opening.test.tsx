@@ -78,6 +78,35 @@ describe("useTabs opening documents", () => {
     expect(result.current.tabs).toHaveLength(1);
   });
 
+  // A recent file that has since been moved or deleted, clicked on the welcome screen.
+  it("says when a file that was asked for does not open, and not for an implicit open", async () => {
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        read_file: async () => {
+          throw new Error("not found");
+        },
+      }) as typeof invoke,
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs({ ...defaultOptions(), onWorkspaceNotice }));
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+
+    await act(async () => {
+      await result.current.openFile("/p/gone.md", { implicit: true });
+    });
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.openFile("/p/gone.md");
+    });
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+      key: "error.couldntOpenFile",
+      values: { name: "gone.md" },
+    });
+    expect(result.current.tabs).toHaveLength(0);
+  });
+
   it("does not raise another window for an implicit open", async () => {
     // A workspace auto-loading its remembered file, or history replaying an
     // entry, must not yank the user to a window they did not ask for.

@@ -8,10 +8,12 @@ import {
 } from "@/contexts/SidebarLayoutContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import type { TocEntry } from "@/hooks/useTableOfContents";
+import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
 import type { SidebarLayout } from "@/lib/settings";
 import type { FileTab, Tab, Workspace } from "@/lib/tabs";
 import { sidebarLayoutValue } from "./sidebarLayout";
 import { tabsContextValue } from "./tabsContext";
+import { searchController } from "./workspaceSearch";
 
 // Shared setup for the Sidebar suites: the tab/workspace fixtures plus the two
 // contexts the sidebar reads, wired into render helpers.
@@ -68,6 +70,7 @@ export interface RenderOpts {
   setFilesSidebarWidth?: (width: number) => void;
   setOutlineSidebarWidth?: (width: number) => void;
   tabs?: Partial<TabsContextValue>;
+  search?: WorkspaceSearchController;
 }
 
 function buildTabsContext(opts: RenderOpts): TabsContextValue {
@@ -111,7 +114,12 @@ export function renderSidebar(opts: RenderOpts = {}) {
   const fullOpts = { activeTab: makeFileTab(), ...opts };
   const result = render(
     <Wrapper opts={fullOpts}>
-      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side={fullOpts.side ?? "left"} />
+      <Sidebar
+        search={fullOpts.search ?? searchController()}
+        onOpenPalette={vi.fn()}
+        onOpenSync={null}
+        side={fullOpts.side ?? "left"}
+      />
     </Wrapper>,
   );
   return { ...result, opts: fullOpts };
@@ -121,8 +129,18 @@ export function renderBothSides(opts: RenderOpts = {}) {
   const fullOpts = { activeTab: makeFileTab(), ...opts };
   const result = render(
     <Wrapper opts={fullOpts}>
-      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
-      <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="right" />
+      <Sidebar
+        search={fullOpts.search ?? searchController()}
+        onOpenPalette={vi.fn()}
+        onOpenSync={null}
+        side="left"
+      />
+      <Sidebar
+        search={fullOpts.search ?? searchController()}
+        onOpenPalette={vi.fn()}
+        onOpenSync={null}
+        side="right"
+      />
     </Wrapper>,
   );
   return { ...result, opts: fullOpts };

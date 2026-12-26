@@ -1,0 +1,163 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
+import { DEFAULT_SEARCH_OPTIONS } from "@/lib/workspaceSearch";
+import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
+import { searchController, TWO_HITS } from "@/test/fixtures/workspaceSearch";
+import { WorkspaceSearch } from "./WorkspaceSearch";
+
+function renderSearch(
+  overrides: Partial<WorkspaceSearchController> = {},
+  layout: Parameters<typeof sidebarLayoutValue>[0] = {},
+) {
+  const search = searchController({ open: true, query: "needle", focusWanted: true, ...overrides });
+  const onClose = vi.fn();
+  render(
+    <SidebarLayoutContext.Provider value={sidebarLayoutValue(layout)}>
+      <WorkspaceSearch workspaceRoot="/ws" search={search} onClose={onClose} />
+    </SidebarLayoutContext.Provider>,
+  );
+  return { search, onClose };
+}
+
+const rows = () => [...document.querySelectorAll<HTMLElement>(".workspace-search-row")];
+const selected = () => rows().map((row) => row.dataset.selected === "true");
+const [first, second] = TWO_HITS.files[0].matches;
+
+describe("WorkspaceSearch", () => {
+  it("is a search landmark, not a dialog", () => {
+    renderSearch();
+    // The query library does not know the element's landmark role yet.
+    expect(document.querySelector("search")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("groups hits under their file, with its folder, its count and its full path", () => {
+    renderSearch({ results: TWO_HITS });
+
+    const heading = screen.getByRole("heading", { level: 4 });
+    expect(heading).toHaveTextContent("daily.mdnotes2");
+    expect(heading).toHaveAttribute("title", "/ws/notes/daily.md");
+    const marks = document.querySelectorAll("mark.workspace-search-mark");
+    expect([...marks].map((mark) => mark.textContent)).toEqual(["needle", "needle"]);
+  });
+
+  it("takes the focus when asked and says it did", () => {
+    const { search } = renderSearch();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    expect(search.onFocused).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the focus alone when it only comes back with the sidebar", () => {
+    renderSearch({ focusWanted: false });
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+  });
+
+  it("opens a clicked hit, stays open and hands the focus back to the field", async () => {
+    const { search, onClose } = renderSearch({ results: TWO_HITS });
+    await userEvent.click(rows()[1]);
+
+    expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", second);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("closes the phone's drawer on opening a hit", async () => {
+    const closeCompactPanels = vi.fn();
+    const { search } = renderSearch({ results: TWO_HITS }, { compact: true, closeCompactPanels });
+    await userEvent.click(rows()[0]);
+
+    expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", first);
+    expect(closeCompactPanels).toHaveBeenCalledOnce();
+  });
+
+  it("steps hits with the arrow keys, clamped at both ends, and opens one on Enter", async () => {
+    const { search } = renderSearch({ results: TWO_HITS });
+    expect(selected()).toEqual([true, false]);
+
+    await userEvent.keyboard("{ArrowUp}");
+    expect(selected()).toEqual([true, false]);
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(selected()).toEqual([false, true]);
+
+    await userEvent.keyboard("{Enter}");
+    expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", second);
+  });
+
+  it("ignores Enter with no hits", async () => {
+    const { search } = renderSearch();
+    await userEvent.keyboard("{Enter}");
+    expect(search.openMatch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Match case", "caseSensitive"],
+    ["Match whole word", "wholeWord"],
+    ["Use regular expression", "regex"],
+  ])("toggles %s with the mouse and with Enter, without opening a hit", async (name, option) => {
+    const { search } = renderSearch({ results: TWO_HITS });
+    const toggle = screen.getByRole("button", { name });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(toggle);
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(vi.mocked(search.toggleOption).mock.calls).toEqual([[option], [option]]);
+    expect(search.openMatch).not.toHaveBeenCalled();
+  });
+
+  it("marks an active option as pressed", () => {
+    renderSearch({ options: { ...DEFAULT_SEARCH_OPTIONS, caseSensitive: true } });
+    expect(screen.getByRole("button", { name: "Match case" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it.each<[string, Partial<WorkspaceSearchController>, string]>([
+    ["an empty query", { query: "" }, "Type to search every note in this workspace."],
+    ["a scan under way", { searching: true }, "Searching..."],
+    ["no hits", {}, "No matches"],
+    ["a failed scan", { failed: true }, "Search failed."],
+    [
+      "a bad pattern",
+      { failed: true, options: { ...DEFAULT_SEARCH_OPTIONS, regex: true } },
+      "That regular expression is not valid.",
+    ],
+    [
+      "oversized files",
+      { results: { ...TWO_HITS, oversized: 2 } },
+      "2 files were too large to search.",
+    ],
+    [
+      "a jump that did not land",
+      { locateFailed: true },
+      "Opened the file, but couldn't scroll to that match.",
+    ],
+  ])("says so for %s", (_case, overrides, message) => {
+    renderSearch(overrides);
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it("says when the results were capped", () => {
+    renderSearch({ results: { ...TWO_HITS, truncated: true } });
+    expect(screen.getByText(/Narrow the search/)).toBeInTheDocument();
+  });
+
+  it("forwards typed input to the query", async () => {
+    const { search } = renderSearch();
+    await userEvent.type(screen.getByRole("textbox"), "x");
+    expect(search.setQuery).toHaveBeenCalledWith("needlex");
+  });
+
+  it("closes on Escape from the field and from a hit, and by its button", async () => {
+    const { onClose } = renderSearch({ results: TWO_HITS });
+    await userEvent.keyboard("{Escape}");
+    rows()[0].focus();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Close search" }));
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});

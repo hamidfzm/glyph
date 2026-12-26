@@ -1,29 +1,58 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
+import {
+  SidebarLayoutContext,
+  type SidebarLayoutContextValue,
+} from "@/contexts/SidebarLayoutContext";
+import { TabsContext } from "@/contexts/TabsContext";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import { makeWorkspace } from "@/test/fixtures/sidebar";
+import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
+import { tabsContextValue } from "@/test/fixtures/tabsContext";
+import { TWO_HITS } from "@/test/fixtures/workspaceSearch";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+
+const locateWhenRendered = vi.hoisted(() =>
+  vi.fn((_locate: () => boolean, _onFail?: () => void) => vi.fn()),
+);
+const locateLineInDocument = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/documentHighlight", () => ({ locateWhenRendered, locateLineInDocument }));
 
 function results(total: number) {
   return { files: [], total, truncated: false, oversized: 0 };
 }
 
-function wrapper(root: string | null) {
-  const tabs = { workspace: root ? { root } : null } as unknown as TabsContextValue;
-  return ({ children }: { children: ReactNode }) => (
-    <TabsContext.Provider value={tabs}>{children}</TabsContext.Provider>
+function renderSearch(
+  root: string | null = "/ws",
+  layout: Partial<SidebarLayoutContextValue> = {},
+  openFile = vi.fn(),
+) {
+  const sidebar = sidebarLayoutValue(layout);
+  let currentRoot = root;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <TabsContext.Provider
+      value={tabsContextValue({
+        workspace: currentRoot ? makeWorkspace({ root: currentRoot }) : null,
+        openFile,
+      })}
+    >
+      <SidebarLayoutContext.Provider value={sidebar}>{children}</SidebarLayoutContext.Provider>
+    </TabsContext.Provider>
   );
-}
-
-function renderSearch(root: string | null = "/ws") {
-  return renderHook(() => useWorkspaceSearch(), { wrapper: wrapper(root) });
+  const hook = renderHook(() => useWorkspaceSearch(), { wrapper });
+  const changeRoot = (next: string | null) => {
+    currentRoot = next;
+    hook.rerender();
+  };
+  return { ...hook, sidebar, openFile, changeRoot };
 }
 
 beforeEach(() => {
   invoke.mockReset();
+  locateWhenRendered.mockClear();
   invoke.mockResolvedValue(results(0));
 });
 
@@ -151,5 +180,62 @@ describe("useWorkspaceSearch", () => {
       resolveFirst(results(1));
     });
     expect(result.current.results.total).toBe(9);
+  });
+
+  it("shows the files sidebar first when it is hidden, and leaves a shown one alone", () => {
+    const hidden = renderSearch("/ws", { filesVisible: false });
+    act(() => hidden.result.current.openPanel());
+    expect(hidden.sidebar.toggleFiles).toHaveBeenCalledOnce();
+    expect(hidden.result.current.open).toBe(true);
+
+    const shown = renderSearch();
+    act(() => shown.result.current.openPanel());
+    expect(shown.sidebar.toggleFiles).not.toHaveBeenCalled();
+  });
+
+  it("asks for the focus on every open, until the field has taken it", () => {
+    const { result } = renderSearch();
+    act(() => result.current.openPanel());
+    expect(result.current.focusWanted).toBe(true);
+    act(() => result.current.onFocused());
+    expect(result.current.focusWanted).toBe(false);
+    act(() => result.current.openPanel());
+    expect(result.current.focusWanted).toBe(true);
+  });
+
+  it("closes with the folder it searched", () => {
+    const { result, changeRoot } = renderSearch();
+    act(() => result.current.openPanel());
+    changeRoot("/other");
+    expect(result.current.open).toBe(false);
+  });
+
+  it("opens a hit's file at its line, and says when the jump did not land", () => {
+    const { result, openFile } = renderSearch();
+    const [file] = TWO_HITS.files;
+    act(() => result.current.openMatch(file.path, file.matches[1]));
+
+    expect(openFile).toHaveBeenCalledWith("/ws/notes/daily.md");
+    const [locate, onFail] = locateWhenRendered.mock.calls[0];
+    locate();
+    expect(locateLineInDocument).toHaveBeenCalledWith(9, "needle");
+    act(() => onFail?.());
+    expect(result.current.locateFailed).toBe(true);
+
+    act(() => result.current.openMatch(file.path, file.matches[0]));
+    expect(result.current.locateFailed).toBe(false);
+  });
+
+  it("drops a pending jump for a newer one, and keeps it when the search closes", () => {
+    const cancel = vi.fn();
+    locateWhenRendered.mockReturnValueOnce(cancel);
+    const { result } = renderSearch();
+    const [file] = TWO_HITS.files;
+    act(() => result.current.openPanel());
+    act(() => result.current.openMatch(file.path, file.matches[0]));
+    act(() => result.current.closePanel());
+    expect(cancel).not.toHaveBeenCalled();
+    act(() => result.current.openMatch(file.path, file.matches[1]));
+    expect(cancel).toHaveBeenCalledOnce();
   });
 });

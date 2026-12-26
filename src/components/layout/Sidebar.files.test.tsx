@@ -16,12 +16,41 @@ import {
   renderSidebar,
   Wrapper,
 } from "@/test/fixtures/sidebar";
+import { searchController } from "@/test/fixtures/workspaceSearch";
 
 vi.mock("@/lib/pickers", () => ({
   pickMoveDir: vi.fn(),
 }));
 
 describe("Sidebar files panel", () => {
+  it("shows the search in the tree's place", async () => {
+    const open = searchController({ open: true });
+    const { container } = renderSidebar({ workspace: makeWorkspace(), search: open });
+    await waitFor(() => expect(container.querySelector("search")).toBeInTheDocument());
+    expect(container.querySelector("[data-tree-path]")).toBeNull();
+    expect(screen.queryByTitle("New note")).not.toBeInTheDocument();
+  });
+
+  it("gives way to a list a plugin sets while the search is open, not to one set before", () => {
+    const closePanel = vi.fn();
+    const search = searchController({ open: true, closePanel });
+    const registry = createRegistry<FileTreeFilter>();
+    const filter = (label: string) => ({ label, paths: [], onClear: vi.fn() });
+    registry.register(filter("#old"));
+    render(
+      <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters: registry })}>
+        <Wrapper opts={{ workspace: makeWorkspace() }}>
+          <Sidebar search={search} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+        </Wrapper>
+      </PluginsContext.Provider>,
+    );
+    expect(closePanel).not.toHaveBeenCalled();
+    act(() => {
+      registry.register(filter("#new"));
+    });
+    expect(closePanel).toHaveBeenCalledOnce();
+  });
+
   it("file toolbar creates at the root and collapses all when expanded", async () => {
     const createNote = vi.fn();
     const createFolder = vi.fn();
@@ -151,7 +180,12 @@ describe("Sidebar files panel", () => {
       render(
         <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters })}>
           <Wrapper opts={fullOpts}>
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+            <Sidebar
+              search={searchController()}
+              onOpenPalette={vi.fn()}
+              onOpenSync={null}
+              side="left"
+            />
           </Wrapper>
         </PluginsContext.Provider>,
       );
@@ -219,7 +253,12 @@ describe("Sidebar files panel layout", () => {
     const onOpenPalette = vi.fn();
     render(
       <Wrapper opts={{ activeTab: makeFileTab(), workspace: makeWorkspace() }}>
-        <Sidebar onOpenPalette={onOpenPalette} onOpenSync={null} side="left" />
+        <Sidebar
+          search={searchController()}
+          onOpenPalette={onOpenPalette}
+          onOpenSync={null}
+          side="left"
+        />
       </Wrapper>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Find a file/ }));
@@ -242,8 +281,18 @@ describe("Sidebar files panel layout", () => {
       render(
         <Wrapper opts={opts}>
           <SyncConfigProvider>
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="left" />
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="right" />
+            <Sidebar
+              search={searchController()}
+              onOpenPalette={vi.fn()}
+              onOpenSync={onOpenSync}
+              side="left"
+            />
+            <Sidebar
+              search={searchController()}
+              onOpenPalette={vi.fn()}
+              onOpenSync={onOpenSync}
+              side="right"
+            />
           </SyncConfigProvider>
         </Wrapper>,
       );
