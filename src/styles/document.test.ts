@@ -38,6 +38,11 @@ describe("editor styles", () => {
 });
 
 describe("title bar styles", () => {
+  it("keeps the header's buttons in their own column, not under the window's", () => {
+    const css = read("styles/title-bar.css");
+    expect(declarationsFor(css, (s) => s === ".tab-bar")).toContain("overflow: clip");
+  });
+
   it.each(["[data-scroll-container]", ".markdown-host"])(
     "keeps what %s shows from covering the window's buttons, except in print",
     (host) => {

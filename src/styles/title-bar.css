@@ -123,6 +123,8 @@
 .tab-bar {
   flex-shrink: 0;
   container-type: inline-size;
+  /* Squeezed by the chat panel, it must not spill under the buttons over that. */
+  overflow: clip;
 }
 
 @container (width < 600px) {
