@@ -98,6 +98,12 @@ describe("ContextMenu", () => {
     document.removeEventListener("keydown", behind);
   });
 
+  it.each(["F4", " "])("leaves Alt+%s to the window", (key) => {
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    expect(fireEvent.keyDown(document.body, { key, altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByRole("menu"), { key, altKey: true })).toBe(true);
+  });
+
   it("claims the Escape it closes on, so what it opened over stays open", () => {
     const onEscapeBehind = vi.fn();
     window.addEventListener("keydown", onEscapeBehind);

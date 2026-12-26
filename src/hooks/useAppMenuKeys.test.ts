@@ -1,5 +1,7 @@
-import { fireEvent, renderHook } from "@testing-library/react";
+import { fireEvent, render, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ContextMenu } from "@/components/menu/ContextMenu";
 import { useAppMenuKeys } from "./useAppMenuKeys";
 
 function setup(over: { isEnabled?: boolean; isOpen?: boolean } = {}) {
@@ -64,7 +66,6 @@ describe("useAppMenuKeys", () => {
 
   it.each([
     ["a dialog", '<div role="dialog" aria-modal="true"></div>'],
-    ["a right-click menu", '<div><div role="menu" aria-orientation="vertical"></div></div>'],
     ["the editor's menu", '<div class="cm-editor-menu"></div>'],
     ["the spelling menu", '<div class="spellcheck-menu"></div>'],
   ])("does not open over %s", (_name, html) => {
@@ -72,6 +73,19 @@ describe("useAppMenuKeys", () => {
     const { open } = setup();
     down("F10");
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does not open over a right-click menu", () => {
+    const items = [{ kind: "action" as const, label: "Copy", onSelect: vi.fn() }];
+    const { unmount } = render(
+      createElement(ContextMenu, { menu: { x: 0, y: 0, items }, onClose: vi.fn() }),
+    );
+    const { open } = setup();
+    down("F10");
+    expect(open).not.toHaveBeenCalled();
+    unmount();
+    down("F10");
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it.each([

@@ -1,9 +1,11 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAppMenu } from "@/contexts/AppMenuContext";
 import { useEmbedContext } from "@/contexts/EmbedContext";
 import { PreviewDepthContext } from "@/contexts/PreviewDepthContext";
 import { useCreateWikilinkNote } from "@/hooks/useCreateWikilinkNote";
 import { previewStackDepth, previewStart } from "@/lib/markdown/rehypeDepthLimit";
 import { readNoteCached } from "@/lib/noteContentCache";
+import { titleRowHeight } from "@/lib/titleRow";
 import { type PreviewLoadState, WikilinkPreviewBody } from "./WikilinkPreviewBody";
 
 const WIDTH = 440;
@@ -46,6 +48,9 @@ export function WikilinkPreview({
   const createNote = useCreateWikilinkNote();
   const stackDepth = previewStackDepth(anchor, useContext(PreviewDepthContext));
   const rootRef = useRef<HTMLDivElement>(null);
+  // Where the window's buttons are in the page, a preview stays below them.
+  const minTop = useAppMenu() ? titleRowHeight() : VIEWPORT_MARGIN;
+  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - minTop - VIEWPORT_MARGIN);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   // Scale-in origin: from the top when the popover sits below the anchor, from
   // the bottom when it flips above, so it grows out of the link either way.
@@ -83,17 +88,17 @@ export function WikilinkPreview({
     const rect = anchor.getBoundingClientRect();
     const height = el.offsetHeight;
     const spaceBelow = window.innerHeight - rect.bottom - ANCHOR_GAP - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - ANCHOR_GAP - minTop;
     const flipUp = height > spaceBelow && spaceAbove > spaceBelow;
     const rawTop = flipUp ? rect.top - ANCHOR_GAP - height : rect.bottom + ANCHOR_GAP;
     const maxTop = window.innerHeight - height - VIEWPORT_MARGIN;
     const maxLeft = window.innerWidth - WIDTH - VIEWPORT_MARGIN;
     setPos({
-      top: Math.max(VIEWPORT_MARGIN, Math.min(rawTop, maxTop)),
+      top: Math.max(minTop, Math.min(rawTop, maxTop)),
       left: Math.max(VIEWPORT_MARGIN, Math.min(rect.left, maxLeft)),
     });
     setOrigin(flipUp ? "bottom left" : "top left");
-  }, [anchor, state]);
+  }, [anchor, state, minTop]);
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
@@ -128,7 +133,7 @@ export function WikilinkPreview({
         top: pos.top,
         left: pos.left,
         width: WIDTH,
-        maxHeight: MAX_HEIGHT,
+        maxHeight,
         transformOrigin: origin,
       }}
       onMouseEnter={onKeepOpen}

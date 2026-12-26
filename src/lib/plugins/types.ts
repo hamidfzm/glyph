@@ -285,7 +285,9 @@ export interface SidebarPanelEntry extends SidebarPanelContribution {
  * tab belongs to the open workspace: it is restored with the workspace's
  * session, joins back and forward history, and closes with the workspace or
  * when the view is removed. Closing the window does not wait for its cleanup,
- * so a view saves what it edits as it goes.
+ * so a view saves what it edits as it goes. A `position: fixed` element is placed
+ * against the view, which clips it, not against the window; one that has to leave
+ * the view is an overlay ({@link UiRegistryApi.openOverlay}).
  */
 export interface TabViewContribution extends MountContribution {
   /** The tab's label, read whenever the tab bar draws. */

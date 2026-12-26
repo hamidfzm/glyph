@@ -125,7 +125,7 @@
   container-type: inline-size;
 }
 
-@container (width < 560px) {
+@container (width < 600px) {
   [data-platform="windows"] .tab-bar-container,
   [data-platform="linux"] .tab-bar-container {
     padding-block-start: min(var(--titlebar-end), var(--glyph-title-row));

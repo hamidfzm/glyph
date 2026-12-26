@@ -57,8 +57,10 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Shortcuts wait until the menu is closed, wherever focus is: a
       // right-click menu over the document does not take it.
+      // The window's own keys, Alt+F4 and Alt+Space, still reach the system.
       const isModifier = ["Alt", "Control", "Meta", "AltGraph"].includes(e.key);
-      if ((e.ctrlKey || e.metaKey || e.altKey) && !isModifier) {
+      const isWindowKey = e.altKey && (e.key === "F4" || e.key === " ");
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !isModifier && !isWindowKey) {
         e.preventDefault();
         e.stopPropagation();
         return;

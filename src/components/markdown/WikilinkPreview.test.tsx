@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppMenuContext, type AppMenuContextValue } from "@/contexts/AppMenuContext";
 import { EmbedContext, type EmbedContextValue } from "@/contexts/EmbedContext";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { readNoteCached } from "@/lib/noteContentCache";
+import { appMenuValue } from "@/test/fixtures/appMenu";
 import { WikilinkPreview } from "./WikilinkPreview";
 
 // Stub the nested renderer so these tests exercise WikilinkPreview's own logic
@@ -35,13 +37,19 @@ const tabsApi = {
   openFile: vi.fn(),
 };
 
-function renderPreview(props: Partial<PreviewProps> = {}, workspaceFiles = ["/w/Note.md"]) {
+function renderPreview(
+  props: Partial<PreviewProps> = {},
+  workspaceFiles = ["/w/Note.md"],
+  appMenu: AppMenuContextValue | null = null,
+) {
   const embed: EmbedContextValue = { chain: [], workspaceFiles };
   const tabs = { workspace: { root: "/w" }, ...tabsApi } as unknown as TabsContextValue;
   const ui: ReactNode = (
     <TabsContext.Provider value={tabs}>
       <EmbedContext.Provider value={embed}>
-        <WikilinkPreview {...defaultProps} {...props} />
+        <AppMenuContext.Provider value={appMenu}>
+          <WikilinkPreview {...defaultProps} {...props} />
+        </AppMenuContext.Provider>
       </EmbedContext.Provider>
     </TabsContext.Provider>
   );
@@ -195,6 +203,27 @@ describe("WikilinkPreview", () => {
     fireEvent.mouseDown(document.body);
     fireEvent.mouseLeave(await screen.findByRole("dialog"));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  // A preview over the window's buttons would take the click meant for Close.
+  it.each([
+    ["below the title row the page draws", appMenuValue(), "62px"],
+    ["at the window's edge under a native title bar", null, "8px"],
+  ])("stays %s, however tall the note", async (_name, appMenu, top) => {
+    document.documentElement.style.setProperty("--glyph-title-row", "62px");
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(2000);
+    const anchor = document.createElement("a");
+    anchor.getBoundingClientRect = () => ({ top: 400, bottom: 418, left: 900 }) as DOMRect;
+    vi.mocked(readNoteCached).mockResolvedValueOnce("body");
+
+    renderPreview({ anchor }, undefined, appMenu);
+    const { style } = await screen.findByRole("dialog");
+    height.mockRestore();
+    document.documentElement.style.removeProperty("--glyph-title-row");
+
+    expect(style.top).toBe(top);
+    const bottom = Number.parseFloat(style.top) + Number.parseFloat(style.maxHeight);
+    expect(bottom).toBeLessThanOrEqual(window.innerHeight - 8);
   });
 
   it("flips above the link when it would not fit below", async () => {

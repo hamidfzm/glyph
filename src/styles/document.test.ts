@@ -37,6 +37,17 @@ describe("editor styles", () => {
   });
 });
 
+describe("title bar styles", () => {
+  it.each(["[data-scroll-container]", ".markdown-host"])(
+    "keeps what %s shows from covering the window's buttons, except in print",
+    (host) => {
+      const [screen, print] = read("styles/title-bar.css").split("@media print");
+      expect(declarationsFor(screen, (s) => s === host)).toContain("contain: paint");
+      expect(declarationsFor(print, (s) => s.endsWith(host))).toContain("contain: none");
+    },
+  );
+});
+
 describe("document styles", () => {
   it("draws no rule beneath a heading, in any stylesheet", () => {
     const headings = declarationsFor(everySheet, styleHeading);
