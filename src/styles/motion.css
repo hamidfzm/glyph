@@ -95,7 +95,7 @@
 
 .pressable:active {
   transform: scale(0.96);
-  transition: transform 100ms ease-out;
+  transition: transform var(--glyph-fast) ease-out;
 }
 
 .settings-primary-btn:active,
@@ -108,7 +108,7 @@
 .tab-close:active,
 .mode-toggle-btn:active {
   transform: scale(0.96);
-  transition: transform 100ms ease-out;
+  transition: transform var(--glyph-fast) ease-out;
 }
 
 .settings-tab:active,

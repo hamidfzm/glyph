@@ -1,6 +1,6 @@
 # Motion, Surfaces, and Press States
 
-Glyph's interaction foundation (issue #529): duration and easing tokens, an interruptible spring layer, translucent materials for the sidebar, and instant press feedback. All motion animates only `transform` and `opacity`, and everything respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`) and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`).
+Glyph's interaction foundation (issue #529): duration and easing tokens, an interruptible spring layer, translucent materials for the sidebar, and instant press feedback. All motion animates only `transform` and `opacity`, and everything respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`) and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`). The one exception is a busy indicator, which keeps turning under reduced motion: frozen, it reads as a hung app.
 
 ## What moves, and for how long
 
@@ -8,7 +8,7 @@ Motion says where something came from; it never makes the user wait. The tokens 
 
 | Token | Value | For |
 | --- | --- | --- |
-| `--glyph-fast` | 120 ms | a fade: the tooltip, the scrim behind a prompt |
+| `--glyph-fast` | 120 ms | a fade (the tooltip, the scrim behind a prompt) and the press of a button |
 | `--glyph-med` | 160 ms | a small move: a switch's thumb, a prompt |
 | `--glyph-slow` | 200 ms | something arriving from the edge: a toast |
 | `--glyph-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | the easing of a move |
@@ -16,7 +16,7 @@ Motion says where something came from; it never makes the user wait. The tokens 
 Settings, the palette and workspace search open and close on a spring instead (below), tuned to be within 1% of their end in the same 200 ms.
 
 - **What a key starts does not animate.** `src/lib/inputModality.ts` knows whether the last input was a key. After one, the surfaces on a spring snap open and closed, prompts and Workspace Settings skip their entrance, a switch does not slide, and the tooltip of a focused button is there at once. A toast always arrives: it reports the end of some work, not the key.
-- **Colors change at once.** Hover, selection and focus are states, not movement, so they carry no transition. `src/styles/motion.test.ts` holds the settings, palette and floating stylesheets to these rules. The tab bar, the sidebar's buttons, the editor and the document still ease some colors.
+- **Colors change at once.** Hover, selection and focus are states, not movement, so they carry no transition. `src/styles/motion.test.ts` holds the settings, palette, floating and motion stylesheets to these rules. The tab bar, the sidebar's buttons, the editor and the document still ease some colors.
 - **Tooltips** (`src/components/layout/TooltipLayer.tsx`) wait half a second on the first button and not at all on the one beside it. A shell button takes part by carrying `data-tip`, and `data-tip-command` for the shortcut, instead of `title`. File rows, the image viewers and plugin buttons outside the header keep the native one.
 
 ## Springs (`src/lib/spring.ts`)
