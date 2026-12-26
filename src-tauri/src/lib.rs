@@ -1012,8 +1012,9 @@ mod tests {
         }
     }
 
-    // Paste reads and Copy Share Link writes plain text; the threat model's
-    // Clipboard entry accepts those two, and no image or HTML access.
+    // The menus' Paste reads plain text; Copy Share Link and the Edit menu's Copy
+    // and Cut write it. The threat model's Clipboard entry accepts that, and no
+    // image or HTML access.
     #[test]
     fn clipboard_grants_stay_plain_text() {
         let conf: serde_json::Value =

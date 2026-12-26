@@ -517,20 +517,23 @@ marketplace hosts alone, so the renderer never names a URL. The Ollama
 requests are app commands too (`ollama_open`), which take the user's server
 but fix the method, path and headers.
 
-- **Clipboard.** `clipboard-manager:allow-read-text`, for the editor's
-  context-menu Paste (`src/lib/editorContextMenu.ts`): `execCommand("paste")`
+- **Clipboard.** `clipboard-manager:allow-read-text`, for Paste in the editor's
+  context menu (`src/lib/editorContextMenu.ts`) and in the in-app Edit menu
+  (`src/lib/editCommands.ts`): `execCommand("paste")`
   is blocked in the webview, and WebKit gates `navigator.clipboard.readText()`
-  behind a second native confirmation, so the item reads the native clipboard
+  behind a second native confirmation, so the items read the native clipboard
   through the plugin. The command takes no argument and no path, but nothing
-  ties it to the menu item: a compromised renderer can read whatever the user
+  ties it to those items: a compromised renderer can read whatever the user
   last copied, at any time, a password manager's entry included. Accepted,
   since paste has to read the clipboard and this is the only read that works
   without the extra prompt.
   `clipboard-manager:allow-write-text` backs Copy Share Link
   (`src/hooks/useShareLink.ts`): it runs from a native menu item on macOS, a click that
   carries no user activation, and WebKit refuses
-  `navigator.clipboard.writeText()` without one. Every other copy still uses
-  the browser clipboard API. Nothing ties the write to the command either, so
+  `navigator.clipboard.writeText()` without one. It also backs Copy and Cut of
+  the editor's text from the in-app Edit menu (`src/lib/editCommands.ts`), which
+  WebKitGTK refuses to do itself while nothing is selected. Every other copy
+  still goes through the browser. Nothing ties the write to the command either, so
   a compromised renderer can replace what the user copied, say an address
   they are about to paste. Accepted: such a renderer already reads the
   clipboard through the grant above, and WebView2 lets page script write it
