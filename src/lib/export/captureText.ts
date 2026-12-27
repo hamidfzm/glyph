@@ -56,9 +56,24 @@ export function lineDirection(text: string): Direction {
 const holdsLtrLetter = (text: string) =>
   Array.from(text.matchAll(/\p{L}/gu)).some(([letter]) => !containsRtlText(letter));
 
-// What a page draws as one: a letter with its marks, a flag, an emoji. Cut
-// inside one, it is drawn in pieces.
-const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+let segmenter: Intl.Segmenter | undefined;
+
+/**
+ * What a page draws as one: a letter with its marks, a flag, an emoji. Cut
+ * inside one, it is drawn in pieces. An engine too old to tell gets code
+ * points, which keeps an emoji whole at least.
+ */
+function charactersOf(data: string): { index: number; segment: string }[] {
+  if (typeof Intl.Segmenter === "function") {
+    segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(data));
+  }
+  let index = 0;
+  return Array.from(data, (segment) => {
+    index += segment.length;
+    return { index: index - segment.length, segment };
+  });
+}
 
 interface Run {
   start: number;
@@ -128,7 +143,7 @@ export function prepareCaptureText(doc: Document, clone: HTMLElement): void {
       return;
     }
     const drawn = line.flatMap((text) =>
-      Array.from(characters.segment(text.data), ({ index, segment }) => ({
+      charactersOf(text.data).map(({ index, segment }) => ({
         text,
         start: index,
         end: index + segment.length,

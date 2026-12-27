@@ -250,6 +250,25 @@ describe("prepareCaptureText", () => {
     expect(block.textContent).toBe(`The ${word} ${flag} word`);
   });
 
+  it("still keeps an emoji whole in an engine that cannot tell a character", () => {
+    vi.stubGlobal("Intl", { ...Intl, Segmenter: undefined });
+    const text = "متن ok 😀 است";
+    mount(text, { direction: "rtl" });
+    lay(
+      textsOf(block),
+      [
+        ["rtl", "متن "],
+        ["ltr", "ok"],
+        ["rtl", " 😀 است"],
+      ],
+      "rtl",
+    );
+    prepareCaptureText(document, block);
+    vi.unstubAllGlobals();
+    expect(wrappers()).toEqual([["ok", "ltr"]]);
+    expect(block.textContent).toBe(text);
+  });
+
   it("reads a line past the text that sets its own direction", () => {
     // Code is set apart from the line, and a box in the line is one object in it.
     mount('<code>npm</code> <span class="box">x</span> را اجرا کنید');
