@@ -11,14 +11,15 @@ const defaultProps = {
 describe("ActionBarButton", () => {
   it("uses the label as both accessible name and tooltip", () => {
     render(<ActionBarButton {...defaultProps} />);
-    expect(screen.getByRole("button", { name: "Open graph" }).getAttribute("title")).toBe(
+    expect(screen.getByRole("button", { name: "Open graph" })).toHaveAttribute(
+      "data-tip",
       "Open graph",
     );
   });
 
   it("keeps a shorter tooltip separate from the accessible name", () => {
     render(<ActionBarButton {...defaultProps} label="View mode" title="View" />);
-    expect(screen.getByRole("button", { name: "View mode" }).getAttribute("title")).toBe("View");
+    expect(screen.getByRole("button", { name: "View mode" })).toHaveAttribute("data-tip", "View");
   });
 
   it("marks the active state for styling", () => {

@@ -41,6 +41,14 @@ describe("the Linux bundle", () => {
   });
 });
 
+describe.each(["csp", "devCsp"])("the %s", (key) => {
+  // The page shows a local file, and an export asks the backend for its bytes
+  // (`read_media_file`), which checks the grants.
+  it("lists no asset source to fetch from", () => {
+    expect(cspDirectives(shared.app.security[key])["connect-src"].filter(isAssetSource)).toEqual([]);
+  });
+});
+
 describe.each(["csp", "devCsp"])("the Linux %s", (key) => {
   // A second layer: the startup keeps Tauri's GStreamer plugin, which reads
   // asset:// files past the asset scope, out of the web processes, and this

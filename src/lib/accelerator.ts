@@ -164,22 +164,22 @@ const TOKEN_SYMBOLS_MAC: Record<string, string> = {
   Tab: "⇥",
 };
 
+/** The keys of an accelerator as this platform labels them: "⌘", "⇧", "O" on
+ *  macOS, "Ctrl", "Shift", "O" elsewhere. */
+export function acceleratorKeys(accelerator: string, platform: Platform): string[] {
+  const parsed = parseAccelerator(accelerator);
+  if (!parsed) return [accelerator];
+  const mac = isMac(platform);
+  const keys: string[] = [];
+  if (parsed.cmdOrCtrl) keys.push(mac ? "⌘" : "Ctrl");
+  if (parsed.alt) keys.push(mac ? "⌥" : "Alt");
+  if (parsed.shift) keys.push(mac ? "⇧" : "Shift");
+  keys.push((mac ? TOKEN_SYMBOLS_MAC[parsed.key] : undefined) ?? parsed.key);
+  return keys;
+}
+
 /** Human-readable rendering of an accelerator, e.g. "⌘⇧O" on macOS or
  *  "Ctrl+Shift+O" elsewhere. */
 export function formatAccelerator(accelerator: string, platform: Platform): string {
-  const parsed = parseAccelerator(accelerator);
-  if (!parsed) return accelerator;
-  const mac = isMac(platform);
-  const keyLabel = (mac ? TOKEN_SYMBOLS_MAC[parsed.key] : undefined) ?? parsed.key;
-  if (mac) {
-    return (
-      (parsed.cmdOrCtrl ? "⌘" : "") + (parsed.alt ? "⌥" : "") + (parsed.shift ? "⇧" : "") + keyLabel
-    );
-  }
-  const parts: string[] = [];
-  if (parsed.cmdOrCtrl) parts.push("Ctrl");
-  if (parsed.alt) parts.push("Alt");
-  if (parsed.shift) parts.push("Shift");
-  parts.push(keyLabel);
-  return parts.join("+");
+  return acceleratorKeys(accelerator, platform).join(isMac(platform) ? "" : "+");
 }

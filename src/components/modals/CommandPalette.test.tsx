@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import type { Command } from "@/lib/commands";
 import { restoreMatchMedia, stubMatchMedia } from "@/test/matchMedia";
@@ -216,11 +216,19 @@ describe("CommandPalette", () => {
     expect(a).not.toHaveBeenCalled();
   });
 
-  it("renders the shortcut hint when provided", () => {
-    renderPalette({
-      commands: [cmd({ title: "Open File", shortcut: "Cmd+O" })],
+  it("draws the shortcut as this platform's keys", () => {
+    const { container } = renderPalette({
+      commands: [cmd({ title: "Open Folder", shortcut: "Cmd/Ctrl+Shift+O" })],
     });
-    expect(screen.getByText("Cmd+O")).toBeInTheDocument();
+    const keys = [...container.querySelectorAll("kbd")].map((key) => key.textContent);
+    expect(keys).toEqual(["⌘", "⇧", "O"]);
+  });
+
+  it("draws a hint it cannot read as one key", () => {
+    const { container } = renderPalette({
+      commands: [cmd({ title: "Jump", shortcut: "g then g" })],
+    });
+    expect(container.querySelector("kbd")).toHaveTextContent("g then g");
   });
 
   it("renders the subtitle when provided", () => {
@@ -249,7 +257,8 @@ describe("CommandPalette", () => {
     });
     const slot = container.querySelector(".command-palette-icon");
     expect(slot?.querySelector("[data-plugin-icon]")).not.toBeNull();
-    expect(container.querySelector("svg, script")).toBeNull();
+    expect(slot?.querySelector("svg, script")).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
   });
 
   it("focuses the input when opened", () => {
@@ -258,6 +267,10 @@ describe("CommandPalette", () => {
   });
 
   describe("spring presence", () => {
+    // Opened with the pointer: what a key opens does not animate.
+    beforeEach(() => {
+      fireEvent.pointerDown(document.body);
+    });
     afterEach(() => {
       restoreRaf();
       restoreMatchMedia();

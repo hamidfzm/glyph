@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { ConflictSide } from "@/lib/settingsSync";
+import { Segmented } from "./Segmented";
 
 interface SettingsSyncConflictRowProps {
   /** The file as the user knows it. */
@@ -21,20 +22,11 @@ export function SettingsSyncConflictRow({ label, side, onPick }: SettingsSyncCon
     <li className="settings-row">
       <span className="settings-label">{label}</span>
       <fieldset aria-label={t("settingsRepo.conflicts.legend", { file: label })}>
-        <div className="settings-segmented">
-          {SIDES.map((option) => (
-            <button
-              key={option.side}
-              type="button"
-              aria-pressed={side === option.side}
-              className="settings-segmented-option"
-              data-active={side === option.side}
-              onClick={() => onPick(option.side)}
-            >
-              {t(option.labelKey)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={side}
+          options={SIDES.map((option) => ({ value: option.side, label: t(option.labelKey) }))}
+          onChange={onPick}
+        />
       </fieldset>
     </li>
   );

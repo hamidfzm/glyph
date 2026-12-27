@@ -25,7 +25,8 @@ struct Grants {
     /// (autosave), watch.
     files: HashSet<PathBuf>,
     /// Folders holding a loose file: the image, audio, and video files in them
-    /// load as that document's assets, through the asset protocol only.
+    /// load as that document's assets, through the asset protocol and in
+    /// exports only.
     document_dirs: HashSet<PathBuf>,
     /// Approved export destination folders: recursive write, plus the prune
     /// a repeat website export performs over its own previous output.
@@ -131,6 +132,12 @@ fn canonicalize_lenient(path: &Path) -> Result<PathBuf, String> {
     }
     let on_disk = resolve(&rebuilt).map_err(|_| denied(path))?;
     Ok(on_disk.unwrap_or(rebuilt))
+}
+
+fn is_media_file(canonical: &Path) -> bool {
+    let is_media =
+        has_extension(canonical, IMAGE_EXTENSIONS) || has_extension(canonical, MEDIA_EXTENSIONS);
+    is_media && canonical.is_file()
 }
 
 /// True for a link whose target is missing too, which `exists()` reports as
@@ -288,23 +295,36 @@ impl GrantRegistry {
     }
 
     /// Allow an existing image, audio, or video file inside the folder of a
-    /// loose file, judged after symlinks resolve. Serves the asset
-    /// protocol only: `ensure_readable` keeps the exact-path rule.
+    /// loose file, judged after symlinks resolve. Serves the asset protocol
+    /// and exports only: `ensure_readable` keeps the exact-path rule.
     pub fn ensure_document_asset(&self, path: &str) -> Result<PathBuf, String> {
         let requested = Path::new(path);
         refuse_remote(&*self.lock()?, requested)?;
         let canonical = resolve(requested)?.map_err(|_| denied(requested))?;
-        let is_media = has_extension(&canonical, IMAGE_EXTENSIONS)
-            || has_extension(&canonical, MEDIA_EXTENSIONS);
         let beside_document = self
             .lock()?
             .document_dirs
             .iter()
             .any(|dir| canonical.starts_with(dir));
-        if is_media && beside_document && canonical.is_file() {
+        if beside_document && is_media_file(&canonical) {
             Ok(canonical)
         } else {
             Err(denied(requested))
+        }
+    }
+
+    /// An image, audio, or video file an export may carry: a readable one, or
+    /// one beside a loose file. Read the path this returns, not the one asked
+    /// for: every symlink in it is resolved.
+    pub fn ensure_exportable_media(&self, path: &str) -> Result<PathBuf, String> {
+        if let Ok(beside_document) = self.ensure_document_asset(path) {
+            return Ok(beside_document);
+        }
+        let canonical = self.ensure_readable(path)?;
+        if is_media_file(&canonical) {
+            Ok(canonical)
+        } else {
+            Err(denied(Path::new(path)))
         }
     }
 
@@ -540,6 +560,7 @@ mod tests {
                 grants.ensure_writable(path),
                 grants.ensure_workspace(path),
                 grants.ensure_document_asset(path),
+                grants.ensure_exportable_media(path),
             ] {
                 let refusal = refusal.unwrap_err();
                 assert!(refusal.contains("never looked up"), "{refusal}");
@@ -734,6 +755,7 @@ mod tests {
                 grants.ensure_writable(path),
                 grants.ensure_workspace(path),
                 grants.ensure_document_asset(path),
+                grants.ensure_exportable_media(path),
             ] {
                 let refusal = refusal.unwrap_err();
                 assert!(refusal.contains("never looked up"), "{path}: {refusal}");
@@ -1136,6 +1158,76 @@ mod tests {
             assert!(
                 err.starts_with("path is outside the allowed workspaces and files:"),
                 "unexpected message for {refused:?}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_export_carries_media_from_a_workspace_or_beside_a_loose_file_only() {
+        let tmp = TempDir::new().unwrap();
+        let [workspace, notes, outside] = ["workspace", "notes", "outside"].map(|name| {
+            let dir = tmp.path().join(name);
+            fs::create_dir_all(dir.join("folder.png")).unwrap();
+            for file in ["photo.png", "clip.mp4", "open.md", ".env"] {
+                fs::write(dir.join(file), "x").unwrap();
+            }
+            dir
+        });
+        // A link out of the workspace: a junction on Windows.
+        link_folder(&outside, &workspace.join("linked"));
+
+        let grants = GrantRegistry::default();
+        grants.grant_workspace(&workspace).unwrap();
+        grants.grant_file(&notes.join("open.md")).unwrap();
+
+        for dir in [&workspace, &notes] {
+            for media in ["photo.png", "clip.mp4"] {
+                let carried = grants.ensure_exportable_media(&as_str(&dir.join(media)));
+                assert_eq!(carried.unwrap(), dir.join(media).canonicalize().unwrap());
+            }
+            for other in ["open.md", ".env", "folder.png", "missing.png"] {
+                let refused = grants.ensure_exportable_media(&as_str(&dir.join(other)));
+                assert!(refused.is_err(), "{other}");
+            }
+        }
+        for path in [outside.clone(), workspace.join("linked")] {
+            let refused = grants.ensure_exportable_media(&as_str(&path.join("photo.png")));
+            assert!(refused.is_err(), "{}", path.display());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_export_judges_a_linked_file_by_where_the_link_leads() {
+        let tmp = TempDir::new().unwrap();
+        let workspace = tmp.path().join("workspace");
+        fs::create_dir_all(workspace.join("sub")).unwrap();
+        fs::write(tmp.path().join("photo.png"), "outside").unwrap();
+        fs::write(workspace.join("photo.png"), "inside").unwrap();
+        fs::write(workspace.join("secret.txt"), "x").unwrap();
+        let link = |target: &str, name: &str| {
+            let link = workspace.join(name);
+            std::os::unix::fs::symlink(target, &link).unwrap();
+            as_str(&link)
+        };
+        let inside = link("photo.png", "inside.png");
+        let disguised = link("secret.txt", "disguised.png");
+        let outside = link("../photo.png", "outside.png");
+        // Two steps: the first names a file beside itself, which is a link too.
+        link("../../photo.png", "sub/photo.png");
+        let twice = link("photo.png", "sub/twice.png");
+
+        let grants = GrantRegistry::default();
+        grants.grant_workspace(&workspace).unwrap();
+
+        // The resolved path is what the caller reads.
+        let carried = grants.ensure_exportable_media(&inside).unwrap();
+        assert_eq!(fs::read_to_string(&carried).unwrap(), "inside");
+        assert!(!is_symlink(&carried));
+        for refused in [disguised, outside, twice] {
+            assert!(
+                grants.ensure_exportable_media(&refused).is_err(),
+                "{refused}"
             );
         }
     }

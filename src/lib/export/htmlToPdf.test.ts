@@ -137,6 +137,14 @@ describe("convertHtmlToPdf", () => {
     expect(json).toContain("clip.mp4");
   });
 
+  it("names a video once when its poster cannot be drawn", () => {
+    const content = convertHtmlToPdf(
+      '<p class="markdown-media-fallback"><img alt="clip.mp4"></p>' +
+        '<p class="markdown-media-fallback">clip.mp4</p>',
+    );
+    expect(JSON.stringify(content).match(/clip\.mp4/g)).toHaveLength(1);
+  });
+
   it("embeds a standalone block-level image", () => {
     const content = convertHtmlToPdf(`<img src="${pngDataUri()}">`);
     expect(JSON.stringify(content)).toContain('"image"');
@@ -165,6 +173,16 @@ describe("convertHtmlToPdf", () => {
     expect(content).toHaveLength(1);
     // The strike run carries a lineThrough decoration.
     expect(JSON.stringify(content)).toContain("lineThrough");
+  });
+
+  it("leaves the description of a block image it cannot draw", () => {
+    const gif = `data:image/gif;base64,${btoa("GIF89a\x03\x00\x05\x00")}`;
+    for (const img of ['<img alt="A chart">', `<img src="${gif}" alt="A chart">`]) {
+      for (const html of [`<p>${img}</p>`, img]) {
+        expect(JSON.stringify(convertHtmlToPdf(html))).toContain('"text":"A chart"');
+      }
+    }
+    expect(convertHtmlToPdf("<p><img></p>")).toEqual([{ text: "" }]);
   });
 
   it("uses inline image alt text and skips alt-less inline images", () => {

@@ -5,6 +5,7 @@ import type {
   DocumentViewSnapshot,
   ExportedBoard,
 } from "@/lib/plugins/types";
+import { dropLocalPaths, embedImage, imageReferences, isAssetUrl } from "./localAssets";
 import { refuseRenderError } from "./refuseRenderError";
 import { DIAGRAM_THEMES, type DiagramPair, drawDiagrams, pairDiagrams } from "./themedDiagrams";
 
@@ -38,31 +39,22 @@ function markCheckboxes(root: Element): void {
   }
 }
 
-/** Replace local image sources with data URIs so the export stands alone. */
+/** Replace local image sources with data URIs so the export stands alone, and
+ *  leave no other trace of where the local files are. */
 async function inlineImages(root: Element): Promise<void> {
-  const images = root.querySelectorAll("img");
+  // Only the app can read these. A remote image stays a link, and a relative
+  // one that never resolved stays as written: fetched, it is the app's own page.
+  const local = imageReferences(root).filter(
+    ({ url }) => isAssetUrl(url) || url.startsWith("blob:"),
+  );
   await Promise.all(
-    Array.from(images).map(async (img) => {
-      const src = img.getAttribute("src");
-      // Already-portable sources stay; everything local, including Tauri's
-      // `asset.localhost` protocol URLs, gets embedded.
-      if (!src || /^data:/i.test(src)) return;
-      if (/^https?:/i.test(src) && !/^https?:\/\/asset\.localhost\//i.test(src)) return;
-      try {
-        const blob = await (await fetch(src)).blob();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(blob);
-        });
-        img.setAttribute("src", dataUrl);
-      } catch {
-        // Unreadable image: drop it rather than embedding a broken reference.
-        img.remove();
-      }
+    local.map(async (image) => {
+      const embedded = await embedImage(image);
+      // A blob is gone with the page; a local file leaves its name behind.
+      if (!embedded && image.el.matches('img[src^="blob:"]')) image.el.remove();
     }),
   );
+  dropLocalPaths(root);
 }
 
 function snapshot(live: HTMLElement): { view: DocumentViewSnapshot; diagrams: DiagramPair[] } {

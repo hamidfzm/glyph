@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { staticRenderers } from "@/lib/plugins/staticRenderers";
@@ -482,6 +483,21 @@ describe("prepareContent", () => {
     expect(html).not.toContain("asset://localhost");
   });
 
+  it("packs an image the page made itself", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: true, blob: async () => new Blob(["png-bytes"]) }));
+    setBody('<img src="blob:http://localhost/1">');
+    expect(await prepareHtml()).toMatch(/<img src="data:/);
+  });
+
+  it("leaves a relative image that never resolved as written", async () => {
+    // Fetched from the app's page, it answers with the app's own index.html.
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    setBody('<img src="pic.png" alt="unsaved">');
+    expect(await prepareHtml()).toContain('src="pic.png"');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("leaves the original src when the fetch is not ok", async () => {
     vi.stubGlobal(
       "fetch",
@@ -500,6 +516,12 @@ describe("prepareContent", () => {
     );
     setBody(`<img src="https://example.com/err.png">`);
     expect(await prepareHtml()).toContain("https://example.com/err.png");
+  });
+
+  it("keeps the description of a local image it cannot read, and not its path", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("Failed to read file");
+    setBody(`<img src="asset://localhost/ws/gone.png" alt="A chart">`);
+    expect(await prepareHtml()).toBe('<img alt="A chart">');
   });
 
   it("degrades media to its name and inlines the poster frame", async () => {
@@ -537,7 +559,10 @@ describe("prepareContent", () => {
         blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }),
       })),
     );
-    setBody(`<video src="asset://localhost/ws/clip.mp4" data-media-path="/ws/clip.mp4"></video>`);
+    setBody(
+      `<video src="asset://localhost/ws/clip.mp4" poster="asset://localhost/ws/cover.png"` +
+        ` data-media-path="/ws/clip.mp4"></video>`,
+    );
 
     const result = await prepareContent({
       entries: ENTRIES,
@@ -548,6 +573,7 @@ describe("prepareContent", () => {
     expect(result?.media).toHaveLength(1);
     expect(result?.html).toContain("<video");
     expect(result?.html).toContain(`src="${result?.media[0].href}"`);
+    expect(result?.html).toContain('poster="data:image/png;base64,');
   });
 
   it("strips the print stand-in, so an export names the media once", async () => {

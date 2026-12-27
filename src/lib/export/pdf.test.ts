@@ -68,21 +68,23 @@ describe("buildPdf raster fallback", () => {
     vi.resetModules();
   });
 
-  it("retries once with rasterized SVGs when the vector build throws", async () => {
-    const getBuffer = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("unsupported svg"))
-      .mockResolvedValue(new ArrayBuffer(8));
-    const createPdf = vi.fn(() => ({ getBuffer }));
+  it("retries with the SVG the engine refuses rasterized", async () => {
+    const createPdf = vi.fn((definition: object) => ({
+      getBuffer: async () => {
+        if (JSON.stringify(definition).includes('"svg":')) throw new Error("unsupported svg");
+        return new ArrayBuffer(8);
+      },
+    }));
     vi.doMock("./pdfEngine", () => ({ loadPdfEngine: async () => ({ createPdf }) }));
     const rasterizeSvgsInHtml = vi.fn(async () => "<p>rasterized</p>");
     vi.doMock("./rasterize", () => ({ rasterizeSvgsInHtml }));
 
     const { buildPdf: build } = await import("./pdf");
-    const bytes = await build("<svg><rect/></svg>", { title: "Doc" });
+    const bytes = await build("<svg><rect></rect></svg>", { title: "Doc" });
 
-    expect(rasterizeSvgsInHtml).toHaveBeenCalledWith("<svg><rect/></svg>");
-    expect(createPdf).toHaveBeenCalledTimes(2);
+    expect(rasterizeSvgsInHtml).toHaveBeenCalledWith("<svg><rect></rect></svg>");
+    // The whole, the diagram alone, its bitmap alone, the whole again.
+    expect(createPdf).toHaveBeenCalledTimes(4);
     expect(bytes).toBeInstanceOf(Uint8Array);
   });
 
