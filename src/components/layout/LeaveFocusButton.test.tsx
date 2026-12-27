@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LeaveFocusButton } from "./LeaveFocusButton";
 
@@ -11,6 +12,12 @@ afterEach(() => {
 });
 
 const button = () => screen.getByRole("button", { name: /Leave Focus Mode/ });
+
+/** WebKit drops the focus of what focus mode hid, once the page has painted. */
+function Browser({ field }: { field: HTMLElement }) {
+  useLayoutEffect(() => field.blur(), [field]);
+  return null;
+}
 
 describe("LeaveFocusButton", () => {
   it("shows on the way in, fades, and shows again when the pointer moves", () => {
@@ -44,11 +51,28 @@ describe("LeaveFocusButton", () => {
 
     shown.mockReturnValue([new DOMRect()] as unknown as DOMRectList);
     field.focus();
-    render(<LeaveFocusButton onLeave={vi.fn()} />).unmount();
+    const visible = render(<LeaveFocusButton onLeave={vi.fn()} />);
     expect(field).toHaveFocus();
+    visible.unmount();
 
     shown.mockReturnValue([] as unknown as DOMRectList);
     const { unmount } = render(<LeaveFocusButton onLeave={vi.fn()} />);
+    expect(document.body).toHaveFocus();
+    unmount();
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
+  it("notes what had the focus before the browser can drop it", () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    const { unmount } = render(
+      <>
+        <LeaveFocusButton onLeave={vi.fn()} />
+        <Browser field={field} />
+      </>,
+    );
     expect(document.body).toHaveFocus();
     unmount();
     expect(field).toHaveFocus();
