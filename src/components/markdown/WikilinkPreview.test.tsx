@@ -1,4 +1,3 @@
-import { platform } from "@tauri-apps/plugin-os";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -200,12 +199,11 @@ describe("WikilinkPreview", () => {
 
   // A preview over the window's buttons would take the click meant for Close.
   it.each([
-    ["below the title row the page draws", "windows", "62px"],
-    ["at the window's edge under a native title bar", "macos", "8px"],
-  ] as const)("stays %s, however tall the note", async (_name, os, top) => {
-    vi.mocked(platform).mockReturnValue(os);
+    ["below the title row", "62px", "62px"],
+    ["at the window's edge where there is none", "", "8px"],
+  ])("stays %s, however tall the note", async (_name, titleRow, top) => {
     vi.stubGlobal("innerHeight", 420);
-    document.documentElement.style.setProperty("--glyph-title-row", "62px");
+    document.documentElement.style.setProperty("--glyph-title-row", titleRow);
     const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(2000);
     const anchor = document.createElement("a");
     anchor.getBoundingClientRect = () => ({ top: 300, bottom: 318, left: 900 }) as DOMRect;
@@ -215,7 +213,6 @@ describe("WikilinkPreview", () => {
     const { style } = await screen.findByRole("dialog");
     height.mockRestore();
     document.documentElement.style.removeProperty("--glyph-title-row");
-    vi.mocked(platform).mockReturnValue("macos");
     vi.unstubAllGlobals();
 
     expect(style.top).toBe(top);

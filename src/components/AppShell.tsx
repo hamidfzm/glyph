@@ -32,7 +32,7 @@ import type { MenuFlags } from "@/lib/appMenu";
 import { autoSaveDocuments } from "@/lib/autoSaveDocuments";
 import { canShareLink } from "@/lib/canShareLink";
 import { isImageFile } from "@/lib/imageExtensions";
-import { hasInAppTitleBar } from "@/lib/platform";
+import { isMobile } from "@/lib/platform";
 import { AIChatPanel } from "./ai/lazyAIChatPanel";
 import { DocumentPane } from "./DocumentPane";
 import { AppBanners } from "./layout/AppBanners";
@@ -43,7 +43,7 @@ import { Sidebar } from "./layout/Sidebar";
 import { SidebarDrawerBackdrop } from "./layout/SidebarDrawerBackdrop";
 import { StatusBar } from "./layout/StatusBar";
 import { TabBar } from "./layout/TabBar";
-import { WindowControls } from "./layout/WindowControls";
+import { TitleBar } from "./layout/TitleBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/lazySearchPanel";
@@ -229,6 +229,7 @@ export function AppShell() {
         openPalette={palette.openPalette}
         runPluginExporter={runPluginExporter}
       >
+        {!isMobile(platform) && <TitleBar />}
         <div className="relative flex flex-1 min-h-0">
           <SidebarDrawerBackdrop />
           <Sidebar
@@ -286,7 +287,6 @@ export function AppShell() {
             speaking={tts.speaking}
             onStopReading={tts.stop}
           />
-          {hasInAppTitleBar(platform) && <WindowControls />}
         </div>
       </AppMenuProvider>
 

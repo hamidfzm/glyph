@@ -10,7 +10,7 @@ import { AppMenuProvider } from "./AppMenuProvider";
 // Renders nothing, as while the menu's code is still on its way.
 vi.mock("@/components/menu/lazyAppMenu", () => ({ AppMenu: vi.fn(() => null) }));
 
-const mark = () => screen.getByRole("button", { name: "Glyph menu" });
+const button = () => screen.getByRole("button", { name: "Glyph menu" });
 
 const onBlur = vi.fn();
 
@@ -43,20 +43,20 @@ afterEach(() => {
 it.each([
   ["Escape", () => fireEvent.keyDown(document.body, { key: "Escape" })],
   [
-    "a second press of the mark",
+    "a second press of the button",
     () => {
-      fireEvent.pointerDown(mark());
-      fireEvent.click(mark());
+      fireEvent.pointerDown(button());
+      fireEvent.click(button());
     },
   ],
 ])("takes the focus while the menu loads, and %s gives it back", (_name, cancel) => {
   const field = openFromField();
-  expect(mark()).toHaveAttribute("aria-expanded", "true");
+  expect(button()).toHaveAttribute("aria-expanded", "true");
   // An input method would go on composing into a field that kept it.
   expect(field).not.toHaveFocus();
 
   cancel();
-  expect(mark()).toHaveAttribute("aria-expanded", "false");
+  expect(button()).toHaveAttribute("aria-expanded", "false");
   expect(field).toHaveFocus();
 });
 
@@ -91,6 +91,6 @@ it("closes a menu that failed to load, and leaves the window as it was", () => {
   });
   const field = openFromField();
   consoleError.mockRestore();
-  expect(mark()).toHaveAttribute("aria-expanded", "false");
+  expect(button()).toHaveAttribute("aria-expanded", "false");
   expect(field).toHaveFocus();
 });

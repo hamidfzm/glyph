@@ -1,16 +1,15 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { MenuIcon } from "@/components/icons/MenuIcon";
 import { useAppMenu } from "@/contexts/AppMenuContext";
-import { GlyphMark } from "./GlyphMark";
 
-/** The Glyph mark: the button of the app menu, or just the mark where the
- *  system supplies the menu bar. */
+/** The button of the app menu, where the system has no menu bar. */
 export function AppMenuButton() {
   const { t } = useTranslation("common");
   const menu = useAppMenu();
   // The press that lands here closes an open menu before the click arrives.
   const wasOpen = useRef(false);
-  if (!menu) return <GlyphMark />;
+  if (!menu) return null;
 
   const handleClick = () => {
     // Again here for a menu that is still loading, which no press closes.
@@ -21,9 +20,9 @@ export function AppMenuButton() {
 
   return (
     <button
-      ref={menu.markRef}
+      ref={menu.buttonRef}
       type="button"
-      className="pressable shrink-0 -m-1 p-1 rounded-[10px] hover:bg-[var(--glyph-hover)] aria-expanded:bg-[var(--glyph-hover)] transition-colors"
+      className="mode-toggle-btn"
       aria-label={t("titleBar.menu")}
       title={t("titleBar.menu")}
       aria-haspopup="menu"
@@ -35,7 +34,7 @@ export function AppMenuButton() {
       onMouseDown={(e) => e.preventDefault()}
       onClick={handleClick}
     >
-      <GlyphMark />
+      <MenuIcon />
     </button>
   );
 }

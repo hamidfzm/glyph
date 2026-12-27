@@ -24,7 +24,7 @@ export function isMobile(platform: Platform): boolean {
   return platform === "android" || platform === "ios";
 }
 
-/** Whether Glyph draws the window's title bar and menu itself. macOS supplies
+/** Whether Glyph draws the window's buttons and menu itself. macOS supplies
  *  both, and is the only platform where the native menu exists to talk to. */
 export function hasInAppTitleBar(platform: Platform): boolean {
   return platform === "windows" || platform === "linux";

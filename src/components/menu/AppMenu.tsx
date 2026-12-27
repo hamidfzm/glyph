@@ -25,7 +25,7 @@ interface AppMenuProps {
   onClose: () => void;
 }
 
-/** Every command of the native menu bar, in the menu that opens from the mark. */
+/** Every command of the native menu bar, in the menu that opens from the title bar. */
 export function AppMenu({
   point,
   trigger,

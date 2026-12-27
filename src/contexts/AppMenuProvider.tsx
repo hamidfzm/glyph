@@ -24,18 +24,18 @@ const GAP = 6;
 /** Holds the app menu on the platforms whose windows have no menu bar. */
 export function AppMenuProvider({ children, ...menuProps }: AppMenuProviderProps) {
   const isEnabled = hasInAppTitleBar(currentPlatform());
-  const markRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState<({ point: ContextMenuPoint } & HeldFocus) | null>(null);
 
   const open = useCallback(() => {
     // Before the menu is there: it loads on its first opening, and an input
     // method would go on composing into the document.
     const held = holdFocus();
-    const mark = markRef.current?.getBoundingClientRect();
+    const button = buttonRef.current?.getBoundingClientRect();
     const alignRight = isRtl();
-    const x = mark ? (alignRight ? mark.right : mark.left) : 0;
+    const x = button ? (alignRight ? button.right : button.left) : 0;
     setOpened({
-      point: { x, y: (mark?.bottom ?? 0) + GAP, alignRight },
+      point: { x, y: (button?.bottom ?? 0) + GAP, alignRight },
       ...held,
     });
   }, []);
@@ -49,7 +49,7 @@ export function AppMenuProvider({ children, ...menuProps }: AppMenuProviderProps
   useAppMenuKeys({ isEnabled, isOpen, open, close });
 
   const value = useMemo(
-    () => (isEnabled ? { isOpen, open, close, markRef } : null),
+    () => (isEnabled ? { isOpen, open, close, buttonRef } : null),
     [isEnabled, isOpen, open, close],
   );
 

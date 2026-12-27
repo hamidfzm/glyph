@@ -9,8 +9,8 @@
   /* Width comes from settings (layout.aiPanelWidth) as an inline style; the
      max is a hard guard matching AI_PANEL_WIDTH_MAX_FRACTION. */
   max-width: 45vw;
-  /* Beside sidebars too wide for the window it narrows, so that its own buttons
-     stay clear of the window's. */
+  /* Beside sidebars too wide for the window it narrows, so that its own Close
+     stays in the window. */
   flex-shrink: 1;
   min-width: 0;
   min-height: 0;
@@ -31,10 +31,8 @@
   justify-content: space-between;
   /* The same height as the document's header, so with one tab open their
      rules line up. */
-  min-height: var(--glyph-title-row);
-  padding: 0;
-  /* Always the last column, so the window's buttons are over it. */
-  padding-inline: 20px max(20px, calc(var(--glyph-window-controls) + 9px));
+  min-height: 48px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }

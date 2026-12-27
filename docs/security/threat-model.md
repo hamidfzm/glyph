@@ -584,17 +584,18 @@ but fix the method, path and headers.
 - **Desktop.** `capabilities/desktop.json` holds `window-state:default` alone.
   There is no CLI plugin: nothing in the renderer needs the launch arguments,
   so there is no command that returns them.
-- **Title bar.** On Windows and Linux Glyph draws its own title bar, so
-  `capabilities/title-bar.json` (`platforms: [windows, linux]`) holds the three
-  window commands it needs: `core:window:allow-start-dragging`,
+- **Title bar.** Glyph draws its own title bar on the desktop, so
+  `capabilities/desktop.json` holds `core:window:allow-start-dragging` (Tauri's
+  drag regions). On Windows and Linux it draws the window's buttons too, and
+  `capabilities/title-bar.json` (`platforms: [windows, linux]`) holds
   `core:window:allow-minimize` and `core:window:allow-toggle-maximize`
-  (`src/lib/windowCommands.ts`, and Tauri's drag regions). None takes a path or
+  (`src/lib/windowCommands.ts`); macOS draws its own. None takes a path or
   returns anything. A compromised renderer can move, minimize or maximize a
   Glyph window, and already could close one. Accepted. A document cannot cover
   the buttons: paint containment keeps a fixed position it sets on itself inside
   whatever shows it, which is the document's scroller, a link's preview, the
   sidebar and a plugin's tab (`src/styles/title-bar.css`), and a link's preview
-  opens below the title row. A plugin's overlay covers the whole window by
+  opens below the title bar. A plugin's overlay covers the whole window by
   design.
 
 ## Git repositories in a workspace

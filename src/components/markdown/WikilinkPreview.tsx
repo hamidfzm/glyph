@@ -4,7 +4,6 @@ import { PreviewDepthContext } from "@/contexts/PreviewDepthContext";
 import { useCreateWikilinkNote } from "@/hooks/useCreateWikilinkNote";
 import { previewStackDepth, previewStart } from "@/lib/markdown/rehypeDepthLimit";
 import { readNoteCached } from "@/lib/noteContentCache";
-import { currentPlatform, hasInAppTitleBar } from "@/lib/platform";
 import { titleRowHeight } from "@/lib/titleRow";
 import { type PreviewLoadState, WikilinkPreviewBody } from "./WikilinkPreviewBody";
 
@@ -48,8 +47,8 @@ export function WikilinkPreview({
   const createNote = useCreateWikilinkNote();
   const stackDepth = previewStackDepth(anchor, useContext(PreviewDepthContext));
   const rootRef = useRef<HTMLDivElement>(null);
-  // Where the window's buttons are in the page, a preview stays below them.
-  const minTop = hasInAppTitleBar(currentPlatform()) ? titleRowHeight() : VIEWPORT_MARGIN;
+  // The window's buttons are in the title row, so a preview stays below it.
+  const minTop = Math.max(titleRowHeight(), VIEWPORT_MARGIN);
   const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - minTop - VIEWPORT_MARGIN);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   // Scale-in origin: from the top when the popover sits below the anchor, from

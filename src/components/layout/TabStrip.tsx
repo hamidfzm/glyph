@@ -44,6 +44,8 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             data-loose={loose || undefined}
             data-drop={indicator?.index === index ? indicator.edge : undefined}
             data-tab-index={index}
+            // Dragging a tab reorders it; the title bar around it moves the window.
+            data-tauri-drag-region="false"
             {...handlersFor(tab.id, index, label)}
             onAuxClick={(e) => {
               if (e.button === 1) {

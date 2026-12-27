@@ -1,19 +1,30 @@
 //! What every window is built with.
 
-use tauri::utils::config::WindowConfig;
+use tauri::utils::{
+    config::{LogicalPosition, WindowConfig},
+    TitleBarStyle,
+};
 
 /// The window tauri.conf.json declares.
 pub const MAIN_WINDOW: &str = "main";
 
+/// Centers the traffic lights in the title row (`--glyph-title-row` in
+/// src/styles/title-bar.css).
+const TRAFFIC_LIGHTS: LogicalPosition = LogicalPosition { x: 14.0, y: 22.0 };
+
 /// The configuration of the window labelled `label`, from the main window's:
 /// one place holds the size, the minimum size and what else windows share.
-/// Off macOS the app draws the title bar itself, so the window has no frame.
+/// The app draws the title bar itself: under the traffic lights on macOS, which
+/// keeps the native frame for them, and with no native frame elsewhere.
 pub fn window_config(main: &WindowConfig, label: &str) -> WindowConfig {
     WindowConfig {
         label: label.to_string(),
         // The platform cascades the others, which would cover each other here.
         center: main.center && label == MAIN_WINDOW,
         decorations: cfg!(target_os = "macos"),
+        title_bar_style: TitleBarStyle::Overlay,
+        hidden_title: true,
+        traffic_light_position: Some(TRAFFIC_LIGHTS),
         ..main.clone()
     }
 }

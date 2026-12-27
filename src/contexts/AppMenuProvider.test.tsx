@@ -65,12 +65,12 @@ function setup(over: Partial<typeof defaultProps> = {}) {
   return { run, slides };
 }
 
-const mark = () => screen.getByRole("button", { name: "Glyph menu" });
+const button = () => screen.getByRole("button", { name: "Glyph menu" });
 const row = (name: string) => screen.getByRole("menuitem", { name });
 
-/** Click the mark and wait for the menu, which loads on the first opening. */
+/** Click the button and wait for the menu, which loads on the first opening. */
 async function openMenu() {
-  fireEvent.click(mark());
+  fireEvent.click(button());
   await screen.findByRole("menu", { name: "Glyph" });
 }
 
@@ -82,15 +82,15 @@ describe("the app menu", () => {
     vi.mocked(platform).mockReturnValue("macos");
   });
 
-  it("opens from the mark, says so, and closes on a second press", async () => {
+  it("opens from the button, says so, and closes on a second press", async () => {
     setup();
-    expect(mark()).toHaveAttribute("aria-expanded", "false");
+    expect(button()).toHaveAttribute("aria-expanded", "false");
     await openMenu();
-    expect(mark()).toHaveAttribute("aria-expanded", "true");
+    expect(button()).toHaveAttribute("aria-expanded", "true");
 
-    fireEvent.pointerDown(mark());
-    fireEvent.mouseDown(mark());
-    fireEvent.click(mark());
+    fireEvent.pointerDown(button());
+    fireEvent.mouseDown(button());
+    fireEvent.click(button());
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe("the app menu", () => {
     );
   });
 
-  it.each(["macos", "android"] as const)("leaves the mark a drawing on %s", (os) => {
+  it.each(["macos", "android"] as const)("has no menu, nor a button for it, on %s", (os) => {
     vi.mocked(platform).mockReturnValue(os);
     setup();
     expect(screen.queryByRole("button")).toBeNull();

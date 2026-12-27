@@ -78,5 +78,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     // Returns an unlisten fn, like the real API; the close guard registers here.
     onCloseRequested: vi.fn(() => Promise.resolve(() => {})),
     close: vi.fn(() => Promise.resolve()),
+    isMaximized: vi.fn(() => Promise.resolve(false)),
+    isFullscreen: vi.fn(() => Promise.resolve(false)),
   }),
 }));

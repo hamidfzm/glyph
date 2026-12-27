@@ -24,7 +24,7 @@ export function OutlinePanel({ headerSide }: OutlinePanelProps) {
   const activeId = useActiveHeading(tocEntries);
 
   return (
-    <div className="group/panel px-3.5 pb-3 shrink-0">
+    <div className="group/panel px-3.5 pb-3 not-first:pt-4 shrink-0">
       <PanelHeader
         label={t("sidebar.outline")}
         actions={

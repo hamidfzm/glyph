@@ -4,7 +4,6 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { DeleteIcon } from "@/components/icons/DeleteIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { ResizeHandle } from "@/components/layout/ResizeHandle";
-import { useTitleBarDrag } from "@/contexts/AppMenuContext";
 import { useActiveFilePath } from "@/contexts/TabsContext";
 import { usePanelResize } from "@/hooks/usePanelResize";
 import { useSettings } from "@/hooks/useSettings";
@@ -70,7 +69,6 @@ export function AIChatPanel({
     onReset: () => updateSettings("layout.aiPanelWidth", AI_PANEL_WIDTH_DEFAULT),
   });
   const activeFilePath = useActiveFilePath();
-  const titleBarDrag = useTitleBarDrag();
   const bodyRef = useRef<HTMLDivElement>(null);
   // Follow the stream only while the user is at the bottom; scrolling up to
   // re-read pauses the auto-scroll until they return.
@@ -103,7 +101,7 @@ export function AIChatPanel({
         className="absolute inset-y-0 start-0 w-1.5"
         {...handleProps}
       />
-      <div className="ai-chat-header" data-tauri-drag-region={titleBarDrag}>
+      <div className="ai-chat-header">
         <h3>
           <SparkleIcon />
           {t("title")}

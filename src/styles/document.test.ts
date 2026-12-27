@@ -38,12 +38,7 @@ describe("editor styles", () => {
 });
 
 describe("title bar styles", () => {
-  it("keeps the header's buttons in their own column, not under the window's", () => {
-    const css = read("styles/title-bar.css");
-    expect(declarationsFor(css, (s) => s === ".tab-bar")).toContain("overflow: clip");
-  });
-
-  it("narrows the chat panel before its own buttons pass under the window's", () => {
+  it("narrows the chat panel before its own buttons leave the window", () => {
     const css = read("styles/ai-chat.css");
     expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");
   });

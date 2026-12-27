@@ -40,15 +40,11 @@ export function ErrorFallback() {
         color: "var(--color-text-secondary)",
       }}
     >
-      {hasTitleBar && (
-        <>
-          <div
-            className="absolute inset-x-0 top-0 h-[var(--glyph-title-row)]"
-            data-tauri-drag-region=""
-          />
-          <WindowControls />
-        </>
-      )}
+      <div
+        className="absolute inset-x-0 top-0 h-[var(--glyph-title-row)]"
+        data-tauri-drag-region=""
+      />
+      {hasTitleBar && <WindowControls />}
       <p>{t("error.fallback")}</p>
     </div>
   );

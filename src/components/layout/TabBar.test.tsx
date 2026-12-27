@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppMenuContext } from "@/contexts/AppMenuContext";
 import { PluginsContext } from "@/contexts/PluginsContext";
 import {
   SidebarLayoutContext,
@@ -11,12 +10,14 @@ import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { CommandEntry, TabViewEntry } from "@/lib/plugins/types";
 import { activeFileOf, type FileTab, type PluginTab, type Tab } from "@/lib/tabs";
-import { appMenuValue } from "@/test/fixtures/appMenu";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
-import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { TabBar } from "./TabBar";
+import { TitleBar } from "./TitleBar";
+
+// Read asynchronously, after the synchronous cases here are over.
+vi.mock("@/hooks/useWindowState", () => ({ useWindowState: () => false }));
 
 const makeFileTab = (i: number): FileTab => ({
   id: `tab-${i}`,
@@ -72,7 +73,7 @@ interface RenderOpts {
   sidebar?: Partial<SidebarLayoutContextValue>;
   tabViews?: TabViewEntry[];
   commands?: CommandEntry[];
-  /** Whether Glyph draws the title bar, as it does on Windows and Linux. */
+  /** The strip of tabs is in the title bar, which a phone has not. */
   hasTitleBar?: boolean;
 }
 
@@ -126,11 +127,10 @@ function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null
   const plugins = pluginsContextValue({ tabViews, commands });
   return {
     ...render(
-      <AppMenuContext.Provider value={opts.hasTitleBar ? appMenuValue() : null}>
-        <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
-          <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
-        </Wrapper>
-      </AppMenuContext.Provider>,
+      <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
+        {opts.hasTitleBar !== false && <TitleBar />}
+        <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
+      </Wrapper>,
     ),
     value,
     sidebar,
@@ -138,64 +138,6 @@ function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null
     tabViews,
   };
 }
-
-describe("TabBar as the title bar", () => {
-  const workspace = makeWorkspace();
-  const mark = () => screen.queryByRole("button", { name: "Glyph menu" });
-
-  it("puts the header, which the window buttons share, over the row of tabs", () => {
-    const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
-    const rows = [...(container.querySelector(".tab-bar")?.children ?? [])].map(
-      (row) => row.className,
-    );
-    expect(rows).toEqual(["tab-bar-container", "tab-strip"]);
-  });
-
-  it.each([
-    ["with a document open", makeTabs(1)],
-    ["with nothing open", []],
-  ])("carries the app menu while the files sidebar is hidden, %s", (_, tabs) => {
-    const { container } = renderTabBar({
-      tabs,
-      activeTabId: tabs[0]?.id,
-      workspace,
-      sidebar: { filesVisible: false },
-      hasTitleBar: true,
-    });
-    expect(mark()).toBeInTheDocument();
-    expect(container.querySelector(".tab-bar-container")).toHaveAttribute(
-      "data-tauri-drag-region",
-      "deep",
-    );
-  });
-
-  it("leaves the app menu to the files sidebar while that shows", () => {
-    renderTabBar({
-      tabs: makeTabs(1),
-      activeTabId: "tab-0",
-      workspace,
-      sidebar: { filesVisible: true },
-      hasTitleBar: true,
-    });
-    expect(mark()).toBeNull();
-  });
-
-  it("carries the app menu when no folder is open, as there is no files sidebar", () => {
-    renderTabBar({
-      tabs: makeTabs(1),
-      activeTabId: "tab-0",
-      sidebar: { filesVisible: true },
-      hasTitleBar: true,
-    });
-    expect(mark()).toBeInTheDocument();
-  });
-
-  it("has neither where the system draws the title bar", () => {
-    const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
-    expect(mark()).toBeNull();
-    expect(container.querySelector("[data-tauri-drag-region]")).toBeNull();
-  });
-});
 
 describe("TabBar", () => {
   it("keeps the action buttons but shows no tabs when nothing is open", () => {
@@ -251,6 +193,7 @@ describe("TabBar", () => {
         sidebar={sidebarLayoutValue()}
         plugins={plugins}
       >
+        <TitleBar />
         <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
       </Wrapper>,
     );
@@ -352,7 +295,7 @@ describe("TabBar", () => {
     const tab = makeFileTab(0);
     const bare: FileTab = { ...tab, file: { ...tab.file, path: "" } };
     renderTabBar({ tabs: [bare], activeTabId: "tab-0" });
-    expect(screen.getByText("Untitled")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Untitled" })).toBeInTheDocument();
   });
 
   it("labels a plugin tab Untitled while its view is not registered", () => {
@@ -536,6 +479,7 @@ describe("TabBar", () => {
           sidebar={sidebarLayoutValue()}
           plugins={plugins}
         >
+          <TitleBar />
           <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
         </Wrapper>,
       );
@@ -567,14 +511,12 @@ describe("TabBar with one document open", () => {
     document.documentElement.dir = "";
   });
 
-  it("names where the document lives instead of showing a strip", () => {
+  it("names where the document lives", () => {
     const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace });
     const crumb = container.querySelector(".tab-breadcrumb");
     expect(crumb?.querySelector(".tab-breadcrumb-folder")?.textContent).toBe("to");
     expect(crumb?.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
     expect(crumb).toHaveAttribute("title", "/path/to/file0.md");
-    expect(container.querySelector(".tab-item")).toBeNull();
-    expect(container.querySelector(".tab-strip")).toBeNull();
   });
 
   it("names only the file when it lies outside the workspace", () => {
@@ -603,7 +545,6 @@ describe("TabBar with one document open", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
-  // The only tab has no strip, so its name is the handle a keyboard reaches.
   it("opens the tab's menu from the name button, focused, and closes the tab from it", () => {
     const closeTabs = vi.fn();
     renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTabs });
@@ -631,9 +572,10 @@ describe("TabBar with one document open", () => {
     expect(screen.getByRole("menu")).toHaveStyle({ left: "300px", top: "40px" });
   });
 
-  it("keeps naming the active document once a second tab brings the strip", () => {
+  it("leaves the tabs to the title bar, and keeps naming the active document", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
-    expect(container.querySelectorAll(".tab-strip .tab-item")).toHaveLength(2);
+    expect(container.querySelectorAll(".title-bar .tab-item")).toHaveLength(2);
+    expect(container.querySelectorAll(".tab-bar-container .tab-item")).toHaveLength(0);
     expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file1.md");
   });
 });

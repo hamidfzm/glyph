@@ -17,10 +17,11 @@ vi.mock("@tauri-apps/api/window", () => ({
 
 describe("ErrorFallback", () => {
   it("renders the recovery message", () => {
-    render(<ErrorFallback />);
+    const { container } = render(<ErrorFallback />);
     expect(screen.getByText(/Something went wrong/i)).toBeInTheDocument();
-    // macOS has its own title bar.
+    // macOS draws the buttons, over a row that must still drag the window.
     expect(screen.queryByRole("button")).toBeNull();
+    expect(container.querySelector("[data-tauri-drag-region]")).not.toBeNull();
   });
 
   it("reveals the window so the message is not hidden on an early crash", async () => {

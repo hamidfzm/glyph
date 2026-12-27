@@ -1,5 +1,6 @@
+import { platform } from "@tauri-apps/plugin-os";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { subscribe } from "@/lib/tauriEvent";
 import { expectConsole } from "@/test/consoleGuard";
 import { WindowControls } from "./WindowControls";
@@ -19,6 +20,21 @@ describe("WindowControls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     win.isMaximized.mockResolvedValue(false);
+  });
+
+  afterEach(() => vi.mocked(platform).mockReturnValue("macos"));
+
+  it("draws Windows' own glyphs there, and icons elsewhere", async () => {
+    vi.mocked(platform).mockReturnValue("windows");
+    const { unmount } = render(<WindowControls />);
+    await act(async () => {});
+    expect(button("Close")).toHaveTextContent("\uE8BB");
+    unmount();
+
+    vi.mocked(platform).mockReturnValue("linux");
+    render(<WindowControls />);
+    await act(async () => {});
+    expect(button("Close").querySelector("svg")).not.toBeNull();
   });
 
   it("minimizes, maximizes, and asks the window to close", async () => {

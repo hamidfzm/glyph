@@ -136,7 +136,7 @@ test("every web process of the app loads the media guard", { skip: skipNotLinux 
   }
 });
 
-test("the title row carries the window's buttons and the app menu", { skip }, async () => {
+test("the title bar carries the window's buttons and the app menu", { skip }, async () => {
   const row = await execute<{ buttons: number; trailing: boolean }>(
     session,
     `const controls = document.querySelector(".window-controls");
@@ -166,17 +166,17 @@ test("the title row carries the window's buttons and the app menu", { skip }, as
   // Its panel is laid out by stylesheets and inline styles the production CSP
   // has to let through. Revealing the window resizes it, which closes a menu
   // this opened before then, so open it until it stays.
-  await waitFor("the app menu to open under the mark", () =>
+  await waitFor("the app menu to open under its button", () =>
     execute<boolean>(
       session,
-      `const mark = document.querySelector('button[aria-label="Glyph menu"]');
+      `const button = document.querySelector('button[aria-label="Glyph menu"]');
        const menu = document.querySelector("[role=menu]");
        if (!menu) {
-         mark.click();
+         button.click();
          return false;
        }
        return menu.querySelectorAll("[role=menuitem]").length === 5 &&
-         menu.getBoundingClientRect().top >= mark.getBoundingClientRect().bottom;`,
+         menu.getBoundingClientRect().top >= button.getBoundingClientRect().bottom;`,
     ),
   );
   await execute(
