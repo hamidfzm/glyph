@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { i18n } from "@/lib/i18n";
 import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
 import { MarkdownEditor, SplitView } from "./lazyEditor";
 
@@ -17,6 +18,32 @@ vi.mock("./SplitView", () => ({
 }));
 
 describe("lazyEditor", { timeout: CHUNK_LOAD_TIMEOUT_MS }, () => {
+  // First, while neither has loaded: each reads some of its text only once.
+  it("shows an editor only once its text has loaded too", async () => {
+    let finish = () => {};
+    const text = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const load = vi.spyOn(i18n, "loadNamespaces").mockReturnValue(text);
+    const props = { content: "body", onChange: () => {} };
+    render(
+      <>
+        <MarkdownEditor {...props} />
+        <SplitView {...props} searchOpen={false} onSearchClose={() => {}} />
+      </>,
+    );
+    await act(async () => {
+      await Promise.all([import("./MarkdownEditor"), import("./SplitView")]);
+    });
+    expect(load).toHaveBeenCalledWith("settings");
+    expect(screen.queryByText("body")).toBeNull();
+    finish();
+    await waitFor(() => expect(screen.getAllByText("body")).toHaveLength(2), {
+      timeout: CHUNK_LOAD_TIMEOUT_MS,
+    });
+    load.mockRestore();
+  });
+
   it("lazily renders the MarkdownEditor", async () => {
     render(<MarkdownEditor content="editor body" onChange={() => {}} />);
     await waitFor(

@@ -109,6 +109,8 @@
   align-items: center;
   justify-content: center;
   color: var(--color-text-secondary);
+  /* Windows' icons are text, which Select All would copy with the document. */
+  user-select: none;
 }
 
 .window-button:hover {

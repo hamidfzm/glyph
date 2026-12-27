@@ -2,8 +2,11 @@ import "@testing-library/jest-dom/vitest";
 import { vi } from "vitest";
 // Initialise the shared i18next instance so components using useTranslation /
 // Trans render their English strings synchronously in tests.
-import "@/lib/i18n";
+import { i18n } from "@/lib/i18n";
 import { installConsoleGuard } from "@/test/consoleGuard";
+
+// What main.tsx does.
+await i18n.loadNamespaces("settings");
 
 installConsoleGuard();
 

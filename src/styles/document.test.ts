@@ -38,6 +38,12 @@ describe("editor styles", () => {
 });
 
 describe("title bar styles", () => {
+  // On Windows they are characters, and a copy of the page pasted them as boxes.
+  it("keeps the window's icons out of a selection", () => {
+    const css = read("styles/title-bar.css");
+    expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
+  });
+
   it("narrows the chat panel before its own buttons leave the window", () => {
     const css = read("styles/ai-chat.css");
     expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");
