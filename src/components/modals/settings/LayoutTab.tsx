@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/useSettings";
 import { SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_MIN } from "@/lib/settings";
+import { Range } from "./Range";
 import { Segmented } from "./Segmented";
 import { Toggle } from "./Toggle";
 
@@ -69,32 +70,28 @@ export function LayoutTab() {
 
       <div className="settings-row">
         <span className="settings-label">{t("layout.filesWidth.label")}</span>
-        <div className="settings-range">
-          <input
-            type="range"
-            min={SIDEBAR_WIDTH_MIN}
-            max={SIDEBAR_WIDTH_MAX}
-            step={8}
-            value={layout.filesSidebarWidth}
-            onChange={(e) => updateSettings("layout.filesSidebarWidth", Number(e.target.value))}
-          />
-          <span className="settings-range-value">{layout.filesSidebarWidth}px</span>
-        </div>
+        <Range
+          label={t("layout.filesWidth.label")}
+          value={layout.filesSidebarWidth}
+          min={SIDEBAR_WIDTH_MIN}
+          max={SIDEBAR_WIDTH_MAX}
+          step={8}
+          display={`${layout.filesSidebarWidth}px`}
+          onChange={(v) => updateSettings("layout.filesSidebarWidth", v)}
+        />
       </div>
 
       <div className="settings-row">
         <span className="settings-label">{t("layout.outlineWidth.label")}</span>
-        <div className="settings-range">
-          <input
-            type="range"
-            min={SIDEBAR_WIDTH_MIN}
-            max={SIDEBAR_WIDTH_MAX}
-            step={8}
-            value={layout.outlineSidebarWidth}
-            onChange={(e) => updateSettings("layout.outlineSidebarWidth", Number(e.target.value))}
-          />
-          <span className="settings-range-value">{layout.outlineSidebarWidth}px</span>
-        </div>
+        <Range
+          label={t("layout.outlineWidth.label")}
+          value={layout.outlineSidebarWidth}
+          min={SIDEBAR_WIDTH_MIN}
+          max={SIDEBAR_WIDTH_MAX}
+          step={8}
+          display={`${layout.outlineSidebarWidth}px`}
+          onChange={(v) => updateSettings("layout.outlineSidebarWidth", v)}
+        />
       </div>
     </div>
   );

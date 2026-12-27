@@ -3,7 +3,7 @@
 .command-palette-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--glyph-scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -12,58 +12,70 @@
 }
 
 .command-palette {
-  /* Background and box-shadow come from the material rules in motion.css. */
+  /* Background and box-shadow come from motion.css. */
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius-lg);
-  width: 640px;
-  max-width: 92vw;
-  max-height: 60vh;
+  border-radius: 14px;
+  width: min(620px, 94vw);
+  max-height: 62vh;
   display: flex;
   flex-direction: column;
   font-size: var(--glyph-text-base);
   overflow: hidden;
 }
 
+.command-palette-query {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-inline-start: 18px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.command-palette-query:focus-within {
+  border-bottom-color: var(--color-accent);
+}
+
 .command-palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
   border: 0;
   border-bottom: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text-primary);
-  padding: 14px 16px;
+  font-family: inherit;
   font-size: var(--glyph-text-md);
   outline: none;
-  font-family: inherit;
 }
 
 .command-palette-input:focus-visible {
   border-bottom-color: var(--color-accent);
 }
 
+/* The row draws the line, under the icon too. */
+.command-palette-query .command-palette-input {
+  padding-inline-start: 12px;
+  border-bottom: 0;
+}
+
 .command-palette-input::placeholder {
   color: var(--color-text-tertiary);
+  opacity: 1;
 }
 
 .command-palette-results {
-  list-style: none;
-  margin: 0;
-  padding: 4px 0;
+  padding: 4px 8px 8px;
   overflow-y: auto;
   flex: 1 1 auto;
 }
 
-.command-palette-results ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .command-palette-section {
-  font-size: var(--glyph-text-xs);
+  font-size: var(--glyph-text-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--color-text-tertiary);
-  padding: 10px 16px 4px;
+  padding: 10px 10px 4px;
 }
 
 .command-palette-item {
@@ -71,13 +83,15 @@
   appearance: none;
   background: transparent;
   border: 0;
+  border-radius: var(--glyph-radius);
   width: 100%;
+  height: 36px;
   text-align: start;
   font: inherit;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
+  gap: 11px;
+  padding: 0 10px;
   color: var(--color-text-primary);
   cursor: pointer;
   user-select: none;
@@ -96,18 +110,12 @@
   color: var(--color-text-tertiary);
 }
 
-/* Tertiary and accent text are too faint on the selected row's tint. */
-.command-palette-item[data-selected="true"] .command-palette-mark {
-  color: inherit;
+.command-palette-item[data-selected="true"] .command-palette-icon {
+  color: var(--color-accent);
 }
 
-.command-palette-item[data-selected="true"]
-  :is(.command-palette-icon, .command-palette-subtitle, .command-palette-shortcut) {
-  color: var(--color-text-secondary);
-}
-
-.command-palette-title {
-  flex: 1 1 auto;
+.command-palette-title,
+.command-palette-subtitle {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -120,23 +128,42 @@
   font-weight: 600;
 }
 
-.command-palette-subtitle {
-  color: var(--color-text-tertiary);
-  font-size: var(--glyph-text-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 35%;
+/* The accent is too faint on the selected row's tint in some color schemes. */
+.command-palette-item[data-selected="true"] .command-palette-mark {
+  color: inherit;
 }
 
+/* The path gives way before the name does. */
+.command-palette-subtitle {
+  flex-shrink: 1000;
+  color: var(--color-text-secondary);
+  font-size: var(--glyph-text-sm);
+}
+
+/* The keys, in the order they are pressed whatever the interface's direction.
+   Reversed rather than given a direction, which would move the margin across. */
 .command-palette-shortcut {
-  color: var(--color-text-tertiary);
-  font-size: var(--glyph-text-xs);
-  font-family: -apple-system, "SF Mono", "Roboto Mono", monospace;
-  padding: 1px 6px;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+[dir="rtl"] .command-palette-shortcut {
+  flex-direction: row-reverse;
+}
+
+.command-palette-shortcut kbd {
+  direction: ltr; /* or a bracket key would be mirrored */
+  min-width: 20px;
+  padding: 1px 5px;
   border: 1px solid var(--color-border);
-  border-radius: var(--glyph-radius-sm);
-  white-space: nowrap;
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--glyph-text-xs);
+  text-align: center;
 }
 
 .command-palette-empty {

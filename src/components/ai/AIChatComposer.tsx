@@ -87,7 +87,7 @@ export function AIChatComposer({
             className="ai-composer-btn"
             onClick={onStop}
             aria-label={t("stop")}
-            title={t("stop")}
+            data-tip={t("stop")}
           >
             <StopIcon />
           </button>
@@ -98,7 +98,7 @@ export function AIChatComposer({
             onClick={submit}
             disabled={disabled || !value.trim()}
             aria-label={t("send")}
-            title={t("send")}
+            data-tip={t("send")}
           >
             <SendIcon />
           </button>

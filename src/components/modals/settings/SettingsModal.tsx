@@ -1,6 +1,17 @@
-import { useCallback, useEffect } from "react";
+import { type ComponentType, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
+import { HashIcon } from "@/components/icons/HashIcon";
+import { KeyboardIcon } from "@/components/icons/KeyboardIcon";
+import { PaletteIcon } from "@/components/icons/PaletteIcon";
+import { PencilIcon } from "@/components/icons/PencilIcon";
+import { PrinterIcon } from "@/components/icons/PrinterIcon";
+import { PuzzleIcon } from "@/components/icons/PuzzleIcon";
+import { ShieldIcon } from "@/components/icons/ShieldIcon";
+import { SidebarIcon } from "@/components/icons/SidebarIcon";
+import { SlidersIcon } from "@/components/icons/SlidersIcon";
+import { SparkleIcon } from "@/components/icons/SparkleIcon";
+import { SyncIcon } from "@/components/icons/SyncIcon";
 import { PluginsTab } from "@/components/plugins/PluginsTab";
 import { useSettings } from "@/hooks/useSettings";
 import { isMobilePlatform } from "@/lib/platform";
@@ -27,6 +38,24 @@ export type SettingsTabId =
   | "privacy"
   | "plugins"
   | "sync";
+
+const TABS: { id: SettingsTabId; Icon: ComponentType; groupStart?: true }[] = [
+  { id: "appearance", Icon: PaletteIcon },
+  { id: "layout", Icon: SidebarIcon },
+  { id: "behavior", Icon: SlidersIcon },
+  { id: "hotkeys", Icon: KeyboardIcon },
+  { id: "markdown", Icon: HashIcon, groupStart: true },
+  { id: "editor", Icon: PencilIcon },
+  { id: "print", Icon: PrinterIcon },
+  { id: "ai", Icon: SparkleIcon, groupStart: true },
+  { id: "plugins", Icon: PuzzleIcon },
+  { id: "privacy", Icon: ShieldIcon, groupStart: true },
+  { id: "sync", Icon: SyncIcon },
+];
+
+// On a phone the sections are a scrolling strip, and Settings can open on any of them.
+const revealTab = (tab: HTMLButtonElement | null) =>
+  tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 
 interface SettingsModalProps {
   open: boolean;
@@ -61,20 +90,8 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
 
   if (!open) return null;
 
-  const tabs: { id: SettingsTabId; label: string }[] = [
-    { id: "appearance", label: t("modal.tabs.appearance") },
-    { id: "layout", label: t("modal.tabs.layout") },
-    { id: "behavior", label: t("modal.tabs.behavior") },
-    { id: "markdown", label: t("modal.tabs.markdown") },
-    { id: "editor", label: t("modal.tabs.editor") },
-    { id: "hotkeys", label: t("modal.tabs.hotkeys") },
-    { id: "ai", label: t("modal.tabs.ai") },
-    { id: "print", label: t("modal.tabs.print") },
-    { id: "privacy", label: t("modal.tabs.privacy") },
-    { id: "plugins", label: t("modal.tabs.plugins") },
-  ];
   // The settings repo runs on the desktop git engine, which mobile builds lack.
-  if (!isMobilePlatform()) tabs.push({ id: "sync", label: t("modal.tabs.sync") });
+  const tabs = isMobilePlatform() ? TABS.filter(({ id }) => id !== "sync") : TABS;
 
   return (
     <div
@@ -87,35 +104,40 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
       aria-modal="true"
       aria-label={t("modal.title")}
     >
-      <div className="settings-modal">
-        <div className="settings-header">
+      <div className="settings-modal settings-dialog">
+        <nav className="settings-nav" aria-label={t("modal.title")}>
           <h2>{t("modal.title")}</h2>
-          <button
-            type="button"
-            className="settings-close"
-            onClick={onClose}
-            aria-label={t("modal.close")}
-          >
-            <CloseIcon />
-          </button>
-        </div>
+          {tabs.map(({ id, Icon, groupStart }) => (
+            <button
+              type="button"
+              key={id}
+              ref={tab === id ? revealTab : undefined}
+              className="settings-tab"
+              data-group-start={groupStart}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => onTabChange(id)}
+            >
+              <Icon />
+              {t(`modal.tabs.${id}`)}
+            </button>
+          ))}
+        </nav>
 
-        <div className="settings-main">
-          <nav className="settings-nav">
-            {tabs.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                className="settings-tab"
-                data-active={tab === t.id}
-                onClick={() => onTabChange(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
+        <div className="settings-pane">
+          <div className="settings-header">
+            <h3>{t(`modal.tabs.${tab}`)}</h3>
+            <button
+              type="button"
+              className="settings-close"
+              onClick={onClose}
+              aria-label={t("modal.close")}
+            >
+              <CloseIcon />
+            </button>
+          </div>
 
-          <div className="settings-body">
+          {/* Keyed, so each section opens at its top. */}
+          <div className="settings-body" key={tab}>
             {tab === "appearance" && <AppearanceTab onOpenPlugins={() => onTabChange("plugins")} />}
             {tab === "layout" && <LayoutTab />}
             {tab === "behavior" && <BehaviorTab />}
@@ -128,20 +150,18 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
             {tab === "plugins" && <PluginsTab />}
             {tab === "sync" && <SettingsSyncTab />}
           </div>
-        </div>
 
-        {/* Reset touches app settings only, so it would mislead under the plugin
-            list and the settings repo. */}
-        {tab !== "plugins" && tab !== "sync" && (
-          <div className="settings-footer">
-            <button type="button" className="settings-reset-btn" onClick={resetSettings}>
-              {t("modal.reset")}
-            </button>
-            <span style={{ fontSize: "var(--glyph-text-xs)", color: "var(--color-text-tertiary)" }}>
-              {t("modal.changesApply")}
-            </span>
-          </div>
-        )}
+          {/* Reset touches app settings only, so it would mislead under the plugin
+              list and the settings repo. */}
+          {tab !== "plugins" && tab !== "sync" && (
+            <div className="settings-footer">
+              <span>{t("modal.changesApply")}</span>
+              <button type="button" className="settings-reset-btn" onClick={resetSettings}>
+                {t("modal.reset")}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

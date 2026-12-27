@@ -19,8 +19,9 @@ export function SidebarBrand() {
         type="button"
         className="pressable flex items-center justify-center w-[33px] h-[33px] rounded-[7px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)] transition-colors"
         onClick={toggleFiles}
-        title={t("sidebar.hideFiles")}
         aria-label={t("sidebar.hideFiles")}
+        data-tip={t("sidebar.hideFiles")}
+        data-tip-command="toggle-files-sidebar"
       >
         <SidebarIcon />
       </button>

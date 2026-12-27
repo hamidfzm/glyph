@@ -4,8 +4,9 @@ export function Segmented<T extends string>({
   options,
   onChange,
 }: {
-  value: T;
-  options: { value: T; label: string }[];
+  /** `undefined` while nothing is chosen yet. */
+  value: T | undefined;
+  options: { value: T; label: string; title?: string }[];
   onChange: (v: T) => void;
 }) {
   return (
@@ -14,8 +15,9 @@ export function Segmented<T extends string>({
         <button
           type="button"
           key={opt.value}
-          data-active={value === opt.value}
+          aria-pressed={value === opt.value}
           onClick={() => onChange(opt.value)}
+          title={opt.title}
         >
           {opt.label}
         </button>

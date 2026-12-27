@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
@@ -29,6 +29,10 @@ function Controlled({
   const [tab, setTab] = useState<SettingsTabId>(initial);
   return <SettingsModal open tab={tab} onTabChange={setTab} onClose={onClose} />;
 }
+
+/** The button that opens a section; its name is also the open pane's title. */
+const section = (name: string) =>
+  within(screen.getByRole("navigation")).getByRole("button", { name });
 
 function withSettings(overrides: Partial<SettingsContextValue> = {}) {
   const value: SettingsContextValue = {
@@ -61,23 +65,41 @@ describe("SettingsModal", () => {
     const { wrapper } = withSettings();
     render(<Controlled onClose={vi.fn()} />, { wrapper });
 
-    expect(screen.getByText("Appearance")).toBeInTheDocument();
-    expect(screen.getByText("Layout")).toBeInTheDocument();
-    expect(screen.getByText("Behavior")).toBeInTheDocument();
-    expect(screen.getByText("Editor")).toBeInTheDocument();
-    expect(screen.getByText("Hotkeys")).toBeInTheDocument();
-    expect(screen.getByText("AI")).toBeInTheDocument();
-    expect(screen.getByText("Print")).toBeInTheDocument();
-    expect(screen.getByText("Privacy")).toBeInTheDocument();
-    expect(screen.getByText("Plugins")).toBeInTheDocument();
-    expect(screen.getByText("Sync")).toBeInTheDocument();
+    const names = within(screen.getByRole("navigation", { name: "Settings" }))
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(names).toEqual([
+      "Appearance",
+      "Layout",
+      "Behavior",
+      "Hotkeys",
+      "Markdown",
+      "Editor",
+      "Print",
+      "AI",
+      "Plugins",
+      "Privacy",
+      "Sync",
+    ]);
+  });
+
+  it("titles the pane after the current section and marks it for assistive tech", () => {
+    const { wrapper } = withSettings();
+    render(<Controlled onClose={vi.fn()} />, { wrapper });
+    expect(screen.getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+    expect(section("Appearance")).toHaveAttribute("aria-current", "page");
+
+    fireEvent.click(section("Layout"));
+    expect(screen.getByRole("heading", { name: "Layout" })).toBeInTheDocument();
+    expect(section("Layout")).toHaveAttribute("aria-current", "page");
+    expect(section("Appearance")).not.toHaveAttribute("aria-current");
   });
 
   it("shows the settings repo on the Sync tab, without the Reset footer", () => {
     const { wrapper } = withSettings();
     render(<Controlled onClose={vi.fn()} />, { wrapper });
     expect(screen.getByRole("button", { name: "Reset to Defaults" })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Sync"));
+    fireEvent.click(section("Sync"));
     expect(screen.getByText("sync tab")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reset to Defaults" })).not.toBeInTheDocument();
   });
@@ -95,9 +117,9 @@ describe("SettingsModal", () => {
     render(<Controlled onClose={vi.fn()} initial="plugins" />, { wrapper });
     expect(screen.getByText("plugins tab")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Appearance"));
+    fireEvent.click(section("Appearance"));
     expect(screen.queryByText("plugins tab")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Plugins"));
+    fireEvent.click(section("Plugins"));
     expect(screen.getByText("plugins tab")).toBeInTheDocument();
     // Reset only touches app settings, so it is hidden under the plugin list.
     expect(screen.queryByText("Reset to Defaults")).not.toBeInTheDocument();
@@ -115,28 +137,28 @@ describe("SettingsModal", () => {
     const { wrapper } = withSettings();
     render(<Controlled onClose={vi.fn()} />, { wrapper });
 
-    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(section("Layout"));
     expect(screen.getByText("Sidebars")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Behavior"));
+    fireEvent.click(section("Behavior"));
     expect(screen.getByText("Auto-reload")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Markdown"));
+    fireEvent.click(section("Markdown"));
     expect(screen.getByText("Markdown Features")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Editor"));
+    fireEvent.click(section("Editor"));
     expect(screen.getByText("Keymap")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Hotkeys"));
+    fireEvent.click(section("Hotkeys"));
     expect(screen.getByText("Open File")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("AI"));
+    fireEvent.click(section("AI"));
     expect(screen.getByText("AI Provider")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Print"));
+    fireEvent.click(section("Print"));
     expect(screen.getByText("Print & PDF Export")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Privacy"));
+    fireEvent.click(section("Privacy"));
     expect(screen.getByText("Error Reporting")).toBeInTheDocument();
     // Let the Secrets section's presence lookup settle before unmounting.
     expect(await screen.findAllByText("Not set")).toHaveLength(2);
@@ -185,7 +207,7 @@ describe("SettingsModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     onClose.mockClear();
-    fireEvent.click(screen.getByText("Appearance"));
+    fireEvent.click(section("Appearance"));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -209,7 +231,7 @@ describe("SettingsModal", () => {
     });
     render(<Controlled onClose={vi.fn()} />, { wrapper });
 
-    fireEvent.click(screen.getByText("Behavior"));
+    fireEvent.click(section("Behavior"));
     fireEvent.click(screen.getByText(/Clear Recent Files/i));
     expect(updateSettings).toHaveBeenCalledWith("behavior.recentFiles", []);
   });
@@ -219,7 +241,7 @@ describe("SettingsModal", () => {
     const { wrapper } = withSettings({ updateSettings });
     render(<Controlled onClose={vi.fn()} />, { wrapper });
 
-    fireEvent.click(screen.getByText("Privacy"));
+    fireEvent.click(section("Privacy"));
     expect(screen.getByText("Send crash reports")).toBeInTheDocument();
     await screen.findAllByText("Not set");
 
@@ -244,7 +266,7 @@ describe("SettingsModal", () => {
       settings: { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai, provider: "claude" } },
     });
     render(<Controlled onClose={vi.fn()} />, { wrapper });
-    fireEvent.click(screen.getByText("AI"));
+    fireEvent.click(section("AI"));
     expect(screen.getByText("API Key")).toBeInTheDocument();
     expect(screen.getByText("Model")).toBeInTheDocument();
   });
@@ -254,7 +276,7 @@ describe("SettingsModal", () => {
       settings: { ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai, provider: "ollama" } },
     });
     render(<Controlled onClose={vi.fn()} />, { wrapper });
-    fireEvent.click(screen.getByText("AI"));
+    fireEvent.click(section("AI"));
     expect(screen.getByText("Ollama URL")).toBeInTheDocument();
   });
 
