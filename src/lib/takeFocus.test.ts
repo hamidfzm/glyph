@@ -22,7 +22,8 @@ function editorWithCaret() {
 }
 
 describe("moveFocus", () => {
-  // jsdom types nothing at a caret on its own, so the caret itself is checked.
+  // happy-dom types nothing at a caret, so the caret itself is checked here;
+  // src/test/e2e/dialogCaret.spec.ts types in WebKit.
   it.each([
     ["the editor has focus", (editor: HTMLElement) => editor.focus()],
     ["a clicked button left focus on <body>", (editor: HTMLElement) => editor.blur()],

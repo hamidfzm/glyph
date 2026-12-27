@@ -53,7 +53,11 @@ export function useModalFocus(open: boolean, onClose: () => void) {
     };
   }, [open, onClose]);
 
-  useHeldFocus(open, () => ref.current && firstFocus(ref.current));
+  // Opened from the native menu under a prompt or a plugin's overlay, it leaves
+  // the keyboard there until that one closes.
+  useHeldFocus(open, () =>
+    ref.current && isTopmost(ref.current) ? firstFocus(ref.current) : null,
+  );
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // The app's shortcuts listen on the document; undo there edits the file.

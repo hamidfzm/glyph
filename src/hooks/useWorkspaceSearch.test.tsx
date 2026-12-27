@@ -85,7 +85,7 @@ describe("useWorkspaceSearch", () => {
   it("refuses to open under a dialog, which would cover it", () => {
     const { result } = renderSearch();
     const overlay = document.body.appendChild(document.createElement("div"));
-    overlay.className = "settings-overlay";
+    overlay.setAttribute("aria-modal", "true");
     act(() => result.current.openPanel());
     expect(result.current.open).toBe(false);
     overlay.remove();

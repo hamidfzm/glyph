@@ -1,16 +1,24 @@
 import { act, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppModals as AppModalsState } from "@/hooks/useAppModals";
 import { restoreRaf, stubRaf } from "@/test/raf";
 import { AppModals } from "./AppModals";
 
+const settingsLayout = vi.hoisted(() => vi.fn());
 vi.mock("@/components/modals/settings/lazySettings", () => ({
-  SettingsModal: ({ open }: { open: boolean }) => (
-    <div data-testid="settings" data-open={open}>
-      settings modal
-    </div>
-  ),
+  SettingsModal: ({ open }: { open: boolean }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    // Where the real one takes focus, which a browser refuses inside `inert`.
+    useLayoutEffect(() => {
+      settingsLayout({ open, isInert: !!ref.current?.closest("[inert]") });
+    }, [open]);
+    return (
+      <div ref={ref} data-testid="settings" data-open={open}>
+        settings modal
+      </div>
+    );
+  },
 }));
 const workspaceMounts = vi.hoisted(() => vi.fn());
 vi.mock("@/components/modals/workspace/lazyWorkspaceSettings", () => ({
@@ -90,6 +98,18 @@ describe("AppModals", () => {
 
       act(() => raf.settle());
       expect(screen.queryByText("settings modal")).not.toBeInTheDocument();
+    });
+
+    it("can take focus again as soon as it reopens mid-close", () => {
+      const raf = stubRaf();
+      const { rerender } = render(<AppModals modals={state("settingsOpen")} />);
+      act(() => raf.settle());
+      rerender(<AppModals modals={state()} />);
+      act(() => raf.frame());
+
+      settingsLayout.mockClear();
+      rerender(<AppModals modals={state("settingsOpen")} />);
+      expect(settingsLayout).toHaveBeenCalledExactlyOnceWith({ open: true, isInert: false });
     });
   });
 });

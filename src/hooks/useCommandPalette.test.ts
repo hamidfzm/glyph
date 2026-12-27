@@ -103,7 +103,7 @@ describe("useCommandPalette", () => {
 
   it("stays closed under a dialog, which would cover it, but not under one that is closing", () => {
     const { result } = renderHook(() => useCommandPalette({ platform: "macos" }));
-    document.body.innerHTML = '<div><div class="settings-overlay"></div></div>';
+    document.body.innerHTML = '<div><div aria-modal="true"></div></div>';
     act(() => result.current.openPalette());
     expect(result.current.open).toBe(false);
 

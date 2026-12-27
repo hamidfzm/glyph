@@ -153,6 +153,28 @@ describe("useModalFocus", () => {
     expect(button("Current")).toHaveFocus();
   });
 
+  it("leaves the keyboard with a dialog it opens under, and takes it when that one closes", () => {
+    const stack = (lower: boolean, upper: boolean) => (
+      <>
+        <textarea aria-label="Document" />
+        {lower && <Dialog name="Lower">{SECTIONS}</Dialog>}
+        {upper && (
+          <div role="dialog" aria-modal="true">
+            <button type="button">Save</button>
+          </div>
+        )}
+      </>
+    );
+    const { rerender } = render(stack(false, true));
+    button("Save").focus();
+    rerender(stack(true, true));
+    expect(button("Save")).toHaveFocus();
+
+    rerender(stack(true, false));
+    documentBox().focus();
+    expect(button("Current")).toHaveFocus();
+  });
+
   it("leaves focus where something outside the dialog put it before it closed", () => {
     const popup = document.body.appendChild(document.createElement("button"));
     const { close } = openOver(<Dialog>{SECTIONS}</Dialog>);

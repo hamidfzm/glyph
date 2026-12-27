@@ -378,7 +378,7 @@ describe("CommandPalette", () => {
       const overlay = container.querySelector(".command-palette-overlay") as HTMLElement;
 
       const input = screen.getByLabelText("Command palette query");
-      // A browser blurs an inert element and refuses it focus; jsdom does neither.
+      // A browser blurs an inert element and refuses it focus; happy-dom does neither.
       input.blur();
       const inertOnFocus: boolean[] = [];
       input.addEventListener("focus", () => inertOnFocus.push(overlay.hasAttribute("inert")));
