@@ -7,10 +7,13 @@ import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { usePluginAppBridge } from "@/hooks/usePluginAppBridge";
 import { useTabs } from "@/hooks/useTabs";
 import { documentBody } from "@/lib/documentBody";
+import { buildViewBoard, buildViewPage } from "@/lib/export/viewExport";
 import { registerTranslations } from "@/lib/i18n";
 import { pluginAppState } from "@/lib/plugins/appState";
 import { CORE_PLUGINS, coreInstalledPlugin } from "@/lib/plugins/corePlugins";
+import { blurEditableView } from "@/lib/plugins/documentViews";
 import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
+import { canvasExports } from "@/plugins/core/canvas/exports";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { TabsWrapper, tabsContextValue } from "@/test/fixtures/tabsContext";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
@@ -111,6 +114,9 @@ function typeInto(what: "card" | "label") {
   fireEvent.change(field(), { target: { value: "typed" } });
 }
 
+const lostText = () =>
+  screen.getByText(/could not be saved/).closest<HTMLElement>("[role=alert]") as HTMLElement;
+
 const typedIn = { card: () => edited().nodes[0].text, label: () => edited().edges[0].label };
 
 beforeAll(() => {
@@ -199,6 +205,94 @@ describe("text still being typed on a board", () => {
   });
 });
 
+describe("a change on disk while a card is being typed", () => {
+  it.each(["card", "label"] as const)(
+    "hands the text back when it takes the %s away",
+    async (what) => {
+      const fileChanged = captureListener("file-changed");
+      await openBoard(CARDS);
+      typeInto(what);
+      onDisk = JSON.stringify({ nodes: [card("b", "Second", 300)], edges: [] });
+      await changeOnDisk(fileChanged, PATH);
+      expect(cards()).toHaveLength(1);
+      expect(lostText()).toHaveTextContent("typed");
+      expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
+    },
+  );
+
+  it("wins over a field nothing was typed in", async () => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.doubleClick(cards()[0]);
+    onDisk = CARDS.replace("- [ ] ship", "from disk");
+    await changeOnDisk(fileChanged, PATH);
+    fireEvent.blur(field());
+    expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
+  });
+});
+
+describe("deleting what is being typed in", () => {
+  it.each(["card", "label"] as const)("does not report the %s as lost", async (what) => {
+    await openBoard(CARDS);
+    typeInto(what);
+    fireEvent.pointerDown(
+      what === "card" ? cards()[0] : (document.querySelector(".glyph-canvas-edge-hit") as Element),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Delete/ }));
+    expect(what === "card" ? edited().nodes : edited().edges).toHaveLength(what === "card" ? 1 : 0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("a save or an export while a card is being typed", () => {
+  // Both take the focus away and give it back at once.
+  const commitTyping = () => act(() => blurEditableView()?.focus());
+
+  it.each(["card", "label"] as const)(
+    "leaves the %s open, with its text committed",
+    async (what) => {
+      const id = await openBoard(CARDS);
+      typeInto(what);
+      commitTyping();
+      expect(typedIn[what]()).toBe("typed");
+      expect(field()).toHaveFocus();
+
+      fireEvent.keyDown(field(), { key: "Backspace" });
+      expect(cards()).toHaveLength(2);
+      fireEvent.change(field(), { target: { value: "typed on" } });
+      await act(async () => tabs.current.setTabMode(id, "view"));
+      expect(typedIn[what]()).toBe("typed on");
+    },
+  );
+
+  it("exports the card with what was typed", async () => {
+    await openBoard(CARDS);
+    typeInto("card");
+    commitTyping();
+    expect(field()).toHaveFocus();
+    const view = document.querySelector(".glyph-canvas-host") as HTMLElement;
+    for (const format of ["html", "epub", "docx"] as const) {
+      const page = await buildViewPage(canvasExports, view, format);
+      expect(page).toContain("typed");
+      expect(page).not.toContain("<textarea");
+    }
+    const pdf = await buildViewBoard(canvasExports, view);
+    expect(pdf?.boxes.map((exported) => exported.content?.textContent?.trim())).toEqual([
+      "typed",
+      "Second",
+    ]);
+  });
+
+  it.each(["Enter", "Escape"])("lets %s end the edit after it", async (key) => {
+    await openBoard(CARDS);
+    typeInto("label");
+    commitTyping();
+    fireEvent.keyDown(field(), { key });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(typedIn.label()).toBe("typed");
+  });
+});
+
 describe("a .canvas file that is no canvas", () => {
   it.each(["view", "edit"] as const)("shows why in %s mode and is never written", async (mode) => {
     await openBoard("{ broken", mode);
@@ -215,8 +309,17 @@ describe("a .canvas file that is no canvas", () => {
     typeInto("card");
     onDisk = "{ broken";
     await changeOnDisk(fileChanged, PATH);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    // The text has nowhere to go, so the user gets it back to copy.
+    expect(lostText()).toHaveTextContent("typed");
     expect(fileOf(tabs)).toMatchObject({ content: "{ broken", dirty: false });
+
+    // A file caught half written is whole a moment later.
+    onDisk = CARDS;
+    await changeOnDisk(fileChanged, PATH);
+    expect(cards()).toHaveLength(2);
+    expect(lostText()).toHaveTextContent("typed");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

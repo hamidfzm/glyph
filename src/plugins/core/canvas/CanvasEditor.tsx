@@ -66,7 +66,9 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
     recolor,
     setNodeColor,
     commitText,
+    closeText,
     commitEdgeLabel,
+    closeEdgeLabel,
   } = useCanvasEditing({ data, commit, viewport, stageRef, editorRef });
 
   const worldAt = (e: { clientX: number; clientY: number }): Point =>
@@ -152,7 +154,7 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
       gestures.startConnect(node.id, side, e),
     onStartEdit: () => setEditingId(node.id),
     onTextCommit: (v: string) => commitText(node.id, v),
-    onEditCancel: () => setEditingId(null),
+    onEditCancel: () => closeText(node.id),
     onContextMenu: (e: ReactMouseEvent) => {
       selectNode(node.id, false);
       openMenu(e, { kind: "node", node });
@@ -206,7 +208,8 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
               at={editingEdgeAt}
               initial={editingEdge.label ?? ""}
               onCommit={(v) => commitEdgeLabel(editingEdge.id, v)}
-              onCancel={() => setEditingEdgeId(null)}
+              onResume={() => setEditingEdgeId(editingEdge.id)}
+              onCancel={() => closeEdgeLabel(editingEdge.id)}
             />
           )}
 

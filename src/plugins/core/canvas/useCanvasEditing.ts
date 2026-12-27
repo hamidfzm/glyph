@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { useCanvasHost } from "./canvasContext";
 import type { Point } from "./geometry";
 import { newCanvasId } from "./ids";
 import {
@@ -24,9 +25,13 @@ const NEW_NODE_SIZE: Record<CreatableType, { width: number; height: number }> = 
   link: { width: 320, height: 64 },
 };
 
+/** Puts what was typed into a card of each type. */
+const UPDATE_TYPED = { text: updateTextNode, group: updateGroupLabel, link: updateLinkUrl };
+
 interface UseCanvasEditingOptions {
   data: CanvasData;
-  commit: (next: CanvasData) => void;
+  /** False when the file is no canvas any more and nothing changed. */
+  commit: (next: CanvasData) => boolean;
   viewport: Viewport;
   stageRef: RefObject<HTMLDivElement | null>;
   editorRef: RefObject<HTMLDivElement | null>;
@@ -48,6 +53,7 @@ export function useCanvasEditing({
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
+  const { onTextLost, openEdits } = useCanvasHost();
 
   // Deferred callbacks (gestures, menu actions, the Delete-key handler) read
   // the board through this ref so they always act on the current data even
@@ -107,17 +113,26 @@ export function useCanvasEditing({
     setEditingId(id);
   };
 
+  // A field still open on what is deleted commits first, so undo brings its text
+  // back too and it does not read as lost.
+  const endEdits = () => {
+    for (const end of openEdits) end();
+  };
+
   const deleteNode = (id: string) => {
+    endEdits();
     commit(removeNodes(dataRef.current, new Set([id])));
     setSelection(new Set());
   };
 
   const deleteEdge = (id: string) => {
+    endEdits();
     commit(removeEdge(dataRef.current, id));
     setSelectedEdge(null);
   };
 
   const deleteSelection = () => {
+    endEdits();
     if (selectedEdge) {
       deleteEdge(selectedEdge);
       /* v8 ignore start -- defensive: toolbar only renders with an edge or node selected */
@@ -134,22 +149,31 @@ export function useCanvasEditing({
   const setNodeColor = (id: string, color: string | undefined) =>
     commit(setNodesColor(dataRef.current, new Set([id]), color));
 
+  // An edit that ended because another began leaves that one open.
+  const closeText = (id: string) => setEditingId((current) => (current === id ? null : current));
+  const closeEdgeLabel = (id: string) =>
+    setEditingEdgeId((current) => (current === id ? null : current));
+
+  const commitTyped = (next: CanvasData) => {
+    const isCommitted = commit(next);
+    // What ended the edit may change the board next, before a render.
+    if (isCommitted) dataRef.current = next;
+    return isCommitted;
+  };
+
+  // Both read through dataRef: an edit can end in its field's unmount cleanup,
+  // after a change on disk took the card or the connection away.
   const commitText = (id: string, value: string) => {
     const node = dataRef.current.nodes.find((n) => n.id === id);
-    /* v8 ignore start -- defensive: id always references a node currently being edited */
-    if (node?.type === "text") commit(updateTextNode(dataRef.current, id, value));
-    else if (node?.type === "group") commit(updateGroupLabel(dataRef.current, id, value));
-    else if (node?.type === "link") commit(updateLinkUrl(dataRef.current, id, value));
-    /* v8 ignore stop */
-    // An edit that ended because another began leaves that one open.
-    setEditingId((current) => (current === id ? null : current));
+    const update = node && node.type !== "file" && UPDATE_TYPED[node.type];
+    if (!update || !commitTyped(update(dataRef.current, id, value))) onTextLost(value);
+    closeText(id);
   };
 
   const commitEdgeLabel = (id: string, value: string) => {
-    // Reads through dataRef: the label editor's commit-on-end can fire from
-    // its unmount cleanup, after the render that removed its edge.
-    commit(updateEdgeLabel(dataRef.current, id, value));
-    setEditingEdgeId((current) => (current === id ? null : current));
+    const isDrawn = dataRef.current.edges.some((edge) => edge.id === id);
+    if (!isDrawn || !commitTyped(updateEdgeLabel(dataRef.current, id, value))) onTextLost(value);
+    closeEdgeLabel(id);
   };
 
   const isCanvasKey = useCanvasKeyScope(editorRef);
@@ -193,6 +217,8 @@ export function useCanvasEditing({
     recolor,
     setNodeColor,
     commitText,
+    closeText,
     commitEdgeLabel,
+    closeEdgeLabel,
   };
 }

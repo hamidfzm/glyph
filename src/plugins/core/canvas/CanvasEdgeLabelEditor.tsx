@@ -8,6 +8,7 @@ interface CanvasEdgeLabelEditorProps {
   at: Point;
   initial: string;
   onCommit: (value: string) => void;
+  onResume: () => void;
   onCancel: () => void;
 }
 
@@ -16,11 +17,18 @@ export function CanvasEdgeLabelEditor({
   at,
   initial,
   onCommit,
+  onResume,
   onCancel,
 }: CanvasEdgeLabelEditorProps) {
   const { t } = useCanvasHost();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const edit = useInlineEdit({ fieldRef: inputRef, editing: true, onCommit });
+  const edit = useInlineEdit({
+    fieldRef: inputRef,
+    editing: true,
+    onCommit,
+    onResume,
+    onClose: onCancel,
+  });
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
@@ -46,6 +54,7 @@ export function CanvasEdgeLabelEditor({
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onBlur={edit.commit}
+      onFocus={edit.resume}
       onKeyDown={handleKeyDown}
     />
   );

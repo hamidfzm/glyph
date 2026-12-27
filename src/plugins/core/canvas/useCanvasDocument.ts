@@ -11,8 +11,8 @@ interface UseCanvasDocument {
   data: CanvasData;
   /** Update the working board WITHOUT persisting, for live drag/resize frames. */
   setData: (next: CanvasData) => void;
-  /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). */
-  commit: (next: CanvasData) => void;
+  /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). False, changing nothing, while the file is no board. */
+  commit: (next: CanvasData) => boolean;
 }
 
 /**
@@ -45,11 +45,12 @@ export function useCanvasDocument(
 
   const commit = useCallback(
     (next: CanvasData) => {
-      if (!canCommitRef.current) return;
+      if (!canCommitRef.current) return false;
       const serialized = serializeCanvas(next);
       lastSerialized.current = serialized;
       setData(next);
       onCommit(serialized);
+      return true;
     },
     [onCommit],
   );

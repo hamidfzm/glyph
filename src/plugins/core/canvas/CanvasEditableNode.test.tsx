@@ -178,23 +178,33 @@ describe("CanvasEditableNode", () => {
   it("commits on Ctrl+Enter", () => {
     const { container, onTextCommit } = setup({ editing: true });
     const ta = container.querySelector(".glyph-canvas-node-editor")!;
+    fireEvent.change(ta, { target: { value: "typed" } });
     fireEvent.keyDown(ta, { key: "Enter", ctrlKey: true });
-    expect(onTextCommit).toHaveBeenCalledWith("hi");
+    expect(onTextCommit).toHaveBeenCalledWith("typed");
   });
 
   it("commits on Meta+Enter", () => {
     const { container, onTextCommit } = setup({ editing: true });
     const ta = container.querySelector(".glyph-canvas-node-editor")!;
+    fireEvent.change(ta, { target: { value: "typed" } });
     fireEvent.keyDown(ta, { key: "Enter", metaKey: true });
-    expect(onTextCommit).toHaveBeenCalledWith("hi");
+    expect(onTextCommit).toHaveBeenCalledWith("typed");
   });
 
   it("does not double-commit when blur follows a Ctrl+Enter commit", () => {
     const { container, onTextCommit } = setup({ editing: true });
     const ta = container.querySelector(".glyph-canvas-node-editor")!;
+    fireEvent.change(ta, { target: { value: "typed" } });
     fireEvent.keyDown(ta, { key: "Enter", ctrlKey: true });
     fireEvent.blur(ta);
     expect(onTextCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes without a commit when nothing was typed", () => {
+    const { container, onTextCommit, onEditCancel } = setup({ editing: true });
+    fireEvent.blur(container.querySelector(".glyph-canvas-node-editor")!);
+    expect(onTextCommit).not.toHaveBeenCalled();
+    expect(onEditCancel).toHaveBeenCalledOnce();
   });
 
   it("does not commit or cancel on a plain Enter", () => {

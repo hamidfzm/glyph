@@ -9,7 +9,7 @@ void i18n.init({ initAsync: false, interpolation: { escapeValue: false } });
 
 export const t: CanvasHost["t"] = (key, values) => i18n.t(key, values ?? {});
 
-type Services = Omit<CanvasHost, "t" | "filePath" | "workspaceRoot" | "openEdits">;
+type Services = Omit<CanvasHost, "t" | "filePath" | "workspaceRoot" | "openEdits" | "onTextLost">;
 
 /** `render` for parts of a board at /ws/boards/plan.canvas, with the app's `services` around it. */
 export function boardRenderer(services: Services, Surfaces: ComponentType) {
@@ -20,6 +20,7 @@ export function boardRenderer(services: Services, Surfaces: ComponentType) {
       filePath: "/ws/boards/plan.canvas",
       workspaceRoot: "/ws",
       openEdits: new Set(),
+      onTextLost: () => {},
       ...over,
     };
     const wrapper = ({ children }: { children: ReactNode }) => (

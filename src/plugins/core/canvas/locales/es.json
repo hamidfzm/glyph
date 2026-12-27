@@ -51,5 +51,9 @@
   },
   "canvasViewer": {
     "error": "No se pudo abrir este lienzo."
+  },
+  "canvasLostText": {
+    "message": "El texto que estabas escribiendo no se pudo guardar:",
+    "dismiss": "Descartar"
   }
 }

@@ -19,6 +19,23 @@ describe("CanvasEditor pointer gestures", () => {
     expect(lastData(onChange).nodes[0]).toMatchObject({ x: 40, y: 25 });
   });
 
+  it.each([
+    ["card", ".glyph-canvas-node"],
+    ["resize handle", ".glyph-canvas-resize"],
+    ["connector", ".glyph-canvas-connector"],
+  ])("does not start a drag from a right-click on a %s", (_, target) => {
+    const onChange = vi.fn();
+    const { container } = render(<CanvasEditor content={oneText} onChange={onChange} />);
+    const node = nodesOf(container)[0];
+    fireEvent.pointerDown(node, { button: 0 });
+    fireEvent.pointerUp(stageOf(container));
+    const drawn = stageOf(container).innerHTML;
+    fireEvent.pointerDown(container.querySelector(target) as Element, { button: 2 });
+    fireEvent.pointerMove(stageOf(container), { clientX: 40, clientY: 25 });
+    expect(stageOf(container).innerHTML).toBe(drawn);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("resizes a selected node via its corner handle", () => {
     const onChange = vi.fn();
     const { container } = render(<CanvasEditor content={oneText} onChange={onChange} />);

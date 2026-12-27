@@ -21,5 +21,7 @@ export function workspaceFile(
     if (segment !== "..") segments.push(segment);
     else if (segments.pop() === undefined) return null;
   }
-  return segments.length > 0 ? segments.join("/") : null;
+  const found = segments.join("/");
+  // The app reads a leading `a:` as a drive and refuses the path.
+  return found === "" || /^[a-z]:/i.test(found) ? null : found;
 }

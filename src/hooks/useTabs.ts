@@ -224,7 +224,7 @@ export function useTabs(options: UseTabsOptions) {
       const dirtyTabs = () => {
         // Text in a plugin view's field joins its tab as the field loses focus.
         // Asked each round, since the user can type there while a save runs.
-        blurEditableView();
+        blurEditableView()?.focus();
         return fileTabs(stateRef.current).filter(
           (tab) => tab.file.dirty && (!inScope || inScope(tab)),
         );

@@ -21,6 +21,7 @@ describe("workspaceFile", () => {
   it.each([
     ["the file climbs out", "../../secret.md", "/ws/boards/plan.canvas", "/ws"],
     ["the file is the workspace itself", "..", "/ws/boards/plan.canvas", "/ws"],
+    ["its name reads as a drive", "../a:b.md", "/ws/boards/plan.canvas", "/ws"],
     ["the canvas is outside", "todo.md", "/ws-other/plan.canvas", "/ws"],
     ["no workspace is open", "todo.md", "/ws/plan.canvas", null],
   ])("finds none when %s", (_, file, canvas, root) => {

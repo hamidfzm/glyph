@@ -8,7 +8,8 @@ import { TabContent } from "./TabContent";
 /**
  * The active tab's content, with an error in it kept inside the pane. Rendered
  * Markdown has a boundary of its own (see MarkdownContent); this one is for the
- * rest: a board, an image, an editor.
+ * rest: an image, an editor. A plugin's view draws in a root of its own, so what
+ * it throws while drawing is its own to catch.
  */
 export function DocumentPane(props: ComponentProps<typeof TabContent>) {
   const { activeTabId, activeFile } = useTabsContext();

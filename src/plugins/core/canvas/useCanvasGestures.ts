@@ -51,7 +51,9 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
     stageRef.current?.setPointerCapture?.(e.pointerId);
   };
 
+  // Only the primary button drags; the secondary one opens a menu.
   const startMove = (id: string, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
     let ids: ReadonlySet<string>;
     if (selection.has(id)) {
       ids = selection;
@@ -68,10 +70,12 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
   };
 
   const startResize = (id: string, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
     gesture.current = { kind: "resize", id, start: worldAt(e), base: getData(), latest: getData() };
   };
 
   const startConnect = (fromId: string, side: NodeSide, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
     const node = getData().nodes.find((n) => n.id === fromId);
     /* v8 ignore start -- defensive: connect starts from a rendered node, always found */
     if (!node) return;

@@ -51,5 +51,9 @@
   },
   "canvasViewer": {
     "error": "无法打开此画布。"
+  },
+  "canvasLostText": {
+    "message": "你正在输入的文字未能保存：",
+    "dismiss": "关闭"
   }
 }

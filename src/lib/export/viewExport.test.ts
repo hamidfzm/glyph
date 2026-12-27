@@ -4,7 +4,7 @@ import { deferred } from "@/test/deferred";
 import { buildViewBoard, buildViewPage } from "./viewExport";
 
 // The preparation both canvas exports share is covered with them, in
-// src/lib/canvas/exportDoc.test.ts and exportModel.test.ts.
+// canvasPageExport.test.ts and canvasBoardExport.test.ts.
 
 afterEach(() => vi.unstubAllGlobals());
 

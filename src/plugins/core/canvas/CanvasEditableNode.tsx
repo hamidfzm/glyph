@@ -37,7 +37,13 @@ export function CanvasEditableNode(props: CanvasEditableNodeProps) {
   const { node, selected, editing } = props;
   const editable = node.type !== "file";
   const textRef = useRef<HTMLTextAreaElement | null>(null);
-  const edit = useInlineEdit({ fieldRef: textRef, editing, onCommit: props.onTextCommit });
+  const edit = useInlineEdit({
+    fieldRef: textRef,
+    editing,
+    onCommit: props.onTextCommit,
+    onResume: props.onStartEdit,
+    onClose: props.onEditCancel,
+  });
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
@@ -76,23 +82,24 @@ export function CanvasEditableNode(props: CanvasEditableNodeProps) {
       }}
       onContextMenu={props.onContextMenu}
     >
+      {editing && editable && (
+        <textarea
+          ref={textRef}
+          className="glyph-canvas-node-editor"
+          defaultValue={editValue(node)}
+          placeholder={t(editPlaceholderKey(node))}
+          onChange={(e) => {
+            edit.setValue(e.target.value);
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onBlur={edit.commit}
+          onFocus={edit.resume}
+          onKeyDown={handleKeyDown}
+        />
+      )}
+      {/* Drawn under the field too, where the styles hide it: an export copies it. */}
       <div className="glyph-canvas-node-content">
-        {editing && editable ? (
-          <textarea
-            ref={textRef}
-            className="glyph-canvas-node-editor"
-            defaultValue={editValue(node)}
-            placeholder={t(editPlaceholderKey(node))}
-            onChange={(e) => {
-              edit.setValue(e.target.value);
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-            onBlur={edit.commit}
-            onKeyDown={handleKeyDown}
-          />
-        ) : (
-          <CanvasNodeView node={node} interactive={false} onTaskToggle={props.onTaskToggle} />
-        )}
+        <CanvasNodeView node={node} interactive={false} onTaskToggle={props.onTaskToggle} />
       </div>
 
       {selected && !editing && (

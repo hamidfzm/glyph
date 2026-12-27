@@ -18,6 +18,8 @@ export interface CanvasHost {
    * more commits.
    */
   openEdits: Set<() => void>;
+  /** What was being typed had nowhere to go: its card is gone, or the file is no canvas any more. */
+  onTextLost: (text: string) => void;
 }
 
 export const CanvasContext = createContext<CanvasHost | null>(null);

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import type { I18nApi, ViewedDocument, WorkspaceApi } from "@/lib/plugins/types";
 import { CanvasEditor } from "./CanvasEditor";
+import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
+import { CanvasLostText } from "./CanvasLostText";
 import { CanvasViewer } from "./CanvasViewer";
 import { CanvasContext, type CanvasHost } from "./canvasContext";
 import { useLanguageVersion } from "./useLanguageVersion";
 
 interface CanvasBoardProps {
   doc: ViewedDocument;
-  services: Omit<CanvasHost, "filePath" | "workspaceRoot">;
+  services: Omit<CanvasHost, "filePath" | "workspaceRoot" | "onTextLost">;
   i18n: Pick<I18nApi, "onLanguageChange">;
   workspace: Pick<WorkspaceApi, "getRoot" | "onChange">;
   /** Called once the board is in the document. */
@@ -31,15 +33,20 @@ export function CanvasBoard({ doc, services, i18n, workspace, onDrawn }: CanvasB
     [doc],
   );
 
+  const [lostText, setLostText] = useState<string | null>(null);
+
   const host = useMemo<CanvasHost>(
-    () => ({ ...services, filePath: doc.path, workspaceRoot }),
+    () => ({ ...services, filePath: doc.path, workspaceRoot, onTextLost: setLostText }),
     [services, doc.path, workspaceRoot],
   );
 
   const Board = mode === "view" ? CanvasViewer : CanvasEditor;
   return (
     <CanvasContext.Provider value={host}>
-      <Board content={text} onChange={handleChange} viewportKey={doc.path} />
+      <CanvasErrorBoundary key={mode} text={text}>
+        <Board content={text} onChange={handleChange} viewportKey={doc.path} />
+      </CanvasErrorBoundary>
+      {lostText && <CanvasLostText text={lostText} onDismiss={() => setLostText(null)} />}
     </CanvasContext.Provider>
   );
 }

@@ -51,5 +51,9 @@
   },
   "canvasViewer": {
     "error": "This canvas couldn't be opened."
+  },
+  "canvasLostText": {
+    "message": "The text you were typing could not be saved:",
+    "dismiss": "Dismiss"
   }
 }

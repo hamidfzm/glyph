@@ -85,6 +85,12 @@ const MODEL: ExportedBoard = {
 };
 
 describe("buildBoardPdf", () => {
+  it.each(["mailto:a@b.dev", "tel:+123"])("keeps a card's %s link", async (href) => {
+    const card = { ...MODEL.boxes[1], content: content(`<a href="${href}">${href}</a>`) };
+    const bytes = await buildBoardPdf({ ...MODEL, boxes: [card] }, { title: "b", author: "me" });
+    expect(new TextDecoder("latin1").decode(bytes)).toContain(`/URI (${href})`);
+  });
+
   it("produces a valid PDF with the board-sized page", async () => {
     const bytes = await buildBoardPdf(MODEL, { title: "board", author: "me" });
     expect(bytes.length).toBeGreaterThan(1000);

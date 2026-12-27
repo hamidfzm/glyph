@@ -51,5 +51,9 @@
   },
   "canvasViewer": {
     "error": "Dieses Canvas konnte nicht geöffnet werden."
+  },
+  "canvasLostText": {
+    "message": "Der Text, den du gerade eingegeben hast, konnte nicht gespeichert werden:",
+    "dismiss": "Schließen"
   }
 }

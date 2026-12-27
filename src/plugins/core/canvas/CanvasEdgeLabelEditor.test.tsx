@@ -16,6 +16,7 @@ function setup(over: Partial<React.ComponentProps<typeof CanvasEdgeLabelEditor>>
         at={{ x: 120, y: 80 }}
         initial="old"
         onCommit={onCommit}
+        onResume={() => {}}
         onCancel={onCancel}
         {...over}
       />
