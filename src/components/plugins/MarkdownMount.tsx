@@ -13,7 +13,12 @@ import type { KeyedMarkdownMount } from "@/lib/plugins/markdownMounts";
 export const MarkdownMount = memo(function MarkdownMount({ mount }: { mount: KeyedMarkdownMount }) {
   return createPortal(
     <ErrorBoundary fallback={<RenderError />} resetKeys={[mount]}>
-      <MarkdownContent content={mount.markdown} filePath={mount.filePath} showFrontmatter={false} />
+      <MarkdownContent
+        content={mount.markdown}
+        filePath={mount.filePath}
+        onTaskToggle={mount.onTaskToggle}
+        showFrontmatter={false}
+      />
     </ErrorBoundary>,
     mount.el,
   );

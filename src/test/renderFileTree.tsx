@@ -14,7 +14,7 @@ export function renderFileTree(overrides: Partial<ComponentProps<typeof FileTree
     onOpenFile: vi.fn(),
     onOpenInNewWindow: vi.fn(),
     onCreateNote: vi.fn(async () => null),
-    onCreateCanvas: vi.fn(async () => null),
+    onCreateFromView: vi.fn(async () => null),
     onCreateFolder: vi.fn(async () => null),
     onRename: vi.fn(async () => null),
     onDuplicate: vi.fn(async () => null),

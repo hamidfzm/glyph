@@ -383,6 +383,16 @@ export interface DocumentViewExports {
   board(view: DocumentViewSnapshot): ExportedBoard | null;
 }
 
+/** 0.30.0: how the app offers a new document of a {@link DocumentViewContribution}'s type. */
+export interface NewDocumentContribution {
+  /** The label of the entry, such as "New Canvas", read whenever it is drawn. */
+  title: () => string;
+  /** SVG markup for its icon; see {@link CommandContribution.icon}. */
+  icon?: string;
+  /** What the new file holds. */
+  content: string;
+}
+
 /**
  * 0.30.0: a view of a whole document, for the extensions a plugin owns. Unless
  * it is `editable`, the app scrolls it, searches it, prints and exports what it
@@ -398,6 +408,20 @@ export interface DocumentViewContribution {
   language: string;
   /** Names the document type in the Open File dialog, read whenever it opens. */
   title: () => string;
+  /** SVG markup for its files' icon in the file tree; see {@link CommandContribution.icon}. */
+  icon?: string;
+  /**
+   * Adds a "New ..." entry to the file tree's menu and the empty workspace. The
+   * file is named "Untitled" with the first of {@link extensions}, and opens in
+   * edit mode.
+   */
+  create?: NewDocumentContribution;
+  /**
+   * The prose in the document's text, for what reads the open document: the
+   * assistant and read aloud. Null when there is none. Without it, they get
+   * nothing. Runs on every edit, so answer fast.
+   */
+  toText?: (text: string) => string | null;
   /**
    * The view edits the document through {@link ViewedDocument.commit}. It then
    * fills the tab in view and edit mode alike, scrolls itself, and has no
@@ -427,6 +451,29 @@ export interface DocumentViewContribution {
 /** A document view as the host holds it, stamped with the plugin that added it. */
 export interface DocumentViewEntry extends DocumentViewContribution {
   pluginId: string;
+}
+
+/** 0.30.0: an entry of a {@link ContextMenuContribution} that does something. */
+export interface MenuActionItem {
+  kind: "action";
+  label: string;
+  onSelect: () => void;
+  /** Marks a destructive action. */
+  danger?: boolean;
+}
+
+/** 0.30.0: an entry of a {@link ContextMenuContribution}. */
+export type MenuItem =
+  | MenuActionItem
+  | { kind: "separator" }
+  | { kind: "submenu"; label: string; items: MenuActionItem[] };
+
+/** 0.30.0: a menu at a point of the window, as a `contextmenu` event gives it. */
+export interface ContextMenuContribution {
+  /** In CSS pixels from the window's top left; the app keeps the menu on screen. */
+  x: number;
+  y: number;
+  items: MenuItem[];
 }
 
 /** 0.26.0: a list of workspace files shown in place of the file tree. */
@@ -530,6 +577,14 @@ export interface UiRegistryApi {
    */
   openOverlay(overlay: OverlayContribution): Disposer;
   /**
+   * 0.30.0: open one of the app's menus, replacing any open one. It closes
+   * when the user picks an entry or dismisses it, or through the returned
+   * disposer. Call `preventDefault` on the `contextmenu` event it answers, or
+   * the app opens its own menu too. Throws for a malformed menu. Not available
+   * to sandboxed plugins; see {@link addStatusBarItem}.
+   */
+  showContextMenu(menu: ContextMenuContribution): Disposer;
+  /**
    * 0.26.0: list `paths` in place of the file tree until the returned disposer
    * runs. One filter shows at a time, the newest. Throws for a malformed
    * filter, a path outside the workspace, or when no workspace is open. Not
@@ -631,6 +686,12 @@ export interface SpellcheckRegistryApi {
 export interface MarkdownMountOptions {
   /** The document the markdown belongs to; its relative images resolve against it. */
   filePath?: string;
+  /**
+   * The user clicked the checkbox of the task on this line (from 1) of the
+   * markdown. Change the text there and mount it again. Without it the
+   * checkboxes cannot be clicked.
+   */
+  onTaskToggle?: (line: number) => void;
 }
 
 export interface MarkdownRegistryApi {
@@ -714,6 +775,13 @@ export interface DocumentsRegistryApi {
    * they see document content only through an export the user runs.
    */
   getRenderedHtml(): Promise<string | null>;
+  /**
+   * 0.30.0: a URL for an `<img>` showing the image file at `path`, relative to
+   * the folder of the document at `documentPath`. Null when `path` is no image,
+   * or when it leads out of the workspace the document is in. Not available to
+   * sandboxed plugins.
+   */
+  imageUrl(path: string, documentPath: string): Promise<string | null>;
 }
 
 /**
@@ -749,6 +817,12 @@ export interface NavigationApi {
    * Needs no permission.
    */
   openFile(path: string, options?: { line?: number }): void;
+  /**
+   * 0.30.0: open a link in the user's browser, or mail or phone app, asking
+   * first when the user's settings say so. Throws for a scheme other than
+   * `http`, `https`, `mailto`, and `tel`. Needs no permission.
+   */
+  openExternal(url: string): void;
 }
 
 /** 0.26.0: what {@link WorkspaceApi.createFile} did. */

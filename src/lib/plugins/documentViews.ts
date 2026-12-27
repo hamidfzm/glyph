@@ -1,4 +1,5 @@
 import { hasExtension } from "@/lib/extensionConfig";
+import { contributionTitle } from "./contributionKey";
 import type { Disposer } from "./disposer";
 import { normalizeExtension, registerFileType } from "./fileTypes";
 import { createRegistry } from "./registry";
@@ -6,6 +7,20 @@ import type { DocumentViewEntry } from "./types";
 
 // Module-level beside the file types each view also registers.
 export const documentViews = createRegistry<DocumentViewEntry>();
+
+function checkOptionalFields({ icon, create, toText }: DocumentViewEntry): void {
+  if (icon !== undefined && typeof icon !== "string") {
+    throw new Error("a document view's icon is SVG markup in a string");
+  }
+  if (toText !== undefined && typeof toText !== "function") {
+    throw new Error("a document view's toText must be a function");
+  }
+  if (create === undefined) return;
+  const iconIsText = create.icon === undefined || typeof create.icon === "string";
+  if (typeof create.title !== "function" || typeof create.content !== "string" || !iconIsText) {
+    throw new Error("a document view's create needs a title function and the text of a new file");
+  }
+}
 
 /**
  * Add a view of a document type. It is also a file type, which is what makes
@@ -23,6 +38,7 @@ export function registerDocumentView(view: DocumentViewEntry): Disposer {
   if (exports && !view.editable) {
     throw new Error("only an editable document view brings its own exports");
   }
+  checkOptionalFields(view);
   const removeFileType = registerFileType({ extensions, language });
   const removeView = documentViews.register({
     ...view,
@@ -32,6 +48,18 @@ export function registerDocumentView(view: DocumentViewEntry): Disposer {
     removeView();
     removeFileType();
   };
+}
+
+/** A view that offers a new document of its type. */
+export type CreatableView = DocumentViewEntry & Required<Pick<DocumentViewEntry, "create">>;
+
+export function creatableViews(views: readonly DocumentViewEntry[]): CreatableView[] {
+  return views.filter((view): view is CreatableView => view.create !== undefined);
+}
+
+/** The label of the entry that makes a document for `view`. */
+export function newDocumentTitle({ pluginId, id, create }: CreatableView): string {
+  return contributionTitle({ pluginId, id, title: create.title });
 }
 
 /** Marks the element an editable view draws into. */

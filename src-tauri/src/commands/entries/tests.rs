@@ -1,7 +1,7 @@
 //! Tests that span the entry commands or drive them over IPC.
 
 use super::test_support::{
-    app_with_root, create_canvas, create_folder, create_note, delete_path, duplicate_path,
+    app_with_root, create_document, create_folder, create_note, delete_path, duplicate_path,
     move_path, rename_path,
 };
 #[cfg(windows)]
@@ -89,7 +89,7 @@ fn a_network_or_device_path_is_never_looked_up() {
         let remote = remote.to_string();
         let refusals = [
             create_note(remote.clone(), root.clone()).unwrap_err(),
-            create_canvas(remote.clone(), root.clone()).unwrap_err(),
+            create_document(remote.clone(), root.clone()).unwrap_err(),
             create_folder(remote.clone(), root.clone()).unwrap_err(),
             rename_path(remote.clone(), "x".to_string(), root.clone()).unwrap_err(),
             duplicate_path(remote.clone(), root.clone()).unwrap_err(),
@@ -154,7 +154,7 @@ fn a_folder_is_not_used_under_a_spelling_that_leads_elsewhere_inside_it() {
         let spelled = spelled.to_string_lossy().to_string();
         let refusals = [
             create_note(spelled.clone(), root.clone()).unwrap_err(),
-            create_canvas(spelled.clone(), root.clone()).unwrap_err(),
+            create_document(spelled.clone(), root.clone()).unwrap_err(),
             create_folder(spelled.clone(), root.clone()).unwrap_err(),
             move_path(note.clone(), spelled.clone(), root.clone()).unwrap_err(),
             rename_path(spelled.clone(), "x".to_string(), root.clone()).unwrap_err(),
@@ -196,7 +196,7 @@ fn a_link_to_a_missing_target_still_holds_its_name() {
     for (created, next_free_name) in [
         (create_note(root.clone(), root.clone()), "Untitled 1.md"),
         (
-            create_canvas(root.clone(), root.clone()),
+            create_document(root.clone(), root.clone()),
             "Untitled 1.canvas",
         ),
         (

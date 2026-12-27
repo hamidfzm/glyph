@@ -1,4 +1,5 @@
 import {
+  CANVAS_EXTENSIONS,
   D2_EXTENSIONS,
   hasExtension,
   NOTEBOOK_EXTENSIONS,
@@ -14,9 +15,13 @@ export const fileTypes = createRegistry<FileTypeContribution>();
 
 // Types the app always opens but leaves to a plugin to render: with that
 // plugin off, the file shows its source.
-export const DELEGATED_EXTENSIONS: readonly string[] = [...D2_EXTENSIONS, ...NOTEBOOK_EXTENSIONS];
+export const DELEGATED_EXTENSIONS: readonly string[] = [
+  ...D2_EXTENSIONS,
+  ...NOTEBOOK_EXTENSIONS,
+  ...CANVAS_EXTENSIONS,
+];
 
-// Markdown, canvases, images, and media have their own viewers; a plugin
+// Markdown, images, and media have their own viewers; a plugin
 // claiming one would turn every such file into a code block.
 export const BUILT_IN_EXTENSIONS: ReadonlySet<string> = new Set(
   USER_FILE_EXTENSIONS.filter((ext) => !DELEGATED_EXTENSIONS.includes(ext)),

@@ -695,6 +695,7 @@ describe("worker bootstrap", () => {
     "addSettingsPanel",
     "addWorkspaceSettingsPanel",
     "openOverlay",
+    "showContextMenu",
     "registerTabView",
     "openTab",
     "onThemeChange",
@@ -745,6 +746,8 @@ describe("worker bootstrap", () => {
     "vault.status()",
     "vault.onChange(() => {})",
     'navigation.openFile("a.md")',
+    'navigation.openExternal("https://a.test")',
+    'documents.imageUrl("a.png", "a.md")',
   ])("refuses ctx.%s by name", async (call) => {
     const w = bootWorker();
     await w.send(init(`export default { activate(ctx) { ctx.${call}; } }`));
