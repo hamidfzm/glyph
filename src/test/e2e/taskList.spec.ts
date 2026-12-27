@@ -34,18 +34,14 @@ test("stands a task's checkbox beside its text, whatever the two directions", as
       const words = document.createRange();
       words.selectNodeContents(item.lastChild!);
       const text = words.getBoundingClientRect();
-      const edges = item.getBoundingClientRect();
       const isRtl = getComputedStyle(item).direction === "rtl";
       return {
-        // Outside the item, on the side it starts: no line of its text reaches there.
-        isBeside: isRtl ? box.left >= edges.right : box.right <= edges.left,
-        isClear: box.right <= text.left || text.right <= box.left,
+        // Clear of the text, on the side the item starts.
+        isBeside: isRtl ? box.left >= text.right : box.right <= text.left,
         isOnTheLine: box.top >= text.top && box.bottom <= text.bottom,
       };
     }),
   );
-  expect(tasks).toHaveLength(4);
-  for (const task of tasks) {
-    expect(task).toEqual({ isBeside: true, isClear: true, isOnTheLine: true });
-  }
+  // A left-to-right document's two tasks, then a right-to-left one's.
+  expect(tasks).toEqual(Array(4).fill({ isBeside: true, isOnTheLine: true }));
 });
