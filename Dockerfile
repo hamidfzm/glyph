@@ -26,7 +26,7 @@ ARG GLYPH_VERSION
 ARG TARGETARCH
 ADD https://github.com/hamidfzm/glyph/releases/download/v${GLYPH_VERSION}/Glyph_${GLYPH_VERSION}_${TARGETARCH}.deb glyph.deb
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # WebKit's compositing path has no GPU under Xvfb and crashes without this.
 # The release smoke tests set the same variable on every Linux distro.

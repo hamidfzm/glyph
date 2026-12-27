@@ -14,7 +14,7 @@ export function WindowButton({ label, onClick, isClose, children }: WindowButton
       className="window-button"
       data-close={isClose}
       aria-label={label}
-      title={label}
+      data-tip={label}
       // The window's own buttons never took the focus from the document.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}

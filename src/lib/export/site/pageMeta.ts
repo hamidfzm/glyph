@@ -1,5 +1,6 @@
 import { escapeXml } from "@/lib/export/escape";
 import { parseFrontmatter } from "@/lib/frontmatter";
+import { imageMimeType } from "@/lib/imageExtensions";
 import { encodeHref, relativeHref } from "./sitePaths";
 
 // Per-page head metadata for the exported site: document title, favicon
@@ -23,16 +24,6 @@ export interface PageMetaOptions {
   /** Site-relative social-preview image, or null. */
   socialImageRel: string | null;
 }
-
-const FAVICON_TYPES: Record<string, string> = {
-  ico: "image/x-icon",
-  png: "image/png",
-  svg: "image/svg+xml",
-  gif: "image/gif",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-};
 
 /** Browser-tab title: "Page · Site", or just the site name on the index. */
 export function pageDocumentTitle(pageTitle: string, siteTitle: string, isIndex: boolean): string {
@@ -74,8 +65,7 @@ export function buildPageMetaHtml(options: PageMetaOptions): string {
   const lines: string[] = [];
 
   if (faviconRel !== null) {
-    const ext = String(faviconRel.split(".").pop()).toLowerCase();
-    const type = FAVICON_TYPES[ext];
+    const type = imageMimeType(faviconRel);
     const href = escapeXml(encodeHref(relativeHref(pageRel, faviconRel)));
     lines.push(`<link rel="icon"${type ? ` type="${type}"` : ""} href="${href}">`);
   }

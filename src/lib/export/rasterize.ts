@@ -5,6 +5,7 @@
 import type { Options } from "html2canvas";
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { decodeSvgDataUrl, toXmlSvg } from "@/lib/svgDataUrl";
+import { decodeDataUri } from "./imageSize";
 import { BODY_FONT_SIZE, CONTENT_WIDTH } from "./svgPdfNode";
 
 const SCALE = 2;
@@ -91,6 +92,13 @@ export async function rasterizeElement(el: HTMLElement, width: string): Promise<
   return { src: canvas.toDataURL("image/png"), width: (canvas.width / SCALE) * PT_PER_PX };
 }
 
+// Show a bitmap at the size its SVG had, not at that of its `SCALE`d pixels.
+function setBitmap(img: Element, src: string): void {
+  img.setAttribute("src", src);
+  const bitmap = decodeDataUri(src);
+  if (bitmap) img.setAttribute("data-capture-width", String(bitmap.width / SCALE));
+}
+
 /**
  * Replace every `<svg>` element and `data:image/svg+xml` image in an HTML
  * fragment with a PNG `<img>`. This is the PDF exporter's fallback when
@@ -106,7 +114,7 @@ export async function rasterizeSvgsInHtml(
   for (const el of Array.from(doc.body.querySelectorAll("svg"))) {
     try {
       const img = doc.createElement("img");
-      img.setAttribute("src", await toPng(toXmlSvg(el.outerHTML)));
+      setBitmap(img, await toPng(toXmlSvg(el.outerHTML)));
       el.replaceWith(img);
     } catch {
       el.remove();
@@ -116,7 +124,7 @@ export async function rasterizeSvgsInHtml(
     const markup = decodeSvgDataUrl(img.getAttribute("src") ?? "");
     if (markup === null) continue;
     try {
-      img.setAttribute("src", await toPng(toXmlSvg(markup)));
+      setBitmap(img, await toPng(toXmlSvg(markup)));
     } catch {
       img.remove();
     }
@@ -124,33 +132,25 @@ export async function rasterizeSvgsInHtml(
   return doc.body.innerHTML;
 }
 
-export function svgToPng(svg: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-    const image = new Image();
-    image.onload = () => {
-      const w = image.naturalWidth || 800;
-      const h = image.naturalHeight || 600;
-      const canvas = document.createElement("canvas");
-      canvas.width = w * SCALE;
-      canvas.height = h * SCALE;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        reject(new Error("no 2d context"));
-        return;
-      }
-      ctx.scale(SCALE, SCALE);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(image, 0, 0, w, h);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("svg load failed"));
-    };
-    image.src = url;
+export async function svgToPng(svg: string): Promise<string> {
+  const image = new Image();
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error("svg load failed"));
+    // Not a `blob:` URL: from one, an SVG with HTML labels (Mermaid's
+    // `foreignObject`) taints the canvas, which then cannot be read.
+    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   });
+  const w = image.naturalWidth || 800;
+  const h = image.naturalHeight || 600;
+  const canvas = document.createElement("canvas");
+  canvas.width = w * SCALE;
+  canvas.height = h * SCALE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no 2d context");
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(image, 0, 0, w, h);
+  return canvas.toDataURL("image/png");
 }

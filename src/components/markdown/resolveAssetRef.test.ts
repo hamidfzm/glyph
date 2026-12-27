@@ -53,6 +53,21 @@ describe("resolveAssetRef", () => {
     );
   });
 
+  it.each([
+    "/home/someone/notes/doc.md",
+    "/home/some\\one/notes/doc.md",
+    "/home/someone/notes/own\\name.md",
+    "C:\\Users\\Some.One\\notes\\doc.md",
+  ])(
+    "refuses a reference to a folder %s sits in, whose name is not the document's to give",
+    (doc) => {
+      for (const ref of [".", "./", "..", "../", "../..", "#", "#x"]) {
+        expect(resolveAssetRef(ref, doc), ref).toEqual({ src: undefined, path: undefined });
+      }
+      expect(resolveAssetRef("../cover.png", doc).path).toMatch(/cover\.png$/);
+    },
+  );
+
   it("refuses an image that escapes the workspace root", () => {
     expect(resolveAssetRef("../../secret/cover.png", "/ws/notes/doc.md", "/ws")).toEqual({
       src: undefined,

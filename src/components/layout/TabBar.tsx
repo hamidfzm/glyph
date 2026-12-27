@@ -81,12 +81,13 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
             <ActionBarButton
               onClick={toggleOutline}
               label={outlineVisible ? t("sidebar.hideOutline") : t("sidebar.showOutline")}
+              command="toggle-outline-sidebar"
               active={outlineVisible}
             >
               <OutlineIcon active={outlineVisible} />
             </ActionBarButton>
           )}
-          <ActionBarButton onClick={openFileDialog} label={t("emptyState.openFile")}>
+          <ActionBarButton onClick={openFileDialog} label={t("emptyState.openFile")} command="open">
             <FolderIcon />
           </ActionBarButton>
         </div>
@@ -102,6 +103,7 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
           <ActionBarButton
             onClick={onToggleAIChat}
             label={t("tabBar.aiChat")}
+            command="ai-chat"
             active={aiChatOpen ?? false}
           >
             <SparkleIcon />

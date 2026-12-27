@@ -86,6 +86,20 @@ describe("normalizeRelativePath", () => {
     );
   });
 
+  it.each([
+    ["/ws/a\\b/doc.md", "../img/cover.png", "/ws/img/cover.png"],
+    ["/ws/notes/own\\name.md", "./cover.png", "/ws/notes/cover.png"],
+    ["/\\ws/notes/doc.md", "../cover.png", "/\\ws/cover.png"],
+    ["/ws/a\\b/doc.md", "img\\cover.png", "/ws/a\\b/img/cover.png"],
+  ])("reads a backslash in the Unix path %s as part of a name", (doc, target, resolved) => {
+    expect(normalizeRelativePath(doc, target)).toBe(resolved);
+  });
+
+  it("keeps an unsaved document's name as its folder", () => {
+    expect(normalizeRelativePath("Untitled-1", "cover.png")).toBe("Untitled-1/cover.png");
+    expect(normalizeRelativePath("Untitled-1", ".")).toBe("Untitled-1");
+  });
+
   it("clamps excess ../ at the filesystem root rather than throwing", () => {
     // The escape itself is rejected later by isPathInside; here we only assert
     // resolution stays well-formed.
@@ -132,6 +146,11 @@ describe("resolveWorkspacePath", () => {
 
   it("returns null when the target escapes the root", () => {
     expect(resolveWorkspacePath("/ws/notes/doc.md", "../../etc/passwd", "/ws")).toBeNull();
+  });
+
+  it("clamps a document whose Unix path holds a backslash", () => {
+    expect(resolveWorkspacePath("/ws/a\\b/doc.md", "../x.png", "/ws")).toBe("/ws/x.png");
+    expect(resolveWorkspacePath("/ws/a\\b/doc.md", "..\\..\\x.png", "/ws")).toBeNull();
   });
 
   it("does not clamp when no root is given (single-file mode)", () => {

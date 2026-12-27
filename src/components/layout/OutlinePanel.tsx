@@ -28,7 +28,11 @@ export function OutlinePanel({ headerSide }: OutlinePanelProps) {
       <PanelHeader
         label={t("sidebar.outline")}
         actions={
-          <ToolbarButton title={t("sidebar.hideOutline")} onClick={toggleOutline}>
+          <ToolbarButton
+            title={t("sidebar.hideOutline")}
+            command="toggle-outline-sidebar"
+            onClick={toggleOutline}
+          >
             {headerSide === "left" ? (
               <ChevronLeftIcon className="h-4 w-4" />
             ) : (

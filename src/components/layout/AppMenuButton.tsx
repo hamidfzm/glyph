@@ -24,7 +24,7 @@ export function AppMenuButton() {
       type="button"
       className="mode-toggle-btn"
       aria-label={t("titleBar.menu")}
-      title={t("titleBar.menu")}
+      data-tip={t("titleBar.menu")}
       aria-haspopup="menu"
       aria-expanded={menu.isOpen}
       onPointerDown={() => {

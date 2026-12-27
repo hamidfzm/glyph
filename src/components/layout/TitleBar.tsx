@@ -41,13 +41,14 @@ export function TitleBar() {
           <ActionBarButton
             onClick={toggleFiles}
             label={filesVisible ? t("sidebar.hideFiles") : t("sidebar.showFiles")}
+            command="toggle-files-sidebar"
           >
             <SidebarIcon />
           </ActionBarButton>
         )}
       </div>
       <TabStrip onContextMenu={openAt} />
-      <ActionBarButton onClick={newDocument} label={t("emptyState.newDocument")}>
+      <ActionBarButton onClick={newDocument} label={t("emptyState.newDocument")} command="new">
         <PlusIcon />
       </ActionBarButton>
       {hasInAppTitleBar(platform) && <WindowControls />}

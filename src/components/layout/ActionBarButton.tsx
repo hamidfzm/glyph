@@ -3,6 +3,8 @@ interface ActionBarButtonProps {
   /** Accessible name. Also the tooltip unless `title` overrides it. */
   label: string;
   title?: string;
+  /** The bindable command the button runs, whose shortcut its tooltip shows. */
+  command?: string;
   /** Set on a button that holds a state: it is announced as pressed or not. */
   active?: boolean;
   children: React.ReactNode;
@@ -14,6 +16,7 @@ export function ActionBarButton({
   onClick,
   label,
   title = label,
+  command,
   active,
   children,
 }: ActionBarButtonProps) {
@@ -25,7 +28,8 @@ export function ActionBarButton({
       aria-pressed={active}
       onClick={onClick}
       aria-label={label}
-      title={title}
+      data-tip={title}
+      data-tip-command={command}
     >
       {children}
     </button>
