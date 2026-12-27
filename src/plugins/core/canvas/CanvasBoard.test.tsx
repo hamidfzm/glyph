@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ViewedDocument } from "@/lib/plugins/types";
 import { expectConsole } from "@/test/consoleGuard";
@@ -22,23 +22,47 @@ const board = (label: string) =>
 
 function openDoc(text: string, mode: "view" | "edit") {
   const listeners = new Set<() => void>();
+  const listen = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const commit = vi.fn(() => true);
   const doc: ViewedDocument = {
     path: "/ws/a.canvas",
     getText: () => text,
-    onChange: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    onChange: listen,
     getMode: () => mode,
-    onModeChange: () => () => {},
-    commit: () => true,
+    onModeChange: listen,
+    commit,
   };
-  const change = (next: string) =>
+  const change = (next: string, nextMode = mode) =>
     act(() => {
       text = next;
+      mode = nextMode;
       for (const listener of listeners) listener();
     });
-  return { doc, change };
+  return { doc, change, commit };
+}
+
+function renderBoard(doc: ViewedDocument, onDrawn = vi.fn()) {
+  const services = {
+    t,
+    mountMarkdown: vi.fn(() => () => {}),
+    imageUrl: vi.fn(async () => null),
+    openFile: vi.fn(),
+    openExternal: vi.fn(),
+    showContextMenu: vi.fn(() => () => {}),
+    openEdits: new Set<() => void>(),
+  };
+  return render(
+    <CanvasBoard
+      doc={doc}
+      services={services}
+      i18n={{ onLanguageChange: () => () => {} }}
+      workspace={{ getRoot: () => "/ws", onChange: () => () => {} }}
+      onDrawn={onDrawn}
+    />,
+  );
 }
 
 describe("a board that throws while drawing", () => {
@@ -46,24 +70,7 @@ describe("a board that throws while drawing", () => {
     expectConsole(/edge exploded|CanvasEdges/);
     const { doc, change } = openDoc(board("boom"), mode);
     const onDrawn = vi.fn();
-    const services = {
-      t,
-      mountMarkdown: vi.fn(() => () => {}),
-      imageUrl: vi.fn(async () => null),
-      openFile: vi.fn(),
-      openExternal: vi.fn(),
-      showContextMenu: vi.fn(() => () => {}),
-      openEdits: new Set<() => void>(),
-    };
-    const { container } = render(
-      <CanvasBoard
-        doc={doc}
-        services={services}
-        i18n={{ onLanguageChange: () => () => {} }}
-        workspace={{ getRoot: () => "/ws", onChange: () => () => {} }}
-        onDrawn={onDrawn}
-      />,
-    );
+    const { container } = renderBoard(doc, onDrawn);
     expect(screen.getByRole("alert")).toHaveTextContent("edge exploded");
     // An export refuses on this mark instead of waiting for a board.
     expect(container.querySelector("[data-render-error]")).not.toBeNull();
@@ -73,4 +80,14 @@ describe("a board that throws while drawing", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("edges")).toBeInTheDocument();
   });
+});
+
+it("keeps a new file from an edit to the old board, and gives the text back", () => {
+  const { doc, change, commit } = openDoc(board("old"), "edit");
+  const { container } = renderBoard(doc);
+  fireEvent.doubleClick(container.querySelector(".glyph-canvas-node") as Element);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
+  change(board("new"), "view");
+  expect(commit).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("typed");
 });

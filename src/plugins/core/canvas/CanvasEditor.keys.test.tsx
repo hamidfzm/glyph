@@ -13,7 +13,7 @@ const selectFirstNode = (container: HTMLElement) => {
   expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
 };
 
-const renderBesideRow = (onChange: () => void) =>
+const renderBesideRow = (onChange: () => boolean) =>
   render(
     <>
       <button type="button">notes.md</button>

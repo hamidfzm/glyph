@@ -282,8 +282,11 @@
   outline: none;
 }
 
+/* `visibility` takes links out of the tab order; `opacity` also hides what a
+   card's own markup makes visible again. */
 .glyph-canvas-node-editor + .glyph-canvas-node-content {
   visibility: hidden;
+  opacity: 0;
 }
 
 .glyph-canvas-node-editor::placeholder {

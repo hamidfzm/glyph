@@ -11,7 +11,7 @@ interface UseCanvasDocument {
   data: CanvasData;
   /** Update the working board WITHOUT persisting, for live drag/resize frames. */
   setData: (next: CanvasData) => void;
-  /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). False, changing nothing, while the file is no board. */
+  /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). False, changing nothing, when it did not land. */
   commit: (next: CanvasData) => boolean;
 }
 
@@ -25,7 +25,7 @@ interface UseCanvasDocument {
  */
 export function useCanvasDocument(
   content: string,
-  onCommit: (serialized: string) => void,
+  onCommit: (serialized: string, base: string) => boolean,
 ): UseCanvasDocument {
   const parsed = useMemo(() => tryParseCanvas(content), [content]);
   const [data, setData] = useState<CanvasData>(parsed.data ?? EMPTY);
@@ -47,9 +47,9 @@ export function useCanvasDocument(
     (next: CanvasData) => {
       if (!canCommitRef.current) return false;
       const serialized = serializeCanvas(next);
+      if (onCommit(serialized, lastSerialized.current) === false) return false;
       lastSerialized.current = serialized;
       setData(next);
-      onCommit(serialized);
       return true;
     },
     [onCommit],

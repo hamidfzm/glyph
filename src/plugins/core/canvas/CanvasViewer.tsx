@@ -20,7 +20,8 @@ import { useCanvasViewport } from "./useCanvasViewport";
 interface CanvasViewerProps {
   content: string;
   /** Persist a checkbox toggle (the only edit view mode allows). */
-  onChange: (serialized: string) => void;
+  /** Takes an edit made to the board of the text `base`; false when it did not land. */
+  onChange: (serialized: string, base: string) => boolean;
   /** Keeps the pan/zoom transform across view/edit mode switches. */
   viewportKey?: string;
 }
@@ -131,6 +132,7 @@ export function CanvasViewer({ content, onChange, viewportKey }: CanvasViewerPro
                             serializeCanvas(
                               updateTextNode(data, node.id, toggleTaskAtLine(node.text, line)),
                             ),
+                            content,
                           )
                       : undefined
                   }

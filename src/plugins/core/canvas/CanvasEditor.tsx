@@ -32,7 +32,8 @@ import { screenToWorld } from "./viewport";
 interface CanvasEditorProps {
   content: string;
   /** Persist a finished edit (serialized canvas JSON) into the tab pipeline. */
-  onChange: (serialized: string) => void;
+  /** Takes an edit made to the board of the text `base`; false when it did not land. */
+  onChange: (serialized: string, base: string) => boolean;
   /** Keeps the pan/zoom transform across view/edit mode switches. */
   viewportKey?: string;
 }

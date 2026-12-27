@@ -11,7 +11,7 @@ interface PluginIconProps {
 export function PluginIcon({ svg, className = "" }: PluginIconProps) {
   return (
     <span
-      className={`inline-block size-4 shrink-0 bg-current [-webkit-mask:var(--plugin-icon)_center/contain_no-repeat] [mask:var(--plugin-icon)_center/contain_no-repeat] ${className}`}
+      className={`inline-block align-middle size-4 shrink-0 bg-current [-webkit-mask:var(--plugin-icon)_center/contain_no-repeat] [mask:var(--plugin-icon)_center/contain_no-repeat] ${className}`}
       style={{ "--plugin-icon": svgMaskUrl(svg) } as CSSProperties}
       data-plugin-icon=""
       aria-hidden="true"

@@ -14,6 +14,7 @@ import { CORE_PLUGINS, coreInstalledPlugin } from "@/lib/plugins/corePlugins";
 import { blurEditableView } from "@/lib/plugins/documentViews";
 import { createPluginHost, type PluginHost } from "@/lib/plugins/host";
 import { canvasExports } from "@/plugins/core/canvas/exports";
+import { forgetLostTexts } from "@/plugins/core/canvas/lostTextStore";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { TabsWrapper, tabsContextValue } from "@/test/fixtures/tabsContext";
 import { preloadCorePlugins } from "@/test/preloadCorePlugins";
@@ -135,6 +136,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   host.unloadAll();
+  forgetLostTexts(PATH);
   vi.restoreAllMocks();
 });
 
@@ -219,6 +221,24 @@ describe("a change on disk while a card is being typed", () => {
       expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
     },
   );
+
+  it("keeps every text it hands back until dismissed, through a visit to another tab", async () => {
+    const fileChanged = captureListener("file-changed");
+    const id = await openBoard(CARDS);
+    typeInto("card");
+    onDisk = board(card("b", "Second", 300));
+    await changeOnDisk(fileChanged, PATH);
+    typeInto("card");
+    fireEvent.change(field(), { target: { value: "more" } });
+    onDisk = board();
+    await changeOnDisk(fileChanged, PATH);
+    await act(async () => tabs.current.openFile("/ws/todo.md"));
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
+    await act(async () => tabs.current.setActiveTab(id));
+    expect(lostText().querySelector("pre")?.textContent).toBe("typed\n\nmore");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
+  });
 
   it("wins over a field nothing was typed in", async () => {
     const fileChanged = captureListener("file-changed");

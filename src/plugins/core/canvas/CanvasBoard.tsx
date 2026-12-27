@@ -5,6 +5,7 @@ import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { CanvasLostText } from "./CanvasLostText";
 import { CanvasViewer } from "./CanvasViewer";
 import { CanvasContext, type CanvasHost } from "./canvasContext";
+import { addLostText, forgetLostTexts, loadLostTexts } from "./lostTextStore";
 import { useLanguageVersion } from "./useLanguageVersion";
 
 interface CanvasBoardProps {
@@ -27,18 +28,35 @@ export function CanvasBoard({ doc, services, i18n, workspace, onDrawn }: CanvasB
   // The document does not announce the view's own commits, so redraw after one.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const handleChange = useCallback(
-    (serialized: string) => {
-      if (doc.commit(serialized)) redraw();
+    (serialized: string, base: string) => {
+      // The board is a render behind a file that just changed: an edit to it
+      // would put the old content back.
+      if (doc.getText() !== base || !doc.commit(serialized)) return false;
+      redraw();
+      return true;
     },
     [doc],
   );
 
-  const [lostText, setLostText] = useState<string | null>(null);
+  const [lostTexts, setLostTexts] = useState(() => loadLostTexts(doc.path));
 
   const host = useMemo<CanvasHost>(
-    () => ({ ...services, filePath: doc.path, workspaceRoot, onTextLost: setLostText }),
+    () => ({
+      ...services,
+      filePath: doc.path,
+      workspaceRoot,
+      onTextLost: (lost) => {
+        addLostText(doc.path, lost);
+        setLostTexts(loadLostTexts(doc.path));
+      },
+    }),
     [services, doc.path, workspaceRoot],
   );
+
+  const handleDismiss = () => {
+    forgetLostTexts(doc.path);
+    setLostTexts([]);
+  };
 
   const Board = mode === "view" ? CanvasViewer : CanvasEditor;
   return (
@@ -46,7 +64,9 @@ export function CanvasBoard({ doc, services, i18n, workspace, onDrawn }: CanvasB
       <CanvasErrorBoundary key={mode} text={text}>
         <Board content={text} onChange={handleChange} viewportKey={doc.path} />
       </CanvasErrorBoundary>
-      {lostText && <CanvasLostText text={lostText} onDismiss={() => setLostText(null)} />}
+      {lostTexts.length > 0 && (
+        <CanvasLostText text={lostTexts.join("\n\n")} onDismiss={handleDismiss} />
+      )}
     </CanvasContext.Provider>
   );
 }
