@@ -347,7 +347,8 @@
   accent-color: var(--color-accent);
   width: 1em;
   height: 1em;
-  margin: 0 0.5em 0 -1.5em;
+  margin: 0;
+  margin-inline: -1.5em 0.5em;
   vertical-align: -0.125em;
   cursor: pointer;
 }

@@ -5,6 +5,7 @@
 import type { Options } from "html2canvas";
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import { decodeSvgDataUrl, toXmlSvg } from "@/lib/svgDataUrl";
+import { prepareCaptureText } from "./captureText";
 import { decodeDataUri } from "./imageSize";
 import { rewriteColors } from "./rewriteColors";
 import { BODY_FONT_SIZE, CONTENT_WIDTH } from "./svgPdfNode";
@@ -77,6 +78,7 @@ export async function rasterizeElement(el: HTMLElement, width: string): Promise<
       clone.style.minWidth = PAGE_MEASURE;
       repaintSvgs(doc, el, clone);
       rewriteColors(doc, clone);
+      prepareCaptureText(doc, clone);
       const box = clone.getBoundingClientRect();
       // No box (in a collapsed <details>): leave the capture empty.
       if (box.width === 0 || box.height === 0) return;
