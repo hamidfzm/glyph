@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useCanvasHost } from "./canvasContext";
 import type { Point } from "./geometry";
 import { newCanvasId } from "./ids";
@@ -49,8 +49,16 @@ export function useCanvasEditing({
   stageRef,
   editorRef,
 }: UseCanvasEditingOptions) {
-  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
-  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const [selectedIds, setSelection] = useState<ReadonlySet<string>>(new Set());
+  const [selectedEdgeId, setSelectedEdge] = useState<string | null>(null);
+  // A change on disk or an undo can take away what is selected.
+  const selection: ReadonlySet<string> = useMemo(
+    () => new Set(data.nodes.map((node) => node.id).filter((id) => selectedIds.has(id))),
+    [data.nodes, selectedIds],
+  );
+  const selectedEdge = data.edges.some((edge) => edge.id === selectedEdgeId)
+    ? selectedEdgeId
+    : null;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const { onTextLost, openEdits } = useCanvasHost();

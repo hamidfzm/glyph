@@ -253,6 +253,20 @@ describe("a change on disk while a card is being typed", () => {
     expect(screen.queryByText(/could not be saved/)).toBeNull();
   });
 
+  it.each(["card", "connection"])("ends the selection of a %s it takes away", async (what) => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.pointerDown(
+      what === "card" ? cards()[0] : (document.querySelector(".glyph-canvas-edge-hit") as Element),
+    );
+    expect(screen.getByRole("button", { name: /^Delete/ })).toBeInTheDocument();
+    onDisk = board(card("b", "Second", 300));
+    await changeOnDisk(fileChanged, PATH);
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
+  });
+
   it("wins over a field nothing was typed in", async () => {
     const fileChanged = captureListener("file-changed");
     await openBoard(CARDS);
