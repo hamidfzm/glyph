@@ -28,7 +28,7 @@ describe("Sidebar files panel", () => {
     const { container } = renderSidebar({ workspace: makeWorkspace(), search: open });
     await waitFor(() => expect(container.querySelector("search")).toBeInTheDocument());
     expect(container.querySelector("[data-tree-path]")).toBeNull();
-    expect(screen.queryByTitle("New note")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
   });
 
   it("gives way to a list a plugin sets while the search is open, not to one set before", () => {
