@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { tryParseCanvas } from "./parse";
+import { serializeCanvas } from "./serialize";
+import type { CanvasData } from "./types";
+
+const EMPTY: CanvasData = { nodes: [], edges: [] };
+
+interface UseCanvasDocument {
+  /** Why the file is no board, or null when it is one. */
+  error: string | null;
+  data: CanvasData;
+  /** Update the working board WITHOUT persisting, for live drag/resize frames. */
+  setData: (next: CanvasData) => void;
+  /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). */
+  commit: (next: CanvasData) => void;
+}
+
+/**
+ * Bridges the canvas board to the tab's text-content pipeline. The board is
+ * edited as a `CanvasData`, but persistence, autosave, and undo/redo all work
+ * on the serialized JSON string (exactly like the markdown editor's text). We
+ * re-parse `content` only when it changes from the OUTSIDE (undo/redo or an
+ * external file reload), and our own commits set `lastSerialized` first so the
+ * echo of `content` updating to our output doesn't clobber local state mid-edit.
+ */
+export function useCanvasDocument(
+  content: string,
+  onCommit: (serialized: string) => void,
+): UseCanvasDocument {
+  const parsed = useMemo(() => tryParseCanvas(content), [content]);
+  const [data, setData] = useState<CanvasData>(parsed.data ?? EMPTY);
+  const lastSerialized = useRef<string>(content);
+
+  useEffect(() => {
+    if (content !== lastSerialized.current) {
+      lastSerialized.current = content;
+      setData(parsed.data ?? EMPTY);
+    }
+  }, [content, parsed]);
+
+  // A file that is no board is left as it is: a card still being typed when the
+  // file changed underneath it would otherwise replace the whole file.
+  const canCommitRef = useRef(true);
+  canCommitRef.current = parsed.error === null;
+
+  const commit = useCallback(
+    (next: CanvasData) => {
+      if (!canCommitRef.current) return;
+      const serialized = serializeCanvas(next);
+      lastSerialized.current = serialized;
+      setData(next);
+      onCommit(serialized);
+    },
+    [onCommit],
+  );
+
+  return { error: parsed.error, data, setData, commit };
+}

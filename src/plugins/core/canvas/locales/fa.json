@@ -1,0 +1,55 @@
+{
+  "title": "بوم",
+  "newCanvas": "بوم جدید",
+  "canvasMenu": {
+    "newCard": "کارت جدید",
+    "newGroup": "گروه جدید",
+    "newLink": "پیوند جدید",
+    "editText": "ویرایش متن",
+    "editGroupLabel": "ویرایش برچسب",
+    "editUrl": "ویرایش نشانی",
+    "editEdgeLabel": "ویرایش برچسب",
+    "deleteConnection": "حذف اتصال",
+    "clearColor": "پاک کردن رنگ",
+    "color": "رنگ",
+    "delete": "حذف",
+    "colorRed": "قرمز",
+    "colorOrange": "نارنجی",
+    "colorYellow": "زرد",
+    "colorGreen": "سبز",
+    "colorCyan": "فیروزه‌ای",
+    "colorPurple": "بنفش"
+  },
+  "canvasToolbar": {
+    "addCard": "افزودن کارت",
+    "addCardLabel": "+ کارت",
+    "addGroup": "افزودن گروه",
+    "addGroupLabel": "+ گروه",
+    "addLink": "افزودن پیوند",
+    "addLinkLabel": "+ پیوند",
+    "zoomOut": "کوچک‌نمایی",
+    "zoomIn": "بزرگ‌نمایی",
+    "fit": "جا دادن محتوا در صفحه",
+    "fitLabel": "جا دادن"
+  },
+  "canvasSelection": {
+    "toolbar": "انتخاب",
+    "clearColor": "پاک کردن رنگ",
+    "colorLabel": "رنگ {{color}}",
+    "customColor": "رنگ سفارشی",
+    "delete": "حذف",
+    "deleteCount": "حذف ({{count}})"
+  },
+  "canvasEdge": {
+    "labelPlaceholder": "برچسب",
+    "labelAria": "برچسب یال"
+  },
+  "canvasNode": {
+    "groupPlaceholder": "نام گروه",
+    "linkPlaceholder": "https://example.com",
+    "textPlaceholder": "Markdown بنویسید…"
+  },
+  "canvasViewer": {
+    "error": "این بوم باز نشد."
+  }
+}
