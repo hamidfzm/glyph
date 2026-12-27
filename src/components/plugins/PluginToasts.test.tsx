@@ -31,8 +31,9 @@ describe("PluginToasts", () => {
       />,
     );
     const [info, error] = screen.getAllByRole("status");
-    expect(error.className).toContain("--color-error");
-    expect(info.className).not.toContain("--color-error");
+    expect(error).toHaveAttribute("data-tone", "error");
+    expect(info).not.toHaveAttribute("data-tone");
+    expect(error.querySelector("svg")?.innerHTML).not.toBe(info.querySelector("svg")?.innerHTML);
   });
 
   // The stack sits above the modal backdrop so failures raised from the plugins

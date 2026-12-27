@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
+import { HashIcon } from "@/components/icons/HashIcon";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import type { TocEntry } from "@/hooks/useTableOfContents";
@@ -79,6 +80,7 @@ export function useAppCommands({
           title: basename(path),
           subtitle: path,
           section: "Files",
+          icon: FileTextIcon,
           path,
           run: () => actions.openWorkspaceFile(path),
         });
@@ -92,6 +94,7 @@ export function useAppCommands({
         title: entry.text,
         subtitle: `H${entry.level}`,
         section: "Headings",
+        icon: HashIcon,
         run: () => scrollToHeading(entry.id),
       });
     }

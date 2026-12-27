@@ -20,7 +20,11 @@ export function TabBarActions({ onOpenPalette }: TabBarActionsProps) {
 
   return (
     <div className="mode-toggle">
-      <ActionBarButton onClick={onOpenPalette} label={t("tabBar.commandPalette")}>
+      <ActionBarButton
+        onClick={onOpenPalette}
+        label={t("tabBar.commandPalette")}
+        command="open-command-palette"
+      >
         <CommandPaletteIcon />
       </ActionBarButton>
       {actionBarCommands(commands, workspace !== null).map((command) => (
@@ -28,6 +32,7 @@ export function TabBarActions({ onOpenPalette }: TabBarActionsProps) {
           key={pluginBindingId(command)}
           onClick={() => void command.run()}
           label={command.title}
+          command={pluginBindingId(command)}
         >
           <PluginIcon svg={command.icon} />
         </ActionBarButton>

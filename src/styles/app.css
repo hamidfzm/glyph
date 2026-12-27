@@ -17,6 +17,7 @@
 @import "./imageViewer.css";
 @import "./print.css";
 @import "./ai-chat.css";
+@import "./floating.css";
 @import "./motion.css";
 @import "./drag.css";
 
@@ -78,7 +79,7 @@
   --color-alert-warning: #d29922;
   --color-alert-caution: #f85149;
   --color-error: #ff6961;
-  --color-error-bg: rgba(255, 105, 97, 0.14);
+  --color-error-bg: rgba(255, 105, 97, 0.11);
   /* Lighter than the page, unlike surface-secondary here: a palette or modal
      floats over the document and would dissolve into it. */
   --glyph-material-bg: rgba(32, 35, 46, 0.94);
