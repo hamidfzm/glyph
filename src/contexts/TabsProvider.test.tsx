@@ -93,7 +93,8 @@ describe("TabsProvider", () => {
         unsaved: [],
       });
     });
-    expect(screen.getByText("notes/a.md")).toBeInTheDocument();
+    // The prompt's code loads on first use.
+    expect(await screen.findByText("notes/a.md")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Update Links" }));
 

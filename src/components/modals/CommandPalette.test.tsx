@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import type { Command } from "@/lib/commands";
@@ -264,6 +265,44 @@ describe("CommandPalette", () => {
   it("focuses the input when opened", () => {
     renderPalette({});
     expect(document.activeElement).toBe(screen.getByLabelText("Command palette query"));
+  });
+
+  it.each(["{Tab}", "{Shift>}{Tab}{/Shift}"])(
+    "keeps the query focused on %s, so Escape still closes it",
+    async (keys) => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderPalette({ onClose, commands: [cmd({ title: "Open File" })] });
+      await user.keyboard(keys);
+      expect(screen.getByLabelText("Command palette query")).toHaveFocus();
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps the query focused when its frame is pressed", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    renderPalette({ onQueryChange, commands: [cmd({ title: "Open File" })] });
+    await user.click(screen.getByText("Commands"));
+    await user.keyboard("a");
+    expect(onQueryChange).toHaveBeenCalledWith("a");
+  });
+
+  it("still takes the caret where the query is pressed", () => {
+    renderPalette({});
+    expect(fireEvent.mouseDown(screen.getByLabelText("Command palette query"))).toBe(true);
+  });
+
+  it("hands focus back when it closes", () => {
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.focus();
+    const props = { query: "", commands: [], onQueryChange: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<CommandPalette {...props} open />);
+    expect(outside).not.toHaveFocus();
+    rerender(<CommandPalette {...props} open={false} />);
+    expect(outside).toHaveFocus();
+    outside.remove();
   });
 
   describe("spring presence", () => {

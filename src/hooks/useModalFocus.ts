@@ -1,0 +1,75 @@
+import { type KeyboardEvent as ReactKeyboardEvent, useLayoutEffect, useRef } from "react";
+import { moveFocus, takeFocus } from "@/lib/takeFocus";
+
+const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
+
+/** Where focus starts: the open section's button, or the dialog when it has no sections. */
+function firstFocus(dialog: HTMLElement): HTMLElement {
+  return dialog.querySelector<HTMLElement>('[aria-current="page"]') ?? dialog;
+}
+
+function isTopmost(dialog: HTMLElement): boolean {
+  return Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1) === dialog;
+}
+
+/** Whether `target` is in the app the dialog covers, not in a popup drawn over both. */
+function isCovered(target: EventTarget | null, dialog: HTMLElement): boolean {
+  if (!(target instanceof Element) || target === document.body) return true;
+  return !dialog.contains(target) && !!dialog.closest("body > *")?.contains(target);
+}
+
+/**
+ * Keyboard focus for a dialog over the whole app: it takes focus on open, keeps
+ * Tab and every key from the document it covers, closes on Escape, and hands
+ * focus back. The element that takes `ref` and `onKeyDown` is the `aria-modal`
+ * one, with `tabIndex={-1}` so a press beside its controls keeps focus inside.
+ */
+export function useModalFocus(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Declared before the effect that moves focus, so that on close this guard is
+  // gone when focus goes back to the document.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    // Focus can still land outside: a focused button that goes away leaves it
+    // on <body>, and an editor may focus itself once it has loaded.
+    const handleStray = (e: KeyboardEvent | FocusEvent) => {
+      if (!isTopmost(dialog) || !isCovered(e.target, dialog)) return;
+      moveFocus(firstFocus(dialog));
+      if (!(e instanceof KeyboardEvent)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleStray, true);
+    window.addEventListener("focusin", handleStray);
+    return () => {
+      window.removeEventListener("keydown", handleStray, true);
+      window.removeEventListener("focusin", handleStray);
+    };
+  }, [open, onClose]);
+
+  // A layout effect, so no key typed after the dialog shows reaches the document.
+  useLayoutEffect(() => {
+    if (open && ref.current) return takeFocus(firstFocus(ref.current));
+  }, [open]);
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    // The app's shortcuts listen on the document; undo there edits the file.
+    e.stopPropagation();
+    if (e.key === "Escape") onClose();
+    if (e.key !== "Tab" || e.defaultPrevented) return;
+    const dialog = e.currentTarget;
+    const stops = Array.from(dialog.querySelectorAll<HTMLElement>(CONTROLS)).filter(
+      (el) => el.tabIndex >= 0 && !el.matches(":disabled"),
+    );
+    const active = document.activeElement;
+    const leaves = e.shiftKey ? active === stops[0] || active === dialog : active === stops.at(-1);
+    if (!leaves) return;
+    e.preventDefault();
+    stops.at(e.shiftKey ? -1 : 0)?.focus();
+  };
+
+  return { ref, onKeyDown };
+}

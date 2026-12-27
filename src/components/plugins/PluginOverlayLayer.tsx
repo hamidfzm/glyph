@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import type { OpenOverlay } from "@/lib/plugins/overlays";
+import { takeFocus } from "@/lib/takeFocus";
 import { PluginMountSlot } from "./PluginMountSlot";
 
 /**
@@ -20,11 +21,7 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
   // A layout effect runs before the plugin's mount (a passive effect in the
   // slot): keys leave the editor underneath, the plugin may then focus its
   // own content, and focus returns where it was on close.
-  useLayoutEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => previous?.focus();
-  }, []);
+  useLayoutEffect(() => takeFocus(ref.current), []);
 
   return createPortal(
     <div

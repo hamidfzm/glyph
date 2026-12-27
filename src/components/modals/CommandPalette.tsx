@@ -4,6 +4,7 @@ import { SearchIcon } from "@/components/icons/SearchIcon";
 import { useSpringPresence } from "@/hooks/useSpringPresence";
 import { useVaultQuery } from "@/hooks/useVaultQuery";
 import { type Command, type CommandSection, rankCommands } from "@/lib/commands";
+import { takeFocus } from "@/lib/takeFocus";
 import { CommandPaletteItem } from "./CommandPaletteItem";
 
 interface CommandPaletteProps {
@@ -47,9 +48,9 @@ export function CommandPalette({
   const presence = useSpringPresence(open);
 
   // Focus the input whenever the palette opens (the element only exists once
-  // presence has mounted it).
+  // presence has mounted it), and hand focus back when it closes.
   useEffect(() => {
-    if (open && presence.mounted) inputRef.current?.focus();
+    if (open && presence.mounted) return takeFocus(inputRef.current);
   }, [open, presence.mounted]);
 
   if (!presence.mounted) return null;
@@ -65,36 +66,29 @@ export function CommandPalette({
   // While the exit spring runs the palette is still mounted; `inert` covers
   // real browsers, but the guards keep a key repeat from re-running a command
   // in environments that don't enforce it.
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (event: KeyboardEvent) => {
     if (!open) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
+    switch (event.key) {
+      case "Escape":
+        event.stopPropagation();
+        onClose();
+        break;
+      case "ArrowDown":
+        setSelectedIndex((prev) => Math.min(prev + 1, ranked.length - 1));
+        break;
+      case "ArrowUp":
+        setSelectedIndex((prev) => Math.max(prev - 1, 0));
+        break;
+      case "Enter":
+        runAtIndex(selectedIndex);
+        break;
+      // The query is the only stop: past it, no key would reach the palette.
+      case "Tab":
+        break;
+      default:
+        return;
     }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, ranked.length - 1));
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      runAtIndex(selectedIndex);
-    }
-  };
-
-  const handleOverlayKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-    }
+    event.preventDefault();
   };
 
   // Group ranked hits by section, preserving overall rank order.
@@ -112,7 +106,11 @@ export function CommandPalette({
       onClick={(e) => {
         if (open && e.target === e.currentTarget) onClose();
       }}
-      onKeyDown={handleOverlayKeyDown}
+      // A press beside the query must not take focus off it.
+      onMouseDown={(e) => {
+        if (e.target !== inputRef.current) e.preventDefault();
+      }}
+      onKeyDown={handleKeyDown}
       role="dialog"
       aria-modal="true"
       aria-label={t("palette.title")}
@@ -128,7 +126,6 @@ export function CommandPalette({
             placeholder={t("palette.placeholder")}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            onKeyDown={handleKeyDown}
             aria-label={t("palette.queryLabel")}
           />
         </div>
