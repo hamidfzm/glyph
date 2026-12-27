@@ -30,12 +30,12 @@ export function TitleBar() {
 
   return (
     <div
-      className="title-bar"
+      className="window-bar"
       data-print-hide="true"
       data-tauri-drag-region="deep"
       data-traffic-lights={hasTrafficLights || undefined}
     >
-      <div ref={leadRef} className="title-bar-lead">
+      <div ref={leadRef} className="window-bar-lead">
         <AppMenuButton />
         {workspace && (
           <ActionBarButton

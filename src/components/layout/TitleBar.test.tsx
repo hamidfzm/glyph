@@ -33,7 +33,7 @@ async function renderTitleBar({ menu = null, tabs, sidebar }: RenderOpts = {}) {
     </AppMenuContext.Provider>,
   );
   await act(async () => {});
-  return container.querySelector(".title-bar") as HTMLElement;
+  return container.querySelector(".window-bar") as HTMLElement;
 }
 
 const button = (name: string) => screen.queryByRole("button", { name });

@@ -6,7 +6,7 @@
   --glyph-title-row: 40px;
 }
 
-.title-bar {
+.window-bar {
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -16,11 +16,11 @@
 }
 
 /* On the left in a right-to-left language too. */
-.title-bar[data-traffic-lights] {
+.window-bar[data-traffic-lights] {
   padding-left: 80px;
 }
 
-.title-bar-lead {
+.window-bar-lead {
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -28,7 +28,7 @@
   padding-inline-end: 6px;
 }
 
-.title-bar .mode-toggle-btn {
+.window-bar .mode-toggle-btn {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
@@ -39,12 +39,12 @@
 }
 
 /* The sidebar's button is at the far end, over the sidebar's edge. */
-.title-bar-lead .mode-toggle-btn:last-child {
+.window-bar-lead .mode-toggle-btn:last-child {
   margin-inline-start: auto;
 }
 
 /* No wider than the tabs, so the rest of the row drags the window. */
-.title-bar .tab-bar-scroll {
+.window-bar .tab-bar-scroll {
   flex: 0 1 auto;
   align-self: flex-end;
   margin-inline-end: 4px;
@@ -52,13 +52,13 @@
 
 /* The active tab runs into the header under it. The space below its name is the
    space above the tab, so the name is level with the rest of the row. */
-.title-bar .tab-item {
+.window-bar .tab-item {
   height: calc(var(--glyph-title-row) - 6px);
   padding-block: 0 6px;
   border-radius: 8px 8px 0 0;
 }
 
-.title-bar .tab-item[data-active] {
+.window-bar .tab-item[data-active] {
   box-shadow: none;
 }
 
@@ -74,7 +74,7 @@
 }
 
 /* `absolute` above is for the crash screen, which has no title bar around them. */
-.title-bar .window-controls {
+.window-bar .window-controls {
   position: relative;
   flex-shrink: 0;
   align-self: flex-start;

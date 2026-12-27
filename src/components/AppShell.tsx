@@ -38,7 +38,7 @@ import { DocumentPane } from "./DocumentPane";
 import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
-import { ExportToasts } from "./layout/ExportToasts";
+import { ExportToasts } from "./layout/lazyExportToasts";
 import { TooltipLayer } from "./layout/lazyTooltipLayer";
 import { Sidebar } from "./layout/Sidebar";
 import { SidebarDrawerBackdrop } from "./layout/SidebarDrawerBackdrop";

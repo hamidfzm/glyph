@@ -574,7 +574,7 @@ describe("TabBar with one document open", () => {
 
   it("leaves the tabs to the title bar, and keeps naming the active document", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
-    expect(container.querySelectorAll(".title-bar .tab-item")).toHaveLength(2);
+    expect(container.querySelectorAll(".window-bar .tab-item")).toHaveLength(2);
     expect(container.querySelectorAll(".tab-bar-container .tab-item")).toHaveLength(0);
     expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file1.md");
   });
