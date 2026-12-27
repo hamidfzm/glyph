@@ -67,9 +67,11 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    // A dialog may open over the sidebar and leave the focus here: its keys are its own.
-    if (hasOpenDialog()) return;
+    // Settings opens over the sidebar and leaves the focus here: its keys are its own.
+    if (hasOpenDialog('[aria-modal="true"]')) return;
     if (event.key === "Escape") {
+      // A link preview closes first, and a repeat is the press that closed a dialog.
+      if (event.repeat || hasOpenDialog()) return;
       event.preventDefault();
       onClose();
       return;

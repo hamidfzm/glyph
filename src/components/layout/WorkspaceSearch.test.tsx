@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
@@ -183,15 +183,40 @@ describe("WorkspaceSearch", () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("leaves its keys to a dialog that opened over it", async () => {
-    const { search, onClose } = renderSearch({ results: TWO_HITS });
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    document.body.append(dialog);
-    await userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
-    dialog.remove();
-    expect(selected()).toEqual([true, false]);
-    expect(search.openMatch).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
+  describe("under a dialog", () => {
+    const openDialog = () => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      document.body.append(dialog);
+      return dialog;
+    };
+
+    it("leaves every key to one that blocks the window", async () => {
+      const { search, onClose } = renderSearch({ results: TWO_HITS });
+      const dialog = openDialog();
+      dialog.setAttribute("aria-modal", "true");
+      await userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
+      dialog.remove();
+      expect(selected()).toEqual([true, false]);
+      expect(search.openMatch).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("leaves only Escape to a link preview", async () => {
+      const { search, onClose } = renderSearch({ results: TWO_HITS });
+      const preview = openDialog();
+      await userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
+      preview.remove();
+      expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", second);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("does not close on the rest of the press that closed one", () => {
+      const { onClose } = renderSearch();
+      fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape", repeat: true });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+      expect(onClose).toHaveBeenCalledOnce();
+    });
   });
 });

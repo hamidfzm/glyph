@@ -51,10 +51,10 @@ describe("Sidebar files panel", () => {
     const closeSearch = await screen.findByRole("button", { name: "Close search" });
     now.mockReturnValue(1000);
     fireEvent.click(closeSearch);
-    now.mockReturnValue(1300);
+    now.mockReturnValue(1900);
     fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
     expect(closeWorkspace).not.toHaveBeenCalled();
-    now.mockReturnValue(1600);
+    now.mockReturnValue(1901);
     fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
     now.mockRestore();
     expect(closeWorkspace).toHaveBeenCalledOnce();

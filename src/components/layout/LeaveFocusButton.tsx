@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const AWAKE_MS = 2000;
@@ -26,14 +26,21 @@ export function LeaveFocusButton({ onLeave }: { onLeave: () => void }) {
 
   // Focus mode hides whatever had the focus unless it was in the document.
   // WebKitGTK keeps typing into a hidden field, so it lets go here, and gets the
-  // focus back afterwards, if nothing else took it meanwhile.
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    if (previous?.getClientRects().length === 0) previous.blur();
-    return () => {
-      if (document.activeElement === document.body) previous?.focus();
-    };
+  // focus back afterwards, if nothing else took it meanwhile. A layout effect
+  // asks before the browser itself can drop the focus of what is now hidden.
+  const previousRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused === document.body) return;
+    previousRef.current = focused;
+    if (focused?.getClientRects().length === 0) focused.blur();
   }, []);
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body) previousRef.current?.focus();
+    },
+    [],
+  );
 
   return (
     <button

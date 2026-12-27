@@ -22,8 +22,8 @@ import { WorkspaceSearch } from "./lazyWorkspaceSearch";
 import { PanelHeader } from "./PanelHeader";
 import { ToolbarButton } from "./ToolbarButton";
 
-/** A second press this soon after closing the search is the end of a double click. */
-const DOUBLE_CLICK_MS = 500;
+/** The slowest double click Windows can be set to. */
+const DOUBLE_CLICK_MS = 900;
 
 interface FilesPanelProps {
   workspace: Workspace;
