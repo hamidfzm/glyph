@@ -4,7 +4,7 @@ import { build } from "vite";
 
 // What an engine does to an editor behind a dialog, which the DOM Vitest runs on
 // does not. WebKit types at the caret, not at the focused element, and a click
-// on a button moves neither. Every engine keeps one undo history for the page,
+// on a button leaves the caret, and off Linux the focus is then nowhere. Every engine keeps one undo history for the page,
 // so undo in a dialog goes on to the last edit of the document.
 
 async function addModule(page: Page, file: string, name: string) {
@@ -35,6 +35,9 @@ async function openPage(page: Page) {
   await page.evaluate(() => {
     const app = window as unknown as Bundles;
     const open = () => {
+      const focused = document.activeElement;
+      const home = focused === document.body ? document.querySelector("#editor") : focused;
+      home?.setAttribute("data-home", "");
       const uncover = app.cover.coverApp("above");
       const giveBack = app.focus.takeFocus(document.querySelector<HTMLElement>("[role] button"));
       app.closeDialog = () => {
@@ -63,7 +66,9 @@ for (const opener of ["click", "key"]) {
     await page.keyboard.type("leak");
     await expect(editor).toHaveText("text");
     await closeDialog(page);
-    // Chromium focuses a clicked button, so focus goes back to that.
+    // Back to what had it: the clicked button, or the editor when the engine
+    // (WebKit on macOS and Windows) gives a clicked button no focus.
+    await expect(page.locator("[data-home]")).toBeFocused();
     if (opener === "key") await expect(editor).toBeFocused();
   });
 }
