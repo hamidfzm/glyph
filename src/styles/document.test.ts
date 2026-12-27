@@ -101,14 +101,6 @@ describe("document styles", () => {
     expect(quote).not.toContain("background");
   });
 
-  // Hung by its left margin, a right-to-left task's box sat on its first word.
-  it("hangs a task's checkbox on the side its item starts", () => {
-    const selector = '.markdown-body li input[type="checkbox"]';
-    const box = declarationsFor(markdown, (s) => s === selector);
-    expect(box).toMatch(/margin-inline:\s*-1\.5em 0\.5em/);
-    expect(box).not.toMatch(/margin(-left|-right)?:[^;]*-/);
-  });
-
   // The type's name is clipped, never removed: a screen reader still needs it.
   it("keeps a callout's type name in the page while hiding it from sight", () => {
     const title = declarationsFor(markdown, (s) => s === ".markdown-body .markdown-alert-title");

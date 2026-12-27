@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MEASURE, rasterizeElement, rasterizeSvgsInHtml, svgToPng } from "./rasterize";
 
@@ -5,6 +7,21 @@ const html2canvas = vi.fn();
 vi.mock("html2canvas", () => ({
   default: (...args: unknown[]) => html2canvas(...args),
 }));
+
+// patches/html2canvas@1.4.1.patch puts a list's marker on the side its item
+// starts. A bundler picks a build by its own rules: Vite the module, esbuild
+// the browser one.
+describe("the html2canvas patch", () => {
+  it("is in every build a bundler can pick", () => {
+    const root = path.join(process.cwd(), "node_modules/html2canvas");
+    const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+    const builds = [...new Set([manifest.main, manifest.module, manifest.browser])];
+    expect(builds).toHaveLength(2);
+    for (const build of builds) {
+      expect(readFileSync(path.join(root, build), "utf8")).toContain("Patched: a marker sits");
+    }
+  });
+});
 
 describe("rasterizeElement", () => {
   type Options = {

@@ -65,6 +65,9 @@ const BROKEN =
 const TEXT = `این متن به ${LINK} و ${BROKEN} پیوند دارد.`;
 // Brackets, which a direction mirrors, and words, which it sets a space apart.
 const LINE = "یک جمله فارسی (با پرانتز) و [نشانه] در پایان.";
+// Eight black pixels square.
+const BLACK_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAAAAADhZOFXAAAADElEQVR4nGNgoA4AAABIAAEuuDx+AAAAAElFTkSuQmCC";
 
 // Every color html2canvas reads but a list marker's, in forms a stylesheet or a
 // document's own style attribute can give it.
@@ -99,12 +102,15 @@ const BODY = `
     padding-bottom: 4px; border-bottom: 2px solid rgb(255 0 0)">Hxpg</p>
   <ol id="numbered"><li>متن</li></ol>
   <ol id="bare" style="list-style: none"><li>متن</li></ol>
+  <ol id="pictured" style="list-style-image: url(${BLACK_PNG})"><li>متن</li></ol>
   <ol id="numbered-ltr" dir="ltr"><li>Text</li></ol>
   <ol id="bare-ltr" dir="ltr" style="list-style: none"><li>Text</li></ol>
-  <!-- One line twice: its direction from its text, as in a left-to-right document, and
-       from its element. A browser draws the two alike. -->
+  <!-- Each pair is one line twice, which a browser draws alike: as a document writes it,
+       and with the direction html2canvas reads set on an element of its own. -->
   <div dir="ltr"><p id="by-text">${LINE}</p></div>
   <p id="by-element">${LINE}</p>
+  <p id="phrase">این ابزار با React (version 19) ساخته شده است.</p>
+  <p id="phrase-marked">این ابزار با <span dir="ltr">React (version 19)</span> ساخته شده است.</p>
   <div dir="ltr"><h2 id="tracked">سرفصل فارسی</h2></div>
   <h2 id="untracked">سرفصل فارسی</h2>
 </div>`;
@@ -213,6 +219,10 @@ test("draws a list's marker on the side its items start", async ({ page }) => {
   const [rtl, rtlText] = [await inkAcross(page, "#numbered"), await inkAcross(page, "#bare")];
   expect(Math.max(...rtl)).toBeGreaterThan(Math.max(...rtlText));
   expect(Math.min(...rtl)).toBe(Math.min(...rtlText));
+  // A marker that is a picture goes through code of its own.
+  const pictured = await inkAcross(page, "#pictured");
+  expect(Math.max(...pictured)).toBeGreaterThan(Math.max(...rtlText));
+  expect(Math.min(...pictured)).toBe(Math.min(...rtlText));
   const [ltr, ltrText] = [
     await inkAcross(page, "#numbered-ltr"),
     await inkAcross(page, "#bare-ltr"),
@@ -223,6 +233,7 @@ test("draws a list's marker on the side its items start", async ({ page }) => {
 
 for (const [name, one, other] of [
   ["a line in the direction its text gives it", "#by-text", "#by-element"],
+  ["a phrase of the other direction as the line orders it", "#phrase", "#phrase-marked"],
   ["a tracked heading in a joined script with its letters joined", "#tracked", "#untracked"],
 ]) {
   test(`draws ${name}`, async ({ page }) => {

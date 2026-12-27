@@ -1,5 +1,5 @@
 diff --git a/dist/html2canvas.esm.js b/dist/html2canvas.esm.js
-index dab56ad9b2319b51aea92c3f6cd8929ec8536e4a..c2f38ca41d3a9191d0784ab28ec14252dc3cd591 100644
+index dab56ad9b2319b51aea92c3f6cd8929ec8536e4a..b07061d40346d2d3d52b1b460260edb44b3b9b5a 100644
 --- a/dist/html2canvas.esm.js	
 +++ b/dist/html2canvas.esm.js
 @@ -6951,7 +6951,9 @@ var CanvasRenderer = /** @class */ (function (_super) {
@@ -13,21 +13,58 @@ index dab56ad9b2319b51aea92c3f6cd8929ec8536e4a..c2f38ca41d3a9191d0784ab28ec14252
                          return [3 /*break*/, 18];
                      case 17:
                          _c.sent();
-@@ -6964,11 +6966,15 @@ var CanvasRenderer = /** @class */ (function (_super) {
+@@ -6964,11 +6966,16 @@ var CanvasRenderer = /** @class */ (function (_super) {
                              this.ctx.font = fontFamily;
                              this.ctx.fillStyle = asString(styles.color);
                              this.ctx.textBaseline = 'middle';
 -                            this.ctx.textAlign = 'right';
 -                            bounds = new Bounds(container.bounds.left, container.bounds.top + getAbsoluteValue(container.styles.paddingTop, container.bounds.width), container.bounds.width, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 1);
+-                            this.renderTextWithLetterSpacing(new TextBounds(paint.listValue, bounds), styles.letterSpacing, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2);
 +                            // Patched: a marker sits where its item starts, to the right of a
-+                            // right-to-left one, read in the item's direction ("1." as ".1").
++                            // right-to-left one, read in the item's direction ("1." as ".1")
++                            // and drawn whole: letter by letter, a tracked one reads backwards.
 +                            this.ctx.direction = styles.direction === 1 /* RTL */ ? 'rtl' : 'ltr';
 +                            this.ctx.textAlign = styles.direction === 1 /* RTL */ ? 'left' : 'right';
 +                            bounds = new Bounds(container.bounds.left + (styles.direction === 1 /* RTL */ ? container.bounds.width : 0), container.bounds.top + getAbsoluteValue(container.styles.paddingTop, container.bounds.width), container.bounds.width, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 1);
-                             this.renderTextWithLetterSpacing(new TextBounds(paint.listValue, bounds), styles.letterSpacing, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2);
++                            this.renderTextWithLetterSpacing(new TextBounds(paint.listValue, bounds), styles.direction === 1 /* RTL */ ? 0 : styles.letterSpacing, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2);
                              this.ctx.textBaseline = 'bottom';
                              this.ctx.textAlign = 'left';
 +                            this.ctx.direction = 'inherit';
                          }
                          _c.label = 20;
                      case 20: return [2 /*return*/];
+diff --git a/dist/html2canvas.js b/dist/html2canvas.js
+index 84cb30d701da7baf13f14107fb28b3ea42db49f6..734344bcb918170e3d88af4269194076a1feaedd 100644
+--- a/dist/html2canvas.js	
++++ b/dist/html2canvas.js
+@@ -6957,7 +6957,9 @@
+                             return [4 /*yield*/, this.context.cache.match(url)];
+                         case 16:
+                             image = _c.sent();
+-                            this.ctx.drawImage(image, container.bounds.left - (image.width + 10), container.bounds.top);
++                            this.ctx.drawImage(image, container.styles.direction === 1 /* RTL */
++                                ? container.bounds.left + container.bounds.width + 10
++                                : container.bounds.left - (image.width + 10), container.bounds.top);
+                             return [3 /*break*/, 18];
+                         case 17:
+                             _c.sent();
+@@ -6970,11 +6972,16 @@
+                                 this.ctx.font = fontFamily;
+                                 this.ctx.fillStyle = asString(styles.color);
+                                 this.ctx.textBaseline = 'middle';
+-                                this.ctx.textAlign = 'right';
+-                                bounds = new Bounds(container.bounds.left, container.bounds.top + getAbsoluteValue(container.styles.paddingTop, container.bounds.width), container.bounds.width, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 1);
+-                                this.renderTextWithLetterSpacing(new TextBounds(paint.listValue, bounds), styles.letterSpacing, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2);
++                                // Patched: a marker sits where its item starts, to the right of a
++                                // right-to-left one, read in the item's direction ("1." as ".1")
++                                // and drawn whole: letter by letter, a tracked one reads backwards.
++                                this.ctx.direction = styles.direction === 1 /* RTL */ ? 'rtl' : 'ltr';
++                                this.ctx.textAlign = styles.direction === 1 /* RTL */ ? 'left' : 'right';
++                                bounds = new Bounds(container.bounds.left + (styles.direction === 1 /* RTL */ ? container.bounds.width : 0), container.bounds.top + getAbsoluteValue(container.styles.paddingTop, container.bounds.width), container.bounds.width, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 1);
++                                this.renderTextWithLetterSpacing(new TextBounds(paint.listValue, bounds), styles.direction === 1 /* RTL */ ? 0 : styles.letterSpacing, computeLineHeight(styles.lineHeight, styles.fontSize.number) / 2 + 2);
+                                 this.ctx.textBaseline = 'bottom';
+                                 this.ctx.textAlign = 'left';
++                                this.ctx.direction = 'inherit';
+                             }
+                             _c.label = 20;
+                         case 20: return [2 /*return*/];

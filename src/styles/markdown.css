@@ -335,10 +335,12 @@
 }
 
 /* Item text stays inline so code spans and bold runs flow and wrap like
- * prose. The checkbox hangs in the padding via a negative margin, so
- * wrapped lines align with the first line's text, not the checkbox. */
+ * prose, and wrapped lines align with the first line's text, not the
+ * checkbox, which stands beside the item. A margin makes its room, not
+ * padding: WebKit lets a line of the other direction into the padding. */
 .markdown-body li.task-list-item {
-  padding-inline-start: 1.5em;
+  position: relative;
+  margin-inline-start: 1.5em;
 }
 
 .markdown-body li input[type="checkbox"] {
@@ -347,10 +349,21 @@
   accent-color: var(--color-accent);
   width: 1em;
   height: 1em;
-  margin: 0;
-  margin-inline: -1.5em 0.5em;
+  margin: 0 0.5em 0 -1.5em;
   vertical-align: -0.125em;
   cursor: pointer;
+}
+
+/* Placed like a list marker, by the side its item starts on, and not hung in
+ * the line by a margin: a line takes its direction from its text, and where
+ * that is not the item's own the box landed on the first word. */
+.markdown-body li.task-list-item input[type="checkbox"] {
+  position: absolute;
+  inset-inline-start: -1.5em;
+  /* Mid-line, exactly where the engine knows the line's height. */
+  top: 0.3em;
+  top: calc((1lh - 1em) / 2);
+  margin: 0;
 }
 
 .markdown-body li input[type="checkbox"]:disabled {
