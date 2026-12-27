@@ -6,6 +6,19 @@
 import type { CanvasColor, CanvasData, CanvasEdge, CanvasNode } from "./types";
 
 /** Move every node whose id is in `ids` by a screen-independent world delta. */
+export function moveNodes(
+  data: CanvasData,
+  ids: ReadonlySet<string>,
+  dx: number,
+  dy: number,
+): CanvasData {
+  if (ids.size === 0 || (dx === 0 && dy === 0)) return data;
+  return {
+    ...data,
+    nodes: data.nodes.map((n) => (ids.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
+  };
+}
+
 /** `data` with each of `placed` that is still in it at its new place and size; `data` itself when none is. */
 export function placeNodes(data: CanvasData, placed: readonly CanvasNode[]): CanvasData {
   const byId = new Map(placed.map((node) => [node.id, node]));
@@ -18,19 +31,6 @@ export function placeNodes(data: CanvasData, placed: readonly CanvasNode[]): Can
       const { x, y, width, height } = place;
       return { ...node, x, y, width, height };
     }),
-  };
-}
-
-export function moveNodes(
-  data: CanvasData,
-  ids: ReadonlySet<string>,
-  dx: number,
-  dy: number,
-): CanvasData {
-  if (ids.size === 0 || (dx === 0 && dy === 0)) return data;
-  return {
-    ...data,
-    nodes: data.nodes.map((n) => (ids.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
   };
 }
 

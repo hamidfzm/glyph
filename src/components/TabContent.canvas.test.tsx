@@ -204,6 +204,18 @@ describe("text still being typed on a board", () => {
     expect(typedIn[what]()).toBe("typed");
   });
 
+  it("survives a drag of another card that ends the edit", async () => {
+    await openBoard(CARDS);
+    typeInto("card");
+    fireEvent.pointerDown(cards()[1], { clientX: 0, clientY: 0 });
+    // As a real press does, after the drag has begun.
+    act(() => field().blur());
+    fireEvent.pointerMove(cards()[1], { clientX: 10, clientY: 0 });
+    fireEvent.pointerUp(cards()[1], { clientX: 10, clientY: 0 });
+    expect(typedIn.card()).toBe("typed");
+    expect(edited().nodes[1].x).toBeGreaterThan(300);
+  });
+
   it("is saved when the tab closes", async () => {
     const id = await openBoard(CARDS);
     typeInto("card");
@@ -282,36 +294,29 @@ describe("a change on disk while a card is being typed", () => {
     expect(edited().nodes).toEqual([]);
   });
 
-  it.each([".glyph-canvas-node", ".glyph-canvas-resize"])(
-    "is kept by a drag of %s that began before it",
+  it.each([".glyph-canvas-node", ".glyph-canvas-resize", ".glyph-canvas-connector"])(
+    "ends a drag of %s, and stands",
     async (target) => {
       const fileChanged = captureListener("file-changed");
       await openBoard(CARDS);
+      const stage = document.querySelector(".glyph-canvas-stage") as Element;
       fireEvent.pointerDown(cards()[0]);
-      fireEvent.pointerUp(cards()[0]);
+      fireEvent.pointerUp(stage);
       fireEvent.pointerDown(document.querySelector(target) as Element, { clientX: 0, clientY: 0 });
-      fireEvent.pointerMove(cards()[0], { clientX: 10, clientY: 0 });
-      const before = JSON.parse(CARDS).nodes[0];
-      onDisk = board(card("a", "from disk"), card("c", "New", 600));
+      fireEvent.pointerMove(stage, { clientX: 10, clientY: 0 });
+      onDisk = "{ broken";
       await changeOnDisk(fileChanged, PATH);
-      fireEvent.pointerMove(cards()[0], { clientX: 20, clientY: 0 });
-      fireEvent.pointerUp(cards()[0], { clientX: 20, clientY: 0 });
-      const [a, c] = edited().nodes;
-      expect([a.text, c.text]).toEqual(["from disk", "New"]);
-      expect(a.x + a.width).toBeGreaterThan(before.x + before.width);
+      onDisk = board({ ...card("a", "from disk", 40), width: 500 }, card("c", "New", 900));
+      await changeOnDisk(fileChanged, PATH);
+
+      const redrawn = document.querySelector(".glyph-canvas-stage") as Element;
+      const drawn = redrawn.innerHTML;
+      fireEvent.pointerMove(redrawn, { clientX: 20, clientY: 0 });
+      expect(redrawn.innerHTML).toBe(drawn);
+      fireEvent.pointerUp(redrawn, { clientX: 20, clientY: 0 });
+      expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
     },
   );
-
-  it("is left alone by a drag of a card it takes away", async () => {
-    const fileChanged = captureListener("file-changed");
-    await openBoard(CARDS);
-    fireEvent.pointerDown(cards()[0], { clientX: 0, clientY: 0 });
-    fireEvent.pointerMove(cards()[0], { clientX: 10, clientY: 0 });
-    onDisk = board(card("b", "Second", 300));
-    await changeOnDisk(fileChanged, PATH);
-    fireEvent.pointerUp(cards()[0], { clientX: 20, clientY: 0 });
-    expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
-  });
 
   it("wins over a field nothing was typed in", async () => {
     const fileChanged = captureListener("file-changed");

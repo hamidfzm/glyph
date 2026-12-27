@@ -9,6 +9,8 @@ interface UseCanvasDocument {
   /** Why the file is no board, or null when it is one. */
   error: string | null;
   data: CanvasData;
+  /** Counts the times the board was replaced from outside: a change on disk, undo or redo. */
+  getRevision: () => number;
   /** Update the working board WITHOUT persisting, for live drag/resize frames. */
   setData: (next: CanvasData) => void;
   /** Persist a finished edit: serialize and push the JSON upstream (autosave + undo history). False, changing nothing, when it did not land. */
@@ -30,10 +32,13 @@ export function useCanvasDocument(
   const parsed = useMemo(() => tryParseCanvas(content), [content]);
   const [data, setData] = useState<CanvasData>(parsed.data ?? EMPTY);
   const lastSerialized = useRef<string>(content);
+  const revisionRef = useRef(0);
+  const getRevision = useCallback(() => revisionRef.current, []);
 
   useEffect(() => {
     if (content !== lastSerialized.current) {
       lastSerialized.current = content;
+      revisionRef.current += 1;
       setData(parsed.data ?? EMPTY);
     }
   }, [content, parsed]);
@@ -55,5 +60,5 @@ export function useCanvasDocument(
     [onCommit],
   );
 
-  return { error: parsed.error, data, setData, commit };
+  return { error: parsed.error, data, getRevision, setData, commit };
 }

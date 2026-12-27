@@ -45,7 +45,7 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
   const { t, showContextMenu } = useCanvasHost();
   const { viewport, restored, stageRef, panBy, zoomBy, fitTo, toStagePoint } =
     useCanvasViewport(viewportKey);
-  const { error, data, setData, commit } = useCanvasDocument(content, onChange);
+  const { error, data, getRevision, setData, commit } = useCanvasDocument(content, onChange);
   const editorRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -79,6 +79,7 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
     worldAt,
     panBy,
     getData: () => dataRef.current,
+    getRevision,
     setLive: setData,
     commit,
     selection,

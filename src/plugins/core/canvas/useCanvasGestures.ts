@@ -17,6 +17,7 @@ type Gesture = (
   | { kind: "resize"; id: string; start: Point; base: CanvasData; placed?: CanvasNode[] }
   | { kind: "connect"; fromId: string; fromSide: NodeSide }
 ) & {
+  revision: number;
   /** Set once the pointer is captured (deferred to the first real movement). */
   captured?: boolean;
 };
@@ -26,6 +27,8 @@ interface UseCanvasGesturesOptions {
   worldAt: (e: { clientX: number; clientY: number }) => Point;
   panBy: (dx: number, dy: number) => void;
   getData: () => CanvasData;
+  /** Changes when the board is replaced from outside, which ends a gesture on the old one. */
+  getRevision: () => number;
   /** Live drag/resize frame — local state only, not persisted. */
   setLive: (data: CanvasData) => void;
   /** A finished move/resize — persisted as one undo entry. */
@@ -46,10 +49,19 @@ interface UseCanvasGesturesOptions {
  * double-clicking a card would create a new card instead of editing it.
  */
 export function useCanvasGestures(options: UseCanvasGesturesOptions) {
-  const { stageRef, worldAt, panBy, getData, setLive, commit, selection, onStageDown, onConnect } =
-    options;
+  const { stageRef, worldAt, panBy, getData, getRevision, setLive, commit } = options;
+  const { selection, onStageDown, onConnect } = options;
   const gesture = useRef<Gesture | null>(null);
-  const [tempEdge, setTempEdge] = useState<{ from: Point; to: Point } | null>(null);
+  const [tempEdge, setTempEdge] = useState<{ from: Point; to: Point; revision: number } | null>(
+    null,
+  );
+
+  const currentGesture = () => {
+    if (gesture.current && gesture.current.revision !== getRevision()) {
+      gesture.current = null;
+    }
+    return gesture.current;
+  };
 
   const captureOnFirstMove = (g: Gesture, e: ReactPointerEvent) => {
     if (g.captured) return;
@@ -72,12 +84,24 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
           ? new Set([id, ...nodeIdsInGroup(getData().nodes, node)])
           : new Set([id]);
     }
-    gesture.current = { kind: "move", start: worldAt(e), base: getData(), ids };
+    gesture.current = {
+      kind: "move",
+      start: worldAt(e),
+      base: getData(),
+      ids,
+      revision: getRevision(),
+    };
   };
 
   const startResize = (id: string, e: ReactPointerEvent) => {
     if (e.button !== 0) return;
-    gesture.current = { kind: "resize", id, start: worldAt(e), base: getData() };
+    gesture.current = {
+      kind: "resize",
+      id,
+      start: worldAt(e),
+      base: getData(),
+      revision: getRevision(),
+    };
   };
 
   const startConnect = (fromId: string, side: NodeSide, e: ReactPointerEvent) => {
@@ -86,18 +110,18 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
     /* v8 ignore start -- defensive: connect starts from a rendered node, always found */
     if (!node) return;
     /* v8 ignore stop */
-    gesture.current = { kind: "connect", fromId, fromSide: side };
-    setTempEdge({ from: sideAnchor(node, side), to: worldAt(e) });
+    gesture.current = { kind: "connect", fromId, fromSide: side, revision: getRevision() };
+    setTempEdge({ from: sideAnchor(node, side), to: worldAt(e), revision: getRevision() });
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     onStageDown();
-    gesture.current = { kind: "pan", lastX: e.clientX, lastY: e.clientY };
+    gesture.current = { kind: "pan", lastX: e.clientX, lastY: e.clientY, revision: getRevision() };
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
+    const g = currentGesture();
     if (!g) return;
     captureOnFirstMove(g, e);
     if (g.kind === "pan") {
@@ -132,15 +156,14 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
+    const g = currentGesture();
     gesture.current = null;
     if (!g) return;
     if (g.captured) stageRef.current?.releasePointerCapture?.(e.pointerId);
     if (g.kind === "move" || g.kind === "resize") {
       if (!g.placed?.some((node) => !g.base.nodes.includes(node))) return;
-      // On the board as it is now: the file may have changed during the drag.
-      const next = placeNodes(getData(), g.placed);
-      if (next !== getData()) commit(next);
+      // On the board as it is now: a card typed in commits as the drag begins.
+      commit(placeNodes(getData(), g.placed));
     } else if (g.kind === "connect") {
       const target = nodeAtPoint(getData().nodes, worldAt(e), new Set([g.fromId]));
       if (target) onConnect(g.fromId, g.fromSide, target);
@@ -149,7 +172,7 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
   };
 
   return {
-    tempEdge,
+    tempEdge: tempEdge?.revision === getRevision() ? tempEdge : null,
     startMove,
     startResize,
     startConnect,
