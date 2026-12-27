@@ -51,4 +51,11 @@ describe("useCanvasDocument", () => {
     rerender({ content: board("two") });
     expect(result.current.data.nodes[0]).toMatchObject({ text: "two" });
   });
+
+  it("takes no edit while the file is no board", () => {
+    const onCommit = vi.fn(() => true);
+    const { result } = renderHook(() => useCanvasDocument("{ broken", onCommit));
+    expect(result.current.commit({ nodes: [], edges: [] })).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
 });
