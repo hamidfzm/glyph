@@ -12,7 +12,6 @@
     "folderHeading": "Keine Datei in diesem Ordner geöffnet",
     "folderHint": "Wähle eine Datei in der Seitenleiste, um mit dem Lesen zu beginnen.",
     "newNote": "Neue Notiz",
-    "newCanvas": "Neues Canvas",
     "openFile": "Datei öffnen",
     "newDocument": "Neues Dokument",
     "openFolder": "Ordner öffnen",
@@ -145,7 +144,6 @@
     "open": "Öffnen",
     "openInNewWindow": "In neuem Fenster öffnen",
     "newNote": "Neue Notiz",
-    "newCanvas": "Neues Canvas",
     "newFolder": "Neuer Ordner",
     "rename": "Umbenennen",
     "duplicate": "Kopie erstellen",
@@ -154,25 +152,6 @@
     "copyAbsolutePath": "Absoluten Pfad kopieren",
     "reveal": "Im Datei-Explorer anzeigen",
     "delete": "Löschen"
-  },
-  "canvasMenu": {
-    "newCard": "Neue Karte",
-    "newGroup": "Neue Gruppe",
-    "newLink": "Neuer Link",
-    "editText": "Text bearbeiten",
-    "editGroupLabel": "Beschriftung bearbeiten",
-    "editUrl": "URL bearbeiten",
-    "editEdgeLabel": "Beschriftung bearbeiten",
-    "deleteConnection": "Verbindung löschen",
-    "clearColor": "Farbe entfernen",
-    "color": "Farbe",
-    "delete": "Löschen",
-    "colorRed": "Rot",
-    "colorOrange": "Orange",
-    "colorYellow": "Gelb",
-    "colorGreen": "Grün",
-    "colorCyan": "Cyan",
-    "colorPurple": "Violett"
   },
   "link": {
     "confirmMessage": "Diesen Link im Browser öffnen?\n\n{{url}}",
@@ -213,38 +192,6 @@
   "sourceView": {
     "banner": "Schreibgeschützte Quellansicht. Diese Datei kann in Glyph nicht bearbeitet werden.",
     "paneLabel": "Quelltext (schreibgeschützt)"
-  },
-  "canvasToolbar": {
-    "addCard": "Karte hinzufügen",
-    "addCardLabel": "+ Karte",
-    "addGroup": "Gruppe hinzufügen",
-    "addGroupLabel": "+ Gruppe",
-    "addLink": "Link hinzufügen",
-    "addLinkLabel": "+ Link",
-    "zoomOut": "Verkleinern",
-    "zoomIn": "Vergrößern",
-    "fit": "An Inhalt anpassen",
-    "fitLabel": "Anpassen"
-  },
-  "canvasSelection": {
-    "toolbar": "Auswahl",
-    "clearColor": "Farbe entfernen",
-    "colorLabel": "Farbe {{color}}",
-    "customColor": "Benutzerdefinierte Farbe",
-    "delete": "Löschen",
-    "deleteCount": "Löschen ({{count}})"
-  },
-  "canvasEdge": {
-    "labelPlaceholder": "Beschriftung",
-    "labelAria": "Kantenbeschriftung"
-  },
-  "canvasNode": {
-    "groupPlaceholder": "Gruppenname",
-    "linkPlaceholder": "https://example.com",
-    "textPlaceholder": "Markdown eingeben…"
-  },
-  "canvasViewer": {
-    "error": "Dieses Canvas konnte nicht geöffnet werden."
   },
   "fileDialog": {
     "documents": "Dokumente",

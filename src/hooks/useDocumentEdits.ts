@@ -26,8 +26,9 @@ interface UseDocumentEditsOptions {
 }
 
 /**
- * Programmatic (non-typed) document edits (checklist toggles, commits from the
- * canvas and plugin document views, and plugin renderers saving their block) with a per-tab undo/redo stack.
+ * Programmatic (non-typed) document edits (checklist toggles, commits from
+ * plugin document views, and plugin renderers saving their block) with a
+ * per-tab undo/redo stack.
  * The text editor keeps its own history for typed input.
  */
 export function useDocumentEdits({
@@ -142,8 +143,8 @@ export function useDocumentEdits({
     [findFile, recordEdit],
   );
 
-  // Commit a finished document edit produced by a non-text editor (e.g. the
-  // canvas board) and push one undo entry. `next` is the full new content; a
+  // Commit a finished document edit produced by a non-text editor (a plugin's
+  // document view) and push one undo entry. `next` is the full new content; a
   // no-op (unchanged content) is ignored. It always joins the buffer, in view
   // mode too: a commit can hold text typed just before its editor closed, which
   // a failed direct write would lose. False when the tab is gone.

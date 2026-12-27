@@ -3,12 +3,10 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { useDocumentView } from "@/hooks/useDocumentView";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { useTaskList } from "@/hooks/useTaskList";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { isImageFile } from "@/lib/imageExtensions";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
-import { CanvasPane } from "./CanvasPane";
 import { DocumentViewPane } from "./DocumentViewPane";
 import { MarkdownEditor, SplitView } from "./editor/lazyEditor";
 import { ImageViewer } from "./markdown/ImageViewer";
@@ -119,18 +117,6 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
         onScrollChange={saveScrollPosition}
         searchOpen={searchOpen}
         onSearchClose={onSearchClose}
-      />
-    );
-  }
-
-  if (isCanvasFile(file.path)) {
-    return (
-      <CanvasPane
-        tabId={activeTab.id}
-        file={file}
-        content={content}
-        onOpenFile={handleOpenWikilink}
-        onChange={handleCommit}
       />
     );
   }

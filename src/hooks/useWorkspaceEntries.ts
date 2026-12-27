@@ -10,6 +10,11 @@ import type { DirEntry, Workspace } from "@/lib/tabs";
 /** What `delete_path` answers: gone, or the Trash refused it and nothing changed. */
 type Deleted = { outcome: "gone" } | { outcome: "trashRefused"; reason: string };
 
+/** What to create: a note, a folder, or a file of another type and what it holds. */
+export type NewEntry = "note" | "folder" | { extension: string; content: string };
+
+const CREATE_COMMANDS = { note: "create_note", folder: "create_folder" } as const;
+
 interface UseWorkspaceEntriesOptions {
   workspaceRef: RefObject<Workspace | null>;
   setWorkspace: Dispatch<SetStateAction<Workspace | null>>;
@@ -32,16 +37,18 @@ export function useWorkspaceEntries({
 }: UseWorkspaceEntriesOptions) {
   const { t } = useTranslation("workspace");
 
-  // Create a note/canvas/folder inside `dir`, then expand `dir` and refresh
+  // Create an entry inside `dir`, then expand `dir` and refresh
   // its listing. Returns the created path, or null.
   const createEntry = useCallback(
-    async (dir: string, kind: "note" | "canvas" | "folder"): Promise<string | null> => {
+    async (dir: string, entry: NewEntry): Promise<string | null> => {
       const ws = workspaceRef.current;
       if (!ws) return null;
       try {
-        const command =
-          kind === "note" ? "create_note" : kind === "canvas" ? "create_canvas" : "create_folder";
-        const newPath = await invoke<string>(command, { dir, root: ws.root });
+        const target = { dir, root: ws.root };
+        const newPath =
+          typeof entry === "string"
+            ? await invoke<string>(CREATE_COMMANDS[entry], target)
+            : await invoke<string>("create_document", { ...target, ...entry });
         const entries = await loadDirectory(dir);
         setWorkspace((prev) => {
           if (!prev) return prev;
@@ -53,7 +60,7 @@ export function useWorkspaceEntries({
         });
         return newPath;
       } catch (err) {
-        console.error(`Failed to create ${kind}:`, err);
+        console.error("Failed to create an entry:", err);
         return null;
       }
     },

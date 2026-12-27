@@ -17,7 +17,7 @@ interface DrawnBoard extends ExportedBoard {
   boxes: (ExportedBox & { html?: string })[];
 }
 
-/** Mirrors the on-screen card content padding (canvas.css: 10px 14px). */
+/** Mirrors the on-screen card content padding (the canvas plugin's canvas.css: 10px 14px). */
 const CARD_PAD_X = 14;
 const CARD_PAD_Y = 10;
 

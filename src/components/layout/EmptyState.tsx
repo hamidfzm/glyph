@@ -2,7 +2,15 @@ import { Trans, useTranslation } from "react-i18next";
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/components/layout/emptyStateStyles";
 import { ShowOn } from "@/components/ShowOn";
 import type { Platform } from "@/hooks/usePlatform";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { modKey } from "@/lib/platform";
+import { contributionKey } from "@/lib/plugins/contributionKey";
+import {
+  type CreatableView,
+  creatableViews,
+  documentViews,
+  newDocumentTitle,
+} from "@/lib/plugins/documentViews";
 
 interface EmptyStateProps {
   platform: Platform;
@@ -11,7 +19,8 @@ interface EmptyStateProps {
   onOpenFolder: () => void;
   onNewWorkspace: () => void;
   onNewNote: () => void;
-  onNewCanvas: () => void;
+  /** Create a document of the type a plugin's view draws. */
+  onNewFromView: (view: CreatableView) => void;
   // True when a folder tab is active but no file has been opened yet: shows a
   // "pick a file" prompt instead of the open-file actions.
   folderEmpty?: boolean;
@@ -24,10 +33,11 @@ export function EmptyState({
   onOpenFolder,
   onNewWorkspace,
   onNewNote,
-  onNewCanvas,
+  onNewFromView,
   folderEmpty,
 }: EmptyStateProps) {
   const { t } = useTranslation("common");
+  const newFromViews = creatableViews(useRegistryEntries(documentViews));
 
   return (
     <div className="flex flex-col items-center justify-center h-full gap-6 select-none">
@@ -60,9 +70,16 @@ export function EmptyState({
           <button type="button" onClick={onNewNote} className={PRIMARY_BUTTON_CLASS}>
             {t("emptyState.newNote")}
           </button>
-          <button type="button" onClick={onNewCanvas} className={SECONDARY_BUTTON_CLASS}>
-            {t("emptyState.newCanvas")}
-          </button>
+          {newFromViews.map((view) => (
+            <button
+              key={contributionKey(view)}
+              type="button"
+              onClick={() => onNewFromView(view)}
+              className={SECONDARY_BUTTON_CLASS}
+            >
+              {newDocumentTitle(view)}
+            </button>
+          ))}
         </div>
       )}
       {!folderEmpty && (

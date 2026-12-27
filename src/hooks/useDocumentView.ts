@@ -1,6 +1,7 @@
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useSettings } from "@/hooks/useSettings";
+import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isNotebookFile } from "@/lib/notebookExtensions";
 import { documentViewFor, documentViews } from "@/lib/plugins/documentViews";
 import type { DocumentViewEntry } from "@/lib/plugins/types";
@@ -18,7 +19,7 @@ export interface DocumentViewState {
 export function useDocumentView(path: string | null): DocumentViewState {
   const views = useRegistryEntries(documentViews);
   const pluginsStarting = usePluginsOptional()?.initialLoadDone === false;
-  const notebookOn = useSettings().settings.corePlugins.notebook;
+  const { notebook: notebookOn, canvas: canvasOn } = useSettings().settings.corePlugins;
 
   if (path === null) return { view: undefined, ownPane: false, pending: false };
   const view = documentViewFor(path, views);
@@ -26,8 +27,9 @@ export function useDocumentView(path: string | null): DocumentViewState {
   return {
     view,
     ownPane: view !== undefined || notebook,
-    // Its JSON can run to megabytes: highlighting it only to throw it away
+    // Their JSON can run to megabytes: highlighting it only to throw it away
     // would stall the launch, and a headless export could snapshot it.
-    pending: notebook && !view && notebookOn && pluginsStarting,
+    pending:
+      !view && pluginsStarting && ((notebook && notebookOn) || (canvasOn && isCanvasFile(path))),
   };
 }

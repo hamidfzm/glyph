@@ -376,18 +376,6 @@ describe("TabBar", () => {
     expect(setTabMode).toHaveBeenCalledWith("tab-0", "split");
   });
 
-  it("hides the Split button for canvas files (the board is the editor)", () => {
-    const tab = makeFileTab(0);
-    const canvasTab: FileTab = {
-      ...tab,
-      file: { ...tab.file, path: "/path/to/board.canvas" },
-    };
-    renderTabBar({ tabs: [canvasTab], activeTabId: "tab-0" });
-    expect(screen.getByLabelText("View mode")).toBeInTheDocument();
-    expect(screen.getByLabelText("Edit mode")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Split mode")).not.toBeInTheDocument();
-  });
-
   it("offers Split for a plugin's view unless the view edits the document itself", () => {
     const view = {
       pluginId: "demo",

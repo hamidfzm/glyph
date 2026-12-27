@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { pickSave } from "@/lib/pickers";
 import { registerDocumentView } from "@/lib/plugins/documentViews";
 import type { DocumentViewEntry, ExportedBoard } from "@/lib/plugins/types";
@@ -8,6 +8,7 @@ import type { PrintSettings } from "@/lib/settings";
 import { deferred } from "@/test/deferred";
 import { useWithExportNotice } from "@/test/exportNoticeHarness";
 import { AI_REPLY_HTML } from "@/test/fixtures/aiReply";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { useExport } from "./useExport";
 import type { ExportNoticeActions } from "./useExportNotice";
@@ -18,10 +19,9 @@ vi.mock("@/lib/pickers", () => ({
 
 import type { TocEntry } from "./useTableOfContents";
 
-// What the canvas exports is mocked so the tests control the produced output.
-const canvas = vi.hoisted(() => ({ page: vi.fn(), board: vi.fn() }));
+// What the board exports is mocked so the tests control the produced output.
+const canvas = { page: vi.fn(), board: vi.fn() };
 const buildBoardPdfMock = vi.fn();
-vi.mock("@/lib/canvas/exports", () => ({ canvasExports: canvas }));
 vi.mock("@/lib/export/boardPdf", () => ({
   buildBoardPdf: (...args: unknown[]) => buildBoardPdfMock(...args),
 }));
@@ -61,9 +61,8 @@ function element(text: string): HTMLElement {
 }
 
 function setCanvas(): void {
-  const board = document.createElement("div");
-  board.className = "glyph-canvas";
-  document.body.appendChild(board);
+  onTestFinished(registerBoardView({ exports: canvas }));
+  document.body.insertAdjacentHTML("beforeend", "<div data-editable-view><div></div></div>");
 }
 
 beforeEach(() => {
@@ -236,8 +235,8 @@ describe("useExport", () => {
     spy.mockRestore();
   });
 
-  // Raw HTML in a note can carry the board's class names; the file decides.
-  it("exports a note as a document even when its DOM carries the board's class", async () => {
+  // Raw HTML in a note can carry the board's markup; the file decides.
+  it("exports a note as a document even when its DOM carries a board's markup", async () => {
     setBody();
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue("/out.html");

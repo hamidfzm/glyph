@@ -1,7 +1,8 @@
 import { platform } from "@tauri-apps/plugin-os";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { EmptyState } from "./EmptyState";
 
 function renderEmptyState(overrides: Partial<ComponentProps<typeof EmptyState>> = {}) {
@@ -12,7 +13,7 @@ function renderEmptyState(overrides: Partial<ComponentProps<typeof EmptyState>> 
     onOpenFolder: vi.fn(),
     onNewWorkspace: vi.fn(),
     onNewNote: vi.fn(),
-    onNewCanvas: vi.fn(),
+    onNewFromView: vi.fn(),
     ...overrides,
   };
   return { ...render(<EmptyState {...props} />), props };
@@ -96,13 +97,21 @@ describe("EmptyState", () => {
     expect(screen.queryByText("Open File")).not.toBeInTheDocument();
     expect(screen.queryByText("Open Folder")).not.toBeInTheDocument();
     expect(screen.getByText("New Note")).toBeInTheDocument();
-    expect(screen.getByText("New Canvas")).toBeInTheDocument();
   });
 
-  it("calls onNewCanvas when the folder-empty New Canvas button is clicked", () => {
+  it("offers a new document of each type a plugin's view can create", () => {
     const { props } = renderEmptyState({ folderEmpty: true });
-    fireEvent.click(screen.getByText("New Canvas"));
-    expect(props.onNewCanvas).toHaveBeenCalledOnce();
+    expect(screen.queryByText("New Board")).not.toBeInTheDocument();
+    let remove = () => {};
+    act(() => {
+      remove = registerBoardView();
+    });
+    fireEvent.click(screen.getByText("New Board"));
+    expect(props.onNewFromView).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "board" }),
+    );
+    act(() => remove());
+    expect(screen.queryByText("New Board")).not.toBeInTheDocument();
   });
 
   it("calls onNewNote when the folder-empty New Note button is clicked", () => {

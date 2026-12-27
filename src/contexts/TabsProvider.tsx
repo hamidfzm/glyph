@@ -50,8 +50,8 @@ export function TabsProvider({ children }: { children: ReactNode }) {
   // The text the active pane renders in every mode, so the outline, word
   // count, export, and read aloud describe a dirty tab's unsaved edits too.
   const liveContent = tabs.activeFile ? liveContentOf(tabs.activeFile) : null;
-  // Per-file-type derivation (markdown passthrough, notebook suppression,
-  // canvas prose projection) lives in lib/displayContent. A plugin file type
+  // Per-file-type derivation (markdown passthrough, source suppression, a
+  // plugin view's prose projection) lives in lib/displayContent. A plugin file type
   // registering or going away changes the answer for an open tab.
   const registeredFileTypes = useSyncExternalStore(fileTypes.subscribe, fileTypes.list);
   const displayContent = useMemo(

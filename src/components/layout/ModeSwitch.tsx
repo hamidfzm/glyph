@@ -5,7 +5,6 @@ import { ViewModeIcon } from "@/components/icons/ViewModeIcon";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isRtl } from "@/lib/locales";
 import { documentViewFor, documentViews } from "@/lib/plugins/documentViews";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
@@ -23,10 +22,9 @@ export function ModeSwitch({ tabId, file }: ModeSwitchProps) {
   const { setTabMode } = useTabsContext();
   const canSplit = useCanSplit();
   const views = useRegistryEntries(documentViews);
-  const isOwnEditor =
-    isCanvasFile(file.path) || documentViewFor(file.path, views)?.editable === true;
-  // Split needs a source beside the document, which a canvas or a plugin's
-  // editable view has none of, and a viewport wide enough for two panes.
+  const isOwnEditor = documentViewFor(file.path, views)?.editable === true;
+  // Split needs a source beside the document, which a plugin's editable view has
+  // none of, and a viewport wide enough for two panes.
   const showSplit = !isOwnEditor && canSplit;
   // The rendered mode: a tab stored as split shows as view on a narrow screen,
   // so the view button, not the (hidden) split button, reads as active.

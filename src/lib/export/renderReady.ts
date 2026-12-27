@@ -13,14 +13,11 @@ import { editableViewElement } from "@/lib/plugins/documentViews";
 // enough not to pad every export.
 const QUIET_MS = 250;
 
-// The root an export snapshots: the active document, a canvas board, or what an
-// editable view drew. The last two hold markdown bodies of their own, so they
-// have the same lazy content to wait on; leaving them out would make their
-// exports sit here until the deadline.
+// The root an export snapshots: the active document, or what an editable view
+// drew. That holds markdown bodies of its own, so it has the same lazy content
+// to wait on; leaving it out would make its export sit here until the deadline.
 export function exportableRoot(): HTMLElement | null {
-  return (
-    documentBody() ?? document.querySelector<HTMLElement>(".glyph-canvas") ?? editableViewElement()
-  );
+  return documentBody() ?? editableViewElement();
 }
 
 /** Plugin renders (diagrams, maps, document views) that mark themselves `aria-busy` while pending. */

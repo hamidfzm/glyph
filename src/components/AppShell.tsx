@@ -45,6 +45,7 @@ import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { SearchPanel } from "./modals/SearchPanel";
 import { MarkdownMounts } from "./plugins/MarkdownMounts";
+import { PluginContextMenu } from "./plugins/PluginContextMenu";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
 // controllers, native-menu enable state, zoom, context menu, autosave. The
@@ -80,7 +81,7 @@ export function AppShell() {
     openFileDialog,
     newDocument,
     createNoteInWorkspace,
-    createCanvasInWorkspace,
+    createDocumentInWorkspace,
     saveDocument,
     flushForClose,
     flushSessionForClose,
@@ -245,7 +246,7 @@ export function AppShell() {
                   onOpenFolder={() => openFolder()}
                   onNewWorkspace={createWorkspace}
                   onNewNote={createNoteInWorkspace}
-                  onNewCanvas={createCanvasInWorkspace}
+                  onNewFromView={createDocumentInWorkspace}
                   folderEmpty={folderEmptyHint}
                 />
               </div>
@@ -279,6 +280,7 @@ export function AppShell() {
       </div>
 
       <MarkdownMounts />
+      <PluginContextMenu />
 
       <ExportToasts
         exporting={exporters.exporting}

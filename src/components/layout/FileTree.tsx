@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { ContextMenu, type ContextMenuModel } from "@/components/menu/ContextMenu";
 import { useFileTreeDragMove } from "@/hooks/useFileTreeDragMove";
 import { useFileTreeInlineEdit } from "@/hooks/useFileTreeInlineEdit";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { contextMenuPoint } from "@/lib/contextMenuPoint";
 import { isEditableTarget } from "@/lib/editableTarget";
 import { lastSegment, parentDir } from "@/lib/paths";
+import { type CreatableView, creatableViews, documentViews } from "@/lib/plugins/documentViews";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
 import {
@@ -25,9 +27,9 @@ interface FileTreeProps {
   onOpenFile: (path: string) => void;
   // Open a note in its own OS window (moving it there when it is open here).
   onOpenInNewWindow: (path: string) => void;
-  // Create an untitled note/canvas/folder inside `dir`; resolves to the new path.
+  // Create an untitled note, plugin document, or folder inside `dir`; resolves to the new path.
   onCreateNote: (dir: string) => Promise<string | null>;
-  onCreateCanvas: (dir: string) => Promise<string | null>;
+  onCreateFromView: (view: CreatableView, dir: string) => Promise<string | null>;
   onCreateFolder: (dir: string) => Promise<string | null>;
   // Rename an entry to the inline-typed name, which may end in one of
   // `extensions`, the plugin file types; resolves to the final path.
@@ -60,7 +62,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     onOpenFile,
     onOpenInNewWindow,
     onCreateNote,
-    onCreateCanvas,
+    onCreateFromView,
     onCreateFolder,
     onRename,
     onDuplicate,
@@ -89,11 +91,17 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   const startCreate = useCallback(
     async (kind: EntryEditKind, dir: string) => {
-      const create =
-        kind === "note" ? onCreateNote : kind === "canvas" ? onCreateCanvas : onCreateFolder;
+      const create = kind === "note" ? onCreateNote : onCreateFolder;
       beginNaming(await create(dir), kind);
     },
-    [onCreateNote, onCreateCanvas, onCreateFolder, beginNaming],
+    [onCreateNote, onCreateFolder, beginNaming],
+  );
+
+  const startCreateFromView = useCallback(
+    async (view: CreatableView, dir: string) => {
+      beginNaming(await onCreateFromView(view, dir), "note");
+    },
+    [onCreateFromView, beginNaming],
   );
 
   useImperativeHandle(
@@ -195,6 +203,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     if (e.key === "Enter" && e.repeat) e.preventDefault();
   };
 
+  const views = useRegistryEntries(documentViews);
   const menu = useMemo<ContextMenuModel | null>(() => {
     if (!contextMenu) return null;
     return buildFileTreeMenu(
@@ -203,6 +212,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         onOpenFile,
         onOpenInNewWindow,
         onCreate: startCreate,
+        onCreateFromView: startCreateFromView,
         onStartRename: startRename,
         onDuplicate,
         onMove,
@@ -210,6 +220,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         onReveal,
         onDelete,
       },
+      creatableViews(views),
       t,
     );
   }, [
@@ -221,8 +232,10 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     onMove,
     onReveal,
     startCreate,
+    startCreateFromView,
     startRename,
     copyPath,
+    views,
     t,
   ]);
 
@@ -237,6 +250,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     onEditCommit: handleEditCommit,
     onEditCancel: handleEditCancel,
     dnd,
+    views,
   };
 
   // The empty area below the entries is the drop target for the workspace

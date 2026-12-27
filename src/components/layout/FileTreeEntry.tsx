@@ -1,4 +1,3 @@
-import { CanvasIcon } from "@/components/icons/CanvasIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
@@ -6,10 +5,12 @@ import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
 import { ImageIcon } from "@/components/icons/ImageIcon";
 import { InlineRenameInput } from "@/components/layout/InlineRenameInput";
 import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
 import type { FileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isImageFile } from "@/lib/imageExtensions";
 import { parentDir, stem } from "@/lib/paths";
+import { documentViewFor } from "@/lib/plugins/documentViews";
+import type { DocumentViewEntry } from "@/lib/plugins/types";
 import type { DirEntry } from "@/lib/tabs";
 
 const INDENT_PX = 12;
@@ -17,7 +18,8 @@ const INDENT_PX = 12;
 const INPUT_CLASS =
   "w-full text-[length:var(--glyph-text-base)] leading-[17px] py-2 px-2 rounded-[7px] bg-[var(--color-surface)] border border-[var(--color-accent)] text-[var(--color-text-primary)] outline-none";
 
-export type EntryEditKind = "note" | "canvas" | "folder";
+/** A `note` is any file. */
+export type EntryEditKind = "note" | "folder";
 
 export interface EntryEditingState {
   path: string;
@@ -40,6 +42,8 @@ export interface FileTreeEntryProps {
   onEditCommit: (editing: EntryEditingState, value: string) => void;
   onEditCancel: (editing: EntryEditingState) => void;
   dnd: FileTreeDragMove;
+  /** The document views plugins registered, which bring the icons of their files. */
+  views: readonly DocumentViewEntry[];
 }
 
 /** One row of the workspace tree: a file button, or a folder button plus its
@@ -107,6 +111,7 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
   }
 
   const isActive = activeFilePath === entry.path;
+  const viewIcon = documentViewFor(entry.name, props.views)?.icon;
   return (
     <li>
       <button
@@ -123,8 +128,8 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         title={entry.path}
       >
         <span className="w-3 shrink-0" aria-hidden="true" />
-        {isCanvasFile(entry.name) ? (
-          <CanvasIcon className={isActive ? "opacity-90" : "opacity-60"} />
+        {viewIcon ? (
+          <PluginIcon svg={viewIcon} className={isActive ? "opacity-90" : "opacity-60"} />
         ) : isImageFile(entry.name) ? (
           <ImageIcon className={isActive ? "opacity-90" : "opacity-60"} />
         ) : (

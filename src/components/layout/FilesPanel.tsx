@@ -33,7 +33,7 @@ export function FilesPanel({ workspace }: FilesPanelProps) {
     openFile,
     closeWorkspace,
     createNote,
-    createCanvas,
+    createFromView,
     createFolder,
     renamePath,
     duplicatePath,
@@ -130,7 +130,7 @@ export function FilesPanel({ workspace }: FilesPanelProps) {
           onOpenFile={handleOpenFile}
           onOpenInNewWindow={openInNewWindow}
           onCreateNote={createNote}
-          onCreateCanvas={createCanvas}
+          onCreateFromView={createFromView}
           onCreateFolder={createFolder}
           onRename={renamePath}
           onDuplicate={duplicatePath}

@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { type RefObject, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { SetTabsState } from "@/hooks/useTabStrip";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import { isCliExportProcess } from "@/lib/cliExport";
 import { D2_EXTENSIONS } from "@/lib/d2Extensions";
 import { loadFileContent } from "@/lib/documentContent";
@@ -86,7 +85,7 @@ export function useOpenDocument({
       // content as markdown (HTML included via the sanitizer), so opening a
       // random `.txt` / `.html` / etc. is a code-injection vector.
       // Images/SVGs are allowed: they render in the read-only image viewer,
-      // never as text. Source documents (`.d2`, `.ipynb`, and extensions an
+      // never as text. Source documents (`.d2`, `.ipynb`, `.canvas`, and extensions an
       // enabled plugin registered) are allowed because they render fenced as
       // code or in their plugin's view, never as markdown.
       // Android's document picker returns opaque `content://` URIs with no file
@@ -148,11 +147,10 @@ export function useOpenDocument({
           if (!tabOn(path)) invoke("unwatch_file", { path }).catch(() => {});
           return;
         }
-        // Canvases, images, and source documents open straight into
+        // Images and source documents (a canvas among them) open straight into
         // the viewer regardless of the user's default editor mode. So does a
         // headless export: it snapshots the viewer, which edit mode never mounts.
-        const opensInViewer =
-          isImage || isCanvasFile(path) || isSourceDocument(path) || isCliExportProcess();
+        const opensInViewer = isImage || isSourceDocument(path) || isCliExportProcess();
         const mode = opensInViewer ? EDITOR_MODE.view : getDefaultEditorMode();
         const newTab: FileTab = {
           id,

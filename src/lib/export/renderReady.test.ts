@@ -89,16 +89,6 @@ describe("waitForRenderIdle", () => {
     await expect(waitForRenderIdle(300)).resolves.toEqual({ settled: false });
   });
 
-  // A board is an exportable root in its own right; treating only the document
-  // bodies as one made every canvas export wait out the deadline.
-  it("settles on a canvas board", async () => {
-    const board = document.createElement("div");
-    board.className = "glyph-canvas";
-    board.innerHTML = '<div class="markdown-body"><p>card</p></div>';
-    document.body.appendChild(board);
-    await expect(waitForRenderIdle(2000)).resolves.toEqual({ settled: true });
-  });
-
   it.each([
     ["the element it was given", '<div aria-busy="true"></div>'],
     ["an element inside it", '<div><div aria-busy="true"></div></div>'],

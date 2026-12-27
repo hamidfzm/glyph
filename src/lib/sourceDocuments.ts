@@ -2,7 +2,12 @@
 // such as a `.d2` diagram. They open in the viewer and render as that block, so
 // the renderer comes from whichever plugin claims the extension.
 
-import { extensionOf, hasExtension, NOTEBOOK_EXTENSIONS } from "@/lib/extensionConfig";
+import {
+  CANVAS_EXTENSIONS,
+  extensionOf,
+  hasExtension,
+  NOTEBOOK_EXTENSIONS,
+} from "@/lib/extensionConfig";
 import { documentViewFor } from "@/lib/plugins/documentViews";
 import {
   BUILT_IN_EXTENSIONS,
@@ -13,7 +18,7 @@ import {
 import type { FileTypeContribution } from "@/lib/plugins/types";
 
 /**
- * A plugin file type, or one the app itself opens (`.d2`, `.ipynb`), which
+ * A plugin file type, or one the app itself opens (`.d2`, `.ipynb`, `.canvas`), which
  * stays openable while the plugin that renders it is off.
  */
 export function isSourceDocument(
@@ -43,8 +48,8 @@ export function sourceLanguage(
   path: string,
   registered: readonly FileTypeContribution[] = fileTypes.list(),
 ): string {
-  // Whatever plugin claimed `.ipynb` as a file type, it is JSON.
-  if (hasExtension(path, NOTEBOOK_EXTENSIONS)) return "json";
+  // Whatever plugin claimed one as a file type, both are JSON.
+  if (hasExtension(path, [...NOTEBOOK_EXTENSIONS, ...CANVAS_EXTENSIONS])) return "json";
   return documentViewFor(path)?.language ?? fileTypeFor(path, registered)?.language ?? "";
 }
 
