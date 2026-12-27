@@ -111,6 +111,8 @@ const BODY = `
   <p id="by-element">${LINE}</p>
   <p id="phrase">این ابزار با React (version 19) ساخته شده است.</p>
   <p id="phrase-marked">این ابزار با <span dir="ltr">React (version 19)</span> ساخته شده است.</p>
+  <div dir="ltr"><p id="marks">The بِسْمِ word and a 🇮🇷 flag.</p></div>
+  <div dir="ltr"><p id="marks-marked">The <span dir="rtl">بِسْمِ</span> word and a 🇮🇷 flag.</p></div>
   <div dir="ltr"><h2 id="tracked">سرفصل فارسی</h2></div>
   <h2 id="untracked">سرفصل فارسی</h2>
 </div>`;
@@ -234,6 +236,8 @@ test("draws a list's marker on the side its items start", async ({ page }) => {
 for (const [name, one, other] of [
   ["a line in the direction its text gives it", "#by-text", "#by-element"],
   ["a phrase of the other direction as the line orders it", "#phrase", "#phrase-marked"],
+  // Right before too: a run cut inside either would draw it in pieces.
+  ["a letter with its marks, and a flag, whole", "#marks", "#marks-marked"],
   ["a tracked heading in a joined script with its letters joined", "#tracked", "#untracked"],
 ]) {
   test(`draws ${name}`, async ({ page }) => {

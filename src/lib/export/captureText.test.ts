@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Place, prepareCaptureText, runDirections } from "./captureText";
+import { lineDirection, type Place, prepareCaptureText, runDirections } from "./captureText";
 
 type Direction = "ltr" | "rtl";
 type Run = [direction: Direction, text: string];
@@ -14,7 +14,7 @@ function laidOut(runs: Run[], base: Direction, row = 0): Place[] {
   return runs.flatMap(([direction, text]) => {
     const start = base === "rtl" ? edge - text.length : edge;
     edge += base === "rtl" ? -text.length : text.length;
-    return Array.from(text, (_, i) => {
+    return Array.from({ length: text.length }, (_, i) => {
       const slot = direction === "rtl" ? start + text.length - 1 - i : start + i;
       return { x: slot * 10 + 5, y: row * 20 + 10, height: 20 };
     });
@@ -56,6 +56,22 @@ describe("runDirections", () => {
   it("leaves a character the page drew nowhere in the line's direction", () => {
     const [a, b, c] = laidOut([["ltr", "abc"]], "rtl");
     expect(runDirections([a, undefined, b, c], "rtl")).toEqual(["ltr", "rtl", "ltr", "ltr"]);
+  });
+});
+
+describe("lineDirection", () => {
+  it("takes the direction of the first letter, past digits and punctuation", () => {
+    expect(lineDirection("(1) متن text")).toBe("rtl");
+    expect(lineDirection("12. Text متن")).toBe("ltr");
+    expect(lineDirection("123 (…)")).toBe("ltr");
+  });
+
+  // U+200F, U+061C and U+200E, which a page reads as it does a letter.
+  it("takes the direction of a direction mark before any letter", () => {
+    const mark = (code: number) => String.fromCharCode(code);
+    expect(lineDirection(`${mark(0x200f)}API (v2) است`)).toBe("rtl");
+    expect(lineDirection(`${mark(0x061c)}API`)).toBe("rtl");
+    expect(lineDirection(`${mark(0x200e)}فارسی text`)).toBe("ltr");
   });
 });
 
@@ -120,11 +136,14 @@ describe("prepareCaptureText", () => {
       setEnd: () => undefined,
       getClientRects: () => {
         measured++;
-        return placeAt() ? [{}] : [];
-      },
-      getBoundingClientRect: () => {
-        const { x, y, height } = placeAt()!;
-        return { left: x - 5, width: 10, top: y - height / 2, height };
+        const place = placeAt();
+        if (!place) return [];
+        const { x, y, height } = place;
+        // As WebKit answers: an empty box elsewhere, then the character's own.
+        return [
+          { left: -500, width: 0, top: 0, height: 0 },
+          { left: x - 5, width: 10, top: y - height / 2, height },
+        ];
       },
     } as unknown as Range);
     block = document.createElement("p");
@@ -184,12 +203,51 @@ describe("prepareCaptureText", () => {
     expect(measured).toBe(0);
   });
 
-  it("takes each line of a block by its own text", () => {
-    mount("English (one).<br>فارسی (دو).", { direction: "rtl" });
-    const [, persian] = textsOf(block);
-    lay([persian], [["rtl", "فارسی (دو)."]], "rtl", 1);
+  it("asks the page for no place in a right-to-left line with no letter of the other", () => {
+    mount("متن فارسی (با پرانتز) و ۱۲ یا 2024.", { direction: "rtl" });
+    const html = block.innerHTML;
     prepareCaptureText(document, block);
-    expect(wrappers()).toEqual([["English (one).", "ltr"]]);
+    expect(block.innerHTML).toBe(html);
+    expect(measured).toBe(0);
+  });
+
+  // Read as one line, the second would be left-to-right, and its phrase cut short.
+  it("takes each line of a block by its own text", () => {
+    mount("English line.<br>خط با React (v19) است.", { direction: "rtl" });
+    const [, second] = textsOf(block);
+    lay(
+      [second],
+      [
+        ["rtl", "خط با "],
+        ["ltr", "React (v19)"],
+        ["rtl", " است."],
+      ],
+      "rtl",
+      1,
+    );
+    prepareCaptureText(document, block);
+    expect(wrappers()).toEqual([
+      ["English line.", "ltr"],
+      ["React (v19)", "ltr"],
+    ]);
+  });
+
+  // A letter's marks and the halves of a flag have no place of their own.
+  it("never cuts a letter from its marks, or a flag in two", () => {
+    const [word, flag] = ["بِسْمِ", "🇮🇷"];
+    mount(`The ${word} ${flag} word`);
+    lay(
+      textsOf(block),
+      [
+        ["ltr", "The "],
+        ["rtl", word],
+        ["ltr", ` ${flag} word`],
+      ],
+      "ltr",
+    );
+    prepareCaptureText(document, block);
+    expect(wrappers()).toEqual([[word, "rtl"]]);
+    expect(block.textContent).toBe(`The ${word} ${flag} word`);
   });
 
   it("reads a line past the text that sets its own direction", () => {

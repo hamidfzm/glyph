@@ -36,6 +36,36 @@ export function runDirections(places: (Place | undefined)[], base: Direction): D
   return directions;
 }
 
+// U+200E, U+200F and U+061C: no letters, and each sets a direction as one does.
+const MARKS = new Map<string, Direction>([
+  [String.fromCharCode(0x200e), "ltr"],
+  [String.fromCharCode(0x200f), "rtl"],
+  [String.fromCharCode(0x061c), "rtl"],
+]);
+
+/** The direction a line takes from its text: that of its first letter or direction mark. */
+export function lineDirection(text: string): Direction {
+  for (const char of text) {
+    const mark = MARKS.get(char);
+    if (mark) return mark;
+    if (/\p{L}/u.test(char)) return isRtlText(char) ? "rtl" : "ltr";
+  }
+  return "ltr";
+}
+
+const holdsLtrLetter = (text: string) =>
+  Array.from(text.matchAll(/\p{L}/gu)).some(([letter]) => !containsRtlText(letter));
+
+// What a page draws as one: a letter with its marks, a flag, an emoji. Cut
+// inside one, it is drawn in pieces.
+const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+interface Run {
+  start: number;
+  end: number;
+  direction: Direction;
+}
+
 // html2canvas draws a run of text from the style of the element that holds it,
 // word by word, and reads two things there that the page does not draw by:
 // - `direction`. The page orders a line by its text: a block styled
@@ -78,29 +108,41 @@ export function prepareCaptureText(doc: Document, clone: HTMLElement): void {
     return display === "inline" && unicodeBidi === "normal";
   };
   const range = doc.createRange();
-  const placeOf = (text: Text, at: number): Place | undefined => {
-    range.setStart(text, at);
-    range.setEnd(text, at + 1);
-    if (range.getClientRects().length === 0) return undefined;
-    const box = range.getBoundingClientRect();
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2, height: box.height };
+  const placeOf = (text: Text, start: number, end: number): Place | undefined => {
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    // The widest: WebKit adds an empty box at the end of the run before.
+    const [box] = Array.from(range.getClientRects()).sort((a, b) => b.width - a.width);
+    return box && { x: box.left + box.width / 2, y: box.top + box.height / 2, height: box.height };
   };
 
   // All reads before any write, so the clone restyles once, not per run.
-  const directionsOf = new Map<Text, Direction[]>();
+  const runsOf = new Map<Text, Run[]>();
   const readLine = (line: Text[], base: Direction) => {
-    const isOneWay = base === "ltr" && !line.some((text) => containsRtlText(text.data));
-    const places = line.flatMap((text) =>
-      Array.from({ length: text.data.length }, (_, at) =>
-        isOneWay ? undefined : placeOf(text, at),
-      ),
-    );
-    const directions = runDirections(places, base);
-    let read = 0;
-    for (const text of line) {
-      directionsOf.set(text, directions.slice(read, read + text.data.length));
-      read += text.data.length;
+    const whole = line.map((text) => text.data).join("");
+    // Nothing in it runs the other way: numbers do, and are drawn the same in either.
+    if (base === "rtl" ? !holdsLtrLetter(whole) : !containsRtlText(whole)) {
+      for (const text of line) {
+        runsOf.set(text, [{ start: 0, end: text.data.length, direction: base }]);
+      }
+      return;
     }
+    const drawn = line.flatMap((text) =>
+      Array.from(characters.segment(text.data), ({ index, segment }) => ({
+        text,
+        start: index,
+        end: index + segment.length,
+      })),
+    );
+    const places = drawn.map(({ text, start, end }) => placeOf(text, start, end));
+    runDirections(places, base).forEach((direction, i) => {
+      const { text, start, end } = drawn[i];
+      const runs = runsOf.get(text) ?? [];
+      const last = runs.at(-1);
+      if (last?.direction === direction) last.end = end;
+      else runs.push({ start, end, direction });
+      runsOf.set(text, runs);
+    });
   };
   for (const block of [clone, ...clone.querySelectorAll("*")]) {
     if (style(block).unicodeBidi !== "plaintext") continue;
@@ -110,35 +152,32 @@ export function prepareCaptureText(doc: Document, clone: HTMLElement): void {
         line.push(text);
         continue;
       }
-      readLine(line, isRtlText(line.map((part) => part.data).join("")) ? "rtl" : "ltr");
+      readLine(line, lineDirection(line.map((part) => part.data).join("")));
       line = [];
     }
   }
-  const runs = textsIn(clone, () => true).flatMap((text) => {
+  const wraps = textsIn(clone, () => true).flatMap((text) => {
     if (text === null) return [];
     // A text node under the clone has a parent.
     const held = style(text.parentElement!);
     // Text in no block's line (code, a box in a line) is a line of its own.
-    if (!directionsOf.has(text)) readLine([text], held.direction as Direction);
-    const directions = directionsOf.get(text)!;
+    if (!runsOf.has(text)) readLine([text], held.direction as Direction);
     const isTracked = !["normal", "0px"].includes(held.letterSpacing);
     // Not inherited, and html2canvas draws a run's line from its own element.
     const { textDecorationLine, textDecorationColor } = held;
     const line = { textDecorationLine, textDecorationColor };
-    const found = [];
-    for (let start = 0, end = 1; start < directions.length; start = end++) {
-      while (end < directions.length && directions[end] === directions[start]) end++;
-      const direction = directions[start];
-      const run = text.data.slice(start, end);
-      const isJoined = isTracked && containsRtlText(run);
-      if (run.trim() === "" || (direction === held.direction && !isJoined)) continue;
-      found.push({ text, start, end, direction, isJoined, line });
-    }
+    // Read above or just now: every text has its runs.
+    const found = runsOf.get(text)!.flatMap((run) => {
+      const drawn = text.data.slice(run.start, run.end);
+      const isJoined = isTracked && containsRtlText(drawn);
+      const isAsHeld = run.direction === held.direction && !isJoined;
+      return drawn.trim() === "" || isAsHeld ? [] : [{ text, ...run, isJoined, line }];
+    });
     // From the end, so each cut leaves the starts before it where they were.
     return found.reverse();
   });
 
-  for (const { text, start, end, direction, isJoined, line } of runs) {
+  for (const { text, start, end, direction, isJoined, line } of wraps) {
     const run = text.splitText(start);
     if (end - start < run.data.length) run.splitText(end - start);
     const span = doc.createElement("span");

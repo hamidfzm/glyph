@@ -336,11 +336,10 @@
 
 /* Item text stays inline so code spans and bold runs flow and wrap like
  * prose, and wrapped lines align with the first line's text, not the
- * checkbox, which stands beside the item. A margin makes its room, not
- * padding: WebKit lets a line of the other direction into the padding. */
+ * checkbox, which stands in the padding. */
 .markdown-body li.task-list-item {
   position: relative;
-  margin-inline-start: 1.5em;
+  padding-inline-start: 1.5em;
 }
 
 .markdown-body li input[type="checkbox"] {
@@ -359,11 +358,24 @@
  * that is not the item's own the box landed on the first word. */
 .markdown-body li.task-list-item input[type="checkbox"] {
   position: absolute;
-  inset-inline-start: -1.5em;
+  inset-inline-start: 0;
   /* Mid-line, exactly where the engine knows the line's height. */
   top: 0.3em;
   top: calc((1lh - 1em) / 2);
   margin: 0;
+}
+
+/* A list with no markers makes the box's room outside its items: WebKit lets
+ * a line of the other direction into an item's padding. A numbered list keeps
+ * the room inside, clear of the number. */
+.markdown-body ul > li.task-list-item {
+  padding-inline-start: 0;
+  margin-inline-start: 1.5em;
+}
+
+.markdown-body ul > li.task-list-item > input[type="checkbox"],
+.markdown-body ul > li.task-list-item > p > input[type="checkbox"] {
+  inset-inline-start: -1.5em;
 }
 
 .markdown-body li input[type="checkbox"]:disabled {
