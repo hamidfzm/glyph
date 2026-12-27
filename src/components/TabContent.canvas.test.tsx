@@ -148,6 +148,19 @@ describe("a canvas tab", () => {
     await waitFor(() => expect(screen.getByRole("checkbox")).toBeChecked());
   });
 
+  it("opens again where it was left", async () => {
+    const world = () => document.querySelector<HTMLElement>(".glyph-canvas-world");
+    const id = await openBoard(CARDS, "view");
+    const fitted = world()?.style.transform;
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const left = world()?.style.transform;
+    expect(left).not.toBe(fitted);
+    await act(async () => void (await tabs.current.closeTabs([id])));
+    expect(world()).toBeNull();
+    await act(async () => tabs.current.openFile(PATH));
+    expect(world()?.style.transform).toBe(left);
+  });
+
   it("shows its source, read only, once the plugin is off", async () => {
     await openBoard(CARDS, "view");
     await act(async () => host.unloadAll());
@@ -320,6 +333,16 @@ describe("a .canvas file that is no canvas", () => {
     expect(screen.queryByRole("button", { name: "Add card" })).toBeNull();
     fireEvent.keyDown(document.body, { key: "Delete" });
     expect(fileOf(tabs).dirty).toBe(false);
+  });
+
+  it("is left alone by a Delete meant for the board it was", async () => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.pointerDown(cards()[0]);
+    onDisk = "{ broken";
+    await changeOnDisk(fileChanged, PATH);
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(fileOf(tabs)).toMatchObject({ content: "{ broken", dirty: false });
   });
 
   it("keeps the text of the file that broke under a card being typed", async () => {
