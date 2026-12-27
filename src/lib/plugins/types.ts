@@ -624,8 +624,9 @@ export interface DocumentsRegistryApi {
   /**
    * 0.26.0: the active document's rendered HTML as exporters receive it, or
    * null when nothing is rendered. Rejects when the document, or a part of it,
-   * failed to render. Not available to sandboxed plugins: they see document
-   * content only through an export the user runs.
+   * failed to render. A local image that could not be inlined keeps a URL only
+   * the app can show; an exporter gets none. Not available to sandboxed plugins:
+   * they see document content only through an export the user runs.
    */
   getRenderedHtml(): Promise<string | null>;
 }

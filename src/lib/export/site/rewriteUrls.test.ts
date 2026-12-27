@@ -93,6 +93,18 @@ describe("rehypeSiteUrls links", () => {
     expect(html).toContain('href="#"');
   });
 
+  it("publishes no absolute path of a linked or embedded note", async () => {
+    const ctx: SiteUrlContext = {
+      ...makeCtx("/ws/other.md", "other.html"),
+      pages: new Map([["/ws/other.md", "other.html"]]),
+    };
+    // `intro` has no page here, so its link stays at # and still names a file.
+    const html = await render("[[other]] and [[intro]]\n\n![[other]]", ctx);
+    expect(html).toContain('data-wikilink="other"');
+    expect(html).toContain('data-embed-target="other"');
+    expect(html).not.toContain("/ws/");
+  });
+
   it("matches pages case-insensitively when link casing differs from disk", async () => {
     const ctx = makeCtx("/ws/guide/intro.md", "guide/intro.html");
     const html = await render("Back to [readme](../readme.md)", ctx);
@@ -127,6 +139,13 @@ describe("rehypeSiteUrls links", () => {
     expect(html).toContain('href="./.env"');
     expect(html).toContain('href=".ssh/id"');
     expect(ctx.assets.size).toBe(0);
+  });
+
+  it("publishes a file beside a page whose Unix folder holds a backslash, and no hidden one", async () => {
+    const ctx = makeCtx("/ws/a\\b/page.md", "a/b/page.html");
+    const html = await render("[report](./report.pdf) [env](..%5C.env)", ctx);
+    expect(html).toContain('href="report.pdf"');
+    expect([...ctx.assets]).toEqual([["/ws/a\\b/report.pdf", "a/b/report.pdf"]]);
   });
 
   it("shares one copy between a link and an image pointing at the same file", async () => {

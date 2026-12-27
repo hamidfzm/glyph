@@ -258,7 +258,7 @@ export function buildPluginContext({
         (listener) => onPluginAppStateChange("activeDocument", listener),
         bag,
       ),
-      getRenderedHtml: prepareRenderedHtml,
+      getRenderedHtml: () => prepareRenderedHtml({ inPage: true }),
     },
     workspace: { ...workspace, onChange: tracked(workspace.onChange, bag) },
     vault: { ...vault, onChange: tracked(vault.onChange, bag) },
