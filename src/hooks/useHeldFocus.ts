@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { takeFocus } from "@/lib/takeFocus";
 
 /**
@@ -6,19 +6,29 @@ import { takeFocus } from "@/lib/takeFocus";
  * back when the surface closes or unmounts. A layout effect, so no key typed
  * once the surface shows reaches what is behind it, and a dialog opened by the
  * command that closed the palette finds focus already back in the document.
+ * Returns the function that takes focus again, to go back to what has it by then.
  */
-export function useHeldFocus(held: boolean, target: () => HTMLElement | null | undefined): void {
+export function useHeldFocus(
+  held: boolean,
+  target: () => HTMLElement | null | undefined,
+): () => void {
   const giveBack = useRef<(() => void) | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `target` reads refs, so any render's will do
+  const take = useCallback(() => {
+    giveBack.current = takeFocus(target());
+  }, []);
 
   // Handed back here rather than in a cleanup, after which React returns focus
   // to a surface that is still mounted for its exit.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus moves only on open and close
   useLayoutEffect(() => {
     giveBack.current?.();
-    giveBack.current = held ? takeFocus(target()) : null;
-  }, [held]);
+    giveBack.current = null;
+    if (held) take();
+  }, [held, take]);
 
   // Not a layout cleanup: React mutes its own onFocus handlers while it removes
   // nodes, and the file tree follows a renamed row by them.
   useEffect(() => () => giveBack.current?.(), []);
+
+  return take;
 }

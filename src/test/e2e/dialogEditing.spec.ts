@@ -4,8 +4,9 @@ import { build } from "vite";
 
 // What an engine does to an editor behind a dialog, which the DOM Vitest runs on
 // does not. WebKit types at the caret, not at the focused element, and a click
-// on a button leaves the caret, and off Linux the focus is then nowhere. Every engine keeps one undo history for the page,
-// so undo in a dialog goes on to the last edit of the document.
+// on a button leaves the caret where it was (and, off Linux, focuses nothing).
+// Every engine keeps one undo history for the page, so undo in a dialog goes on
+// to the last edit of the document.
 
 async function addModule(page: Page, file: string, name: string) {
   const entry = fileURLToPath(new URL(`../../lib/${file}`, import.meta.url));

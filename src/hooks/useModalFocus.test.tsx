@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useHeldFocus } from "./useHeldFocus";
 import { useModalFocus } from "./useModalFocus";
 
 interface DialogProps {
@@ -34,6 +35,19 @@ function Dialog({
     >
       <p>{name} text</p>
       {children}
+    </div>
+  );
+}
+
+/** A prompt, which takes focus and hands it back but has no guard of its own. */
+function Prompt() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useHeldFocus(true, () => ref.current);
+  return (
+    <div role="dialog" aria-modal="true">
+      <button ref={ref} type="button">
+        Save
+      </button>
     </div>
   );
 }
@@ -153,26 +167,24 @@ describe("useModalFocus", () => {
     expect(button("Current")).toHaveFocus();
   });
 
-  it("leaves the keyboard with a dialog it opens under, and takes it when that one closes", () => {
+  it("leaves the keyboard with a prompt it opens under, then takes it, then hands it back", () => {
     const stack = (lower: boolean, upper: boolean) => (
       <>
         <textarea aria-label="Document" />
         {lower && <Dialog name="Lower">{SECTIONS}</Dialog>}
-        {upper && (
-          <div role="dialog" aria-modal="true">
-            <button type="button">Save</button>
-          </div>
-        )}
+        {upper && <Prompt />}
       </>
     );
-    const { rerender } = render(stack(false, true));
-    button("Save").focus();
+    const { rerender } = render(stack(false, false));
+    documentBox().focus();
+    rerender(stack(false, true));
     rerender(stack(true, true));
     expect(button("Save")).toHaveFocus();
 
     rerender(stack(true, false));
-    documentBox().focus();
     expect(button("Current")).toHaveFocus();
+    rerender(stack(false, false));
+    expect(documentBox()).toHaveFocus();
   });
 
   it("leaves focus where something outside the dialog put it before it closed", () => {

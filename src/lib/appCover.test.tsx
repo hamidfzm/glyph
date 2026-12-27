@@ -70,21 +70,28 @@ describe("undo while a dialog is open", () => {
     return isAllowed;
   }
 
-  it("reaches only what has focus: not the document, nor a dialog under a prompt", () => {
-    document.body.innerHTML = '<div id="document"></div><input id="field" /><button></button>';
-    const editor = document.querySelector("#document") as HTMLElement;
-    const field = document.querySelector("#field") as HTMLElement;
-    field.focus();
-    expect(undoReaches(editor)).toBe(true);
+  it("reaches the dialog or popup that has focus, not the document nor a dialog under a prompt", () => {
+    document.body.innerHTML = `
+      <div id="document"></div>
+      <div aria-modal="true"><input id="field" /><button>Switch</button></div>
+      <div aria-modal="true"><button id="prompt">Save</button></div>
+      <input id="popup" />`;
+    const find = (selector: string) => document.querySelector(selector) as HTMLElement;
+    expect(undoReaches(find("#document"))).toBe(true);
 
     const uncover = coverApp("settings");
-    expect(undoReaches(editor)).toBe(false);
-    expect(undoReaches(editor, "historyRedo")).toBe(false);
-    expect(undoReaches(editor, "insertText")).toBe(true);
-    expect(undoReaches(field)).toBe(true);
-    document.querySelector("button")?.focus();
-    expect(undoReaches(field)).toBe(false);
+    expect(undoReaches(find("#document"))).toBe(false);
+    expect(undoReaches(find("#document"), "historyRedo")).toBe(false);
+    expect(undoReaches(find("#document"), "insertText")).toBe(true);
+    find("button").focus();
+    expect(undoReaches(find("#field"))).toBe(true);
+    expect(undoReaches(find("#popup"))).toBe(false);
+    find("#popup").focus();
+    expect(undoReaches(find("#popup"))).toBe(true);
+
+    find("#prompt").focus();
+    expect(undoReaches(find("#field"))).toBe(false);
     uncover();
-    expect(undoReaches(editor)).toBe(true);
+    expect(undoReaches(find("#document"))).toBe(true);
   });
 });

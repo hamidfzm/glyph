@@ -31,17 +31,25 @@ function isCovered(target: EventTarget | null, dialog: HTMLElement): boolean {
 export function useModalFocus(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Declared before the hook that moves focus, so that on close this guard is
-  // gone when focus goes back to the document.
+  // A prompt can open while this dialog's code is still loading, and is then on
+  // top: it keeps the keyboard until it closes.
+  const takeKeyboard = useHeldFocus(open, () =>
+    ref.current && isTopmost(ref.current) ? firstFocus(ref.current) : null,
+  );
+
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;
     // Focus can still land outside: a focused button that goes away leaves it
-    // on <body>, and an editor may focus itself once it has loaded.
+    // on <body>, an editor may focus itself once it has loaded, and a prompt
+    // this dialog opened under hands focus to what is behind both.
     const handleStray = (e: KeyboardEvent | FocusEvent) => {
       if (!isTopmost(dialog) || !isCovered(e.target, dialog)) return;
+      if (!(e instanceof KeyboardEvent)) {
+        takeKeyboard();
+        return;
+      }
       moveFocus(firstFocus(dialog));
-      if (!(e instanceof KeyboardEvent)) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "Escape") onClose();
@@ -54,13 +62,7 @@ export function useModalFocus(open: boolean, onClose: () => void) {
       window.removeEventListener("keydown", handleStray, true);
       window.removeEventListener("focusin", handleStray);
     };
-  }, [open, onClose]);
-
-  // A prompt can open while this dialog's code is still loading, and is then on
-  // top: it keeps the keyboard until it closes.
-  useHeldFocus(open, () =>
-    ref.current && isTopmost(ref.current) ? firstFocus(ref.current) : null,
-  );
+  }, [open, onClose, takeKeyboard]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // The app's shortcuts listen on the document; undo there edits the file.

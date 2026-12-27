@@ -25,11 +25,14 @@ export function isAppCovered(): boolean {
 
 // A page has one undo history, so Ctrl+Z in a dialog goes on to what was typed
 // behind it: in the document, which Auto Save then writes, or in a lower dialog.
+// It reaches only the dialog, or the popup on <body>, that has focus.
 window.addEventListener(
   "beforeinput",
   (e) => {
     if (!isAppCovered() || !e.inputType.startsWith("history")) return;
-    if (e.target === document.activeElement) return;
+    const target = e.target as Element;
+    const surface = target.closest('[aria-modal="true"]') ?? target;
+    if (surface.contains(document.activeElement)) return;
     e.preventDefault();
     e.stopPropagation();
   },
