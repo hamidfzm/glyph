@@ -59,6 +59,7 @@ const revealTab = (tab: HTMLButtonElement | null) =>
   tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 
 interface SettingsModalProps {
+  /** False while it animates out: it lets go of the keyboard at once. */
   open: boolean;
   onClose: () => void;
   tab: SettingsTabId;
@@ -80,8 +81,6 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
     },
     [onClose],
   );
-
-  if (!open) return null;
 
   // The settings repo runs on the desktop git engine, which mobile builds lack.
   const tabs = isMobilePlatform() ? TABS.filter(({ id }) => id !== "sync") : TABS;

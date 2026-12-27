@@ -51,17 +51,6 @@ function withSettings(overrides: Partial<SettingsContextValue> = {}) {
 }
 
 describe("SettingsModal", () => {
-  it("renders nothing when closed", () => {
-    const { wrapper } = withSettings();
-    const { container } = render(
-      <SettingsModal open={false} onClose={vi.fn()} tab="appearance" onTabChange={vi.fn()} />,
-      {
-        wrapper,
-      },
-    );
-    expect(container.querySelector(".settings-overlay")).toBeNull();
-  });
-
   it("renders the modal with all top-level tabs when open", () => {
     const { wrapper } = withSettings();
     render(<Controlled onClose={vi.fn()} />, { wrapper });

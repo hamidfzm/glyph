@@ -9,19 +9,36 @@ afterEach(() => {
   getSelection()?.removeAllRanges();
 });
 
-describe("moveFocus", () => {
-  // jsdom has no isContentEditable, and types nothing at a caret on its own.
-  it("takes the caret out of an editor, where WebKit would go on typing", () => {
-    const editor = make("div");
-    editor.tabIndex = 0;
-    editor.textContent = "text";
-    Object.defineProperty(editor, "isContentEditable", { value: true });
-    editor.focus();
-    getSelection()?.collapse(editor.firstChild, 2);
+/** An editor with the caret in it, focused or not. */
+function editorWithCaret() {
+  const editor = make("div");
+  editor.setAttribute("contenteditable", "true");
+  editor.tabIndex = 0;
+  const line = make("p", editor);
+  line.textContent = "text";
+  editor.focus();
+  getSelection()?.collapse(line.firstChild, 2);
+  return editor;
+}
 
+describe("moveFocus", () => {
+  // jsdom types nothing at a caret on its own, so the caret itself is checked.
+  it.each([
+    ["the editor has focus", (editor: HTMLElement) => editor.focus()],
+    ["a clicked button left focus on <body>", (editor: HTMLElement) => editor.blur()],
+  ])("takes the caret out of an editor, where WebKit goes on typing, when %s", (_when, act) => {
+    act(editorWithCaret());
+    expect(getSelection()?.rangeCount).toBe(1);
     const button = make("button");
     moveFocus(button);
     expect(button).toHaveFocus();
+    expect(getSelection()?.rangeCount).toBe(0);
+  });
+
+  it("takes out a caret that sits on the editor itself", () => {
+    const editor = editorWithCaret();
+    getSelection()?.collapse(editor, 0);
+    moveFocus(make("button"));
     expect(getSelection()?.rangeCount).toBe(0);
   });
 
@@ -57,6 +74,15 @@ describe("takeFocus", () => {
     dialog.remove();
     giveBack();
     expect(outside).toHaveFocus();
+  });
+
+  it("hands focus back to the editor the caret was in when nothing had focus", () => {
+    const editor = editorWithCaret();
+    editor.blur();
+    const giveBack = takeFocus(make("button"));
+    (document.activeElement as HTMLElement).blur();
+    giveBack();
+    expect(editor).toHaveFocus();
   });
 
   it("leaves focus with what a command opened meanwhile", () => {

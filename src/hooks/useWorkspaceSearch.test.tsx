@@ -82,6 +82,17 @@ describe("useWorkspaceSearch", () => {
     expect(result.current.open).toBe(false);
   });
 
+  it("refuses to open under a dialog, which would cover it", () => {
+    const { result } = renderSearch();
+    const overlay = document.body.appendChild(document.createElement("div"));
+    overlay.className = "settings-overlay";
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(false);
+    overlay.remove();
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(true);
+  });
+
   it("never scans without a workspace", async () => {
     const { result } = renderSearch(null);
     act(() => result.current.openPanel());

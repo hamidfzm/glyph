@@ -101,6 +101,17 @@ describe("useCommandPalette", () => {
     expect(result.current.query).toBe("");
   });
 
+  it("stays closed under a dialog, which would cover it, but not under one that is closing", () => {
+    const { result } = renderHook(() => useCommandPalette({ platform: "macos" }));
+    document.body.innerHTML = '<div><div class="settings-overlay"></div></div>';
+    act(() => result.current.openPalette());
+    expect(result.current.open).toBe(false);
+
+    document.body.firstElementChild?.setAttribute("inert", "");
+    act(() => result.current.openPalette());
+    expect(result.current.open).toBe(true);
+  });
+
   it("unsubscribes from the menu-open-command-palette listener on unmount", async () => {
     const unlisten = vi.fn();
     vi.mocked(listen).mockImplementation(((name: string) => {

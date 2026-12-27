@@ -1,10 +1,10 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SearchIcon } from "@/components/icons/SearchIcon";
+import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useSpringPresence } from "@/hooks/useSpringPresence";
 import { useVaultQuery } from "@/hooks/useVaultQuery";
 import { type Command, type CommandSection, rankCommands } from "@/lib/commands";
-import { takeFocus } from "@/lib/takeFocus";
 import { CommandPaletteItem } from "./CommandPaletteItem";
 
 interface CommandPaletteProps {
@@ -49,9 +49,7 @@ export function CommandPalette({
 
   // Focus the input whenever the palette opens (the element only exists once
   // presence has mounted it), and hand focus back when it closes.
-  useEffect(() => {
-    if (open && presence.mounted) return takeFocus(inputRef.current);
-  }, [open, presence.mounted]);
+  useHeldFocus(open && presence.mounted, () => inputRef.current);
 
   if (!presence.mounted) return null;
 
@@ -102,6 +100,8 @@ export function CommandPalette({
   return (
     <div
       ref={presence.ref}
+      // Also set by the spring, but too late for focus when it reopens mid-close.
+      inert={!open}
       className="command-palette-overlay"
       onClick={(e) => {
         if (open && e.target === e.currentTarget) onClose();

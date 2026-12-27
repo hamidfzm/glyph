@@ -7,6 +7,7 @@ import type { Command } from "@/lib/commands";
 import { restoreMatchMedia, stubMatchMedia } from "@/test/matchMedia";
 import { restoreRaf, stubRaf } from "@/test/raf";
 import { CommandPalette } from "./CommandPalette";
+import { PromptModal } from "./PromptModal";
 
 function cmd(over: Partial<Command>): Command {
   return {
@@ -294,6 +295,36 @@ describe("CommandPalette", () => {
     expect(fireEvent.mouseDown(screen.getByLabelText("Command palette query"))).toBe(true);
   });
 
+  it("hands focus back before a dialog its command opened takes it", () => {
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.focus();
+    const props = { query: "", commands: [], onQueryChange: vi.fn(), onClose: vi.fn() };
+    const app = (step: "palette" | "prompt" | "document") => (
+      <>
+        <CommandPalette {...props} open={step === "palette"} />
+        {step === "prompt" && (
+          <PromptModal
+            title="Prompt"
+            onCancel={vi.fn()}
+            actions={
+              <button type="button" data-autofocus>
+                OK
+              </button>
+            }
+          >
+            text
+          </PromptModal>
+        )}
+      </>
+    );
+    const { rerender } = render(app("palette"));
+    rerender(app("prompt"));
+    expect(screen.getByRole("button", { name: "OK" })).toHaveFocus();
+    rerender(app("document"));
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
   it("hands focus back when it closes", () => {
     const outside = document.body.appendChild(document.createElement("button"));
     outside.focus();
@@ -346,7 +377,14 @@ describe("CommandPalette", () => {
       act(() => raf.frame());
       const overlay = container.querySelector(".command-palette-overlay") as HTMLElement;
 
+      const input = screen.getByLabelText("Command palette query");
+      // A browser blurs an inert element and refuses it focus; jsdom does neither.
+      input.blur();
+      const inertOnFocus: boolean[] = [];
+      input.addEventListener("focus", () => inertOnFocus.push(overlay.hasAttribute("inert")));
       rerender(<CommandPalette {...paletteProps} open />);
+      expect(input).toHaveFocus();
+      expect(inertOnFocus).toEqual([false]);
       expect(container.querySelector(".command-palette-overlay")).toBe(overlay);
       expect(overlay.hasAttribute("inert")).toBe(false);
       act(() => raf.settle());

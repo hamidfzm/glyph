@@ -7,14 +7,22 @@ import { useModalFocus } from "./useModalFocus";
 
 interface DialogProps {
   open?: boolean;
+  /** Stays rendered once closed, as Settings does while it animates out. */
+  exits?: boolean;
   name?: string;
   onClose?: () => void;
   children?: ReactNode;
 }
 
-function Dialog({ open = true, name = "Dialog", onClose = vi.fn(), children }: DialogProps) {
+function Dialog({
+  open = true,
+  exits = false,
+  name = "Dialog",
+  onClose = vi.fn(),
+  children,
+}: DialogProps) {
   const { ref, onKeyDown } = useModalFocus(open, onClose);
-  if (!open) return null;
+  if (!open && !exits) return null;
   return (
     <div
       ref={ref}
@@ -111,6 +119,38 @@ describe("useModalFocus", () => {
       </App>,
     );
     expect(documentBox()).toHaveFocus();
+  });
+
+  it("lets go of the keyboard at once while it animates out, and takes it again", () => {
+    const dialog = (open: boolean) => (
+      <App open>
+        <Dialog open={open} exits>
+          {SECTIONS}
+        </Dialog>
+      </App>
+    );
+    const { rerender } = openOver(<Dialog exits>{SECTIONS}</Dialog>);
+    rerender(dialog(false));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(documentBox()).toHaveFocus();
+    // False when a listener cancels the key.
+    expect(fireEvent.keyDown(documentBox(), { key: "a" })).toBe(true);
+
+    rerender(dialog(true));
+    expect(button("Current")).toHaveFocus();
+  });
+
+  it("still guards the document while a later dialog animates out", () => {
+    openOver(
+      <>
+        <Dialog>{SECTIONS}</Dialog>
+        <div inert>
+          <div role="dialog" aria-modal="true" />
+        </div>
+      </>,
+    );
+    documentBox().focus();
+    expect(button("Current")).toHaveFocus();
   });
 
   it("leaves focus where something outside the dialog put it before it closed", () => {

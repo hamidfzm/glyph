@@ -1,8 +1,16 @@
-/** Moves focus to `target` for good: WebKit types at the caret, which a button leaves in the editor. */
+/** The editor the caret is in, which can outlast its focus. */
+function caretEditor(): HTMLElement | null {
+  const node = getSelection()?.anchorNode;
+  const element = node instanceof Element ? node : node?.parentElement;
+  return element?.closest<HTMLElement>("[contenteditable='true']") ?? null;
+}
+
+/**
+ * Moves focus to `target`, and the caret out of an editor: WebKit types at the
+ * caret, whatever has focus, and leaves it there when a button is clicked.
+ */
 export function moveFocus(target: HTMLElement | null | undefined): void {
-  if ((document.activeElement as HTMLElement | null)?.isContentEditable) {
-    getSelection()?.removeAllRanges();
-  }
+  if (caretEditor()) getSelection()?.removeAllRanges();
   target?.focus();
 }
 
@@ -11,7 +19,8 @@ export function moveFocus(target: HTMLElement | null | undefined): void {
  * hands it back on close, unless something outside the dialog has taken it.
  */
 export function takeFocus(target: HTMLElement | null | undefined): () => void {
-  const previous = document.activeElement as HTMLElement | null;
+  const focused = document.activeElement as HTMLElement | null;
+  const previous = focused === document.body ? caretEditor() : focused;
   moveFocus(target);
   return () => {
     const active = document.activeElement;

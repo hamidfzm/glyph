@@ -1,5 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useLayoutEffect, useRef } from "react";
-import { moveFocus, takeFocus } from "@/lib/takeFocus";
+import { useHeldFocus } from "@/hooks/useHeldFocus";
+import { moveFocus } from "@/lib/takeFocus";
 
 const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
 
@@ -9,7 +10,9 @@ function firstFocus(dialog: HTMLElement): HTMLElement {
 }
 
 function isTopmost(dialog: HTMLElement): boolean {
-  return Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1) === dialog;
+  const dialogs = Array.from(document.querySelectorAll('[aria-modal="true"]'));
+  // One that is animating out is inert.
+  return dialogs.filter((other) => !other.closest("[inert]")).at(-1) === dialog;
 }
 
 /** Whether `target` is in the app the dialog covers, not in a popup drawn over both. */
@@ -27,7 +30,7 @@ function isCovered(target: EventTarget | null, dialog: HTMLElement): boolean {
 export function useModalFocus(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Declared before the effect that moves focus, so that on close this guard is
+  // Declared before the hook that moves focus, so that on close this guard is
   // gone when focus goes back to the document.
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -50,10 +53,7 @@ export function useModalFocus(open: boolean, onClose: () => void) {
     };
   }, [open, onClose]);
 
-  // A layout effect, so no key typed after the dialog shows reaches the document.
-  useLayoutEffect(() => {
-    if (open && ref.current) return takeFocus(firstFocus(ref.current));
-  }, [open]);
+  useHeldFocus(open, () => ref.current && firstFocus(ref.current));
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // The app's shortcuts listen on the document; undo there edits the file.

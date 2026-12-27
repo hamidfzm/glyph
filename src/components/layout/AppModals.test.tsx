@@ -6,7 +6,11 @@ import { restoreRaf, stubRaf } from "@/test/raf";
 import { AppModals } from "./AppModals";
 
 vi.mock("@/components/modals/settings/lazySettings", () => ({
-  SettingsModal: () => <div>settings modal</div>,
+  SettingsModal: ({ open }: { open: boolean }) => (
+    <div data-testid="settings" data-open={open}>
+      settings modal
+    </div>
+  ),
 }));
 const workspaceMounts = vi.hoisted(() => vi.fn());
 vi.mock("@/components/modals/workspace/lazyWorkspaceSettings", () => ({
@@ -79,7 +83,10 @@ describe("AppModals", () => {
       act(() => raf.settle());
 
       rerender(<AppModals modals={state()} />);
-      expect(screen.getByText("settings modal")).toBeInTheDocument();
+      const settings = screen.getByTestId("settings");
+      // It gives up the keyboard as soon as it starts to close.
+      expect(settings.dataset.open).toBe("false");
+      expect(settings.parentElement).toHaveAttribute("inert");
 
       act(() => raf.settle());
       expect(screen.queryByText("settings modal")).not.toBeInTheDocument();
