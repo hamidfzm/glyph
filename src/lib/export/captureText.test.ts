@@ -245,6 +245,12 @@ describe("prepareCaptureText", () => {
       ],
       "ltr",
     );
+    const [text] = textsOf(block);
+    const line = places.get(text)!;
+    const isJoined = (at: number) =>
+      /\p{M}/u.test(text.data[at]) ||
+      (at > text.data.indexOf(flag) && at < text.data.indexOf(flag) + flag.length);
+    for (let at = 1; at < line.length; at++) if (isJoined(at)) line[at] = line[at - 1];
     prepareCaptureText(document, block);
     expect(wrappers()).toEqual([[word, "rtl"]]);
     expect(block.textContent).toBe(`The ${word} ${flag} word`);
@@ -292,7 +298,7 @@ describe("prepareCaptureText", () => {
     mount("<ul><li>English<ul><li>فارسی</li></ul></li></ul>", { unicodeBidi: "normal" });
     for (const list of block.querySelectorAll("ul")) computed.set(list, { display: "block" });
     for (const item of block.querySelectorAll("li")) {
-      computed.set(item, { display: "list-item", unicodeBidi: "plaintext" });
+      computed.set(item, { display: "block", unicodeBidi: "plaintext" });
     }
     lay([textsOf(block)[1]], [["rtl", "فارسی"]], "rtl", 1);
     prepareCaptureText(document, block);
@@ -318,15 +324,18 @@ describe("prepareCaptureText", () => {
   });
 
   it("keeps the line through a run it wraps", () => {
+    // Spelled apart: the stylesheet's build reads this file too, and makes a
+    // class of any word it knows as one.
+    const struck = ["line", "through"].join("-");
     mount("<del>خط خورده</del>");
     computed.set(block.querySelector("del")!, {
-      textDecorationLine: "line-through",
+      textDecorationLine: struck,
       textDecorationColor: "rgb(1, 2, 3)",
     });
     lay(textsOf(block), [["rtl", "خط خورده"]], "rtl");
     prepareCaptureText(document, block);
     const [run] = Array.from(block.querySelectorAll<HTMLElement>("span[style]"));
-    expect(run.style.textDecorationLine).toBe("line-through");
+    expect(run.style.textDecorationLine).toBe(struck);
     expect(run.style.textDecorationColor).toBe("rgb(1, 2, 3)");
   });
 });

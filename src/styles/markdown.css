@@ -359,8 +359,7 @@
 .markdown-body li.task-list-item input[type="checkbox"] {
   position: absolute;
   inset-inline-start: 0;
-  /* Mid-line, exactly where the engine knows the line's height. */
-  top: 0.3em;
+  /* Mid-line. */
   top: calc((1lh - 1em) / 2);
   margin: 0;
 }
