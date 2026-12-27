@@ -265,6 +265,52 @@ describe("a change on disk while a card is being typed", () => {
     expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
     fireEvent.keyDown(document.body, { key: "Delete" });
     expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
+
+    onDisk = CARDS;
+    await changeOnDisk(fileChanged, PATH);
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+  });
+
+  it("ends an edit nothing was typed in with its card", async () => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.doubleClick(cards()[0]);
+    onDisk = board(card("b", "Second", 300));
+    await changeOnDisk(fileChanged, PATH);
+    fireEvent.pointerDown(cards()[0]);
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(edited().nodes).toEqual([]);
+  });
+
+  it.each([".glyph-canvas-node", ".glyph-canvas-resize"])(
+    "is kept by a drag of %s that began before it",
+    async (target) => {
+      const fileChanged = captureListener("file-changed");
+      await openBoard(CARDS);
+      fireEvent.pointerDown(cards()[0]);
+      fireEvent.pointerUp(cards()[0]);
+      fireEvent.pointerDown(document.querySelector(target) as Element, { clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(cards()[0], { clientX: 10, clientY: 0 });
+      const before = JSON.parse(CARDS).nodes[0];
+      onDisk = board(card("a", "from disk"), card("c", "New", 600));
+      await changeOnDisk(fileChanged, PATH);
+      fireEvent.pointerMove(cards()[0], { clientX: 20, clientY: 0 });
+      fireEvent.pointerUp(cards()[0], { clientX: 20, clientY: 0 });
+      const [a, c] = edited().nodes;
+      expect([a.text, c.text]).toEqual(["from disk", "New"]);
+      expect(a.x + a.width).toBeGreaterThan(before.x + before.width);
+    },
+  );
+
+  it("is left alone by a drag of a card it takes away", async () => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.pointerDown(cards()[0], { clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(cards()[0], { clientX: 10, clientY: 0 });
+    onDisk = board(card("b", "Second", 300));
+    await changeOnDisk(fileChanged, PATH);
+    fireEvent.pointerUp(cards()[0], { clientX: 20, clientY: 0 });
+    expect(fileOf(tabs)).toMatchObject({ content: onDisk, dirty: false });
   });
 
   it("wins over a field nothing was typed in", async () => {

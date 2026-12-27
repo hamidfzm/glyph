@@ -36,6 +36,15 @@ describe("CanvasEditor pointer gestures", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("commits nothing when a card is dropped where it was", () => {
+    const onChange = vi.fn();
+    const { container } = render(<CanvasEditor content={oneText} onChange={onChange} />);
+    fireEvent.pointerDown(nodesOf(container)[0], { clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(stageOf(container), { clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(stageOf(container), { clientX: 0, clientY: 0 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("resizes a selected node via its corner handle", () => {
     const onChange = vi.fn();
     const { container } = render(<CanvasEditor content={oneText} onChange={onChange} />);

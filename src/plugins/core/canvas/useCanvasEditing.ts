@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useCanvasHost } from "./canvasContext";
 import type { Point } from "./geometry";
 import { newCanvasId } from "./ids";
@@ -30,7 +30,7 @@ const UPDATE_TYPED = { text: updateTextNode, group: updateGroupLabel, link: upda
 
 interface UseCanvasEditingOptions {
   data: CanvasData;
-  /** False when the file is no canvas any more and nothing changed. */
+  /** False, changing nothing, when the file is no canvas any more or has newer text. */
   commit: (next: CanvasData) => boolean;
   viewport: Viewport;
   stageRef: RefObject<HTMLDivElement | null>;
@@ -49,19 +49,20 @@ export function useCanvasEditing({
   stageRef,
   editorRef,
 }: UseCanvasEditingOptions) {
-  const [selectedIds, setSelection] = useState<ReadonlySet<string>>(new Set());
-  const [selectedEdgeId, setSelectedEdge] = useState<string | null>(null);
-  // A change on disk or an undo can take away what is selected.
-  const selection: ReadonlySet<string> = useMemo(
-    () => new Set(data.nodes.map((node) => node.id).filter((id) => selectedIds.has(id))),
-    [data.nodes, selectedIds],
-  );
-  const selectedEdge = data.edges.some((edge) => edge.id === selectedEdgeId)
-    ? selectedEdgeId
-    : null;
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const { onTextLost, openEdits } = useCanvasHost();
+
+  // A change on disk or an undo can take away what is selected or being edited.
+  // Forgotten while rendering, so it is not picked up again should it return.
+  const isCard = (id: string | null) => data.nodes.some((node) => node.id === id);
+  const isConnection = (id: string | null) => data.edges.some((edge) => edge.id === id);
+  if (![...selection].every(isCard)) setSelection(new Set([...selection].filter(isCard)));
+  if (selectedEdge && !isConnection(selectedEdge)) setSelectedEdge(null);
+  if (editingId && !isCard(editingId)) setEditingId(null);
+  if (editingEdgeId && !isConnection(editingEdgeId)) setEditingEdgeId(null);
 
   // Deferred callbacks (gestures, menu actions, the Delete-key handler) read
   // the board through this ref so they always act on the current data even

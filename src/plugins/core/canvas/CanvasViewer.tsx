@@ -19,8 +19,7 @@ import { useCanvasViewport } from "./useCanvasViewport";
 
 interface CanvasViewerProps {
   content: string;
-  /** Persist a checkbox toggle (the only edit view mode allows). */
-  /** Takes an edit made to the board of the text `base`; false when it did not land. */
+  /** Takes a ticked checkbox (the only edit view mode allows) made to the board of the text `base`; false when it did not land. */
   onChange: (serialized: string, base: string) => boolean;
   /** Keeps the pan/zoom transform across view/edit mode switches. */
   viewportKey?: string;

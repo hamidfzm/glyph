@@ -3,9 +3,9 @@ import {
   addEdge,
   addNode,
   moveNodes,
+  placeNodes,
   removeEdge,
   removeNodes,
-  resizeNode,
   setNodesColor,
   updateEdgeLabel,
   updateGroupLabel,
@@ -43,10 +43,16 @@ describe("moveNodes", () => {
   });
 });
 
-describe("resizeNode", () => {
-  it("replaces geometry", () => {
-    const next = resizeNode(base, "a", { x: 5, y: 6, width: 300, height: 200 });
-    expect(next.nodes[0]).toMatchObject({ x: 5, y: 6, width: 300, height: 200 });
+describe("placeNodes", () => {
+  it("moves what is still there and keeps the rest of it", () => {
+    const [a] = base.nodes;
+    const now = { ...base, nodes: [{ ...a, color: "1" as const }] };
+    const next = placeNodes(now, [{ ...a, x: 5, y: 6, width: 300, height: 200 }]);
+    expect(next.nodes).toEqual([{ ...a, color: "1", x: 5, y: 6, width: 300, height: 200 }]);
+  });
+
+  it("is the same board when none of them is in it", () => {
+    expect(placeNodes(base, [{ ...base.nodes[0], id: "gone" }])).toBe(base);
   });
 });
 

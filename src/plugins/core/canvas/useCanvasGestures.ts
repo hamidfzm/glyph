@@ -1,14 +1,20 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useRef, useState } from "react";
 import { nodeAtPoint, nodeIdsInGroup, type Point, sideAnchor } from "./geometry";
-import { moveNodes, resizeNode } from "./mutations";
+import { moveNodes, placeNodes } from "./mutations";
 import type { CanvasData, CanvasNode, NodeSide } from "./types";
 
 const MIN_SIZE = 60;
 
 type Gesture = (
   | { kind: "pan"; lastX: number; lastY: number }
-  | { kind: "move"; start: Point; base: CanvasData; ids: ReadonlySet<string>; latest: CanvasData }
-  | { kind: "resize"; id: string; start: Point; base: CanvasData; latest: CanvasData }
+  | {
+      kind: "move";
+      start: Point;
+      base: CanvasData;
+      ids: ReadonlySet<string>;
+      placed?: CanvasNode[];
+    }
+  | { kind: "resize"; id: string; start: Point; base: CanvasData; placed?: CanvasNode[] }
   | { kind: "connect"; fromId: string; fromSide: NodeSide }
 ) & {
   /** Set once the pointer is captured (deferred to the first real movement). */
@@ -66,12 +72,12 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
           ? new Set([id, ...nodeIdsInGroup(getData().nodes, node)])
           : new Set([id]);
     }
-    gesture.current = { kind: "move", start: worldAt(e), base: getData(), ids, latest: getData() };
+    gesture.current = { kind: "move", start: worldAt(e), base: getData(), ids };
   };
 
   const startResize = (id: string, e: ReactPointerEvent) => {
     if (e.button !== 0) return;
-    gesture.current = { kind: "resize", id, start: worldAt(e), base: getData(), latest: getData() };
+    gesture.current = { kind: "resize", id, start: worldAt(e), base: getData() };
   };
 
   const startConnect = (fromId: string, side: NodeSide, e: ReactPointerEvent) => {
@@ -100,8 +106,9 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
       g.lastY = e.clientY;
     } else if (g.kind === "move") {
       const w = worldAt(e);
-      g.latest = moveNodes(g.base, g.ids, w.x - g.start.x, w.y - g.start.y);
-      setLive(g.latest);
+      const moved = moveNodes(g.base, g.ids, w.x - g.start.x, w.y - g.start.y);
+      g.placed = moved.nodes.filter((n) => g.ids.has(n.id));
+      setLive(placeNodes(getData(), g.placed));
     } else if (g.kind === "resize") {
       const w = worldAt(e);
       const node = g.base.nodes.find((n) => n.id === g.id);
@@ -110,8 +117,8 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
       /* v8 ignore stop */
       const width = Math.max(MIN_SIZE, node.width + (w.x - g.start.x));
       const height = Math.max(MIN_SIZE, node.height + (w.y - g.start.y));
-      g.latest = resizeNode(g.base, g.id, { x: node.x, y: node.y, width, height });
-      setLive(g.latest);
+      g.placed = [{ ...node, width, height }];
+      setLive(placeNodes(getData(), g.placed));
     } else {
       // The gesture kind is exhaustive: pan/move/resize are handled above, so
       // this branch is always a connect gesture (and tempEdge is set).
@@ -129,8 +136,11 @@ export function useCanvasGestures(options: UseCanvasGesturesOptions) {
     gesture.current = null;
     if (!g) return;
     if (g.captured) stageRef.current?.releasePointerCapture?.(e.pointerId);
-    if ((g.kind === "move" || g.kind === "resize") && g.latest !== g.base) {
-      commit(g.latest);
+    if (g.kind === "move" || g.kind === "resize") {
+      if (!g.placed?.some((node) => !g.base.nodes.includes(node))) return;
+      // On the board as it is now: the file may have changed during the drag.
+      const next = placeNodes(getData(), g.placed);
+      if (next !== getData()) commit(next);
     } else if (g.kind === "connect") {
       const target = nodeAtPoint(getData().nodes, worldAt(e), new Set([g.fromId]));
       if (target) onConnect(g.fromId, g.fromSide, target);

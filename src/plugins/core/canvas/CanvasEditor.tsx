@@ -31,8 +31,7 @@ import { screenToWorld } from "./viewport";
 
 interface CanvasEditorProps {
   content: string;
-  /** Persist a finished edit (serialized canvas JSON) into the tab pipeline. */
-  /** Takes an edit made to the board of the text `base`; false when it did not land. */
+  /** Takes a finished edit (serialized canvas JSON) made to the board of the text `base`; false when it did not land. */
   onChange: (serialized: string, base: string) => boolean;
   /** Keeps the pan/zoom transform across view/edit mode switches. */
   viewportKey?: string;
@@ -86,17 +85,14 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
     onStageDown: clearSelection,
     onConnect: (fromId, fromSide, target) => {
       const from = dataRef.current.nodes.find((n) => n.id === fromId);
-      const toSide = from
-        ? inferSide(target, from)
-        : // v8 ignore next -- defensive: from is the connect origin node, always found
-          "left";
+      if (!from) return;
       commit(
         addEdge(dataRef.current, {
           id: newCanvasId(),
           fromNode: fromId,
           fromSide,
           toNode: target.id,
-          toSide,
+          toSide: inferSide(target, from),
         }),
       );
     },
