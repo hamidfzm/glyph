@@ -36,6 +36,25 @@ describe("LeaveFocusButton", () => {
     expect(onLeave).toHaveBeenCalledOnce();
   });
 
+  // jsdom lays nothing out, so an element says itself whether it is on screen.
+  it("takes the focus from a hidden field, and only from a hidden one", () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    const shown = vi.spyOn(field, "getClientRects");
+
+    shown.mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+    field.focus();
+    render(<LeaveFocusButton onLeave={vi.fn()} />).unmount();
+    expect(field).toHaveFocus();
+
+    shown.mockReturnValue([] as unknown as DOMRectList);
+    const { unmount } = render(<LeaveFocusButton onLeave={vi.fn()} />);
+    expect(document.body).toHaveFocus();
+    unmount();
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
   it("gives the focus back on the way out, unless something else has it", () => {
     const row = document.createElement("button");
     const other = document.createElement("button");

@@ -177,7 +177,21 @@ describe("WorkspaceSearch", () => {
     await userEvent.keyboard("{Escape}");
     rows()[0].focus();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: "Close search" }));
+    const close = screen.getByRole("button", { name: "Close search" });
+    expect(close).toHaveAttribute("data-tip", "Close search");
+    await userEvent.click(close);
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves its keys to a dialog that opened over it", async () => {
+    const { search, onClose } = renderSearch({ results: TWO_HITS });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    await userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
+    dialog.remove();
+    expect(selected()).toEqual([true, false]);
+    expect(search.openMatch).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

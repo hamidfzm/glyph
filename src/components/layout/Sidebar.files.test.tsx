@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PluginsContext } from "@/contexts/PluginsContext";
@@ -22,6 +23,13 @@ vi.mock("@/lib/pickers", () => ({
   pickMoveDir: vi.fn(),
 }));
 
+/** A sidebar whose search is open and can be closed. */
+function SearchedSidebar() {
+  const [open, setOpen] = useState(true);
+  const search = searchController({ open, closePanel: () => setOpen(false) });
+  return <Sidebar search={search} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />;
+}
+
 describe("Sidebar files panel", () => {
   it("shows the search in the tree's place", async () => {
     const open = searchController({ open: true });
@@ -29,6 +37,27 @@ describe("Sidebar files panel", () => {
     await waitFor(() => expect(container.querySelector("search")).toBeInTheDocument());
     expect(container.querySelector("[data-tree-path]")).toBeNull();
     expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
+  });
+
+  // Close workspace comes up under the pointer that closed the search.
+  it("does not close the workspace on the second half of a double click on Close search", async () => {
+    const closeWorkspace = vi.fn();
+    const now = vi.spyOn(performance, "now");
+    render(
+      <Wrapper opts={{ workspace: makeWorkspace(), tabs: { closeWorkspace } }}>
+        <SearchedSidebar />
+      </Wrapper>,
+    );
+    const closeSearch = await screen.findByRole("button", { name: "Close search" });
+    now.mockReturnValue(1000);
+    fireEvent.click(closeSearch);
+    now.mockReturnValue(1300);
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
+    expect(closeWorkspace).not.toHaveBeenCalled();
+    now.mockReturnValue(1600);
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
+    now.mockRestore();
+    expect(closeWorkspace).toHaveBeenCalledOnce();
   });
 
   it("gives way to a list a plugin sets while the search is open, not to one set before", () => {

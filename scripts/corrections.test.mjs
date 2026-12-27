@@ -848,9 +848,10 @@ describe("component tests", () => {
   // A shell button carries its label in `data-tip`, not `title`, so a lookup by title finds nothing and "it is not
   // there" always passes. A path, which file rows do keep in `title`, is fine.
   it("look a button up by its role, not by its title", () => {
-    const byTitle = (text) => /ByTitle\(\s*["'`](?!\/)/.test(text);
+    const byTitle = (text) => /ByTitle(?:<[^>]*>)?\(\s*(?:["'`](?!\/)|\/)/.test(text);
     expect(listed("src").filter((file) => /\.test\.tsx?$/.test(file) && byTitle(read(file)))).toEqual([]);
     expect(byTitle('screen.queryByTitle("New note")')).toBe(true);
+    expect(byTitle("screen.queryByTitle<HTMLElement>(/new note/i)")).toBe(true);
     expect(byTitle('screen.getByTitle("/root/note.md")')).toBe(false);
   });
 });

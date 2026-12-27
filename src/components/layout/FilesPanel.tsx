@@ -22,6 +22,9 @@ import { WorkspaceSearch } from "./lazyWorkspaceSearch";
 import { PanelHeader } from "./PanelHeader";
 import { ToolbarButton } from "./ToolbarButton";
 
+/** A second press this soon after closing the search is the end of a double click. */
+const DOUBLE_CLICK_MS = 500;
+
 interface FilesPanelProps {
   workspace: Workspace;
   search: WorkspaceSearchController;
@@ -63,10 +66,17 @@ export function FilesPanel({ workspace, search }: FilesPanelProps) {
     shownFilterRef.current = filterLabel;
   }, [filterLabel, closeSearch]);
 
+  // The tree's own close button comes up right where the search's was.
+  const searchClosedAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const handleCloseWorkspace = () => {
+    if (performance.now() - searchClosedAtRef.current > DOUBLE_CLICK_MS) closeWorkspace();
+  };
+
   // The focused field goes away with the search, so the focus moves on to the
   // files: the open one, or the first.
   const handleCloseSearch = () => {
     flushSync(closeSearch);
+    searchClosedAtRef.current = performance.now();
     const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>("[data-tree-path]") ?? [])];
     (rows.find((row) => row.dataset.treePath === activeFile?.path) ?? rows[0])?.focus();
   };
@@ -135,7 +145,7 @@ export function FilesPanel({ workspace, search }: FilesPanelProps) {
                     )}
                   </>
                 )}
-                <ToolbarButton title={t("sidebar.closeWorkspace")} onClick={closeWorkspace}>
+                <ToolbarButton title={t("sidebar.closeWorkspace")} onClick={handleCloseWorkspace}>
                   <CloseIcon size={14} />
                 </ToolbarButton>
               </>

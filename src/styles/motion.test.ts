@@ -25,6 +25,13 @@ it("keeps every duration token between 120 and 200 ms", () => {
   expect(durations.map(([, ms]) => Number(ms))).toEqual([120, 160, 200]);
 });
 
+it.each([".glyph-leave-focus", ".workspace-search-toggle", ".workspace-search-row"])(
+  "gives %s its press feedback",
+  (selector) => {
+    expect(read("motion.css")).toContain(`${selector}:active`);
+  },
+);
+
 describe.each(SHEETS)("%s", (sheet) => {
   const css = read(sheet);
   const values = (property: string) =>

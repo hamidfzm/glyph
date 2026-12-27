@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { hasOpenDialog } from "@/hooks/useFocusMode";
 import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
 import { lastSegment, parentDir, relativeToRoot } from "@/lib/paths";
 import type { SearchMatch } from "@/lib/workspaceSearch";
@@ -66,6 +67,8 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    // A dialog may open over the sidebar and leave the focus here: its keys are its own.
+    if (hasOpenDialog()) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();

@@ -24,10 +24,12 @@ export function LeaveFocusButton({ onLeave }: { onLeave: () => void }) {
     };
   }, []);
 
-  // Focus mode hides whatever had the focus unless it was in the document, so
-  // the focus goes back there afterwards, if nothing else took it meanwhile.
+  // Focus mode hides whatever had the focus unless it was in the document.
+  // WebKitGTK keeps typing into a hidden field, so it lets go here, and gets the
+  // focus back afterwards, if nothing else took it meanwhile.
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    if (previous?.getClientRects().length === 0) previous.blur();
     return () => {
       if (document.activeElement === document.body) previous?.focus();
     };
