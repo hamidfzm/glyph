@@ -15,6 +15,7 @@ import {
   type LightboxItem,
   type NaturalSize,
 } from "@/lib/lightbox";
+import { moveFocus } from "@/lib/takeFocus";
 import { LightboxImage } from "./LightboxImage";
 import { LightboxTable } from "./LightboxTable";
 import { LightboxToolbar } from "./LightboxToolbar";
@@ -134,7 +135,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
   // A table opens from a keyboard-reachable button: take focus so the arrow and
   // page keys scroll it, not the document behind.
   useEffect(() => {
-    if (isTable) tableScrollerRef.current?.focus();
+    if (isTable) moveFocus(tableScrollerRef.current);
   }, [isTable]);
 
   if (!item) return null;

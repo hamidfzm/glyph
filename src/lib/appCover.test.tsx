@@ -30,6 +30,11 @@ describe("appCover", () => {
     expect(isAppCovered()).toBe(false);
   });
 
+  it("is no longer covered once Settings unmounts while open", () => {
+    render(<SettingsLike open />).unmount();
+    expect(isAppCovered()).toBe(false);
+  });
+
   it.each([
     [
       "a prompt",
@@ -65,11 +70,11 @@ describe("undo while a dialog is open", () => {
     return isAllowed;
   }
 
-  it("does not reach the document, but still reaches a field in the dialog", () => {
-    document.body.innerHTML =
-      '<div id="document"></div><div aria-modal="true"><input id="field" /></div>';
+  it("reaches only what has focus: not the document, nor a dialog under a prompt", () => {
+    document.body.innerHTML = '<div id="document"></div><input id="field" /><button></button>';
     const editor = document.querySelector("#document") as HTMLElement;
     const field = document.querySelector("#field") as HTMLElement;
+    field.focus();
     expect(undoReaches(editor)).toBe(true);
 
     const uncover = coverApp("settings");
@@ -77,6 +82,8 @@ describe("undo while a dialog is open", () => {
     expect(undoReaches(editor, "historyRedo")).toBe(false);
     expect(undoReaches(editor, "insertText")).toBe(true);
     expect(undoReaches(field)).toBe(true);
+    document.querySelector("button")?.focus();
+    expect(undoReaches(field)).toBe(false);
     uncover();
     expect(undoReaches(editor)).toBe(true);
   });

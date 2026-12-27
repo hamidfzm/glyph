@@ -56,7 +56,11 @@ export function useModalFocus(open: boolean, onClose: () => void) {
     };
   }, [open, onClose]);
 
-  useHeldFocus(open, () => ref.current && firstFocus(ref.current));
+  // A prompt can open while this dialog's code is still loading, and is then on
+  // top: it keeps the keyboard until it closes.
+  useHeldFocus(open, () =>
+    ref.current && isTopmost(ref.current) ? firstFocus(ref.current) : null,
+  );
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // The app's shortcuts listen on the document; undo there edits the file.

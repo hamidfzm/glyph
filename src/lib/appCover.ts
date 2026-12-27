@@ -24,12 +24,12 @@ export function isAppCovered(): boolean {
 }
 
 // A page has one undo history, so Ctrl+Z in a dialog goes on to what was typed
-// in the document behind it, and Auto Save writes that.
+// behind it: in the document, which Auto Save then writes, or in a lower dialog.
 window.addEventListener(
   "beforeinput",
   (e) => {
     if (!isAppCovered() || !e.inputType.startsWith("history")) return;
-    if ((e.target as Element).closest('[aria-modal="true"]')) return;
+    if (e.target === document.activeElement) return;
     e.preventDefault();
     e.stopPropagation();
   },
