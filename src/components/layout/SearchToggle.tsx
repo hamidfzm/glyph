@@ -16,7 +16,7 @@ export function SearchToggle({ glyph, label, active, onToggle }: SearchTogglePro
       className="workspace-search-toggle"
       aria-pressed={active}
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={onToggle}
     >
       {glyph}

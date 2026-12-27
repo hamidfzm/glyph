@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { startedFromKeyboard } from "@/lib/inputModality";
 import { scrollTopAfterKey } from "@/lib/scrollKeys";
 
 interface PromptModalProps {
@@ -27,6 +28,7 @@ export function PromptModal({
   const titleId = useId();
   const messageId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [instant] = useState(startedFromKeyboard);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -80,6 +82,7 @@ export function PromptModal({
       ref={dialogRef}
       tabIndex={-1}
       className="settings-overlay prompt-overlay"
+      data-instant={instant || undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

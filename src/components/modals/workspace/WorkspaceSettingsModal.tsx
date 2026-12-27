@@ -1,10 +1,11 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginMountSlot } from "@/components/plugins/PluginMountSlot";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
+import { startedFromKeyboard } from "@/lib/inputModality";
 import { contributionKey } from "@/lib/plugins/contributionKey";
 import { SyncSettingsTab } from "./SyncSettingsTab";
 import { WebsiteSettingsTab } from "./WebsiteSettingsTab";
@@ -35,6 +36,7 @@ export function WorkspaceSettingsModal({
 }: WorkspaceSettingsModalProps) {
   const { t } = useTranslation("workspaceSettings");
   const workspaceRoot = useWorkspaceRoot();
+  const [instant] = useState(startedFromKeyboard);
   const pluginPanels = useRegistryEntries(usePluginsOptional()?.workspaceSettingsPanels ?? null);
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export function WorkspaceSettingsModal({
   return (
     <div
       className="settings-overlay"
+      data-instant={instant || undefined}
       onClick={handleBackdropClick}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
@@ -105,7 +108,7 @@ export function WorkspaceSettingsModal({
                   type="button"
                   key={entry.id}
                   className="settings-tab"
-                  data-active={activeTab === entry.id}
+                  aria-current={activeTab === entry.id ? "page" : undefined}
                   onClick={() => onTabChange(entry.id)}
                 >
                   {entry.label}
@@ -113,8 +116,8 @@ export function WorkspaceSettingsModal({
               ))}
             </nav>
 
-            {/* `settings-sync` carries the segmented-control and init-banner
-                styles, which key off it as a direct parent. */}
+            {/* `settings-sync` carries the init banner's style, which keys off it
+                as a direct parent. */}
             <div
               className={`settings-body settings-workspace${activeTab === "sync" ? " settings-sync" : ""}`}
             >

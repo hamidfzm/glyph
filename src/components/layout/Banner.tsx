@@ -45,6 +45,7 @@ export function Banner({
         className="pressable flex shrink-0 cursor-pointer p-1 rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)]"
         onClick={onDismiss}
         aria-label={dismissLabel}
+        data-tip={dismissLabel}
       >
         <CloseIcon size={14} />
       </button>

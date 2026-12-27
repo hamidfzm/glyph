@@ -28,13 +28,13 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
   background: var(--glyph-raised);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   color: var(--color-text-primary);
   font-size: var(--glyph-text-sm);
   font-weight: 500;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 160ms ease;
+  transition: opacity var(--glyph-fast) ease-out;
 }
 
 .glyph-leave-focus:hover {

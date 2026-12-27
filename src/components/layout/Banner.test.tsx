@@ -26,6 +26,7 @@ describe("Banner", () => {
     const buttons = screen.getAllByRole("button");
     expect(buttons[0]).toHaveTextContent("Act");
     expect(buttons[1]).toHaveAccessibleName("Dismiss");
+    expect(buttons[1]).toHaveAttribute("data-tip", "Dismiss");
     fireEvent.click(buttons[1]);
     expect(onDismiss).toHaveBeenCalledOnce();
   });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSpringAnimation, type SpringAnimation } from "@/lib/spring";
+import { startedFromKeyboard } from "@/lib/inputModality";
+import { createSpringAnimation, SPRING_SURFACE, type SpringAnimation } from "@/lib/spring";
 
 /**
  * Mount/unmount presence driven by a spring. The hook writes `--presence`
@@ -8,7 +9,8 @@ import { createSpringAnimation, type SpringAnimation } from "@/lib/spring";
  * Closing keeps the node mounted but `inert` (no pointer, focus, keyboard, or
  * AT exposure) until the spring settles; reopening mid-close retargets
  * from the current value, so the surface reverses without a jump. Under
- * reduced motion the spring snaps, so open/close become instant.
+ * reduced motion, and when a key opened or closed the surface, the spring
+ * snaps, so open/close become instant.
  */
 export function useSpringPresence(open: boolean) {
   const [mounted, setMounted] = useState(open);
@@ -22,6 +24,7 @@ export function useSpringPresence(open: boolean) {
     if (!el) return;
     springRef.current ??= createSpringAnimation({
       initial: 0,
+      config: SPRING_SURFACE,
       onFrame: (value) => {
         elRef.current?.style.setProperty("--presence", String(value));
       },
@@ -42,7 +45,9 @@ export function useSpringPresence(open: boolean) {
   useEffect(() => {
     if (!mounted) return;
     elRef.current?.toggleAttribute("inert", !open);
-    springRef.current?.animateTo(open ? 1 : 0);
+    const target = open ? 1 : 0;
+    if (startedFromKeyboard()) springRef.current?.snapTo(target);
+    else springRef.current?.animateTo(target);
   }, [open, mounted]);
 
   useEffect(() => () => springRef.current?.stop(), []);

@@ -103,6 +103,7 @@ describe("WorkspaceSearch", () => {
     const { search } = renderSearch({ results: TWO_HITS });
     const toggle = screen.getByRole("button", { name });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).toHaveAttribute("data-tip", name);
 
     await userEvent.click(toggle);
     toggle.focus();

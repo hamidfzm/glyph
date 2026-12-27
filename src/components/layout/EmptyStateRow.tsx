@@ -16,7 +16,7 @@ export function EmptyStateRow({ icon, label, detail, title, onClick }: EmptyStat
       type="button"
       onClick={onClick}
       title={title}
-      className="group flex items-center gap-2.5 w-full min-h-[34px] px-2.5 rounded-[var(--glyph-radius-sm)] text-start text-[length:var(--glyph-text-md)] text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)] active:bg-[var(--glyph-press)] transition-colors [@media(hover:none)]:min-h-11"
+      className="group flex items-center gap-2.5 w-full min-h-[34px] px-2.5 rounded-[var(--glyph-radius-sm)] text-start text-[length:var(--glyph-text-md)] text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)] active:bg-[var(--glyph-press)] [@media(hover:none)]:min-h-11"
     >
       <span className="flex shrink-0 text-[var(--color-text-secondary)] group-hover:text-[var(--color-accent)]">
         {icon}
