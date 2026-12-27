@@ -1,5 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useLayoutEffect, useRef } from "react";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
+import { coverApp } from "@/lib/appCover";
 import { moveFocus } from "@/lib/takeFocus";
 
 const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
@@ -45,19 +46,17 @@ export function useModalFocus(open: boolean, onClose: () => void) {
       e.stopPropagation();
       if (e.key === "Escape") onClose();
     };
+    const uncover = coverApp("settings");
     window.addEventListener("keydown", handleStray, true);
     window.addEventListener("focusin", handleStray);
     return () => {
+      uncover();
       window.removeEventListener("keydown", handleStray, true);
       window.removeEventListener("focusin", handleStray);
     };
   }, [open, onClose]);
 
-  // Opened from the native menu under a prompt or a plugin's overlay, it leaves
-  // the keyboard there until that one closes.
-  useHeldFocus(open, () =>
-    ref.current && isTopmost(ref.current) ? firstFocus(ref.current) : null,
-  );
+  useHeldFocus(open, () => ref.current && firstFocus(ref.current));
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // The app's shortcuts listen on the document; undo there edits the file.

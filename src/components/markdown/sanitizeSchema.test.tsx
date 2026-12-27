@@ -1,6 +1,5 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { isCoveredByDialog } from "@/lib/coveringDialog";
 import { renderPageHtml } from "@/lib/export/site/renderPage";
 import { MarkdownContent } from "./MarkdownContent";
 
@@ -17,14 +16,6 @@ function renderHtml(content: string): string {
 it("keeps a document from marking itself as failed to render", () => {
   // The mark would block every export of it, with words of the document's choosing.
   expect(renderHtml('<p data-render-error="">text</p>')).toBe("<p>text</p>");
-});
-
-it("keeps a document from passing for an open dialog", () => {
-  // The palette and the workspace search would refuse to open over it.
-  const html = '<div class="settings-overlay" role="dialog" aria-modal="true">text</div>';
-  const root = document.body.appendChild(viewerRoot(html));
-  expect(root).toHaveTextContent("text");
-  expect(isCoveredByDialog()).toBe(false);
 });
 
 describe("markdownSanitizeSchema inline SVG", () => {

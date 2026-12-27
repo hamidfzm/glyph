@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { coverApp } from "@/lib/appCover";
 import { useAppModals } from "./useAppModals";
 
 describe("useAppModals", () => {
@@ -27,6 +28,22 @@ describe("useAppModals", () => {
     // The tab outlives the close so the exit spring keeps showing it.
     expect(result.current.settingsTab).toBe(tab);
   });
+
+  it.each(["openSettings", "openPlugins", "openSyncSettings", "openWorkspaceSettings"] as const)(
+    "%s waits for the prompt or overlay that would hide it",
+    (opener) => {
+      const { result } = renderHook(() => useAppModals());
+      const isOpen = () =>
+        result.current.settingsOpen || result.current.workspaceSettingsTab !== null;
+      const uncover = coverApp("above");
+      act(() => result.current[opener]());
+      expect(isOpen()).toBe(false);
+
+      uncover();
+      act(() => result.current[opener]());
+      expect(isOpen()).toBe(true);
+    },
+  );
 
   it("reopens Settings on the last tab rather than resetting it", () => {
     const { result } = renderHook(() => useAppModals());

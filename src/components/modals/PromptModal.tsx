@@ -1,5 +1,14 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
+import { coverApp } from "@/lib/appCover";
 import { startedFromKeyboard } from "@/lib/inputModality";
 import { scrollTopAfterKey } from "@/lib/scrollKeys";
 
@@ -31,6 +40,7 @@ export function PromptModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const [instant] = useState(startedFromKeyboard);
 
+  useLayoutEffect(() => coverApp("above"), []);
   useHeldFocus(true, () => dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]"));
 
   // Captured: the dialog keeps its own keys from the window.

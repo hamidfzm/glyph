@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
-import { isCoveredByDialog } from "@/lib/coveringDialog";
+import { isAppCovered } from "@/lib/appCover";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
 import { subscribe } from "@/lib/tauriEvent";
@@ -22,8 +22,7 @@ export function useCommandPalette({ platform }: UseCommandPaletteOptions) {
   const [query, setQuery] = useState("");
 
   const openPalette = useCallback(() => {
-    // A native menu still works over a dialog, which would cover the palette.
-    if (isCoveredByDialog()) return;
+    if (isAppCovered()) return;
     setQuery("");
     setOpen(true);
   }, []);
@@ -32,13 +31,7 @@ export function useCommandPalette({ platform }: UseCommandPaletteOptions) {
     setOpen(false);
   }, []);
 
-  const toggle = useCallback(() => {
-    setOpen((prev) => {
-      if (prev) return false;
-      setQuery("");
-      return true;
-    });
-  }, []);
+  const toggle = open ? closePalette : openPalette;
 
   useEffect(() => {
     const binding = resolveBindings(overrides).get("open-command-palette");

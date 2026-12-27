@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
@@ -7,6 +7,7 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useDragPan } from "@/hooks/useDragPan";
 import { useLightboxKeys } from "@/hooks/useLightboxKeys";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
+import { coverApp } from "@/lib/appCover";
 import {
   clampScale,
   fitScale,
@@ -113,6 +114,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
   }, [isFit, computeFit]);
 
   useWindowFullscreen();
+  useLayoutEffect(() => coverApp("above"), []);
 
   // Ctrl/Cmd + wheel zooms; a plain wheel keeps panning a zoomed image. Native
   // non-passive listener so preventDefault cancels the scroll.

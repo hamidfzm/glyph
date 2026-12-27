@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import { coverApp } from "@/lib/appCover";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -84,11 +85,10 @@ describe("useWorkspaceSearch", () => {
 
   it("refuses to open under a dialog, which would cover it", () => {
     const { result } = renderSearch();
-    const overlay = document.body.appendChild(document.createElement("div"));
-    overlay.setAttribute("aria-modal", "true");
+    const uncover = coverApp("above");
     act(() => result.current.openPanel());
     expect(result.current.open).toBe(false);
-    overlay.remove();
+    uncover();
     act(() => result.current.openPanel());
     expect(result.current.open).toBe(true);
   });

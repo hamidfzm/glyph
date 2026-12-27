@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
-import { isCoveredByDialog } from "@/lib/coveringDialog";
+import { isAppCovered } from "@/lib/appCover";
 import {
   DEFAULT_SEARCH_OPTIONS,
   EMPTY_SEARCH_RESULTS,
@@ -77,9 +77,8 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
 
   // The menu item and palette entry are already workspace-gated; the raw
   // keyboard shortcut is not, so the guard here keeps all three consistent.
-  // The menu also works over a dialog, which would cover the panel.
   const openPanel = useCallback(() => {
-    if (root && !isCoveredByDialog()) setOpen(true);
+    if (root && !isAppCovered()) setOpen(true);
   }, [root]);
   const closePanel = useCallback(() => setOpen(false), []);
   const toggleOption = useCallback((key: keyof SearchOptions) => {

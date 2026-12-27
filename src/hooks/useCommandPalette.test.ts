@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { coverApp } from "@/lib/appCover";
 import { useCommandPalette } from "./useCommandPalette";
 
 function dispatch(init: KeyboardEventInit, target?: Element) {
@@ -101,14 +102,17 @@ describe("useCommandPalette", () => {
     expect(result.current.query).toBe("");
   });
 
-  it("stays closed under a dialog, which would cover it, but not under one that is closing", () => {
-    const { result } = renderHook(() => useCommandPalette({ platform: "macos" }));
-    document.body.innerHTML = '<div><div aria-modal="true"></div></div>';
-    act(() => result.current.openPalette());
+  it.each([
+    ["the menu", (palette: { openPalette: () => void }) => act(() => palette.openPalette())],
+    ["its shortcut", () => dispatch({ code: "KeyK", key: "k", ctrlKey: true })],
+  ])("stays closed when %s asks for it under a dialog that would cover it", (_name, ask) => {
+    const { result } = renderHook(() => useCommandPalette({ platform: "windows" }));
+    const uncover = coverApp("settings");
+    ask(result.current);
     expect(result.current.open).toBe(false);
 
-    document.body.firstElementChild?.setAttribute("inert", "");
-    act(() => result.current.openPalette());
+    uncover();
+    ask(result.current);
     expect(result.current.open).toBe(true);
   });
 
