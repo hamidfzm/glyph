@@ -283,6 +283,17 @@ describe("a change on disk while a card is being typed", () => {
     expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 
+  it("does not open a label again with the connection it brings back", async () => {
+    const fileChanged = captureListener("file-changed");
+    await openBoard(CARDS);
+    fireEvent.doubleClick(document.querySelector(".glyph-canvas-edge-hit") as Element);
+    onDisk = JSON.stringify({ ...JSON.parse(CARDS), edges: [] });
+    await changeOnDisk(fileChanged, PATH);
+    onDisk = CARDS;
+    await changeOnDisk(fileChanged, PATH);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("ends an edit nothing was typed in with its card", async () => {
     const fileChanged = captureListener("file-changed");
     await openBoard(CARDS);
