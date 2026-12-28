@@ -41,6 +41,7 @@ export function FilteredFileList({
             <button
               type="button"
               onClick={() => onOpen(path)}
+              data-tree-path={path}
               className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${
                 activeFilePath === path ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}

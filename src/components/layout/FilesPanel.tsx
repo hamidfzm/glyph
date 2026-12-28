@@ -13,6 +13,7 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { useOpenInNewWindow } from "@/hooks/useOpenInNewWindow";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
+import { findFileRow } from "@/lib/fileRow";
 import { pickMoveDir } from "@/lib/pickers";
 import { revealPath } from "@/lib/revealPath";
 import type { Workspace } from "@/lib/tabs";
@@ -78,11 +79,8 @@ export function FilesPanel({ workspace, search }: FilesPanelProps) {
     flushSync(closeSearch);
     searchClosedAtRef.current = performance.now();
     const panel = panelRef.current;
-    const openRow = `[data-tree-path="${CSS.escape(activeFile?.path ?? "")}"]`;
-    const row =
-      panel?.querySelector<HTMLElement>(openRow) ??
-      panel?.querySelector<HTMLElement>("[data-tree-path]");
-    row?.focus();
+    const openRow = findFileRow(panel, activeFile?.path ?? "");
+    (openRow ?? panel?.querySelector<HTMLElement>("[data-tree-path]"))?.focus();
   };
 
   // On a phone the sidebar is a drawer over the document, so opening a file

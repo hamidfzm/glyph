@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PluginsContext } from "@/contexts/PluginsContext";
@@ -226,24 +226,31 @@ describe("Sidebar files panel", () => {
       onClear: vi.fn(),
     };
 
-    function renderFiltered(filter: FileTreeFilter, opts: RenderOpts = {}) {
+    const plainSidebar = (
+      <Sidebar search={searchController()} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+    );
+
+    function renderFiltered(
+      filter: FileTreeFilter,
+      opts: RenderOpts = {},
+      sidebar: ReactNode = plainSidebar,
+    ) {
       const fileTreeFilters = createRegistry<FileTreeFilter>();
       const remove = fileTreeFilters.register(filter);
       const fullOpts = { activeTab: makeFileTab(), workspace: makeWorkspace(), ...opts };
       render(
         <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters })}>
-          <Wrapper opts={fullOpts}>
-            <Sidebar
-              search={searchController()}
-              onOpenPalette={vi.fn()}
-              onOpenSync={null}
-              side="left"
-            />
-          </Wrapper>
+          <Wrapper opts={fullOpts}>{sidebar}</Wrapper>
         </PluginsContext.Provider>,
       );
       return { fileTreeFilters, remove };
     }
+
+    it("takes the focus from the closed search", async () => {
+      renderFiltered(work, {}, <SearchedSidebar />);
+      fireEvent.click(await screen.findByRole("button", { name: "Close search" }));
+      expect(screen.getByRole("button", { name: "readme.md" })).toHaveFocus();
+    });
 
     // The filtered list replaces the tree: matches can live in folders the
     // lazily-loaded tree has never expanded.
