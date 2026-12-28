@@ -85,6 +85,8 @@ describe("EmptyState", () => {
     const plan = row(/^plan\.md/);
     expect(plan).toHaveTextContent("plan.mdwork");
     expect(plan).toHaveAttribute("title", RECENT[0]);
+    // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
+    expect(screen.getByText("plan.md")).toHaveAttribute("dir", "auto");
     fireEvent.click(row(/^board\.canvas/));
     expect(tabs.openFile).toHaveBeenCalledWith(RECENT[1]);
   });

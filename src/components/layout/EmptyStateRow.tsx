@@ -21,7 +21,9 @@ export function EmptyStateRow({ icon, label, detail, title, onClick }: EmptyStat
       <span className="flex shrink-0 text-[var(--color-text-secondary)] group-hover:text-[var(--color-accent)]">
         {icon}
       </span>
-      <span className="truncate">{label}</span>
+      <span className="truncate" dir="auto">
+        {label}
+      </span>
       {detail && (
         <span className="ms-auto ps-2 shrink-0 max-w-[45%] truncate text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
           {detail}

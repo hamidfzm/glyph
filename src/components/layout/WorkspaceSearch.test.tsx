@@ -40,6 +40,8 @@ describe("WorkspaceSearch", () => {
     const heading = screen.getByRole("heading", { level: 4 });
     expect(heading).toHaveTextContent("daily.mdnotes2");
     expect(heading).toHaveAttribute("title", "/ws/notes/daily.md");
+    // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
+    expect(screen.getByText("daily.md")).toHaveAttribute("dir", "auto");
     const marks = document.querySelectorAll("mark.workspace-search-mark");
     expect([...marks].map((mark) => mark.textContent)).toEqual(["needle", "needle"]);
   });

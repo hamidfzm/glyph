@@ -113,8 +113,12 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
         <section key={file.path}>
           <h4 className="workspace-search-file" title={file.path}>
             <FileIcon path={file.path} />
-            <span className="workspace-search-name">{lastSegment(relative)}</span>
-            <span className="workspace-search-folder">{parentDir(relative, "")}</span>
+            <span className="workspace-search-name" dir="auto">
+              {lastSegment(relative)}
+            </span>
+            <span className="workspace-search-folder" dir="auto">
+              {parentDir(relative, "")}
+            </span>
             <span className="workspace-search-count">{file.matches.length}</span>
           </h4>
           {file.matches.map((match, i) => {
