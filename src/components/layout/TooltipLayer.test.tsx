@@ -64,6 +64,15 @@ describe("TooltipLayer", () => {
     expect(tooltip()).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("stays off the title row, which has the window's buttons", () => {
+    const { container } = renderButtons();
+    container.className = "window-bar";
+    container.getBoundingClientRect = () => new DOMRect(0, 0, 900, 40);
+    hover(button("Split"));
+    wait(500);
+    expect(tooltip()?.style.top).toBe("46px");
+  });
+
   it("shows a rebound shortcut", () => {
     renderButtons({ "toggle-edit": "CmdOrCtrl+Shift+M" });
     hover(button("Edit mode"));

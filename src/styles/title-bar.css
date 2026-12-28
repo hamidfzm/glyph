@@ -23,7 +23,6 @@
 .window-bar-lead {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
   min-width: max-content;
   padding-inline-end: 6px;
 }
@@ -39,15 +38,25 @@
 }
 
 /* The sidebar's button is at the far end, over the sidebar's edge. */
-.window-bar-lead .mode-toggle-btn:last-child {
+.window-bar-lead [data-tip-command="toggle-files-sidebar"] {
   margin-inline-start: auto;
 }
 
-/* No wider than the tabs, so the rest of the row drags the window. */
+/* No wider than the tabs, so the rest of the row drags the window. Short of
+   room it gives way down to one tab, and the space before it only after that. */
 .window-bar .tab-bar-scroll {
-  flex: 0 1 auto;
+  flex: 0 9999 auto;
   align-self: flex-end;
   margin-inline-end: 4px;
+}
+
+.window-bar .tab-bar-scroll:not(:empty) {
+  min-width: 120px;
+}
+
+/* However many tabs are open, this much is left to drag the window by. */
+.window-bar > .mode-toggle-btn {
+  margin-inline-end: 48px;
 }
 
 /* The active tab runs into the header under it. The space below its name is the
@@ -83,7 +92,7 @@
 
 /* A prompt outranks everything it can be raised over (1100), but the window can
    still be closed there too. */
-:root:has([aria-modal="true"].prompt-overlay) .window-controls {
+:root:has([aria-modal="true"].prompt-overlay) :is(.window-controls, .glyph-tooltip) {
   z-index: 1101;
 }
 
@@ -101,6 +110,20 @@
   .markdown-host {
     contain: none;
   }
+}
+
+/* A window without a frame has no edge on a Linux desktop. Windows draws one. */
+.glyph-window-edge {
+  display: none;
+}
+
+[data-platform="linux"] .glyph-window-edge {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: block;
+  border: 1px solid var(--color-border);
+  pointer-events: none;
 }
 
 .window-button {

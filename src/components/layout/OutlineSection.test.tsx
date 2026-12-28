@@ -22,6 +22,11 @@ describe("OutlineSection", () => {
     expect(getByRole("button", { name: "Usage" }).style.paddingInlineStart).toBe("20px");
   });
 
+  it("reads a heading in its own direction, so one that is cut loses its end", () => {
+    const { getByText } = render(<OutlineSection entries={entries} activeId="" />);
+    expect(getByText("Intro")).toHaveAttribute("dir", "auto");
+  });
+
   it("highlights the active heading", () => {
     const { getByRole } = render(<OutlineSection entries={entries} activeId="usage" />);
     expect(getByRole("button", { name: "Usage" }).className).toContain(

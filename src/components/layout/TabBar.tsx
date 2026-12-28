@@ -93,7 +93,7 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
         </div>
       )}
       {/* Images have a single read-only view, so they get no mode switch
-            (as opposed to canvas, which keeps view + edit). */}
+          (as opposed to canvas, which keeps view + edit). */}
       {activeTab && activeFile && !isImageFile(activeFile.path) && (
         <ModeSwitch tabId={activeTab.id} file={activeFile} />
       )}

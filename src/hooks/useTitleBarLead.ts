@@ -1,12 +1,13 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { showActiveTab } from "@/lib/activeTab";
 import { isRtl } from "@/lib/locales";
 
 /** Keeps the title bar's leading part as wide as the columns before the
  *  document, also while a sidebar is dragged, so the tabs start over it. */
 export function useTitleBarLead(isInset: boolean): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
-  const { swapSidebarSides } = useSidebarLayoutContext();
+  const { sidebarLayout, swapSidebarSides } = useSidebarLayoutContext();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each moves the document's column, or this element, without resizing the column
   useLayoutEffect(() => {
@@ -18,6 +19,8 @@ export function useTitleBarLead(isInset: boolean): RefObject<HTMLDivElement | nu
       const to = column.getBoundingClientRect();
       const width = isRtl() ? from.right - to.right : to.left - from.left;
       lead.style.width = `${Math.max(0, width)}px`;
+      // The strip after it has other room now.
+      showActiveTab();
     };
     align();
     const observer = new ResizeObserver(align);
@@ -29,7 +32,7 @@ export function useTitleBarLead(isInset: boolean): RefObject<HTMLDivElement | nu
       observer.disconnect();
       direction.disconnect();
     };
-  }, [swapSidebarSides, isInset]);
+  }, [sidebarLayout, swapSidebarSides, isInset]);
 
   return ref;
 }

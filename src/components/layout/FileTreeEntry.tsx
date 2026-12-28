@@ -89,7 +89,9 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
           ) : (
             <FolderIcon className="opacity-70" />
           )}
-          <span className="truncate">{entry.name}</span>
+          <span className="truncate" dir="auto">
+            {entry.name}
+          </span>
         </button>
         {isExpanded && children && (
           <ul>
@@ -120,7 +122,9 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       >
         <span className="w-3 shrink-0" aria-hidden="true" />
         <FileIcon path={entry.name} className={isActive ? "opacity-90" : "opacity-60"} />
-        <span className="truncate">{entry.name}</span>
+        <span className="truncate" dir="auto">
+          {entry.name}
+        </span>
       </button>
     </li>
   );

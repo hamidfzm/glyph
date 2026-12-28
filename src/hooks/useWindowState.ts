@@ -8,10 +8,11 @@ export function useWindowState(query: "isMaximized" | "isFullscreen"): boolean {
   const [isOn, setOn] = useState(false);
 
   useEffect(() => {
-    let isDisposed = false;
+    let latest = 0;
     const read = async () => {
+      const id = ++latest;
       const value = await getCurrentWindow()[query]();
-      if (!isDisposed) setOn(value);
+      if (id === latest) setOn(value);
     };
     const refresh = () => {
       read().catch((err) => console.error("Failed to read the window's state:", err));
@@ -19,7 +20,7 @@ export function useWindowState(query: "isMaximized" | "isFullscreen"): boolean {
     refresh();
     const unsubscribe = subscribe("tauri://resize", refresh);
     return () => {
-      isDisposed = true;
+      latest = Number.NaN;
       unsubscribe();
     };
   }, [query]);
