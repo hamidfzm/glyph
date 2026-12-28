@@ -164,18 +164,19 @@ describe("useMenuHandlers", () => {
   // Such a view draws split as edit, so a stop there would end the typing and
   // leave the board in edit mode, where the next Backspace deletes the card.
   it.each([
-    [undefined, EDITOR_MODE.edit],
-    [EDITOR_MODE.view, EDITOR_MODE.edit],
-    [EDITOR_MODE.edit, EDITOR_MODE.view],
-    [EDITOR_MODE.split, EDITOR_MODE.view],
-  ])("takes a plugin's editable view from %s mode to %s", (mode, next) => {
+    ["editable", undefined, EDITOR_MODE.edit],
+    ["editable", EDITOR_MODE.view, EDITOR_MODE.edit],
+    ["editable", EDITOR_MODE.edit, EDITOR_MODE.view],
+    ["editable", EDITOR_MODE.split, EDITOR_MODE.view],
+    ["read-only", EDITOR_MODE.edit, EDITOR_MODE.split],
+  ])("takes a plugin's %s view from %s mode to %s", (kind, mode, next) => {
     const removeView = registerDocumentView({
       pluginId: "demo",
       id: "board",
       extensions: ["board"],
       language: "json",
       title: () => "Board",
-      editable: true,
+      editable: kind === "editable",
       mount: () => {},
     });
     const activeFile = { path: "/ws/one.board", mode } as TabsContextValue["activeFile"];
