@@ -229,6 +229,22 @@ describe("TabBar", () => {
     expect(closeTab).toHaveBeenCalledWith("tab-0");
   });
 
+  it("reads a name in its own direction, so one that is cut loses its end", () => {
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+    const name = screen.getByRole("button", { name: "Actions for file0.md" });
+    expect(name).toHaveAttribute("dir", "auto");
+    for (const label of document.querySelectorAll(".tab-label")) {
+      expect(label).toHaveAttribute("dir", "auto");
+    }
+  });
+
+  // Tauri moves the window from any part of the row that does not say so.
+  it("keeps a press on a tab from moving the window", () => {
+    renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0" });
+    const tab = screen.getByRole("button", { name: "file0.md" }).closest(".tab-item");
+    expect(tab).toHaveAttribute("data-tauri-drag-region", "false");
+  });
+
   it("ignores aux clicks from buttons other than middle", () => {
     const closeTab = vi.fn();
     renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", closeTab });

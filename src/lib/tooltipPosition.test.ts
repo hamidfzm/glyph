@@ -21,6 +21,12 @@ describe("tooltipPosition", () => {
     expect(tooltipPosition(new DOMRect(970, 50, 30, 30), tip, view).left).toBe(894);
   });
 
+  it("goes below the row its button is in", () => {
+    const top = (y: number) => tooltipPosition(new DOMRect(500, y, 16, 16), tip, view, 40).top;
+    expect(top(12)).toBe(46);
+    expect(top(60)).toBe(82);
+  });
+
   it("sits beside a tall strip, on the side that has room", () => {
     expect(tooltipPosition(new DOMRect(0, 0, 28, 600), tip, view)).toEqual({ left: 34, top: 288 });
     expect(tooltipPosition(new DOMRect(972, 0, 28, 600), tip, view)).toEqual({

@@ -46,7 +46,7 @@ it.each([
     "a second press of the button",
     () => {
       fireEvent.pointerDown(button());
-      fireEvent.click(button());
+      fireEvent.click(button(), { detail: 1 });
     },
   ],
 ])("takes the focus while the menu loads, and %s gives it back", (_name, cancel) => {

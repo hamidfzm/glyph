@@ -14,8 +14,8 @@ interface TabBreadcrumbProps {
 }
 
 /** Where the active document lives: its folders inside the workspace, then its
- *  name. With one tab open there is no strip, so the name is that tab's handle:
- *  pressing it opens the tab's menu, which is where Close lives. */
+ *  name. Pressing the name opens the tab's menu. A phone shows no strip for a
+ *  single tab, so there this is that tab's only handle. */
 export function TabBreadcrumb({
   label,
   path,
@@ -39,7 +39,9 @@ export function TabBreadcrumb({
       {folders.map((folder, depth) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two folders on one path can share a name, and the list is rebuilt whole
         <Fragment key={depth}>
-          <span className="tab-breadcrumb-folder">{folder}</span>
+          <span className="tab-breadcrumb-folder" dir="auto">
+            {folder}
+          </span>
           <span className="tab-breadcrumb-sep" aria-hidden="true">
             /
           </span>
@@ -49,6 +51,7 @@ export function TabBreadcrumb({
       <button
         type="button"
         className="tab-breadcrumb-name"
+        dir="auto"
         data-tab-trigger=""
         aria-haspopup="menu"
         aria-label={t("tabBar.tabActions", { label })}

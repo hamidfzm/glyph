@@ -3,6 +3,7 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { MaximizeIcon } from "@/components/icons/MaximizeIcon";
 import { MinimizeIcon } from "@/components/icons/MinimizeIcon";
 import { RestoreIcon } from "@/components/icons/RestoreIcon";
+import { useFillsScreen } from "@/hooks/useFillsScreen";
 import { usePlatform } from "@/hooks/usePlatform";
 import { useWindowState } from "@/hooks/useWindowState";
 import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "@/lib/windowCommands";
@@ -27,26 +28,30 @@ const WINDOWS: typeof DRAWN = {
 };
 
 /** Minimize, maximize and close, at the trailing end of the title bar, drawn as
- *  the system draws them. */
+ *  the system draws them, and the window's edge where it draws none (Linux). */
 export function WindowControls() {
   const { t } = useTranslation("common");
   const isMaximized = useWindowState("isMaximized");
+  const fillsScreen = useFillsScreen();
   const icons = usePlatform() === "windows" ? WINDOWS : DRAWN;
 
   return (
-    <div className="window-controls" data-print-hide="true">
-      <WindowButton label={t("titleBar.minimize")} onClick={minimizeWindow}>
-        {icons.minimize}
-      </WindowButton>
-      <WindowButton
-        label={isMaximized ? t("titleBar.restore") : t("titleBar.maximize")}
-        onClick={toggleMaximizeWindow}
-      >
-        {isMaximized ? icons.restore : icons.maximize}
-      </WindowButton>
-      <WindowButton label={t("titleBar.close")} onClick={closeWindow} isClose>
-        {icons.close}
-      </WindowButton>
-    </div>
+    <>
+      {!isMaximized && !fillsScreen && <div className="glyph-window-edge" data-print-hide="true" />}
+      <div className="window-controls" data-print-hide="true">
+        <WindowButton label={t("titleBar.minimize")} onClick={minimizeWindow}>
+          {icons.minimize}
+        </WindowButton>
+        <WindowButton
+          label={isMaximized ? t("titleBar.restore") : t("titleBar.maximize")}
+          onClick={toggleMaximizeWindow}
+        >
+          {isMaximized ? icons.restore : icons.maximize}
+        </WindowButton>
+        <WindowButton label={t("titleBar.close")} onClick={closeWindow} isClose>
+          {icons.close}
+        </WindowButton>
+      </div>
+    </>
   );
 }

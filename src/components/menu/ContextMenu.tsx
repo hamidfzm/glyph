@@ -56,6 +56,8 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     // Captured and claimed, so the Escape that dismisses the menu does not
     // also close what it opened over (the lightbox).
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Alt+F4 can raise a prompt over the menu, and its keys are its own.
+      if ((e.target as Element).closest?.(".prompt-overlay")) return;
       // Shortcuts wait until the menu is closed, wherever focus is: a
       // right-click menu over the document does not take it.
       if ((e.ctrlKey || e.metaKey || e.altKey) && !isSystemKey(e)) {

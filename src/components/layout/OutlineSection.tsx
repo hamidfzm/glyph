@@ -24,13 +24,15 @@ export function OutlineSection({ entries, activeId }: { entries: TocEntry[]; act
               type="button"
               onClick={() => scrollTo(entry.id)}
               onContextMenu={(e) => openAt(e, entry)}
-              className={`outline-item w-full text-start text-[length:var(--glyph-text-md)] leading-[19px] py-2 px-2 rounded-[7px] truncate transition-colors ${
+              className={`outline-item flex w-full text-start text-[length:var(--glyph-text-md)] leading-[19px] py-2 px-2 rounded-[7px] transition-colors ${
                 activeId === entry.id ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}
               style={{ paddingInlineStart: `${(entry.level - 1) * 12 + 8}px` }}
               title={entry.text}
             >
-              {entry.text}
+              <span className="truncate" dir="auto">
+                {entry.text}
+              </span>
             </button>
           </li>
         ))}
