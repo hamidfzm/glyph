@@ -26,7 +26,8 @@ const HANDLED_ELSEWHERE = new Set(["open-command-palette"]);
  * native menu, nothing else does. On macOS the native items' key equivalents
  * run them, so this stays off rather than run each one twice. As there, the
  * shortcut of a disabled item does nothing, and the webview's own (its find bar,
- * its print dialog) does not run in its place.
+ * its print dialog) does not run in its place. Nor does anything run on a
+ * document that a dialog covers, except closing the window.
  *
  * Commands registered with `nativeMenu: false` already have their own document
  * listeners and are not run here, as is anything in HANDLED_ELSEWHERE.
@@ -49,7 +50,7 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       const run = actions[command.event];
       const accelerator = resolved.get(command.id);
       if (!run || !accelerator) return [];
-      return [{ accelerator, run, enabled: command.enabled ?? [] }];
+      return [{ id: command.id, accelerator, run, enabled: command.enabled ?? [] }];
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -59,7 +60,7 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       if (!bound) return;
       event.preventDefault();
       // The image viewer and a plugin overlay do not keep their keys from here.
-      if (isAppCovered()) return;
+      if (isAppCovered() && bound.id !== "close") return;
       if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
     };
     // Settings and the prompts keep their keys from the document, so the

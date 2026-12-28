@@ -18,12 +18,11 @@ export interface FocusMode {
 export function useFocusMode(hasDocument: boolean): FocusMode {
   const [on, setOn] = useState(false);
   const active = on && hasDocument;
-  // Not under a dialog: the command that asks for it does nothing there either.
-  const change = useCallback((next: boolean) => {
-    if (!isAppCovered()) setOn(next);
-  }, []);
-  const toggle = useCallback(() => change(!active && hasDocument), [change, active, hasDocument]);
-  const leave = useCallback(() => change(false), [change]);
+  const toggle = useCallback(() => {
+    // A dialog would hide the change until it closed.
+    if (!isAppCovered()) setOn(!active && hasDocument);
+  }, [active, hasDocument]);
+  const leave = useCallback(() => setOn(false), []);
 
   // Or the next document to open would open in focus mode.
   useEffect(() => {

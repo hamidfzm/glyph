@@ -6,8 +6,10 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 /** Whether `target` is a field of text, whose undo is its own. The checkbox of
- *  a task is a field too, but its undo is the document's. */
+ *  a task and a canvas's color picker are inputs too, but change the document. */
 export function isTextField(target: EventTarget | null): boolean {
   if (!isEditableTarget(target)) return false;
-  return !(target as Element).matches("input[type='checkbox'], input[type='radio']");
+  return !(target as Element).matches(
+    "input:is([type='checkbox'], [type='radio'], [type='color'], [type='range'])",
+  );
 }

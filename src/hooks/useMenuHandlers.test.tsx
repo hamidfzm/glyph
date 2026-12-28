@@ -240,6 +240,15 @@ describe("useMenuHandlers", () => {
     expect(controllers.aiController.runAction).toHaveBeenCalledWith("explain", "the selected text");
   });
 
+  it("stays in focus mode for a search that a dialog refuses", () => {
+    const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
+    const { handlers } = renderHandlers({ workspace: makeWorkspace() }, undefined, focusMode);
+    const uncover = coverApp("above");
+    handlers.searchWorkspace();
+    uncover();
+    expect(focusMode.leave).not.toHaveBeenCalled();
+  });
+
   it("stays in focus mode for a files command with no folder open", () => {
     const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
     const { handlers } = renderHandlers({}, undefined, focusMode);

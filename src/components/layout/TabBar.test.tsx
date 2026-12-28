@@ -179,11 +179,12 @@ describe("TabBar", () => {
   });
 
   // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
-  it("lets the names of a file and its folders pick their own direction", () => {
+  it("lets a file's name pick its own direction", () => {
     renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
     expect(screen.getByText("file1.md", { selector: ".tab-label" })).toHaveAttribute("dir", "auto");
-    expect(screen.getByText("file0.md", { selector: ".tab-breadcrumb-name > *" }).tagName).toBe(
-      "BDI",
+    expect(screen.getByText("file0.md", { selector: ".tab-breadcrumb-name" })).toHaveAttribute(
+      "dir",
+      "auto",
     );
   });
 
@@ -524,6 +525,7 @@ describe("TabBar with one document open", () => {
     const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace });
     const crumb = container.querySelector(".tab-breadcrumb");
     expect(crumb?.querySelector(".tab-breadcrumb-folder")?.textContent).toBe("to");
+    expect(crumb?.querySelector(".tab-breadcrumb-folder")).toHaveAttribute("dir", "auto");
     expect(crumb?.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
     expect(crumb).toHaveAttribute("title", "/path/to/file0.md");
   });

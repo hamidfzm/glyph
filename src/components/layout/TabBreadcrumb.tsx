@@ -51,12 +51,13 @@ export function TabBreadcrumb({
       <button
         type="button"
         className="tab-breadcrumb-name"
+        dir="auto"
         data-tab-trigger=""
         aria-haspopup="menu"
         aria-label={t("tabBar.tabActions", { label })}
         onClick={(e) => onOpenMenu(e.currentTarget)}
       >
-        <bdi>{label}</bdi>
+        {label}
       </button>
     </div>
   );

@@ -13,7 +13,7 @@ const defaultProps = {
 describe("FilteredFileList", () => {
   it("lists the matching files relative to the workspace root", () => {
     render(<FilteredFileList {...defaultProps} />);
-    expect(screen.getByText("Index.md").tagName).toBe("BDI");
+    expect(screen.getByText("Index.md")).toHaveAttribute("dir", "auto");
     expect(screen.getByText("Notes/Plan.md")).toBeTruthy();
   });
 

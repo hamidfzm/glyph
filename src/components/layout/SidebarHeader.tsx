@@ -27,10 +27,11 @@ export function SidebarHeader({ workspaceRoot, onOpenPalette }: SidebarHeaderPro
     <div className="shrink-0 px-3.5">
       {isMobile(usePlatform()) && <SidebarBrand />}
       <div
-        className="px-2 py-2.5 text-[length:var(--glyph-text-md)] font-semibold text-[var(--color-text-primary)] truncate"
+        dir="auto"
+        className="w-fit max-w-full px-2 py-2.5 text-[length:var(--glyph-text-md)] font-semibold text-[var(--color-text-primary)] truncate"
         title={workspaceRoot}
       >
-        <bdi>{lastSegment(workspaceRoot)}</bdi>
+        {lastSegment(workspaceRoot)}
       </div>
       <SidebarSearch onOpen={handleOpenSearch} />
     </div>

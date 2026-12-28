@@ -16,6 +16,8 @@
   padding: 64px 72px;
   background: rgba(0, 0, 0, 0.85);
   animation: lightbox-fade-in 0.12s ease-out;
+  /* It has the focus, and the browser would draw a ring around the window. */
+  outline: none;
 }
 
 @keyframes lightbox-fade-in {

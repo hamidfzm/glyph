@@ -110,7 +110,8 @@ export function useMenuHandlers({
       managePlugins: modals.openPlugins,
       find: onFind,
       searchWorkspace: () => {
-        if (hasWorkspace) focusMode.leave();
+        // A dialog refuses the search, which then has nothing to show.
+        if (hasWorkspace && !isAppCovered()) focusMode.leave();
         onSearchWorkspace();
       },
       toggleEdit: handleToggleEdit,

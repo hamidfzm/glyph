@@ -92,6 +92,7 @@ describe("useDocumentUndoRedo", () => {
   it.each([
     ["the text field being typed in, such as the search or the palette", "text", false],
     ["the document from one of its checkboxes", "checkbox", true],
+    ["a canvas from the color picker in its toolbar", "color", true],
   ])("undoes %s", (_what, type, isDocument) => {
     const field = document.createElement("input");
     field.type = type;

@@ -44,12 +44,14 @@ export function FilteredFileList({
               onClick={() => onOpen(path)}
               onKeyDown={ignoreHeldEnter}
               data-tree-path={path}
-              className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${
+              className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] transition-colors ${
                 activeFilePath === path ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}
               title={path}
             >
-              <bdi>{relativeToRoot(path, workspaceRoot)}</bdi>
+              <span className="block w-fit max-w-full truncate" dir="auto">
+                {relativeToRoot(path, workspaceRoot)}
+              </span>
             </button>
           </li>
         ))}

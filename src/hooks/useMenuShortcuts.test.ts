@@ -185,9 +185,12 @@ describe("useMenuShortcuts", () => {
     const { handlers } = setup();
     const uncover = coverApp("above");
     const event = dispatch({ code: "KeyW", key: "w", ctrlKey: true });
+    // The window is not behind anything.
+    dispatch({ code: "KeyW", key: "W", ctrlKey: true, shiftKey: true });
     uncover();
     expect(handlers.closeTab).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
+    expect(handlers.closeWindow).toHaveBeenCalledOnce();
   });
 
   it("runs the command a user put on a key over the one it is the default of", () => {

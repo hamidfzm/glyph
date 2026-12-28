@@ -22,6 +22,7 @@ function rulesOf(css: string): Rule[] {
 /** Surfaces that hold focus without being a control, or show it as a text caret in a framed box. */
 const NOT_A_CONTROL = [
   ".prompt-overlay",
+  ".lightbox-overlay",
   ".glyph-canvas-node-editor",
   ".glyph-canvas-edge-label-editor",
   // Its box draws the ring: see the composer case below.

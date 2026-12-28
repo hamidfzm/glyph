@@ -159,7 +159,9 @@ describe("App", () => {
 
     const { wrapper } = withProviders();
     const { findByTestId } = render(<App />, { wrapper });
-    expect(await findByTestId("markdown-viewer")).toBeInTheDocument();
+    const viewer = await findByTestId("markdown-viewer");
+    // Focus mode hides nothing in there, whatever the document's HTML names.
+    expect(viewer.closest("[data-document-pane]")).not.toBeNull();
   });
 
   it("shows the export progress toast while an export is in flight", async () => {

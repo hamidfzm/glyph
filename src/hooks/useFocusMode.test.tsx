@@ -21,15 +21,14 @@ describe("useFocusMode", () => {
     expect(result.current.active).toBe(false);
   });
 
-  it("stays as it is for a command run under a dialog, which hides the result", () => {
+  it("ignores its command under a dialog, but ends for one that shows a panel", () => {
     const { result } = renderActive();
     const uncover = coverApp("above");
     act(() => result.current.toggle());
-    act(() => result.current.leave());
     expect(result.current.active).toBe(true);
-    uncover();
     act(() => result.current.leave());
     expect(result.current.active).toBe(false);
+    uncover();
   });
 
   it("does not start without a document", () => {
