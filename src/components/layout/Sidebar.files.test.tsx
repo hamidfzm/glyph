@@ -76,6 +76,15 @@ describe("Sidebar files panel", () => {
     );
   });
 
+  it("draws a plugin's type with its own icon", () => {
+    const icon = '<svg viewBox="0 0 16 16"><circle r="4"/></svg>';
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "", icon } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon]")).not.toBeNull();
+  });
+
   it("offers a plugin's type that has no icon", () => {
     onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "" } }));
     renderSidebar({ workspace: makeWorkspace() });
