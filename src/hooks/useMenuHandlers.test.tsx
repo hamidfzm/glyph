@@ -11,6 +11,7 @@ import type { FocusMode } from "@/hooks/useFocusMode";
 import { useMenuHandlers } from "@/hooks/useMenuHandlers";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
 import { DEFAULT_SETTINGS, EDITOR_MODE } from "@/lib/settings";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
@@ -140,7 +141,7 @@ describe("useMenuHandlers", () => {
   it("cycles the active tab's editor mode, and does nothing without one", () => {
     const withTab = renderHandlers({
       activeTabId: "tab-1",
-      activeFile: { mode: EDITOR_MODE.view } as TabsContextValue["activeFile"],
+      activeFile: { path: "/ws/one.md", mode: EDITOR_MODE.view } as TabsContextValue["activeFile"],
     });
     withTab.handlers.toggleEdit();
     expect(withTab.value.setTabMode).toHaveBeenCalledWith("tab-1", EDITOR_MODE.edit);
@@ -148,6 +149,40 @@ describe("useMenuHandlers", () => {
     const noTab = renderHandlers();
     noTab.handlers.toggleEdit();
     expect(noTab.value.setTabMode).not.toHaveBeenCalled();
+  });
+
+  it("stops at split between edit and view for a document the app edits", () => {
+    const activeFile = {
+      path: "/ws/one.md",
+      mode: EDITOR_MODE.edit,
+    } as TabsContextValue["activeFile"];
+    const { handlers, value } = renderHandlers({ activeTabId: "tab-1", activeFile });
+    handlers.toggleEdit();
+    expect(value.setTabMode).toHaveBeenCalledWith("tab-1", EDITOR_MODE.split);
+  });
+
+  // Such a view draws split as edit, so a stop there would end the typing and
+  // leave the board in edit mode, where the next Backspace deletes the card.
+  it.each([
+    [undefined, EDITOR_MODE.edit],
+    [EDITOR_MODE.view, EDITOR_MODE.edit],
+    [EDITOR_MODE.edit, EDITOR_MODE.view],
+    [EDITOR_MODE.split, EDITOR_MODE.view],
+  ])("takes a plugin's editable view from %s mode to %s", (mode, next) => {
+    const removeView = registerDocumentView({
+      pluginId: "demo",
+      id: "board",
+      extensions: ["board"],
+      language: "json",
+      title: () => "Board",
+      editable: true,
+      mount: () => {},
+    });
+    const activeFile = { path: "/ws/one.board", mode } as TabsContextValue["activeFile"];
+    const { handlers, value } = renderHandlers({ activeTabId: "tab-1", activeFile });
+    handlers.toggleEdit();
+    removeView();
+    expect(value.setTabMode).toHaveBeenCalledWith("tab-1", next);
   });
 
   // A graph tab is active but carries no file, so there is no mode to read.
