@@ -17,6 +17,7 @@ function makeActions(over: Partial<AppActions> = {}): AppActions {
     toggleAutoSave: vi.fn(),
     closeTab: vi.fn(),
     closeWorkspace: vi.fn(),
+    closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
     resetView: vi.fn(),

@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { CanvasEditor } from "@/components/canvas/CanvasEditor";
 import { lastData, nodesOf } from "@/test/fixtures/canvas";
 
+// Loaded on demand in the app, which lazyLightbox.test.tsx covers.
+vi.mock("@/components/markdown/lazyLightbox", () => import("@/components/markdown/Lightbox"));
+
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ isFullscreen: () => Promise.resolve(false) }),

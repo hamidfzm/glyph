@@ -15,6 +15,9 @@ patchedDependencies:
   brotli@2.2.0:
     hash: 8bfcebfa089fdd6fdd452ccfa4cff13b5d3048e805a2615e77f9bed97dbbcf45
     path: patches/brotli@2.2.0.patch
+  html2canvas@1.4.1:
+    hash: 8c671a52a2c93f5e9dfae7f5683183ddaa96bd171273d5a6b8243ed6f04af2a8
+    path: patches/html2canvas@1.4.1.patch
 
 importers:
 
@@ -109,7 +112,7 @@ importers:
         version: 2.0.0
       html2canvas:
         specifier: ^1.4.1
-        version: 1.4.1
+        version: 1.4.1(patch_hash=8c671a52a2c93f5e9dfae7f5683183ddaa96bd171273d5a6b8243ed6f04af2a8)
       i18next:
         specifier: ^26.7.2
         version: 26.7.2(typescript@5.9.3)
@@ -5600,7 +5603,7 @@ snapshots:
 
   html-void-elements@3.0.0: {}
 
-  html2canvas@1.4.1:
+  html2canvas@1.4.1(patch_hash=8c671a52a2c93f5e9dfae7f5683183ddaa96bd171273d5a6b8243ed6f04af2a8):
     dependencies:
       css-line-break: 2.1.0
       text-segmentation: 1.0.3

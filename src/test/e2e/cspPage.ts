@@ -30,6 +30,8 @@ interface CspProbeOptions {
   files?: Record<string, RoutedFile>;
   /** Markup inserted before the probe script. */
   bodyHtml?: string;
+  /** Markup for the head, where the app's own stylesheet is linked. */
+  headHtml?: string;
   /** The title prefix the probe reports with (e.g. "D2_"). */
   titlePrefix: string;
   /** The page's origin, for a probe that needs a secure context (a loopback host). */
@@ -58,6 +60,7 @@ export async function runCspProbe(page: Page, opts: CspProbeOptions): Promise<st
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${opts.csp}">
+${opts.headHtml ?? ""}
 </head>
 <body>
 ${opts.bodyHtml ?? ""}

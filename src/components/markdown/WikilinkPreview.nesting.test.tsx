@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { readNoteCached } from "@/lib/noteContentCache";
+import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
 import { expectConsole } from "@/test/consoleGuard";
 import { MarkdownContent } from "./MarkdownContent";
 
@@ -23,6 +24,10 @@ async function stack(count: number, levels: number) {
   }
 }
 
+// The preview loads on the first hover, which the fake clock would not wait for.
+beforeAll(async () => {
+  await import("./WikilinkPreview");
+}, CHUNK_LOAD_TIMEOUT_MS);
 beforeEach(() => {
   vi.useFakeTimers();
 });

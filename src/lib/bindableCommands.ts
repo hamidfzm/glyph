@@ -1,9 +1,11 @@
 // The single source of truth for every user-customizable keyboard shortcut.
 //
 // A binding is stored as a Tauri-style accelerator string ("CmdOrCtrl+Shift+O")
-// so the same value drives both the in-app keydown matcher and the native menu
-// accelerators (which the Rust side rebuilds when a binding changes). `CmdOrCtrl`
+// so the same value drives both the in-app keydown matcher and the native macOS
+// menu's accelerators (which the Rust side rebuilds when a binding changes). `CmdOrCtrl`
 // resolves to Cmd on macOS and Ctrl elsewhere.
+
+import type { MenuFlags } from "@/lib/appMenu";
 
 export type CommandCategory = "File" | "Edit" | "View" | "Application" | "Plugins";
 
@@ -17,13 +19,25 @@ export interface BindableCommand {
   /** The `menu-*` event this command dispatches, when it routes through the menu
    *  action bus. Omitted for in-app-only commands like undo/redo. */
   event?: string;
-  /** True when the command appears in the native menu, so a remap rebuilds the
-   *  native accelerator (via the Rust `apply_keybindings` command). */
+  /** True when the command appears in the app menu (`src-tauri/menu.json`), so a
+   *  remap rebuilds the native accelerator on macOS (via the Rust
+   *  `apply_keybindings` command). */
   nativeMenu: boolean;
+  /** What the menu item's `enabled` lists, for its shortcut to heed too:
+   *  menu.json itself loads with the menu, not at startup. */
+  enabled?: (keyof MenuFlags)[];
 }
 
 // Order here is the display order in the Hotkeys settings pane.
 export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
+  {
+    id: "new",
+    label: "New Document",
+    category: "File",
+    defaultAccelerator: "CmdOrCtrl+N",
+    event: "menu-new",
+    nativeMenu: true,
+  },
   {
     id: "open",
     label: "Open File",
@@ -46,6 +60,8 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     category: "File",
     defaultAccelerator: "CmdOrCtrl+S",
     event: "menu-save",
+    // Always runs, unlike its item: a new document without a change can still be
+    // saved to a file, and the item can lag behind the last key typed.
     nativeMenu: true,
   },
   {
@@ -55,6 +71,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+P",
     event: "menu-print",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "close-tab",
@@ -63,12 +80,14 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+W",
     event: "menu-close-tab",
     nativeMenu: true,
+    enabled: ["hasTab"],
   },
   {
     id: "close",
     label: "Close Window",
     category: "File",
     defaultAccelerator: "CmdOrCtrl+Shift+W",
+    event: "menu-close-window",
     nativeMenu: true,
   },
   {
@@ -78,6 +97,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+F",
     event: "menu-find",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "search-workspace",
@@ -86,6 +106,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+Shift+F",
     event: "menu-search-workspace",
     nativeMenu: true,
+    enabled: ["hasWorkspace"],
   },
   {
     id: "undo",
@@ -192,6 +213,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+E",
     event: "menu-toggle-edit",
     nativeMenu: true,
+    enabled: ["hasFile"],
   },
   {
     id: "ai-chat",
@@ -200,6 +222,7 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     defaultAccelerator: "CmdOrCtrl+Shift+A",
     event: "menu-ai-chat",
     nativeMenu: true,
+    enabled: ["aiConfigured"],
   },
   {
     id: "zoom-in",

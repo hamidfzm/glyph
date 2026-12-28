@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
-import { Lightbox } from "@/components/markdown/Lightbox";
+import { Lightbox } from "@/components/markdown/lazyLightbox";
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import type { LightboxItem } from "@/lib/lightbox";
 import { LightboxContext, type LightboxContextValue } from "./LightboxContext";

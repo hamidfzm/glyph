@@ -14,6 +14,10 @@ import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { TabBar } from "./TabBar";
+import { TitleBar } from "./TitleBar";
+
+// Read asynchronously, after the synchronous cases here are over.
+vi.mock("@/hooks/useWindowState", () => ({ useWindowState: () => false }));
 
 const makeFileTab = (i: number): FileTab => ({
   id: `tab-${i}`,
@@ -69,6 +73,8 @@ interface RenderOpts {
   sidebar?: Partial<SidebarLayoutContextValue>;
   tabViews?: TabViewEntry[];
   commands?: CommandEntry[];
+  /** The strip of tabs is in the title bar, which a phone has not. */
+  hasTitleBar?: boolean;
 }
 
 function buildContext(opts: RenderOpts): TabsContextValue {
@@ -122,6 +128,7 @@ function renderTabBar(opts: RenderOpts = {}, onToggleAIChat: (() => void) | null
   return {
     ...render(
       <Wrapper value={value} sidebar={sidebar} plugins={plugins}>
+        {opts.hasTitleBar !== false && <TitleBar />}
         <TabBar onToggleAIChat={onToggleAIChat} onOpenPalette={vi.fn()} />
       </Wrapper>,
     ),
@@ -186,6 +193,7 @@ describe("TabBar", () => {
         sidebar={sidebarLayoutValue()}
         plugins={plugins}
       >
+        <TitleBar />
         <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
       </Wrapper>,
     );
@@ -287,7 +295,7 @@ describe("TabBar", () => {
     const tab = makeFileTab(0);
     const bare: FileTab = { ...tab, file: { ...tab.file, path: "" } };
     renderTabBar({ tabs: [bare], activeTabId: "tab-0" });
-    expect(screen.getByText("Untitled")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Untitled" })).toBeInTheDocument();
   });
 
   it("labels a plugin tab Untitled while its view is not registered", () => {
@@ -471,6 +479,7 @@ describe("TabBar", () => {
           sidebar={sidebarLayoutValue()}
           plugins={plugins}
         >
+          <TitleBar />
           <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
         </Wrapper>,
       );
@@ -502,14 +511,12 @@ describe("TabBar with one document open", () => {
     document.documentElement.dir = "";
   });
 
-  it("names where the document lives instead of showing a strip", () => {
+  it("names where the document lives", () => {
     const { container } = renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", workspace });
     const crumb = container.querySelector(".tab-breadcrumb");
     expect(crumb?.querySelector(".tab-breadcrumb-folder")?.textContent).toBe("to");
     expect(crumb?.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
     expect(crumb).toHaveAttribute("title", "/path/to/file0.md");
-    expect(container.querySelector(".tab-item")).toBeNull();
-    expect(container.querySelector(".tab-strip")).toBeNull();
   });
 
   it("names only the file when it lies outside the workspace", () => {
@@ -538,7 +545,6 @@ describe("TabBar with one document open", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
-  // The only tab has no strip, so its name is the handle a keyboard reaches.
   it("opens the tab's menu from the name button, focused, and closes the tab from it", () => {
     const closeTabs = vi.fn();
     renderTabBar({ tabs: makeTabs(1), activeTabId: "tab-0", closeTabs });
@@ -566,9 +572,10 @@ describe("TabBar with one document open", () => {
     expect(screen.getByRole("menu")).toHaveStyle({ left: "300px", top: "40px" });
   });
 
-  it("keeps naming the active document once a second tab brings the strip", () => {
+  it("leaves the tabs to the title bar, and keeps naming the active document", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-1" });
-    expect(container.querySelectorAll(".tab-strip .tab-item")).toHaveLength(2);
+    expect(container.querySelectorAll(".window-bar .tab-item")).toHaveLength(2);
+    expect(container.querySelectorAll(".tab-bar-container .tab-item")).toHaveLength(0);
     expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file1.md");
   });
 });

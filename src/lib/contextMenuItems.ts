@@ -28,12 +28,18 @@ export interface ContextMenuActionItem {
   icon?: ReactNode;
   /** Render with destructive emphasis, e.g. a red "Delete". */
   danger?: boolean;
+  /** Listed, and reachable from the keyboard, but it does nothing. */
+  disabled?: boolean;
+  /** Makes the item a check item, on or off. */
+  checked?: boolean;
+  /** The item's shortcut as the platform writes it, "Ctrl+Shift+O". */
+  shortcut?: string;
 }
 
 export interface ContextMenuSubmenuItem {
   kind: "submenu";
   label: string;
-  items: ContextMenuActionItem[];
+  items: ContextMenuItem[];
 }
 
 export type ContextMenuItem =

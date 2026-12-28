@@ -4,6 +4,7 @@ import { PreviewDepthContext } from "@/contexts/PreviewDepthContext";
 import { useCreateWikilinkNote } from "@/hooks/useCreateWikilinkNote";
 import { previewStackDepth, previewStart } from "@/lib/markdown/rehypeDepthLimit";
 import { readNoteCached } from "@/lib/noteContentCache";
+import { titleRowHeight } from "@/lib/titleRow";
 import { type PreviewLoadState, WikilinkPreviewBody } from "./WikilinkPreviewBody";
 
 const WIDTH = 440;
@@ -15,7 +16,7 @@ const ANCHOR_GAP = 6;
 // transform-origin follows the flip via the inline style below. Stacked above
 // the lightbox (z-index 200), whose tables can hold wikilinks.
 const SURFACE_CLASS =
-  "wikilink-preview fixed z-[300] overflow-y-auto overscroll-contain rounded-[var(--glyph-radius)] border border-[var(--color-border)] bg-[var(--glyph-raised)] px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.22)] text-[var(--color-text-primary)]";
+  "wikilink-preview markdown-host fixed z-[300] overflow-y-auto overscroll-contain rounded-[var(--glyph-radius)] border border-[var(--color-border)] bg-[var(--glyph-raised)] px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.22)] text-[var(--color-text-primary)]";
 
 interface WikilinkPreviewProps {
   /** The hovered anchor; the popover positions itself against its rect. */
@@ -46,6 +47,9 @@ export function WikilinkPreview({
   const createNote = useCreateWikilinkNote();
   const stackDepth = previewStackDepth(anchor, useContext(PreviewDepthContext));
   const rootRef = useRef<HTMLDivElement>(null);
+  // The window's buttons are in the title row, so a preview stays below it.
+  const minTop = Math.max(titleRowHeight(), VIEWPORT_MARGIN);
+  const maxHeight = Math.min(MAX_HEIGHT, window.innerHeight - minTop - VIEWPORT_MARGIN);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   // Scale-in origin: from the top when the popover sits below the anchor, from
   // the bottom when it flips above, so it grows out of the link either way.
@@ -83,17 +87,17 @@ export function WikilinkPreview({
     const rect = anchor.getBoundingClientRect();
     const height = el.offsetHeight;
     const spaceBelow = window.innerHeight - rect.bottom - ANCHOR_GAP - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - ANCHOR_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - ANCHOR_GAP - minTop;
     const flipUp = height > spaceBelow && spaceAbove > spaceBelow;
     const rawTop = flipUp ? rect.top - ANCHOR_GAP - height : rect.bottom + ANCHOR_GAP;
     const maxTop = window.innerHeight - height - VIEWPORT_MARGIN;
     const maxLeft = window.innerWidth - WIDTH - VIEWPORT_MARGIN;
     setPos({
-      top: Math.max(VIEWPORT_MARGIN, Math.min(rawTop, maxTop)),
+      top: Math.max(minTop, Math.min(rawTop, maxTop)),
       left: Math.max(VIEWPORT_MARGIN, Math.min(rect.left, maxLeft)),
     });
     setOrigin(flipUp ? "bottom left" : "top left");
-  }, [anchor, state]);
+  }, [anchor, state, minTop]);
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
@@ -128,7 +132,7 @@ export function WikilinkPreview({
         top: pos.top,
         left: pos.left,
         width: WIDTH,
-        maxHeight: MAX_HEIGHT,
+        maxHeight,
         transformOrigin: origin,
       }}
       onMouseEnter={onKeepOpen}

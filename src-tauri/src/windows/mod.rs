@@ -10,9 +10,13 @@
 // decision. The runtime half (creating/focusing/emitting to real windows)
 // lives in [`crate::windows_runtime`].
 
+mod config;
 mod drag_source;
 mod pending;
 
+#[cfg(desktop)]
+pub use config::restored_state;
+pub use config::{window_config, MAIN_WINDOW};
 pub use drag_source::DragSources;
 
 use std::collections::{HashMap, HashSet};

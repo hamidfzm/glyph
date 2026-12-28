@@ -6,11 +6,12 @@
 // exercised below for the parts a mock app can see: the grant checks that gate
 // `request_open` and `open_in_new_window`, and the registry writes.
 
-use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindowBuilder};
 
 use crate::grants::{self, GrantRegistry};
 use crate::windows::{
-    route_open, route_opens, OpenKind, OpenRoute, OpenTarget, PendingOpen, WindowRegistry,
+    route_open, route_opens, window_config, OpenKind, OpenRoute, OpenTarget, PendingOpen,
+    WindowRegistry,
 };
 
 /// Mint the grant for a backend-observed open and mirror it into the
@@ -169,6 +170,19 @@ fn apply_route<R: Runtime>(app: &AppHandle<R>, registry: &WindowRegistry, route:
     }
 }
 
+/// A builder for the window labelled `label`, alike for all of them (see
+/// `windows::window_config`) and holding the media guard, so none is built
+/// without it.
+pub fn window_builder<'a, R: Runtime>(
+    app: &'a AppHandle<R>,
+    label: &str,
+) -> tauri::Result<WebviewWindowBuilder<'a, R, AppHandle<R>>> {
+    let main = app.config().app.windows.first().cloned();
+    let config = window_config(&main.unwrap_or_default(), label);
+    let builder = WebviewWindowBuilder::from_config(app, &config)?;
+    Ok(crate::media_guard::guard(app, builder))
+}
+
 /// Spawn a new window pre-loaded with `pending`. The path is registered
 /// immediately so a second request for it focuses this window instead of
 /// spawning a duplicate, and injected as `window.__GLYPH_OPEN__` so the
@@ -192,26 +206,8 @@ fn spawn_window<R: Runtime>(app: &AppHandle<R>, registry: &WindowRegistry, pendi
         // Hidden like the main window (tauri.conf.json visible: false): the
         // frontend's useWindowReveal shows it after the first themed paint,
         // instead of flashing a white native window while the webview loads.
-        let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
-            .title("Glyph")
-            .inner_size(960.0, 720.0)
-            .visible(false)
-            .initialization_script(&script);
-        #[allow(unused_mut)]
-        let mut builder = crate::media_guard::guard(&app, builder);
-        // Windows cannot share one native menu across windows (a Win32 HMENU
-        // attaches to a single window), so each spawned window gets its own
-        // menu instance instead of inheriting the app-wide one. Its state and
-        // labels are pushed by the window's own frontend on mount.
-        #[cfg(windows)]
-        if let Ok((menu, refs)) = crate::menu::build_menu(&app, Some(&label)) {
-            let _ = crate::menu::apply_menu_state(&refs, &crate::menu::MenuStateFlags::default());
-            if let Some(menus) = app.try_state::<crate::menu::MenuRegistry<R>>() {
-                menus.insert(&label, refs);
-            }
-            builder = builder.menu(menu);
-        }
-        let built = builder.build();
+        let built = window_builder(&app, &label)
+            .and_then(|builder| builder.initialization_script(&script).build());
         if let Ok(window) = &built {
             watch_drag_source(window);
         }
@@ -220,11 +216,6 @@ fn spawn_window<R: Runtime>(app: &AppHandle<R>, registry: &WindowRegistry, pendi
             // entry that would swallow future open requests.
             if let Some(registry) = app.try_state::<WindowRegistry>() {
                 registry.remove(&label);
-            }
-            // No Destroyed event fires for a window that was never built.
-            #[cfg(windows)]
-            if let Some(menus) = app.try_state::<crate::menu::MenuRegistry<R>>() {
-                menus.remove(&label);
             }
         }
     });

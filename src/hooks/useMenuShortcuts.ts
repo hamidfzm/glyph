@@ -1,16 +1,19 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { type MenuEventHandlers, menuEventActions } from "@/hooks/useMenuEvents";
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
-import { BINDABLE_COMMANDS } from "@/lib/bindableCommands";
+import type { MenuFlags } from "@/lib/appMenu";
+import { BINDABLE_COMMANDS, type BindableCommand } from "@/lib/bindableCommands";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { hasInAppTitleBar } from "@/lib/platform";
 
 interface UseMenuShortcutsOptions {
   platform: Platform;
   /** The same handler object passed to `useMenuEvents`. */
   handlers: MenuEventHandlers;
+  flags: MenuFlags;
 }
 
 // Commands whose accelerator is already served by a dedicated document
@@ -18,50 +21,57 @@ interface UseMenuShortcutsOptions {
 const HANDLED_ELSEWHERE = new Set(["open-command-palette"]);
 
 /**
- * Keyboard fallback for the native menu accelerators, which never fire on
- * Windows.
- *
- * muda builds a Win32 accelerator table, but that table only does anything if
- * the host's message loop calls `TranslateAcceleratorW` (muda exposes
- * `Menu::haccel()` for exactly this). Tauri's windowing layer never does, so
- * every command whose only trigger is a menu accelerator (Open, Save, Find,
- * Print, zoom, ...) does nothing while its menu item still works when clicked.
- *
- * The other platforms deliver accelerators themselves, so the fallback stays
- * off there to avoid running an action twice: macOS attaches them as NSMenuItem
- * key equivalents (handled before the responder chain) and GTK adds an accel
- * group to the window (handled before the focused widget).
+ * Runs the menu commands' shortcuts where Glyph draws the menu itself: with no
+ * native menu, nothing else does. On macOS the native items' key equivalents
+ * run them, so this stays off rather than run each one twice. As there, the
+ * shortcut of a disabled item does nothing, and the webview's own (its find bar,
+ * its print dialog) does not run in its place.
  *
  * Commands registered with `nativeMenu: false` already have their own document
  * listeners and are skipped, as is anything in HANDLED_ELSEWHERE.
  */
-export function useMenuShortcuts({ platform, handlers }: UseMenuShortcutsOptions) {
+export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcutsOptions) {
   const { settings } = useSettings();
   const overrides = settings.keybindings.overrides;
+  const flagsRef = useRef(flags);
+  flagsRef.current = flags;
 
   useEffect(() => {
-    // Windows only: see the note above on how each platform delivers (or fails
-    // to deliver) menu accelerators.
-    if (platform !== "windows") return;
+    if (!hasInAppTitleBar(platform)) return;
     const resolved = resolveBindings(overrides);
     const actions = menuEventActions(handlers);
-    const bindings = BINDABLE_COMMANDS.flatMap((command) => {
+    // A key the user chose wins over another command's default.
+    const isOwnChoice = ({ id }: BindableCommand) => (overrides[id] ? 0 : 1);
+    const commands = [...BINDABLE_COMMANDS].sort((a, b) => isOwnChoice(a) - isOwnChoice(b));
+    const bindings = commands.flatMap((command) => {
       if (!command.nativeMenu || !command.event || HANDLED_ELSEWHERE.has(command.id)) return [];
       const run = actions[command.event];
       const accelerator = resolved.get(command.id);
       if (!run || !accelerator) return [];
-      return [[accelerator, run] as const];
+      return [{ accelerator, run, enabled: command.enabled ?? [] }];
     });
 
+    const boundTo = (event: KeyboardEvent) =>
+      bindings.find(({ accelerator }) => matchesAccelerator(event, accelerator, platform));
     const handleKeyDown = (event: KeyboardEvent) => {
-      for (const [accelerator, run] of bindings) {
-        if (!matchesAccelerator(event, accelerator, platform)) continue;
+      const bound = boundTo(event);
+      if (!bound) return;
+      event.preventDefault();
+      if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
+    };
+    // Settings and the prompts keep their keys from the document, so the
+    // webview's own shortcut would run there.
+    const handleDialogKey = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (target instanceof Element && target.closest(".settings-overlay") && boundTo(event)) {
         event.preventDefault();
-        run();
-        return;
       }
     };
     document.addEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
-    return () => document.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
+    window.addEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);
+    return () => {
+      document.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
+      window.removeEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);
+    };
   }, [platform, handlers, overrides]);
 }
