@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { relativeToRoot } from "@/lib/paths";
 import { ToolbarButton } from "./ToolbarButton";
 
@@ -41,6 +42,7 @@ export function FilteredFileList({
             <button
               type="button"
               onClick={() => onOpen(path)}
+              onKeyDown={ignoreHeldEnter}
               data-tree-path={path}
               className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] truncate transition-colors ${
                 activeFilePath === path ? SELECTED_ROW_CLASS : ROW_CLASS

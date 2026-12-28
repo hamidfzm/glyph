@@ -5,6 +5,7 @@ import { useFileTreeDragMove } from "@/hooks/useFileTreeDragMove";
 import { useFileTreeInlineEdit } from "@/hooks/useFileTreeInlineEdit";
 import { contextMenuPoint } from "@/lib/contextMenuPoint";
 import { isEditableTarget } from "@/lib/editableTarget";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { lastSegment, parentDir } from "@/lib/paths";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
@@ -190,11 +191,6 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     [root],
   );
 
-  // The Enter that ended an inline edit must not press the row it moved focus to.
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && e.repeat) e.preventDefault();
-  };
-
   const menu = useMemo<ContextMenuModel | null>(() => {
     if (!contextMenu) return null;
     return buildFileTreeMenu(
@@ -256,7 +252,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         isRootDropTarget ? "bg-[var(--glyph-hover)]" : ""
       }`}
       onContextMenu={handleRootContextMenu}
-      onKeyDown={handleKeyDown}
+      onKeyDown={ignoreHeldEnter}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >

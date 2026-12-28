@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { startedFromKeyboard } from "@/lib/inputModality";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { scrollTopAfterKey } from "@/lib/scrollKeys";
 
 interface PromptModalProps {
@@ -50,8 +51,7 @@ export function PromptModal({
     const dialog = dialogRef.current as HTMLDivElement;
     const body = dialog.querySelector(".prompt-body") as Element;
     const handleDialogKey = (e: KeyboardEvent) => {
-      // The Enter that raised the prompt may still be held, and must not answer it.
-      if (e.key === "Enter" && e.repeat) e.preventDefault();
+      ignoreHeldEnter(e);
       if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       // On a button, Space presses it.
       if (e.key === " " && e.target !== dialog) return;

@@ -246,10 +246,20 @@ describe("Sidebar files panel", () => {
       return { fileTreeFilters, remove };
     }
 
-    it("takes the focus from the closed search", async () => {
-      renderFiltered(work, {}, <SearchedSidebar />);
+    it.each([
+      ["the open file", "/tmp/notes/deep/plan.md", "deep/plan.md"],
+      ["the first file when the open one is not in the list", "/tmp/post.md", "readme.md"],
+    ])("moves the focus from the closed search to %s", async (_, openPath, focused) => {
+      const tab = makeFileTab();
+      const activeTab = { ...tab, file: { ...tab.file, path: openPath } };
+      renderFiltered(work, { activeTab }, <SearchedSidebar />);
       fireEvent.click(await screen.findByRole("button", { name: "Close search" }));
-      expect(screen.getByRole("button", { name: "readme.md" })).toHaveFocus();
+      const row = screen.getByRole("button", { name: focused });
+      expect(row).toHaveFocus();
+
+      // The browser presses a button on every Enter it is not told to ignore.
+      expect(fireEvent.keyDown(row, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(row, { key: "Enter" })).toBe(true);
     });
 
     // The filtered list replaces the tree: matches can live in folders the
