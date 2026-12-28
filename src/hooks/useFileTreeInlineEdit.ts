@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EntryEditingState } from "@/components/layout/FileTreeEntry";
+import { findFileRow } from "@/lib/fileRow";
 
 /**
  * The tree row being named inline, and keyboard focus across the edit: the
@@ -45,8 +46,7 @@ export function useFileTreeInlineEdit() {
   useLayoutEffect(() => {
     const isFocusLost = hasFocusRef.current && document.activeElement === document.body;
     if (!rowToFocus || !isFocusLost) return;
-    const selector = `[data-tree-path="${CSS.escape(rowToFocus.path)}"]`;
-    treeRef.current?.querySelector<HTMLElement>(selector)?.focus();
+    findFileRow(treeRef.current, rowToFocus.path)?.focus();
   }, [rowToFocus]);
 
   return {

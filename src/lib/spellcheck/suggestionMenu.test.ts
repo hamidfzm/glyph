@@ -54,7 +54,9 @@ describe("openSuggestionMenu", () => {
     expect(menuCount()).toBe(1);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
     expect(menuCount()).toBe(1); // non-Escape key leaves it open
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    const escapeKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    document.dispatchEvent(escapeKey);
+    expect(escapeKey.defaultPrevented).toBe(true);
     expect(menuCount()).toBe(0);
   });
 

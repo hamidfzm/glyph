@@ -1,40 +1,76 @@
-/* The vault-wide search overlay reuses the command palette's frame
-   (.command-palette-overlay / .command-palette); only the query row, result
-   rows, and the truncation notice are its own. */
+/* The workspace search, a view of the files sidebar that takes the tree's place. */
 
 .workspace-search {
-  max-height: 70vh;
+  display: block;
+  padding-bottom: 8px;
 }
 
-.workspace-search-header {
+/* Stays in reach while the results scroll under it. The sidebar's ground is
+   see-through on macOS, so it is laid on the surface behind it. */
+.workspace-search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 2px 8px;
+  background:
+    linear-gradient(var(--glyph-sidebar-bg), var(--glyph-sidebar-bg)),
+    var(--color-surface);
+}
+
+/* The phone's drawer is see-through, so nothing may scroll under the field. */
+.sidebar-drawer .workspace-search-bar {
+  position: static;
+  background: none;
+}
+
+.workspace-search-field {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-inline-end: 10px;
-  border-bottom: 1px solid var(--color-border);
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--glyph-radius);
+  background: var(--color-surface);
 }
 
-.workspace-search-header:focus-within {
-  border-bottom-color: var(--color-accent);
+.workspace-search-field:has(.workspace-search-input:focus) {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--glyph-accent-soft);
 }
 
 .workspace-search-input {
   flex: 1 1 auto;
   min-width: 0;
-  border-bottom: 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--glyph-text-base);
+}
+
+.workspace-search-input:focus {
+  outline: none;
+}
+
+.workspace-search-input::placeholder {
+  color: var(--color-text-secondary);
 }
 
 .workspace-search-toggle {
   appearance: none;
-  background: transparent;
-  border: 1px solid transparent;
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  border: 0;
   border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-tertiary);
+  background: transparent;
+  color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
   font-size: var(--glyph-text-sm);
   line-height: 1;
-  padding: 4px 6px;
 }
 
 .workspace-search-toggle:hover {
@@ -43,33 +79,67 @@
 }
 
 .workspace-search-toggle[aria-pressed="true"] {
-  color: var(--color-text-primary);
-  border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  color: var(--color-accent);
   background: var(--glyph-accent-soft);
+  font-weight: 600;
+}
+
+.workspace-search-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--glyph-text-base);
+  font-weight: 400;
+}
+
+.workspace-search-name {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The folder gives way before the file's name does. */
+.workspace-search-folder {
+  flex: 1 1000 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--glyph-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .workspace-search-count {
-  color: var(--color-text-tertiary);
-  font-weight: 400;
-  letter-spacing: normal;
-  margin-inline-start: 6px;
-  text-transform: none;
+  flex: none;
+  font-size: var(--glyph-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .workspace-search-row {
   appearance: none;
-  background: transparent;
-  border: 0;
-  width: 100%;
-  text-align: start;
-  font: inherit;
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 5px 10px;
-  border-radius: var(--glyph-radius);
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  /* Clear of the field that stays put above the results. */
+  scroll-margin-block: var(--search-bar-height) 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
+  font: inherit;
+  font-size: var(--glyph-text-sm);
+  text-align: start;
+}
+
+.sidebar-drawer .workspace-search-row {
+  scroll-margin-top: 8px;
 }
 
 .workspace-search-row:hover,
@@ -81,23 +151,12 @@
 .workspace-search-line {
   flex: 0 0 auto;
   min-width: 2.5ch;
-  text-align: end;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: var(--glyph-text-xs);
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
-/* Tertiary and accent text are too faint on the row's tint. */
-.workspace-search-row:is(:hover, [data-selected="true"]) .workspace-search-line {
-  color: var(--color-text-secondary);
-}
-
-.workspace-search-row:is(:hover, [data-selected="true"]) .workspace-search-mark {
-  color: inherit;
-}
-
-/* One line per match: the snippet is already clipped to a fixed amount of
-   context on each side by the backend, so it only has to not wrap. */
 .workspace-search-snippet {
   flex: 1 1 auto;
   min-width: 0;
@@ -112,9 +171,8 @@
   font-weight: 600;
 }
 
-.workspace-search-truncated {
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-tertiary);
-  font-size: var(--glyph-text-xs);
-  padding: 8px 16px;
+.workspace-search-note {
+  padding: 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--glyph-text-sm);
 }

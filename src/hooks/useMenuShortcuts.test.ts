@@ -42,6 +42,7 @@ function makeHandlers(): MenuEventHandlers {
     closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
+    toggleFocusMode: vi.fn(),
     resetView: vi.fn(),
     openSettings: vi.fn(),
     managePlugins: vi.fn(),

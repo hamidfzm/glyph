@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* The web viewer's build scans only src/web, and its buttons take these classes. */
-@source "../components/layout/emptyStateStyles.ts";
 @import "./tokens.css";
 @import "./platform.css";
 @import "./markdown.css";
@@ -14,6 +12,7 @@
 @import "./editor.css";
 @import "./command-palette.css";
 @import "./workspace-search.css";
+@import "./focus-mode.css";
 @import "./lightbox.css";
 @import "./imageViewer.css";
 @import "./print.css";
@@ -37,8 +36,8 @@
   --color-border: #e6e8ef;
   --color-accent: #2f4fe0;
   --color-accent-hover: #2540c4;
-  /* Accent-tinted background for the update notification bar so it stands out
-     from the toolbar while keeping high-contrast primary text. */
+  /* Accent-tinted ground of the notices over the document, so they stand out from
+     the toolbar while keeping high-contrast primary text. */
   --color-banner-bg: #e6eaff;
   --color-alert-note: var(--color-accent);
   --color-alert-tip: #1a7f37;

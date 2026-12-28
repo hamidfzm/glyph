@@ -37,6 +37,25 @@ describe("editor styles", () => {
   });
 });
 
+describe("focus mode styles", () => {
+  // An open chat panel's own display once outranked this and stayed on screen.
+  it("hides the chrome over any display its own styles set", () => {
+    const hidden = declarationsFor(
+      read("styles/focus-mode.css"),
+      (s) => s === "[data-focus-mode] .ai-chat-panel",
+    );
+    expect(hidden).toContain("display: none !important");
+  });
+
+  it("leaves the title bar its window buttons, and hides the rest in its place", () => {
+    const bar = declarationsFor(
+      read("styles/focus-mode.css"),
+      (s) => s === "[data-focus-mode] .window-bar > :not(.window-controls)",
+    );
+    expect(bar).toContain("visibility: hidden");
+  });
+});
+
 describe("title bar styles", () => {
   // On Windows they are characters, and a copy of the page pasted them as boxes.
   it("keeps the window's icons out of a selection", () => {

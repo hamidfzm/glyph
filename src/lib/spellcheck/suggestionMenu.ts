@@ -67,7 +67,10 @@ export function openSuggestionMenu(options: SuggestionMenuOptions): void {
   }
 
   function onKey(event: KeyboardEvent): void {
-    if (event.key === "Escape") close();
+    if (event.key !== "Escape") return;
+    // Claimed, so the key that closes the menu does not also leave focus mode.
+    event.preventDefault();
+    close();
   }
 
   function addItem(label: string, className: string, action: () => void): void {

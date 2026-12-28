@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { moveFocus, takeFocus } from "./takeFocus";
 
@@ -84,6 +85,14 @@ describe("takeFocus", () => {
     (document.activeElement as HTMLElement).blur();
     giveBack();
     expect(editor).toHaveFocus();
+  });
+
+  it("keeps the key that closed the dialog, still held, from what gets the focus back", () => {
+    const { outside, giveBack } = openDialog();
+    giveBack();
+    expect(fireEvent.keyDown(outside, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(outside, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(outside, { key: "Enter", repeat: true })).toBe(true);
   });
 
   it("leaves focus with what a command opened meanwhile", () => {

@@ -60,6 +60,9 @@ const IDLE_EXPORTERS: ExportHandlers = {
 
 preloadCorePlugins("graph");
 
+/** The menu listeners rebind to the newest handlers in an effect, a moment after the screen updates. */
+const settleListeners = () => act(async () => {});
+
 interface MenuListeners {
   [event: string]: ((event: { payload: unknown }) => void) | undefined;
 }
@@ -197,7 +200,7 @@ describe("App", () => {
     const { container } = render(<App />, { wrapper });
 
     // The empty state waits for session restore, which waits for plugins.
-    await waitFor(() => expect(container.textContent).toMatch(/Open a Markdown file/i));
+    await waitFor(() => expect(container.textContent).toMatch(/Open a Markdown file to start/i));
   });
 
   it("does not crash when settings.loaded is false", async () => {
@@ -348,6 +351,73 @@ describe("App", () => {
       expect(container.querySelector(".tab-breadcrumb")?.textContent).toContain("a.md");
     });
     expect(container.querySelectorAll(".tab-item")).toHaveLength(1);
+  });
+
+  it("searches the workspace in the files sidebar, and gives the tree back on Escape", async () => {
+    const listeners = captureMenuListeners();
+    mockWorkspaceLaunch();
+    const { wrapper } = withProviders();
+    const { container } = render(<App />, { wrapper });
+    const treeRow = () => container.querySelector('[data-tree-path="/workspace/a.md"]');
+    await waitFor(() => expect(treeRow()).not.toBeNull());
+    await settleListeners();
+
+    act(() => listeners["menu-search-workspace"]?.({ payload: undefined }));
+    expect(await screen.findByRole("textbox", { name: "Workspace search query" })).toHaveFocus();
+    expect(treeRow()).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(container.querySelector("search")).toBeNull();
+    expect(treeRow()).toHaveFocus();
+  });
+
+  it("closes the palette when the search opens under it, and comes back from one over it", async () => {
+    const listeners = captureMenuListeners();
+    mockWorkspaceLaunch();
+    const { wrapper } = withProviders();
+    const { container } = render(<App />, { wrapper });
+    await waitFor(() => expect(container.querySelector("[data-tree-path]")).not.toBeNull());
+    await settleListeners();
+    const openPalette = () =>
+      act(() => listeners["menu-open-command-palette"]?.({ payload: undefined }));
+    const palette = () => container.querySelector(".command-palette-overlay:not([inert])");
+
+    openPalette();
+    expect(palette()).not.toBeNull();
+    act(() => listeners["menu-search-workspace"]?.({ payload: undefined }));
+    const field = await screen.findByRole("textbox", { name: "Workspace search query" });
+    expect(palette()).toBeNull();
+    expect(field).toHaveFocus();
+
+    openPalette();
+    expect(field).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(palette()).toBeNull();
+    expect(field).toHaveFocus();
+  });
+
+  it("goes in and out of focus mode, and only with a document open", async () => {
+    const listeners = captureMenuListeners();
+    mockWorkspaceLaunch();
+    const { wrapper } = withProviders();
+    const { container } = render(<App />, { wrapper });
+    const shell = () => container.querySelector("[data-focus-mode]");
+
+    act(() => listeners["menu-toggle-focus-mode"]?.({ payload: undefined }));
+    expect(shell()).toBeNull();
+
+    await waitFor(() => expect(container.querySelector(".tab-breadcrumb")).not.toBeNull());
+    await settleListeners();
+    act(() => listeners["menu-toggle-focus-mode"]?.({ payload: undefined }));
+    expect(shell()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Leave Focus Mode/ }));
+    expect(shell()).toBeNull();
+    expect(screen.queryByRole("button", { name: /Leave Focus Mode/ })).not.toBeInTheDocument();
+
+    act(() => listeners["menu-toggle-focus-mode"]?.({ payload: undefined }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(shell()).toBeNull();
   });
 
   // The real tags and backlinks core plugins, through the real plugin host.

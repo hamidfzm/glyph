@@ -1,0 +1,73 @@
+/* Focus mode: only the document is left on screen. The chrome is hidden rather
+   than unmounted, so a sidebar, a chat draft and a dismissed notice are as they
+   were on the way out. A warning stays: a save that failed has to be seen.
+   Important, as an open chat panel and others set their own display later. */
+[data-focus-mode] .app-banner:not([data-warning]),
+[data-focus-mode] .sidebar-panel,
+[data-focus-mode] .sidebar-drawer-backdrop,
+[data-focus-mode] [data-sidebar-edge],
+[data-focus-mode] .tab-bar-container,
+[data-focus-mode] .status-bar,
+[data-focus-mode] .ai-chat-panel {
+  display: none !important;
+}
+
+/* The title bar stays as a plain strip: it moves the window and holds its
+   buttons. What else is in it keeps its place unseen, as the app menu opens under
+   its button for Alt and F10 too. */
+[data-focus-mode] .window-bar {
+  background: var(--color-surface);
+}
+
+[data-focus-mode] .window-bar > :not(.window-controls) {
+  visibility: hidden;
+}
+
+/* The way out. Under the find bar (z-index 50), which shares its corner. A
+   document can name this class too: the glyph- prefix makes the layout limit
+   count it (rehypeLayoutLimit.ts). */
+.glyph-leave-focus {
+  position: absolute;
+  top: 16px;
+  inset-inline-end: 20px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--glyph-radius);
+  background: var(--glyph-raised);
+  box-shadow: var(--glyph-shadow-pop);
+  color: var(--color-text-primary);
+  font-size: var(--glyph-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--glyph-fast) ease-out;
+}
+
+.glyph-leave-focus:hover {
+  border-color: var(--color-accent);
+}
+
+.glyph-leave-focus[data-awake],
+.glyph-leave-focus:hover,
+.glyph-leave-focus:focus-visible {
+  opacity: 1;
+}
+
+.glyph-leave-focus-key {
+  color: var(--color-text-secondary);
+}
+
+/* A finger does not hover, and there may be no Escape key. */
+@media (hover: none) {
+  .glyph-leave-focus {
+    opacity: 1;
+  }
+
+  .glyph-leave-focus-key {
+    display: none;
+  }
+}

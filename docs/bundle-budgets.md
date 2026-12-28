@@ -57,7 +57,7 @@ optional loads on first use:
   providers, the assistant's tool loop and the code that runs its tool calls
   load on the first question (`useAIChat`). The plugin marketplace rides in the settings chunk as its
   Plugins tab.
-- The workspace search panel (`lazySearchPanel`) and the in-app menu of Windows and Linux (`lazyAppMenu`, with the menu's definition) load on first open. The English settings text loads right after the first screen (`src/main.tsx`); the editor and Settings wait for it.
+- The workspace search (`lazyWorkspaceSearch`) and the in-app menu of Windows and Linux (`lazyAppMenu`, with the menu's definition) load on first open. The English settings text loads right after the first screen (`src/main.tsx`); the editor and Settings wait for it.
 - The image, diagram and table viewer (`lazyLightbox`) loads on first open, and the export toasts (`lazyExportToasts`) on the first export.
 - Syntax highlighting and the gemoji table load when a document first needs
   them (`lazyHighlight`, `lazyGemoji`), and so does KaTeX, through the math

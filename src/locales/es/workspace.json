@@ -1,6 +1,8 @@
 {
   "error": {
-    "couldntOpen": "No se pudo abrir esta carpeta: {{error}}"
+    "couldntOpen": "No se pudo abrir esta carpeta: {{error}}",
+    "couldntOpenFile": "No se pudo abrir \"{{name}}\". Puede que se haya movido o eliminado, o que Glyph no pueda leerlo.",
+    "couldntShowMatch": "Se abrió el archivo, pero no se pudo desplazar hasta esa coincidencia."
   },
   "notice": {
     "nestedWorkspace": "Esta carpeta está dentro de otro espacio de trabajo de Glyph (\"{{path}}\"). Los espacios de trabajo anidados no son compatibles.",

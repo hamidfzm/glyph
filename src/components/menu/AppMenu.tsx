@@ -9,6 +9,7 @@ import { appMenuItems, type MenuFlags } from "@/lib/appMenu";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
 import { runEditCommand } from "@/lib/editCommands";
 import { resolveBindings } from "@/lib/keybindings";
+import { dropHeldKey } from "@/lib/keyboard";
 import { currentPlatform } from "@/lib/platform";
 import type { ExporterContribution } from "@/lib/plugins/types";
 import { ContextMenu } from "./ContextMenu";
@@ -47,6 +48,11 @@ export function AppMenu({
   const actions = menuEventActions(handlers);
   const shortcut = (accelerator?: string | null) =>
     accelerator ? formatAccelerator(accelerator, platform) : undefined;
+  // The Enter that chose a row would go on to add lines to the document.
+  const returnFocus = () => {
+    restoreFocus();
+    dropHeldKey();
+  };
   const items = appMenuItems({
     flags,
     label: (key) => t(key),
@@ -58,19 +64,19 @@ export function AppMenu({
         shortcut: shortcut(entry.accelerator),
         disabled: entry.requiresWorkspace && !workspaceOpen,
         onSelect: () => {
-          restoreFocus();
+          returnFocus();
           entry.run();
         },
       })),
     onSelect: ({ id, event, payload }) => {
       // First, so that a dialog the command opens hands focus back there too.
-      restoreFocus();
+      returnFocus();
       if (id === "open-command-palette") openPalette();
       else if (payload) handlers.aiAction(payload);
       else actions[event]();
     },
     onPredefined: (command) => {
-      restoreFocus();
+      returnFocus();
       if (command === "about") void showAbout(t);
       else runEditCommand(command, trigger);
     },

@@ -1,6 +1,6 @@
-import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "@/components/layout/emptyStateStyles";
 import { MARKDOWN_EXTENSIONS } from "@/lib/extensionConfig";
 import { i18n } from "@/lib/i18n";
+import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "./buttonStyles";
 
 // A constant drawing, on the icon grid the app's own icons use (24 units, stroke 2).
 const MOON_ICON =

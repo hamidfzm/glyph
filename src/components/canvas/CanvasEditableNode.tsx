@@ -87,6 +87,7 @@ export function CanvasEditableNode(props: CanvasEditableNodeProps) {
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
+      e.preventDefault();
       // Discard: mark the edit finished so the end-of-editing commit skips.
       done.current = true;
       props.onEditCancel();

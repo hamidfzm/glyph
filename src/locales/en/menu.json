@@ -30,6 +30,7 @@
   "commandPalette": "Command Palette…",
   "toggleFilesSidebar": "Toggle Files Sidebar",
   "toggleOutlineSidebar": "Toggle Outline Sidebar",
+  "toggleFocusMode": "Focus Mode",
   "zoomIn": "Zoom In",
   "zoomOut": "Zoom Out",
   "actualSize": "Actual Size",

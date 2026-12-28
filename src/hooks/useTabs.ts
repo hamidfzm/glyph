@@ -166,6 +166,7 @@ export function useTabs(options: UseTabsOptions) {
     withActiveTab,
     addToRecent,
     getDefaultEditorMode,
+    onWorkspaceNotice: options.onWorkspaceNotice,
   });
 
   const getWorkspaceRoot = useCallback(() => workspaceRef.current?.root ?? null, [workspaceRef]);

@@ -10,6 +10,7 @@ import {
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { coverApp } from "@/lib/appCover";
 import { startedFromKeyboard } from "@/lib/inputModality";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { scrollTopAfterKey } from "@/lib/scrollKeys";
 
 interface PromptModalProps {
@@ -70,8 +71,7 @@ export function PromptModal({
   // are visited, so the trap is a wrap-around.
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    // The Enter that raised the prompt may still be held, and must not answer it.
-    if (e.key === "Enter" && e.repeat) e.preventDefault();
+    ignoreHeldEnter(e);
     if (e.key !== "Tab") return scrollBody(e);
     const buttons = Array.from(e.currentTarget.querySelectorAll("button"));
     e.preventDefault();
