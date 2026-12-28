@@ -165,17 +165,18 @@ describe("useMenuShortcuts", () => {
     });
     render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
     const save = screen.getByRole("button", { name: "Save" });
-    const press = (code: string, key: string) =>
-      fireEvent.keyDown(save, { code, key, ctrlKey: true });
+    const press = (code: string, key: string, shiftKey = false) =>
+      fireEvent.keyDown(save, { code, key, ctrlKey: true, shiftKey });
     // False when a listener cancels the key.
     expect(press("KeyF", "f")).toBe(false);
     expect(handlers.find).not.toHaveBeenCalled();
     // The listeners of other commands are behind the prompt too.
     expect(press("KeyP", "p")).toBe(false);
     expect(press("KeyG", "g")).toBe(false);
-    // Copy is no command of the app's, and a field needs undo.
+    // Copy is no command of the app's, and a field needs undo and redo.
     expect(press("KeyC", "c")).toBe(true);
     expect(press("KeyZ", "z")).toBe(true);
+    expect(press("KeyZ", "Z", true)).toBe(true);
   });
 
   it("runs the command a user put on a key over the one it is the default of", () => {
