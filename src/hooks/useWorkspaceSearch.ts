@@ -3,6 +3,7 @@ import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { isAppCovered } from "@/lib/appCover";
 import { locateLineInDocument, locateWhenRendered } from "@/lib/documentHighlight";
+import { moveFocus } from "@/lib/takeFocus";
 import {
   DEFAULT_SEARCH_OPTIONS,
   EMPTY_SEARCH_RESULTS,
@@ -102,6 +103,8 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
     if (!root || isAppCovered()) return;
     // A name being typed in the tree is saved on blur, and the tree goes away.
     (document.activeElement as HTMLElement | null)?.blur();
+    // The field may still be loading, and keys go to a caret left in the editor.
+    moveFocus(null);
     if (!filesVisible) toggleFiles();
     setOpenRoot(root);
     setFocusWanted(true);

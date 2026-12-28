@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { coverApp } from "@/lib/appCover";
 import { useFocusMode } from "./useFocusMode";
 
 function renderActive() {
@@ -17,6 +18,17 @@ describe("useFocusMode", () => {
   it("goes on and off with its command", () => {
     const { result } = renderActive();
     act(() => result.current.toggle());
+    expect(result.current.active).toBe(false);
+  });
+
+  it("stays as it is for a command run under a dialog, which hides the result", () => {
+    const { result } = renderActive();
+    const uncover = coverApp("above");
+    act(() => result.current.toggle());
+    act(() => result.current.leave());
+    expect(result.current.active).toBe(true);
+    uncover();
+    act(() => result.current.leave());
     expect(result.current.active).toBe(false);
   });
 
