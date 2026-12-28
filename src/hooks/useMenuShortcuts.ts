@@ -51,21 +51,24 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       return [{ accelerator, run, enabled: command.enabled ?? [] }];
     });
 
-    const boundTo = (event: KeyboardEvent) =>
-      bindings.find(({ accelerator }) => matchesAccelerator(event, accelerator, platform));
     const handleKeyDown = (event: KeyboardEvent) => {
-      const bound = boundTo(event);
+      const bound = bindings.find(({ accelerator }) =>
+        matchesAccelerator(event, accelerator, platform),
+      );
       if (!bound) return;
       event.preventDefault();
       if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
     };
     // Settings and the prompts keep their keys from the document, so the
-    // webview's own shortcut would run there.
+    // webview's own shortcut would run there. Undo is no menu command: a field
+    // in Settings needs the webview's.
+    const menuKeys = commands.flatMap(({ id, nativeMenu }) =>
+      nativeMenu ? (resolved.get(id) ?? []) : [],
+    );
     const handleDialogKey = (event: KeyboardEvent) => {
       const { target } = event;
-      if (target instanceof Element && target.closest(".settings-overlay") && boundTo(event)) {
-        event.preventDefault();
-      }
+      if (!(target instanceof Element) || !target.closest(".settings-overlay")) return;
+      if (menuKeys.some((key) => matchesAccelerator(event, key, platform))) event.preventDefault();
     };
     document.addEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
     window.addEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);

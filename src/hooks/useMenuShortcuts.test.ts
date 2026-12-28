@@ -158,7 +158,10 @@ describe("useMenuShortcuts", () => {
   });
 
   it("runs nothing behind a prompt, nor leaves its key to the webview", () => {
-    const { handlers } = setup("windows");
+    const { handlers } = setup("windows", FLAGS, {
+      "open-command-palette": "CmdOrCtrl+P",
+      print: "CmdOrCtrl+Alt+P",
+    });
     render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
     const save = screen.getByRole("button", { name: "Save" });
     const press = (code: string, key: string) =>
@@ -166,8 +169,11 @@ describe("useMenuShortcuts", () => {
     // False when a listener cancels the key.
     expect(press("KeyF", "f")).toBe(false);
     expect(handlers.find).not.toHaveBeenCalled();
-    // Copy is no command of the app's, and stays the webview's.
+    // The palette's own listener is behind the prompt too.
+    expect(press("KeyP", "p")).toBe(false);
+    // Copy is no command of the app's, and undo none of its menu's.
     expect(press("KeyC", "c")).toBe(true);
+    expect(press("KeyZ", "z")).toBe(true);
   });
 
   it("runs the command a user put on a key over the one it is the default of", () => {

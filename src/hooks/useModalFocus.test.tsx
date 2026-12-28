@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { coverApp } from "@/lib/appCover";
 import { useHeldFocus } from "./useHeldFocus";
 import { useModalFocus } from "./useModalFocus";
 
@@ -42,6 +43,7 @@ function Dialog({
 /** A prompt, which takes focus and hands it back but has no guard of its own. */
 function Prompt() {
   const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => coverApp("above"), []);
   useHeldFocus(true, () => ref.current);
   return (
     <div role="dialog" aria-modal="true">
@@ -154,15 +156,14 @@ describe("useModalFocus", () => {
     expect(button("Current")).toHaveFocus();
   });
 
-  it("still guards the document while a later dialog animates out", () => {
+  it("still guards the document under a preview of a note that passes for a dialog", () => {
     openOver(
       <>
         <Dialog>{SECTIONS}</Dialog>
-        <div inert>
-          <div role="dialog" aria-modal="true" />
-        </div>
+        <div role="dialog" aria-modal="true" />
       </>,
     );
+    expect(button("Current")).toHaveFocus();
     documentBox().focus();
     expect(button("Current")).toHaveFocus();
   });

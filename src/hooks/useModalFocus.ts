@@ -1,6 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useLayoutEffect, useRef } from "react";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
-import { coverApp } from "@/lib/appCover";
+import { coverApp, isSettingsCovered } from "@/lib/appCover";
 import { moveFocus } from "@/lib/takeFocus";
 
 const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
@@ -10,10 +10,14 @@ function firstFocus(dialog: HTMLElement): HTMLElement {
   return dialog.querySelector<HTMLElement>('[aria-current="page"]') ?? dialog;
 }
 
+// Kept here, not looked for in the page: a document can carry a dialog's marks.
+const openDialogs = new Set<HTMLElement>();
+
 function isTopmost(dialog: HTMLElement): boolean {
-  const dialogs = Array.from(document.querySelectorAll('[aria-modal="true"]'));
-  // One that is animating out is inert.
-  return dialogs.filter((other) => !other.closest("[inert]")).at(-1) === dialog;
+  if (isSettingsCovered()) return false;
+  return ![...openDialogs].some(
+    (other) => dialog.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 }
 
 /** Whether `target` is in the app the dialog covers, not in a popup drawn over both. */
@@ -30,6 +34,18 @@ function isCovered(target: EventTarget | null, dialog: HTMLElement): boolean {
  */
 export function useModalFocus(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
+
+  // Before it takes focus, which the dialog under it would take back.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    const uncover = coverApp("settings");
+    openDialogs.add(dialog);
+    return () => {
+      uncover();
+      openDialogs.delete(dialog);
+    };
+  }, [open]);
 
   // A prompt can open while this dialog's code is still loading, and is then on
   // top: it keeps the keyboard until it closes.
@@ -54,11 +70,9 @@ export function useModalFocus(open: boolean, onClose: () => void) {
       e.stopPropagation();
       if (e.key === "Escape") onClose();
     };
-    const uncover = coverApp("settings");
     window.addEventListener("keydown", handleStray, true);
     window.addEventListener("focusin", handleStray);
     return () => {
-      uncover();
       window.removeEventListener("keydown", handleStray, true);
       window.removeEventListener("focusin", handleStray);
     };

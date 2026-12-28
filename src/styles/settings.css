@@ -566,13 +566,14 @@
   color: var(--color-text-primary);
 }
 
-/* On a phone, held either way, Settings fills the window. */
+/* On a phone, held either way, and in a small window, Settings fills the window,
+   below the buttons that close it. */
 @media (max-width: 720px), (max-height: 480px) {
   .settings-dialog {
     width: 100%;
     height: 100%;
-    padding: var(--glyph-safe-top) var(--glyph-safe-right) var(--glyph-safe-bottom)
-      var(--glyph-safe-left);
+    padding: var(--glyph-title-row, var(--glyph-safe-top)) var(--glyph-safe-right)
+      var(--glyph-safe-bottom) var(--glyph-safe-left);
     border: none;
     border-radius: 0;
   }
