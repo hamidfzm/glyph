@@ -8,7 +8,7 @@ const viewer = vi.hoisted(() => ({ fails: false }));
 vi.mock("./Lightbox", () => ({
   Lightbox: () => {
     if (viewer.fails) throw new Error("no viewer");
-    return <div role="dialog" />;
+    return <div role="dialog" aria-label="The viewer" />;
   },
 }));
 
@@ -19,7 +19,7 @@ it(
   async () => {
     render(<Lightbox items={items} index={0} onIndexChange={vi.fn()} onClose={vi.fn()} />);
     expect(
-      await screen.findByRole("dialog", undefined, { timeout: CHUNK_LOAD_TIMEOUT_MS }),
+      await screen.findByRole("dialog", { name: "The viewer" }, { timeout: CHUNK_LOAD_TIMEOUT_MS }),
     ).toBeInTheDocument();
   },
   CHUNK_LOAD_TIMEOUT_MS,

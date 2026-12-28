@@ -69,6 +69,19 @@ describe("runEditCommand", () => {
     view.destroy();
   });
 
+  it("leaves the clipboard alone when the editor has gone by the time it is asked", async () => {
+    const view = new EditorView({ doc: "one two", selection: { anchor: 0, head: 3 } });
+    document.body.append(view.dom);
+    const asked = vi.fn();
+    view.contentDOM.addEventListener("copy", asked);
+
+    runEditCommand("copy", view.contentDOM);
+    view.destroy();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
   it("pastes text into a plain field", async () => {
     runEditCommand("paste", mountInput());
     await vi.waitFor(() =>
@@ -103,6 +116,15 @@ describe("runEditCommand", () => {
 
     runEditCommand("selectAll", document.body);
     expect(window.getSelection()?.containsNode(body.lastElementChild as Node, true)).toBe(true);
+  });
+
+  it("selects nothing where no document is open", async () => {
+    document.body.innerHTML = "<button>Open a file</button>";
+    document.getSelection()?.removeAllRanges();
+    runEditCommand("selectAll", document.body.firstElementChild as HTMLElement);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(execCommand).not.toHaveBeenCalled();
+    expect(document.getSelection()?.toString()).toBe("");
   });
 
   // Its Ctrl+A adds one to the number under the cursor.

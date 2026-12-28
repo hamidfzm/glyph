@@ -1,6 +1,6 @@
 import { platform } from "@tauri-apps/plugin-os";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppMenuButton } from "@/components/layout/AppMenuButton";
 import { AppMenu } from "@/components/menu/lazyAppMenu";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
@@ -14,7 +14,7 @@ const button = () => screen.getByRole("button", { name: "Glyph menu" });
 
 const onBlur = vi.fn();
 
-function openFromField() {
+function openFromField(hasButton = true) {
   render(
     <AppMenuProvider
       flags={{} as MenuFlags}
@@ -22,7 +22,7 @@ function openFromField() {
       openPalette={vi.fn()}
       runPluginExporter={vi.fn()}
     >
-      <AppMenuButton />
+      {hasButton && <AppMenuButton />}
       <p>Some text</p>
       <input aria-label="field" onBlur={onBlur} />
     </AppMenuProvider>,
@@ -58,6 +58,35 @@ it.each([
   cancel();
   expect(button()).toHaveAttribute("aria-expanded", "false");
   expect(field).toHaveFocus();
+});
+
+describe("the place the menu opens at", () => {
+  const box = { left: 40, right: 72, bottom: 38 } as DOMRect;
+  const pointOf = () => vi.mocked(AppMenu).mock.lastCall?.[0].point;
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+  });
+  afterEach(() => {
+    document.documentElement.removeAttribute("dir");
+    vi.restoreAllMocks();
+  });
+
+  it("is under the button, from its left edge", () => {
+    openFromField();
+    expect(pointOf()).toEqual({ x: 40, y: 44, alignRight: false });
+  });
+
+  it("is under the button, from its right edge, in a right-to-left language", () => {
+    document.documentElement.dir = "rtl";
+    openFromField();
+    expect(pointOf()).toEqual({ x: 72, y: 44, alignRight: true });
+  });
+
+  it("is the window's corner when there is no button", () => {
+    openFromField(false);
+    expect(pointOf()).toEqual({ x: 0, y: 6, alignRight: false });
+  });
 });
 
 it("does not count as leaving a field that finishes when it is left", () => {

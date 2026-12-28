@@ -72,8 +72,7 @@ export function MenuPanel({
   const { length } = items;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `length` stands for the menu's height
   useLayoutEffect(() => {
-    const size = panelRef.current?.getBoundingClientRect();
-    if (!size) return;
+    const size = panelRef.current!.getBoundingClientRect();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     setPosition(
       row
@@ -111,7 +110,7 @@ export function MenuPanel({
     }
     const next = menuKeyTarget(
       e.key,
-      rows.map((row) => row.textContent ?? ""),
+      rows.map((row) => row.textContent),
       current,
     );
     if (next === null) return;

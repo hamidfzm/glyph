@@ -1,9 +1,10 @@
 import { message } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppMenuButton } from "@/components/layout/AppMenuButton";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
+import { i18n } from "@/lib/i18n";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { CommandEntry, ExporterEntry } from "@/lib/plugins/types";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
@@ -168,6 +169,31 @@ describe("the app menu", () => {
     fireEvent.click(row("View"));
     fireEvent.click(row("Slide Show"));
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("runs an Edit command on what had the focus", async () => {
+    const execCommand = vi.fn(() => true);
+    Object.assign(document, { execCommand });
+    setup();
+    const field = screen.getByLabelText("field");
+    field.focus();
+    await openMenu();
+    fireEvent.click(row("Edit"));
+    fireEvent.click(row("Select All"));
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith("selectAll");
+    expect(field).toHaveFocus();
+  });
+
+  it("has its labels on the first opening in another language", async () => {
+    await i18n.changeLanguage("de");
+    try {
+      setup();
+      fireEvent.click(screen.getByRole("button"));
+      await screen.findByRole("menu", { name: "Glyph" });
+      expect(row("Datei")).toBeInTheDocument();
+    } finally {
+      await act(() => i18n.changeLanguage("en"));
+    }
   });
 
   it("shows the version in About", async () => {

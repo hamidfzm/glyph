@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContextMenuItem } from "@/lib/contextMenuItems";
 import { ContextMenu, type ContextMenuModel } from "./ContextMenu";
@@ -351,7 +351,11 @@ describe("ContextMenu", () => {
     function open() {
       render(
         <ContextMenu
-          menu={menu([fileMenu(), { kind: "action", label: "Copy", onSelect: vi.fn() }])}
+          menu={menu([
+            fileMenu(),
+            { kind: "separator" },
+            { kind: "action", label: "Copy", onSelect: vi.fn() },
+          ])}
           onClose={vi.fn()}
         />,
       );
@@ -377,6 +381,19 @@ describe("ContextMenu", () => {
       fireEvent.pointerEnter(screen.getByRole("menu", { name: "File" }));
       wait();
       expect(screen.getByRole("menu", { name: "File" })).toBeInTheDocument();
+    });
+
+    it("stays open when the pointer comes back over its row, or rests on a separator", () => {
+      open();
+      over("File");
+      wait();
+      const submenu = screen.getByRole("menu", { name: "File" });
+      over("File");
+      wait();
+      const root = screen.getAllByRole("menu")[0] as HTMLElement;
+      fireEvent.pointerOver(within(root).getByRole("separator"), { pointerType: "mouse" });
+      wait();
+      expect(screen.getByRole("menu", { name: "File" })).toBe(submenu);
     });
 
     it("does not take focus from outside the menu", () => {

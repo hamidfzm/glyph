@@ -45,7 +45,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
   // Dismiss on outside press, Escape, scroll, resize, or window blur.
   useEffect(() => {
     if (!menu) return;
-    const isInside = (e: Event) => rootRef.current?.contains(e.target as Node) ?? false;
+    const isInside = (e: Event) => !!rootRef.current?.contains(e.target as Node);
     const handleOutsidePress = (e: MouseEvent) => {
       if (!isInside(e)) onClose();
     };

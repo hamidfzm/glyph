@@ -36,8 +36,7 @@ export function AppMenu({
   runPluginExporter,
   onClose,
 }: AppMenuProps) {
-  // A language other than English fetches its labels on the first opening.
-  const { t, ready } = useTranslation("menu");
+  const { t } = useTranslation("menu");
   const { settings } = useSettings();
   const overrides = settings.keybindings.overrides;
   const pluginEntries = usePluginMenuEntries(runPluginExporter);
@@ -77,7 +76,5 @@ export function AppMenu({
     },
   });
 
-  return ready ? (
-    <ContextMenu menu={{ ...point, items, trigger, label: "Glyph" }} onClose={onClose} />
-  ) : null;
+  return <ContextMenu menu={{ ...point, items, trigger, label: "Glyph" }} onClose={onClose} />;
 }
