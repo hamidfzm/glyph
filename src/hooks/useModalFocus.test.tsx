@@ -223,6 +223,15 @@ describe("useModalFocus", () => {
     expect(screen.getByLabelText("Field")).toHaveFocus();
   });
 
+  it("passes a control that takes no focus, such as a hidden one", async () => {
+    const user = userEvent.setup();
+    openOver(<Dialog>{SECTIONS}</Dialog>);
+    button("First").focus = () => {};
+    act(() => screen.getByLabelText("Field").focus());
+    await user.tab();
+    expect(button("Current")).toHaveFocus();
+  });
+
   it("goes to the last control on Shift+Tab from the dialog itself", async () => {
     const user = userEvent.setup();
     openOver(<Dialog>{SECTIONS}</Dialog>);

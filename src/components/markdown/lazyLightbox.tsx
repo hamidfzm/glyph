@@ -1,5 +1,6 @@
 import { type ComponentProps, lazy, Suspense, useRef } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { useFocusInside } from "@/hooks/useFocusInside";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { LightboxLoading } from "./LightboxLoading";
 
@@ -12,6 +13,7 @@ export function Lightbox(props: ComponentProps<typeof LightboxLazy>) {
   // Held here and not in the stand-in, which is gone before the viewer closes and
   // the focus goes back to where it was.
   useHeldFocus(true, () => loadingRef.current);
+  useFocusInside(loadingRef);
   return (
     <ErrorBoundary fallback={null} onError={props.onClose}>
       <Suspense fallback={<LightboxLoading ref={loadingRef} onClose={props.onClose} />}>

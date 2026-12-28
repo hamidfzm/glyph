@@ -5,10 +5,12 @@ import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useDragPan } from "@/hooks/useDragPan";
+import { useFocusInside } from "@/hooks/useFocusInside";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useLightboxKeys } from "@/hooks/useLightboxKeys";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import { coverApp } from "@/lib/appCover";
+import { keepTabInside } from "@/lib/keepTabInside";
 import {
   clampScale,
   fitScale,
@@ -140,6 +142,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
     if (document.activeElement?.closest(OPEN_MODAL)) return null;
     return isTable ? tableScrollerRef.current : stageRef.current;
   });
+  useFocusInside(stageRef);
 
   if (!item) return null;
 
@@ -188,6 +191,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
           e.preventDefault();
           onClose();
         }
+        keepTabInside(e);
       }}
     >
       <button

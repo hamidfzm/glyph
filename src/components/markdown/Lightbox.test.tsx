@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LightboxItem } from "@/lib/lightbox";
@@ -65,6 +66,17 @@ describe("Lightbox", () => {
     unmount();
     expect(field).toHaveFocus();
     field.remove();
+  });
+
+  it("keeps Tab inside, both ways", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Actual size (1)" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close (Esc)" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Actual size (1)" })).toHaveFocus();
   });
 
   it("leaves the focus with a prompt that opened while it loaded", () => {

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeOverlays, overlays, showOverlay } from "@/lib/plugins/overlays";
@@ -185,6 +186,24 @@ describe("PluginOverlay", () => {
     act(() => close());
     await waitFor(() => expect(button).toHaveFocus());
     button.remove();
+  });
+
+  it("keeps Tab inside, both ways", async () => {
+    const user = userEvent.setup();
+    render(<PluginOverlay />);
+    open({
+      mount: (el) => {
+        el.append(document.createElement("input"));
+      },
+    });
+    const field = await screen.findByRole("textbox");
+    const close = screen.getByRole("button", { name: "Close (Esc)" });
+    await user.tab({ shift: true });
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(field).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(close).toHaveFocus();
   });
 
   it("leaves focus where the plugin put it, and still restores the opener", async () => {
