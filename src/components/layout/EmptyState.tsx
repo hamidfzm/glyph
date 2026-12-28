@@ -50,8 +50,7 @@ export function EmptyState() {
     <div className="grid grid-cols-[minmax(0,1fr)] h-full overflow-y-auto p-8 select-none">
       <div className="w-[min(640px,100%)] m-auto">
         <header className="flex items-center gap-3.5 mb-8 ps-2.5">
-          {/* The sidebar already carries the mark while a folder is open. */}
-          {!workspace && <GlyphMark size={44} />}
+          <GlyphMark size={44} />
           <div className="min-w-0">
             <h2 className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-[var(--color-text-primary)]">
               {workspace ? t("emptyState.folderHeading") : t("app.name")}

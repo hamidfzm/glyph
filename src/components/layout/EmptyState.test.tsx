@@ -112,6 +112,8 @@ describe("EmptyState", () => {
     const tabs = renderEmptyState({ workspace: makeWorkspace() });
 
     expect(screen.getByText("No file open in this folder")).toBeInTheDocument();
+    // Nothing else on a desktop shows it.
+    expect(document.querySelector("header svg")).toBeInTheDocument();
     expect(screen.getByText("Pick a file from the sidebar to start reading.")).toBeInTheDocument();
     expect(screen.queryByText("New Document")).not.toBeInTheDocument();
     expect(screen.queryByText("Open File")).not.toBeInTheDocument();

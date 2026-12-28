@@ -2,8 +2,8 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
-import { hasOpenDialog } from "@/hooks/useFocusMode";
 import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
+import { hasOpenDialog, OPEN_MODAL } from "@/lib/openModal";
 import { lastSegment, parentDir, relativeToRoot } from "@/lib/paths";
 import type { SearchMatch } from "@/lib/workspaceSearch";
 import { FileIcon } from "./FileIcon";
@@ -68,7 +68,7 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
 
   const handleKeyDown = (event: KeyboardEvent) => {
     // Settings opens over the sidebar and leaves the focus here: its keys are its own.
-    if (hasOpenDialog('[aria-modal="true"]')) return;
+    if (hasOpenDialog(OPEN_MODAL)) return;
     if (event.key === "Escape") {
       // A link preview closes first, and a repeat is the press that closed a dialog.
       if (event.repeat || hasOpenDialog()) return;
@@ -113,12 +113,8 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
         <section key={file.path}>
           <h4 className="workspace-search-file" title={file.path}>
             <FileIcon path={file.path} />
-            <span className="workspace-search-name" dir="auto">
-              {lastSegment(relative)}
-            </span>
-            <span className="workspace-search-folder" dir="auto">
-              {parentDir(relative, "")}
-            </span>
+            <span className="workspace-search-name">{lastSegment(relative)}</span>
+            <span className="workspace-search-folder">{parentDir(relative, "")}</span>
             <span className="workspace-search-count">{file.matches.length}</span>
           </h4>
           {file.matches.map((match, i) => {

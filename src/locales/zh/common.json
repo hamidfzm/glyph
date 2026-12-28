@@ -88,7 +88,7 @@
     "close": "关闭搜索"
   },
   "workspaceSearch": {
-    "title": "在工作区中搜索",
+    "title": "搜索",
     "placeholder": "搜索所有笔记...",
     "queryLabel": "工作区搜索内容",
     "prompt": "输入内容以搜索此工作区中的所有笔记。",

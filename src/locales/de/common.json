@@ -88,7 +88,7 @@
     "close": "Suche schließen"
   },
   "workspaceSearch": {
-    "title": "Im Arbeitsbereich suchen",
+    "title": "Suche",
     "placeholder": "Alle Notizen durchsuchen...",
     "queryLabel": "Suchbegriff für den Arbeitsbereich",
     "prompt": "Tippen, um alle Notizen in diesem Arbeitsbereich zu durchsuchen.",

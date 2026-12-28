@@ -88,7 +88,7 @@
     "close": "Cerrar búsqueda"
   },
   "workspaceSearch": {
-    "title": "Buscar en el espacio de trabajo",
+    "title": "Buscar",
     "placeholder": "Buscar en todas las notas...",
     "queryLabel": "Consulta de búsqueda del espacio de trabajo",
     "prompt": "Escribe para buscar en todas las notas de este espacio de trabajo.",

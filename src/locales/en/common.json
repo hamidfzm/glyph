@@ -88,7 +88,7 @@
     "close": "Close search"
   },
   "workspaceSearch": {
-    "title": "Search in Workspace",
+    "title": "Search",
     "placeholder": "Search all notes...",
     "queryLabel": "Workspace search query",
     "prompt": "Type to search every note in this workspace.",

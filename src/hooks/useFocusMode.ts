@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
+import { hasOpenDialog } from "@/lib/openModal";
 
 export interface FocusMode {
   /** True while everything but the document is hidden. */
@@ -7,11 +8,6 @@ export interface FocusMode {
   toggle: () => void;
   leave: () => void;
 }
-
-// Anything that closes on Escape. One that is closing is inert already, itself
-// or through its wrapper, and an SVG with the role is a drawing in the document.
-export const hasOpenDialog = (selector = '[role="dialog"]:not(svg)') =>
-  [...document.querySelectorAll(selector)].some((dialog) => !dialog.closest("[inert]"));
 
 /**
  * Focus mode, for as long as the window is open: it is not a setting, because

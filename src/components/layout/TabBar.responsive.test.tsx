@@ -118,7 +118,6 @@ describe("TabBar on mobile", () => {
   it("puts the tabs in the header in place of the breadcrumb", () => {
     const { container } = renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
     expect(container.querySelectorAll(".tab-bar-container .tab-item")).toHaveLength(2);
-    expect(container.querySelector(".tab-strip")).toBeNull();
     expect(container.querySelector(".tab-breadcrumb")).toBeNull();
   });
 

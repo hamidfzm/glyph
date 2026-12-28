@@ -59,9 +59,9 @@ export function Sidebar({ side, onOpenPalette, onOpenSync, search }: SidebarProp
       panel="files"
     />
   );
-  // The column that holds the files keeps the brand, the workspace's name and
-  // the search field above its scrolling blocks, and the index warning and
-  // the workspace's sync state below them.
+  // The column that holds the files keeps the workspace's name and the search
+  // field (and the brand, on phones) above its scrolling blocks, and the index
+  // warning and the workspace's sync state below them.
   const filesHead = workspace && (
     <SidebarHeader workspaceRoot={workspace.root} onOpenPalette={onOpenPalette} />
   );

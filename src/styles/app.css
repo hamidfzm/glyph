@@ -36,7 +36,7 @@
   --color-border: #e6e8ef;
   --color-accent: #2f4fe0;
   --color-accent-hover: #2540c4;
-  /* Accent-tinted ground of the notices above the app, so they stand out from
+  /* Accent-tinted ground of the notices over the document, so they stand out from
      the toolbar while keeping high-contrast primary text. */
   --color-banner-bg: #e6eaff;
   --color-alert-note: var(--color-accent);
