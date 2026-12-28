@@ -33,4 +33,19 @@ ignore = [
     # our tree. Revisit when `plist`/`tauri` move to quick-xml >= 0.41.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
+
+    # RUSTSEC-2026-0724 / GHSA-pw6x-mf6v-82h4: a `zbus` without the fix stops
+    # reading its connection at a message whose header holds a field or a flag
+    # it does not know, so one message from a peer on the same bus cuts the
+    # program off from D-Bus.
+    #
+    # Fixed in the lockfile: it holds `zbus` 5.19.1, which carries the fix on
+    # the 5.x line that `tauri-plugin-single-instance` and `tauri-plugin-opener`
+    # require (`^5.9`). The advisory still lists only >= 6.9.0 as patched, so
+    # the audit reports 5.19.1 too. Remove this entry, and the test beside it,
+    # once rustsec/advisory-db#3841, which adds 5.19.1 to the patched versions,
+    # is merged. While the entry stands the audit is silent about `zbus`, so
+    # `scripts/cargo-audit-ignores.test.mjs` keeps a vulnerable one out of the
+    # lockfile.
+    "RUSTSEC-2026-0724",
 ]
