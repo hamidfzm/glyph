@@ -7,7 +7,6 @@ import enCommands from "@/locales/en/commands.json";
 import enCommon from "@/locales/en/common.json";
 import enMenu from "@/locales/en/menu.json";
 import enPlugins from "@/locales/en/plugins.json";
-import enSettings from "@/locales/en/settings.json";
 import enSync from "@/locales/en/sync.json";
 import enWorkspace from "@/locales/en/workspace.json";
 import enWorkspaceSettings from "@/locales/en/workspaceSettings.json";
@@ -15,9 +14,10 @@ import enWorkspaceSettings from "@/locales/en/workspaceSettings.json";
 // Every non-English locale JSON is code-split into its own chunk (Vite turns
 // each `import()` into a separate file) and fetched only when that locale is
 // first activated. English is excluded from the lazy set and bundled inline
-// below, so first paint and missing-key fallback never wait on a load.
+// below, so first paint and missing-key fallback never wait on a load. Its
+// settings text, the largest, is the exception: main.tsx loads it after that.
 const localeFiles = import.meta.glob<Record<string, unknown>>(
-  ["@/locales/*/*.json", "!@/locales/en/**"],
+  ["@/locales/*/*.json", "!@/locales/en/!(settings).json"],
   { import: "default" },
 );
 
@@ -34,22 +34,20 @@ export const i18n = i18next;
 i18n
   .use(
     // On-demand loader: resolves `<locale>/<namespace>.json` to its lazy chunk.
-    // English is bundled (returns null here); unknown locale/namespace pairs
-    // resolve to null and fall back to English.
+    // A pair with none, such as a plugin's own namespace, resolves to null and
+    // falls back to English.
     resourcesToBackend(async (lng: string, ns: string) => {
-      if (lng === FALLBACK_LOCALE) return null;
       const load = localeChunks.get(`${lng}/${ns}`);
       return load ? await load() : null;
     }),
   )
   .use(initReactI18next)
   .init({
-    // English inline as the synchronous fallback; other locales load lazily via
-    // the backend above. `partialBundledLanguages` lets the two coexist.
+    // English inline as the synchronous fallback; its settings text and the other
+    // locales load lazily via the backend above. `partialBundledLanguages` lets the two coexist.
     resources: {
       en: {
         common: enCommon,
-        settings: enSettings,
         workspaceSettings: enWorkspaceSettings,
         commands: enCommands,
         ai: enAi,
@@ -65,7 +63,7 @@ i18n
     defaultNS: "common",
     // A copy: i18next appends every namespace it later sees to the array it
     // is given, and the list stays the app's own (see pluginNamespace.ts).
-    ns: [...NAMESPACES],
+    ns: NAMESPACES.filter((ns) => ns !== "settings"),
     // React already escapes interpolated values, so i18next must not double-escape.
     interpolation: { escapeValue: false },
     // We drive loading ourselves and want synchronous renders in tests.

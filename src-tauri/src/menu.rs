@@ -1,51 +1,21 @@
-// Pure menu-action plumbing. Everything in this file is independent of the
-// Tauri runtime: `MenuAction` is plain data, `menu_action_for_id` is a pure
-// `&str -> Option<MenuAction>` mapping, `dispatch_menu_action` is generic
-// over `tauri::Runtime` so it can be driven by `tauri::test::MockRuntime`, and
-// the `MenuRegistry` lookup and teardown rules are generic over what they hold.
+// Pure menu-action plumbing for the native menu, which only macOS shows.
+// `MenuAction` is plain data, `menu_action_for_id` maps an id to it through
+// [`crate::menu_definition`], and `dispatch_menu_action` is generic over
+// `tauri::Runtime` so it can be driven by `tauri::test::MockRuntime`.
 //
 // The runtime-bound half (build_menu / apply_menu_state / handle_menu_event)
 // lives in [`crate::menu_runtime`] and is excluded from codecov. We re-export
 // the surface here so callers can write `menu::build_menu(...)` and don't have
 // to know about the split.
 
-pub use crate::menu_runtime::{
-    apply_menu_state, build_menu, handle_menu_event, MenuRegistry, MenuStateFlags,
-};
-
-use std::collections::HashMap;
+pub use crate::menu_runtime::{apply_menu_state, build_menu, handle_menu_event, NativeMenu};
 
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
 
-/// The menu refs serving window `label`: its own (Windows), else the shared
-/// app menu's, held under `main`.
-pub fn refs_for_window<'a, T>(refs: &'a HashMap<String, T>, label: &str) -> Option<&'a T> {
-    refs.get(label).or_else(|| refs.get("main"))
-}
+use crate::menu_definition::find_item;
 
-/// [`refs_for_window`], for a caller that changes the refs it finds.
-pub fn refs_for_window_mut<'a, T>(
-    refs: &'a mut HashMap<String, T>,
-    label: &str,
-) -> Option<&'a mut T> {
-    let key = if refs.contains_key(label) {
-        label
-    } else {
-        "main"
-    };
-    refs.get_mut(key)
-}
-
-/// Drop a destroyed window's menu refs. A shared app menu's refs serve every
-/// window, so without per-window menus they outlive all of them.
-pub fn forget_window_refs<T>(refs: &mut HashMap<String, T>, label: &str, per_window_menus: bool) {
-    if per_window_menus {
-        refs.remove(label);
-    }
-}
-
-/// Whether window `label` may write a shared app menu's enabled state. The
+/// Whether window `label` may write the app menu's enabled state. The
 /// menu mirrors the focused window, which re-sends its state on gaining focus.
 pub fn may_write_shared_menu_state(label: &str, focused: Option<&str>) -> bool {
     match focused {
@@ -80,12 +50,6 @@ pub struct PluginMenuEntry {
 }
 
 impl PluginMenuEntry {
-    /// Whether the item is enabled when listed: its menu's own condition must
-    /// hold, and a workspace must be open if it needs one.
-    pub fn starts_enabled(&self, menu_enabled: bool, has_workspace: bool) -> bool {
-        menu_enabled && (!self.requires_workspace || has_workspace)
-    }
-
     fn is_listable(&self) -> bool {
         let key_fits = !self.key.is_empty() && self.key.len() <= MAX_PLUGIN_MENU_KEY;
         let label_fits =
@@ -139,110 +103,37 @@ struct PluginItemEvent {
     key: String,
 }
 
-/// Id of the plugin item listed under `key` in `menu`. The key is hex-encoded
-/// so any string is a safe id (`:` would read as a window prefix).
+/// Id of the plugin item listed under `key` in `menu`.
 pub fn plugin_menu_item_id(menu: &str, key: &str) -> String {
-    let hex: String = key.bytes().map(|byte| format!("{byte:02x}")).collect();
-    format!("plugin-{menu}-{hex}")
-}
-
-fn decode_hex(hex: &str) -> Option<String> {
-    let is_hex = hex.len().is_multiple_of(2) && hex.bytes().all(|b| b.is_ascii_hexdigit());
-    if hex.is_empty() || !is_hex {
-        return None;
-    }
-    let bytes = (0..hex.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).ok())
-        .collect::<Option<Vec<u8>>>()?;
-    String::from_utf8(bytes).ok()
+    format!("plugin-{menu}-{key}")
 }
 
 fn plugin_menu_action(id: &str) -> Option<MenuAction> {
-    let (menu, hex) = id.strip_prefix("plugin-")?.split_once('-')?;
+    let (menu, key) = id.strip_prefix("plugin-")?.split_once('-')?;
     let menu = PLUGIN_MENUS.into_iter().find(|m| *m == menu)?;
-    Some(MenuAction::PluginItem {
+    (!key.is_empty()).then(|| MenuAction::PluginItem {
         menu,
-        key: decode_hex(hex)?,
+        key: key.to_string(),
     })
 }
 
-/// Split a menu item id into its owning-window label and base id. Per-window
-/// menus (Windows) build ids like "w1:close-tab" so events route to the owning
-/// window without relying on focus; bare ids (shared app menu on macOS/Linux)
-/// return None and the caller falls back to the focused window.
-pub fn parse_menu_id(id: &str) -> (Option<&str>, &str) {
-    match id.split_once(':') {
-        Some((label, base)) => (Some(label), base),
-        None => (None, id),
-    }
-}
-
 /// Pure mapping from a native menu item id to the action `handle_menu_event`
-/// should perform. Split out so each arm is unit-testable without spinning up
-/// a Tauri runtime.
+/// should perform.
 pub fn menu_action_for_id(id: &str) -> Option<MenuAction> {
-    if let Some(action) = plugin_menu_action(id) {
-        return Some(action);
+    #[cfg(debug_assertions)]
+    if id == "toggle-devtools" {
+        return Some(MenuAction::ToggleDevTools);
     }
-    let emit = |event| {
+    if id == "close" {
+        return Some(MenuAction::CloseWindow);
+    }
+    plugin_menu_action(id).or_else(|| {
+        let item = find_item(id)?;
         Some(MenuAction::Emit {
-            event,
-            payload: None,
+            event: item.event.as_deref()?,
+            payload: item.payload.as_deref(),
         })
-    };
-    match id {
-        "new" => emit("menu-new"),
-        "open" => emit("menu-open-file"),
-        "open-folder" => emit("menu-open-folder"),
-        "save" => emit("menu-save"),
-        "toggle-auto-save" => emit("menu-toggle-auto-save"),
-        "new-workspace" => emit("menu-new-workspace"),
-        "close-tab" => emit("menu-close-tab"),
-        "close-workspace" => emit("menu-close-workspace"),
-        "reset-view" => emit("menu-reset-view"),
-        "print" => emit("menu-print"),
-        "export-html" => emit("menu-export-html"),
-        "export-docx" => emit("menu-export-docx"),
-        "export-epub" => emit("menu-export-epub"),
-        "export-pdf" => emit("menu-export-pdf"),
-        "export-website" => emit("menu-export-website"),
-        "copy-share-link" => emit("menu-copy-share-link"),
-        "workspace-settings" => emit("menu-workspace-settings"),
-        "close" => Some(MenuAction::CloseWindow),
-        "toggle-files-sidebar" => emit("menu-toggle-files-sidebar"),
-        "toggle-outline-sidebar" => emit("menu-toggle-outline-sidebar"),
-        "toggle-focus-mode" => emit("menu-toggle-focus-mode"),
-        "open-command-palette" => emit("menu-open-command-palette"),
-        "open-settings" => emit("menu-open-settings"),
-        "manage-plugins" => emit("menu-manage-plugins"),
-        "ai-chat" => emit("menu-ai-chat"),
-        "ai-summarize" => Some(MenuAction::Emit {
-            event: "menu-ai-action",
-            payload: Some("summarize"),
-        }),
-        "ai-explain" => Some(MenuAction::Emit {
-            event: "menu-ai-action",
-            payload: Some("explain"),
-        }),
-        "ai-simplify" => Some(MenuAction::Emit {
-            event: "menu-ai-action",
-            payload: Some("simplify"),
-        }),
-        "ai-read-aloud" => emit("menu-ai-read-aloud"),
-        "zoom-in" => emit("menu-zoom-in"),
-        "zoom-out" => emit("menu-zoom-out"),
-        "actual-size" => emit("menu-zoom-reset"),
-        "find" => emit("menu-find"),
-        "search-workspace" => emit("menu-search-workspace"),
-        "toggle-edit" => emit("menu-toggle-edit"),
-        "documentation" => emit("menu-documentation"),
-        "release-notes" => emit("menu-release-notes"),
-        "report-issue" => emit("menu-report-issue"),
-        #[cfg(debug_assertions)]
-        "toggle-devtools" => Some(MenuAction::ToggleDevTools),
-        _ => None,
-    }
+    })
 }
 
 /// Dispatch a resolved [`MenuAction`] against an `AppHandle`, targeting the
@@ -288,6 +179,7 @@ pub fn dispatch_menu_action<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::menu_definition::{MenuEntry, MENUS};
 
     fn emit(event: &'static str) -> MenuAction {
         MenuAction::Emit {
@@ -326,21 +218,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_menu_entry_starts_enabled_only_when_its_conditions_hold() {
-        let anywhere = entry("k", "L");
-        assert!(anywhere.starts_enabled(true, false));
-        assert!(!anywhere.starts_enabled(false, true));
-
-        let in_workspace = PluginMenuEntry {
-            requires_workspace: true,
-            ..entry("k", "L")
-        };
-        assert!(in_workspace.starts_enabled(true, true));
-        assert!(!in_workspace.starts_enabled(true, false));
-        assert!(!in_workspace.starts_enabled(false, true));
-    }
-
-    #[test]
     fn plugin_item_ids_round_trip_any_key() {
         assert_eq!(
             menu_action_for_id(&plugin_menu_item_id("file", "notes.today")),
@@ -351,7 +228,6 @@ mod tests {
         );
         for key in ["slides.revealjs", "w1:odd key/é", "-"] {
             let id = plugin_menu_item_id("export", key);
-            assert_eq!(parse_menu_id(&id), (None, id.as_str()), "{key}");
             assert_eq!(
                 menu_action_for_id(&id),
                 Some(MenuAction::PluginItem {
@@ -373,11 +249,7 @@ mod tests {
     fn malformed_plugin_item_ids_return_none() {
         for id in [
             "plugin-export-",
-            "plugin-export-6",
-            "plugin-export-zz",
-            "plugin-export-+f",
-            "plugin-export-ff",
-            "plugin-help-61",
+            "plugin-help-slides",
             "plugin-export",
             "plugin-",
         ] {
@@ -423,52 +295,9 @@ mod tests {
         assert_eq!(refused, 3);
     }
 
-    /// A registry whose entries are named after the window that owns them.
-    fn registry(labels: &[&'static str]) -> HashMap<String, &'static str> {
-        labels.iter().map(|l| (l.to_string(), *l)).collect()
-    }
-
-    #[test]
-    fn shared_menu_refs_outlive_the_main_window() {
-        // macOS/Linux: the one app menu still serves the windows left open.
-        let mut refs = registry(&["main"]);
-        forget_window_refs(&mut refs, "main", false);
-
-        assert_eq!(refs_for_window(&refs, "w1"), Some(&"main"));
-    }
-
-    #[test]
-    fn per_window_menu_refs_are_dropped_with_their_window() {
-        // Windows: each window owns its menu, so its refs die with it.
-        let mut refs = registry(&["main", "w1"]);
-        forget_window_refs(&mut refs, "main", true);
-
-        assert_eq!(refs_for_window(&refs, "main"), None);
-        assert_eq!(refs_for_window(&refs, "w1"), Some(&"w1"));
-    }
-
-    #[test]
-    fn closing_a_spawned_window_keeps_the_main_window_s_menu_refs() {
-        // Windows: only w1's refs go, so its label now resolves to main's.
-        let mut refs = registry(&["main", "w1"]);
-        forget_window_refs(&mut refs, "w1", true);
-
-        assert_eq!(refs_for_window(&refs, "w1"), Some(&"main"));
-    }
-
-    #[test]
-    fn refs_to_change_resolve_like_refs_to_read() {
-        let mut refs = registry(&["main", "w1"]);
-        assert_eq!(refs_for_window_mut(&mut refs, "w1"), Some(&mut "w1"));
-        assert_eq!(refs_for_window_mut(&mut refs, "w2"), Some(&mut "main"));
-
-        let mut none: HashMap<String, &'static str> = HashMap::new();
-        assert_eq!(refs_for_window_mut(&mut none, "w1"), None);
-    }
-
     #[test]
     fn shared_menu_takes_state_only_from_the_focused_window() {
-        // macOS/Linux: a background window (or a late push from the window
+        // A background window (or a late push from the window
         // that just lost focus) must not overwrite the focused window's state.
         assert!(may_write_shared_menu_state("w1", Some("w1")));
         assert!(!may_write_shared_menu_state("main", Some("w1")));
@@ -487,89 +316,34 @@ mod tests {
     }
 
     #[test]
-    fn parse_menu_id_splits_owner_prefixed_ids() {
-        // Regression: per-window menus (Windows) embed the owning label so a
-        // menu click routes to its own window, not the focused-window guess
-        // (focus reads false while the Win32 menu loop is closing, which sent
-        // one window's Close Workspace to main).
-        assert_eq!(
-            parse_menu_id("w1:close-workspace"),
-            (Some("w1"), "close-workspace")
-        );
-        assert_eq!(parse_menu_id("main:open"), (Some("main"), "open"));
-        assert_eq!(parse_menu_id("close-tab"), (None, "close-tab"));
-        assert_eq!(parse_menu_id(""), (None, ""));
+    fn every_item_does_something() {
+        fn check(entries: &'static [MenuEntry]) {
+            for entry in entries {
+                match entry {
+                    MenuEntry::Submenu(submenu) => check(&submenu.items),
+                    MenuEntry::Item(item) => {
+                        assert!(menu_action_for_id(&item.id).is_some(), "{}", item.id);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for menu in MENUS.iter() {
+            check(&menu.items);
+        }
     }
 
     #[test]
-    fn file_menu_ids_emit_their_events() {
+    fn item_ids_emit_their_events() {
         assert_eq!(menu_action_for_id("open"), Some(emit("menu-open-file")));
         assert_eq!(
-            menu_action_for_id("open-folder"),
-            Some(emit("menu-open-folder"))
+            menu_action_for_id("actual-size"),
+            Some(emit("menu-zoom-reset"))
         );
-        assert_eq!(menu_action_for_id("new"), Some(emit("menu-new")));
-        assert_eq!(menu_action_for_id("save"), Some(emit("menu-save")));
-        assert_eq!(
-            menu_action_for_id("toggle-auto-save"),
-            Some(emit("menu-toggle-auto-save"))
-        );
-        assert_eq!(
-            menu_action_for_id("new-workspace"),
-            Some(emit("menu-new-workspace"))
-        );
-        assert_eq!(
-            menu_action_for_id("close-tab"),
-            Some(emit("menu-close-tab"))
-        );
-        assert_eq!(
-            menu_action_for_id("close-workspace"),
-            Some(emit("menu-close-workspace"))
-        );
-        assert_eq!(
-            menu_action_for_id("reset-view"),
-            Some(emit("menu-reset-view"))
-        );
-        assert_eq!(menu_action_for_id("print"), Some(emit("menu-print")));
-        assert_eq!(
-            menu_action_for_id("open-settings"),
-            Some(emit("menu-open-settings"))
-        );
-        assert_eq!(
-            menu_action_for_id("manage-plugins"),
-            Some(emit("menu-manage-plugins"))
-        );
-    }
-
-    #[test]
-    fn export_ids_emit_their_events() {
+        // Nested in File > Export.
         assert_eq!(
             menu_action_for_id("export-html"),
             Some(emit("menu-export-html"))
-        );
-        assert_eq!(
-            menu_action_for_id("export-docx"),
-            Some(emit("menu-export-docx"))
-        );
-        assert_eq!(
-            menu_action_for_id("export-epub"),
-            Some(emit("menu-export-epub"))
-        );
-        assert_eq!(
-            menu_action_for_id("export-pdf"),
-            Some(emit("menu-export-pdf"))
-        );
-        assert_eq!(
-            menu_action_for_id("export-website"),
-            Some(emit("menu-export-website"))
-        );
-        assert_eq!(
-            menu_action_for_id("copy-share-link"),
-            Some(emit("menu-copy-share-link"))
-        );
-        assert_eq!(
-            menu_action_for_id("workspace-settings"),
-            Some(emit("menu-workspace-settings"))
         );
     }
 
@@ -584,41 +358,6 @@ mod tests {
         assert_eq!(
             menu_action_for_id("toggle-devtools"),
             Some(MenuAction::ToggleDevTools)
-        );
-    }
-
-    #[test]
-    fn view_menu_ids_emit_their_events() {
-        assert_eq!(
-            menu_action_for_id("toggle-files-sidebar"),
-            Some(emit("menu-toggle-files-sidebar"))
-        );
-        assert_eq!(
-            menu_action_for_id("toggle-outline-sidebar"),
-            Some(emit("menu-toggle-outline-sidebar"))
-        );
-        assert_eq!(
-            menu_action_for_id("toggle-focus-mode"),
-            Some(emit("menu-toggle-focus-mode"))
-        );
-        assert_eq!(
-            menu_action_for_id("open-command-palette"),
-            Some(emit("menu-open-command-palette"))
-        );
-        assert_eq!(menu_action_for_id("zoom-in"), Some(emit("menu-zoom-in")));
-        assert_eq!(menu_action_for_id("zoom-out"), Some(emit("menu-zoom-out")));
-        assert_eq!(
-            menu_action_for_id("actual-size"),
-            Some(emit("menu-zoom-reset"))
-        );
-        assert_eq!(menu_action_for_id("find"), Some(emit("menu-find")));
-        assert_eq!(
-            menu_action_for_id("search-workspace"),
-            Some(emit("menu-search-workspace"))
-        );
-        assert_eq!(
-            menu_action_for_id("toggle-edit"),
-            Some(emit("menu-toggle-edit"))
         );
     }
 
@@ -640,22 +379,6 @@ mod tests {
         assert_eq!(
             menu_action_for_id("ai-read-aloud"),
             Some(emit("menu-ai-read-aloud"))
-        );
-    }
-
-    #[test]
-    fn help_menu_ids_emit_their_events() {
-        assert_eq!(
-            menu_action_for_id("documentation"),
-            Some(emit("menu-documentation"))
-        );
-        assert_eq!(
-            menu_action_for_id("release-notes"),
-            Some(emit("menu-release-notes"))
-        );
-        assert_eq!(
-            menu_action_for_id("report-issue"),
-            Some(emit("menu-report-issue"))
         );
     }
 

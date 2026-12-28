@@ -9,7 +9,10 @@
   /* Width comes from settings (layout.aiPanelWidth) as an inline style; the
      max is a hard guard matching AI_PANEL_WIDTH_MAX_FRACTION. */
   max-width: 45vw;
-  flex-shrink: 0;
+  /* Beside sidebars too wide for the window it narrows, so that its own Close
+     stays in the window. */
+  flex-shrink: 1;
+  min-width: 0;
   min-height: 0;
   background: var(--color-surface);
   border-inline-start: 1px solid var(--color-border);
@@ -28,7 +31,7 @@
   gap: 9px;
   /* The same height as the document's header, so with one tab open their
      rules line up. */
-  min-height: 62px;
+  min-height: 48px;
   padding: 0 20px;
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;

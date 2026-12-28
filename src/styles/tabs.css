@@ -1,19 +1,10 @@
-/* The open tabs, in a slim row over the header once there is a second one. */
-.tab-strip {
-  display: flex;
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-secondary);
-  flex-shrink: 0;
-}
-
 /* The header of the document column: where the active document lives, then
    the mode switch and the action buttons. On a phone the tabs sit here. */
 .tab-bar-container {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 62px;
+  min-height: 48px;
   padding: 0 20px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);

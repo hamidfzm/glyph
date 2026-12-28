@@ -1,0 +1,182 @@
+/* The window's top row on the desktop: the tabs, between what macOS or Glyph
+   puts at either end. A phone has none. */
+[data-platform="macos"],
+[data-platform="windows"],
+[data-platform="linux"] {
+  --glyph-title-row: 40px;
+}
+
+.window-bar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--glyph-title-row);
+  padding-inline: 8px;
+  background: var(--color-surface-secondary);
+}
+
+/* On the left in a right-to-left language too. */
+.window-bar[data-traffic-lights] {
+  padding-left: 80px;
+}
+
+.window-bar-lead {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: max-content;
+  padding-inline-end: 6px;
+}
+
+.window-bar .mode-toggle-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.mode-toggle-btn[aria-expanded="true"] {
+  background: var(--glyph-hover);
+}
+
+/* The sidebar's button is at the far end, over the sidebar's edge. */
+.window-bar-lead .mode-toggle-btn:last-child {
+  margin-inline-start: auto;
+}
+
+/* No wider than the tabs, so the rest of the row drags the window. */
+.window-bar .tab-bar-scroll {
+  flex: 0 1 auto;
+  align-self: flex-end;
+  margin-inline-end: 4px;
+}
+
+/* The active tab runs into the header under it. The space below its name is the
+   space above the tab, so the name is level with the rest of the row. */
+.window-bar .tab-item {
+  height: calc(var(--glyph-title-row) - 6px);
+  padding-block: 0 6px;
+  border-radius: 8px 8px 0 0;
+}
+
+.window-bar .tab-item[data-active] {
+  box-shadow: none;
+}
+
+/* Over a dialog's backdrop (100), since the window can still be closed there,
+   and under the full-screen overlays (200), which cover the title bar. */
+.window-controls {
+  position: absolute;
+  z-index: 110;
+  top: 0;
+  inset-inline-end: 0;
+  display: flex;
+  height: var(--glyph-title-row);
+}
+
+/* `absolute` above is for the crash screen, which has no title bar around them. */
+.window-bar .window-controls {
+  position: relative;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-inline: auto -8px;
+}
+
+/* A prompt outranks everything it can be raised over (1100), but the window can
+   still be closed there too. */
+:root:has([aria-modal="true"].prompt-overlay) .window-controls {
+  z-index: 1101;
+}
+
+/* A document can style itself, down to a fixed position over the window's
+   buttons. Paint containment keeps all of it inside whatever shows it: the
+   document's scroller, a link's preview, and the plugin views and panels, which
+   can mount Markdown too. */
+[data-scroll-container],
+.markdown-host {
+  contain: paint;
+}
+
+@media print {
+  [data-scroll-container],
+  .markdown-host {
+    contain: none;
+  }
+}
+
+.window-button {
+  display: flex;
+  width: 46px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  /* Windows' icons are text, which Select All would copy with the document. */
+  user-select: none;
+}
+
+.window-button:hover {
+  color: var(--color-text-primary);
+}
+
+.window-button-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.window-button:hover .window-button-face {
+  background: var(--glyph-hover);
+}
+
+.window-button:active .window-button-face {
+  background: var(--glyph-press);
+}
+
+/* As Windows 11 draws them: its icon font at caption size, in the text's own
+   color, and its red on Close, which is the same in both themes. */
+[data-platform="windows"] .window-button {
+  color: var(--color-text-primary);
+}
+
+[data-platform="windows"] .window-button-face {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-size: 10px;
+}
+
+[data-platform="windows"] .window-button[data-close]:hover {
+  color: #ffffff;
+}
+
+[data-platform="windows"] .window-button[data-close]:hover .window-button-face {
+  background: #c42b1c;
+}
+
+[data-platform="windows"] .window-button[data-close]:active .window-button-face {
+  background: #b3271a;
+}
+
+/* As GNOME (Adwaita) draws them: a circle that is there before the pointer is. */
+[data-platform="linux"] .window-controls {
+  padding-inline-end: 6px;
+}
+
+[data-platform="linux"] .window-button {
+  width: 36px;
+  color: var(--color-text-primary);
+}
+
+[data-platform="linux"] .window-button-face {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+[data-platform="linux"] .window-button:hover .window-button-face {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+[data-platform="linux"] .window-button:active .window-button-face {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}

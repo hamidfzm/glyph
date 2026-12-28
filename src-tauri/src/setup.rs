@@ -12,7 +12,8 @@ use tauri::Manager;
 use tauri_plugin_store::StoreExt;
 
 #[cfg(desktop)]
-use crate::{cli, commands, data_dir, grants, menu, open_launch, windows, windows_runtime};
+use crate::{cli, commands, data_dir, grants, open_launch};
+use crate::{windows, windows_runtime};
 
 /// The renderer-facing stores, by file name under the app data dir.
 pub(crate) const SETTINGS_STORE: &str = "settings.json";
@@ -40,15 +41,7 @@ pub fn setup_app(
 
     // tauri.conf.json's window, which Tauri leaves to this hook
     // (`create: false`) so it gets the media guard like every other window.
-    let main = app
-        .config()
-        .app
-        .windows
-        .first()
-        .cloned()
-        .ok_or("tauri.conf.json declares no window")?;
-    let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?;
-    crate::media_guard::guard(app.handle(), builder).build()?;
+    windows_runtime::window_builder(app.handle(), windows::MAIN_WINDOW)?.build()?;
 
     for (file, auto_save) in STORES {
         let mut builder = app.store_builder(file);
@@ -67,18 +60,15 @@ pub fn setup_app(
     // this hook ran may have claimed `main` for its folder.
     #[cfg(desktop)]
     {
-        // Windows uses per-window menus with owner-prefixed item ids
-        // (see build_menu); other platforms share one app menu.
-        #[cfg(windows)]
-        let menu_owner = Some("main");
-        #[cfg(not(windows))]
-        let menu_owner = None;
-        let (menu, menu_refs) = menu::build_menu(app.handle(), menu_owner)?;
-        app.set_menu(menu)?;
-        // Start with everything disabled; the frontend reasserts state
-        // as soon as it mounts and learns about the active tab and settings.
-        let _ = menu::apply_menu_state(&menu_refs, &menu::MenuStateFlags::default());
-        app.manage(menu::MenuRegistry::with_main(menu_refs));
+        #[cfg(target_os = "macos")]
+        {
+            let (menu, refs) = crate::menu::build_menu(app.handle())?;
+            app.set_menu(menu)?;
+            // Start with everything disabled; the frontend reasserts state
+            // as soon as it mounts and learns about the active tab and settings.
+            let _ = crate::menu::apply_menu_state(&refs, &Default::default());
+            app.manage(crate::menu::NativeMenu(std::sync::Mutex::new(refs)));
+        }
 
         // The window from tauri.conf.json, built above; spawned windows are
         // watched where they are built.

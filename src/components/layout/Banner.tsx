@@ -14,7 +14,7 @@ interface BannerProps {
   isWarning?: boolean;
 }
 
-/** One notice above the app: a tinted strip with an icon, a message and what to do about it. */
+/** One notice over the document: a tinted strip with an icon, a message and what to do about it. */
 export function Banner({
   icon,
   children,

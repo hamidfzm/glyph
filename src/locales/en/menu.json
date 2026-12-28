@@ -42,5 +42,11 @@
   "aiReadAloud": "Read Aloud",
   "documentation": "Documentation",
   "releaseNotes": "Release Notes",
-  "reportIssue": "Report an Issue"
+  "reportIssue": "Report an Issue",
+  "cut": "Cut",
+  "copy": "Copy",
+  "paste": "Paste",
+  "selectAll": "Select All",
+  "about": "About Glyph",
+  "aboutText": "Glyph {{version}}\nA modern, cross-platform Markdown viewer\n\nhttps://github.com/hamidfzm/glyph"
 }

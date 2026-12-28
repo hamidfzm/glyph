@@ -1,7 +1,7 @@
 import { type ComponentPropsWithoutRef, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isMobilePlatform } from "@/lib/platform";
-import { WikilinkPreview } from "./WikilinkPreview";
+import { WikilinkPreview } from "./lazyWikilinkPreview";
 
 const OPEN_DELAY_MS = 350;
 // Grace period so the pointer can travel from the anchor into the popover.

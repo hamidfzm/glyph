@@ -4,8 +4,6 @@
 
 use tauri::{DragDropEvent, Manager, Runtime, Window, WindowEvent};
 
-#[cfg(desktop)]
-use crate::menu;
 use crate::{is_supported_file, windows, windows_runtime};
 
 pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
@@ -25,10 +23,6 @@ pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) 
                 }
             }
             windows_runtime::forget_window(window.app_handle(), &registry, label);
-        }
-        #[cfg(desktop)]
-        if let Some(menus) = window.try_state::<menu::MenuRegistry<R>>() {
-            menus.remove(window.label());
         }
     }
     // Drag and drop of folders or markdown files, routed the same way as

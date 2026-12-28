@@ -14,7 +14,7 @@ In the same commit as the removal, also delete or update:
 - **Tests.** Drop `*.test.ts`/`*.test.tsx` cases and mocks that exercise the removed code. Don't leave a `skip` or a comment, just delete.
 - **Types and enums.** Prune fields, variants, and union members that no caller writes anymore. If an interface only had one consumer and that consumer is gone, the interface goes too.
 - **Settings.** Remove now-unused entries from `src/lib/settings.ts` defaults, types, and the `SettingsModal` UI. If migration is needed for users with old persisted values, do it in the same PR.
-- **Menu items, shortcuts, and capabilities.** Drop entries from `src-tauri/src/menu.rs`, accelerators in `src/lib/keyboard.ts`, and capability grants in `src-tauri/capabilities/*.json` that no longer have a handler.
+- **Menu items, shortcuts, and capabilities.** Drop entries from `src-tauri/menu.json`, shortcuts from `src/lib/bindableCommands.ts`, and capability grants in `src-tauri/capabilities/*.json` that no longer have a handler.
 - **Rust commands.** Remove `#[tauri::command]` functions whose only callers were the deleted frontend code, and prune them from `tauri::generate_handler![…]`.
 - **Styles.** Delete CSS classes, custom properties, and `data-*` selectors used only by the removed UI. Remove the corresponding `@import` in `src/styles/app.css` if a whole file goes.
 - **Docs.** Update `README.md`, `samples/README.md`, and any rule files that referenced the removed behaviour. If the change drops a keyboard shortcut, remove the row from the shortcuts table.

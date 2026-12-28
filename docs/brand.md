@@ -82,8 +82,8 @@ The outline is the pilcrow from **Source Serif 4** (SIL Open Font License 1.1), 
 
 Some values carry the accent as a separate literal and do **not** follow `var(--color-accent)`. Change them together or the app ends up half-recoloured:
 
-- `--glyph-canvas-selection` (`src/styles/app.css`): plain rgba on purpose. html2canvas re-renders the DOM during export and aborts on `color-mix()`.
-- `--color-banner-bg` (`src/styles/app.css`): a hand-mixed accent tint for the notices above the app.
+- `--glyph-canvas-selection` (`src/styles/app.css`): the accent at 45%, as a plain rgba.
+- `--color-banner-bg` (`src/styles/app.css`): a hand-mixed accent tint for the notices over the document.
 - The `read("--color-accent", …)` fallbacks in `src/plugins/core/graph/graphDraw.ts`.
 - The dark accent fill in `src/styles/tokens.css`.
 - `ACCENT` and `GROUND` (`src/plugins/core/maps/mapSvg.ts`): the light palette for the still map a PDF, an exported website and a print from the dark theme get, which stands outside the map block the theme's colors apply to.

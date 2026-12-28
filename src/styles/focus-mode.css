@@ -6,11 +6,21 @@
 [data-focus-mode] .sidebar-panel,
 [data-focus-mode] .sidebar-drawer-backdrop,
 [data-focus-mode] [data-sidebar-edge],
-[data-focus-mode] .tab-strip,
 [data-focus-mode] .tab-bar-container,
 [data-focus-mode] .status-bar,
 [data-focus-mode] .ai-chat-panel {
   display: none !important;
+}
+
+/* The title bar stays as a plain strip: it moves the window and holds its
+   buttons. What else is in it keeps its place unseen, as the app menu opens under
+   its button for Alt and F10 too. */
+[data-focus-mode] .window-bar {
+  background: var(--color-surface);
+}
+
+[data-focus-mode] .window-bar > :not(.window-controls) {
+  visibility: hidden;
 }
 
 /* The way out. Under the find bar (z-index 50), which shares its corner. A

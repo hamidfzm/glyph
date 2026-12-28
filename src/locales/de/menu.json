@@ -42,5 +42,11 @@
   "aiReadAloud": "Vorlesen",
   "documentation": "Dokumentation",
   "releaseNotes": "Versionshinweise",
-  "reportIssue": "Problem melden"
+  "reportIssue": "Problem melden",
+  "cut": "Ausschneiden",
+  "copy": "Kopieren",
+  "paste": "Einfügen",
+  "selectAll": "Alles auswählen",
+  "about": "Über Glyph",
+  "aboutText": "Glyph {{version}}\nEin moderner, plattformübergreifender Markdown-Viewer\n\nhttps://github.com/hamidfzm/glyph"
 }

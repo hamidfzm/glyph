@@ -60,6 +60,12 @@ describe("LeaveFocusButton", () => {
     expect(document.body).toHaveFocus();
     unmount();
     expect(field).toHaveFocus();
+
+    // The title bar's tabs keep their place, unseen.
+    shown.mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+    field.style.visibility = "hidden";
+    render(<LeaveFocusButton onLeave={vi.fn()} />);
+    expect(document.body).toHaveFocus();
     field.remove();
   });
 

@@ -309,5 +309,12 @@
     "imagesNeedFolder": "To show this document's images, pick the folder it's in.",
     "noFolderImages": "None of this document's images are in that folder. Pick the folder the document is in.",
     "invalidLink": "This link doesn't hold a document Glyph can open. It may have been cut short when it was shared."
+  },
+  "titleBar": {
+    "menu": "Glyph menu",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
   }
 }

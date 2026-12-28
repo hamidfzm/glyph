@@ -66,7 +66,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - An MCP server (`glyph mcp`) that gives AI agents Glyph's view of a vault: resolved links, backlinks, tags, headings, the graph, and canvases, with tools that edit notes off until you turn each one on
 
 ### Platform
-- macOS, Windows, and Linux; native menu bar with remappable shortcuts and update notifications
+- macOS, Windows, and Linux; one menu with remappable shortcuts and update notifications
 - iOS and Android (experimental): open and read single files, with a touch layout for phones and tablets; folder workspaces are desktop-only for now
 - [Web viewer](https://glyph-md.github.io/view/) (experimental): read a markdown file in any browser, or share one as a link that carries the whole document; nothing is uploaded
 - Plugins (experimental): extend rendering, palette, status bar, dictionaries, and themes; sandboxed by default with consent-gated permissions and checksum-verified marketplace installs (see the [plugin docs](https://glyph-md.github.io/plugins/))

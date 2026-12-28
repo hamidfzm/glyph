@@ -346,12 +346,11 @@ describe("App", () => {
     const { container } = render(<App />, { wrapper });
     // The workspace lands at window level (sidebar tree) and its first note
     // auto-opens as a plain document, exercising the workspaceOpen branch in
-    // useCommandPaletteController's options. It is the only tab, so the header
-    // names it in the breadcrumb instead of a strip.
+    // useCommandPaletteController's options.
     await waitFor(() => {
       expect(container.querySelector(".tab-breadcrumb")?.textContent).toContain("a.md");
     });
-    expect(container.querySelector(".tab-item")).toBeNull();
+    expect(container.querySelectorAll(".tab-item")).toHaveLength(1);
   });
 
   it("searches the workspace in the files sidebar, and gives the tree back on Escape", async () => {

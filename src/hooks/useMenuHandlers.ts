@@ -9,6 +9,7 @@ import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
 import { nextEditorMode } from "@/lib/settings";
+import { closeWindow } from "@/lib/windowCommands";
 
 interface UseMenuHandlersOptions {
   modals: AppModals;
@@ -91,6 +92,7 @@ export function useMenuHandlers({
       toggleAutoSave: handleToggleAutoSave,
       closeTab: closeActiveTab,
       closeWorkspace,
+      closeWindow,
       toggleFilesSidebar: () => {
         // Without a folder there is no files panel to leave focus mode for.
         if (focusMode.active && !hasWorkspace) return;

@@ -32,9 +32,10 @@ export function LeaveFocusButton({ onLeave }: { onLeave: () => void }) {
   const previousRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const focused = document.activeElement as HTMLElement | null;
-    if (focused === document.body) return;
+    if (!focused || focused === document.body) return;
     previousRef.current = focused;
-    if (focused?.getClientRects().length === 0) focused.blur();
+    const isLaidOut = focused.getClientRects().length > 0;
+    if (!isLaidOut || getComputedStyle(focused).visibility === "hidden") focused.blur();
   }, []);
   useEffect(
     () => () => {

@@ -243,9 +243,7 @@
 }
 
 /* A quiet line on the leading edge and no fill, so a quote does not read as a
-   callout, which is the tinted block. A plain token, here and on a table: the
-   PDF export captures a quote or a table as an image when its text needs
-   shaping, and that capture cannot parse a mixed color. */
+   callout, which is the tinted block. */
 .markdown-body blockquote {
   margin: 0 0 1em;
   padding-inline-start: 1.125em;
@@ -337,9 +335,10 @@
 }
 
 /* Item text stays inline so code spans and bold runs flow and wrap like
- * prose. The checkbox hangs in the padding via a negative margin, so
- * wrapped lines align with the first line's text, not the checkbox. */
+ * prose, and wrapped lines align with the first line's text, not the
+ * checkbox, which stands in the padding. */
 .markdown-body li.task-list-item {
+  position: relative;
   padding-inline-start: 1.5em;
 }
 
@@ -352,6 +351,30 @@
   margin: 0 0.5em 0 -1.5em;
   vertical-align: -0.125em;
   cursor: pointer;
+}
+
+/* Placed like a list marker, by the side its item starts on, and not hung in
+ * the line by a margin: a line takes its direction from its text, and where
+ * that is not the item's own the box landed on the first word. */
+.markdown-body li.task-list-item input[type="checkbox"] {
+  position: absolute;
+  inset-inline-start: 0;
+  /* Mid-line. */
+  top: calc((1lh - 1em) / 2);
+  margin: 0;
+}
+
+/* A list with no markers makes the box's room outside its items: WebKit lets
+ * a line of the other direction into an item's padding. A numbered list keeps
+ * the room inside, clear of the number. */
+.markdown-body ul > li.task-list-item {
+  padding-inline-start: 0;
+  margin-inline-start: 1.5em;
+}
+
+.markdown-body ul > li.task-list-item > input[type="checkbox"],
+.markdown-body ul > li.task-list-item > p > input[type="checkbox"] {
+  inset-inline-start: -1.5em;
 }
 
 .markdown-body li input[type="checkbox"]:disabled {

@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "title-bar",
+  "description": "What the window buttons do that Glyph draws on Windows and Linux; macOS draws its own",
+  "platforms": ["windows", "linux"],
+  "windows": ["main", "w*"],
+  "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize"
+  ]
+}

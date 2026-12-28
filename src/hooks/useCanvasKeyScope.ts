@@ -1,7 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef } from "react";
-
-// A closing palette stays mounted, inert, until its exit animation settles.
-const OPEN_MODAL = '[aria-modal="true"]:not([inert])';
+import { OPEN_MODAL } from "@/lib/openModal";
 
 /**
  * Tells whether a key heard on the document is meant for the canvas editor:

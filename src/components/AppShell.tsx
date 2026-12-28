@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { AppMenuProvider } from "@/contexts/AppMenuProvider";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useAppModals } from "@/hooks/useAppModals";
 import { useAutoSave } from "@/hooks/useAutoSave";
@@ -28,21 +29,24 @@ import { useTabReorderShortcuts } from "@/hooks/useTabReorderShortcuts";
 import { useWindowClose } from "@/hooks/useWindowClose";
 import { useWindowReveal } from "@/hooks/useWindowReveal";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import type { MenuFlags } from "@/lib/appMenu";
 import { autoSaveDocuments } from "@/lib/autoSaveDocuments";
 import { canShareLink } from "@/lib/canShareLink";
 import { isImageFile } from "@/lib/imageExtensions";
+import { isMobile } from "@/lib/platform";
 import { AIChatPanel } from "./ai/lazyAIChatPanel";
 import { DocumentPane } from "./DocumentPane";
 import { AppBanners } from "./layout/AppBanners";
 import { AppModals } from "./layout/AppModals";
 import { EmptyState } from "./layout/EmptyState";
-import { ExportToasts } from "./layout/ExportToasts";
 import { LeaveFocusButton } from "./layout/LeaveFocusButton";
+import { ExportToasts } from "./layout/lazyExportToasts";
 import { TooltipLayer } from "./layout/lazyTooltipLayer";
 import { Sidebar } from "./layout/Sidebar";
 import { SidebarDrawerBackdrop } from "./layout/SidebarDrawerBackdrop";
 import { StatusBar } from "./layout/StatusBar";
 import { TabBar } from "./layout/TabBar";
+import { TitleBar } from "./layout/TitleBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { MarkdownMounts } from "./plugins/MarkdownMounts";
@@ -124,7 +128,7 @@ export function AppShell() {
     controllers;
 
   const shareable = canShareLink(activeFile);
-  useNativeMenuState({
+  const menuFlags: MenuFlags = {
     hasTab: openTabs.length > 0,
     hasFile: activeFile?.content != null,
     hasContent: (displayContent ?? "").length > 0,
@@ -134,7 +138,8 @@ export function AppShell() {
     hasDirty: activeFile?.dirty ?? false,
     autoSave,
     canShareLink: shareable,
-  });
+  };
+  useNativeMenuState(menuFlags);
   useNativeMenuLabels();
   usePluginMenuItems(runPluginExporter);
 
@@ -146,7 +151,7 @@ export function AppShell() {
     focusMode,
   });
   useMenuEvents(menuHandlers);
-  useMenuShortcuts({ platform, handlers: menuHandlers });
+  useMenuShortcuts({ platform, handlers: menuHandlers, flags: menuFlags });
   usePluginCommandShortcuts(platform);
   useNativeKeybindings();
 
@@ -202,8 +207,8 @@ export function AppShell() {
   const showContent = activeTab?.kind === "plugin" || showDocument;
 
   return (
-    // Safe-area insets pad the whole shell so whatever sits at each edge (a
-    // banner, the sidebar or the header at the top) clears the status bar and
+    // Safe-area insets pad the whole shell so whatever sits at each edge (the
+    // sidebar or the header at the top) clears the status bar and
     // the cutout. The bottom bar and the sidebar add their own floor for the
     // home indicator (see .status-bar and .sidebar-panel).
     <div
@@ -215,58 +220,66 @@ export function AppShell() {
         paddingRight: "var(--glyph-safe-right)",
       }}
     >
-      <AppBanners />
-      <div className="relative flex flex-1 min-h-0">
-        <SidebarDrawerBackdrop />
-        <Sidebar
-          side="left"
-          onOpenPalette={palette.openPalette}
-          onOpenSync={modals.openSyncSettings}
-          search={workspaceSearch}
-        />
-        <div className="relative flex flex-1 min-w-0 flex-col">
-          {focusMode.active && <LeaveFocusButton onLeave={focusMode.leave} />}
-          <TabBar
-            onToggleAIChat={aiController.configured ? aiController.togglePanel : null}
-            aiChatOpen={aiController.panelOpen}
+      <AppMenuProvider
+        flags={menuFlags}
+        handlers={menuHandlers}
+        openPalette={palette.openPalette}
+        runPluginExporter={runPluginExporter}
+      >
+        {!isMobile(platform) && <TitleBar />}
+        <div className="relative flex flex-1 min-h-0">
+          <SidebarDrawerBackdrop />
+          <Sidebar
+            side="left"
             onOpenPalette={palette.openPalette}
+            onOpenSync={modals.openSyncSettings}
+            search={workspaceSearch}
           />
-          <div className="flex flex-1 min-h-0">
-            {showContent ? (
-              <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
-            ) : showEmptyState ? (
-              <div className="flex-1">
-                <EmptyState />
-              </div>
-            ) : (
-              <div className="flex-1" />
-            )}
+          <div className="document-column flex flex-1 min-w-0 flex-col">
+            <TabBar
+              onToggleAIChat={aiController.configured ? aiController.togglePanel : null}
+              aiChatOpen={aiController.panelOpen}
+              onOpenPalette={palette.openPalette}
+            />
+            <AppBanners />
+            <div className="relative flex flex-1 min-h-0">
+              {focusMode.active && <LeaveFocusButton onLeave={focusMode.leave} />}
+              {showContent ? (
+                <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />
+              ) : showEmptyState ? (
+                <div className="flex-1">
+                  <EmptyState />
+                </div>
+              ) : (
+                <div className="flex-1" />
+              )}
+            </div>
+            <StatusBar onOpenSync={modals.openSyncSettings} />
           </div>
-          <StatusBar onOpenSync={modals.openSyncSettings} />
+          <Sidebar
+            side="right"
+            onOpenPalette={palette.openPalette}
+            onOpenSync={modals.openSyncSettings}
+            search={workspaceSearch}
+          />
+          <AIChatPanel
+            open={aiController.panelOpen}
+            onClose={aiController.closePanel}
+            turns={aiController.chat.turns}
+            streaming={aiController.chat.streaming}
+            error={aiController.chat.error}
+            configured={aiController.configured}
+            hasDocument={(displayContent ?? "").length > 0}
+            onSend={aiController.chat.send}
+            onStop={aiController.chat.stop}
+            onClear={aiController.chat.clear}
+            onQuickAction={aiController.runAction}
+            onReadAloud={tts.available ? tts.speak : undefined}
+            speaking={tts.speaking}
+            onStopReading={tts.stop}
+          />
         </div>
-        <Sidebar
-          side="right"
-          onOpenPalette={palette.openPalette}
-          onOpenSync={modals.openSyncSettings}
-          search={workspaceSearch}
-        />
-        <AIChatPanel
-          open={aiController.panelOpen}
-          onClose={aiController.closePanel}
-          turns={aiController.chat.turns}
-          streaming={aiController.chat.streaming}
-          error={aiController.chat.error}
-          configured={aiController.configured}
-          hasDocument={(displayContent ?? "").length > 0}
-          onSend={aiController.chat.send}
-          onStop={aiController.chat.stop}
-          onClear={aiController.chat.clear}
-          onQuickAction={aiController.runAction}
-          onReadAloud={tts.available ? tts.speak : undefined}
-          speaking={tts.speaking}
-          onStopReading={tts.stop}
-        />
-      </div>
+      </AppMenuProvider>
 
       <MarkdownMounts />
 
