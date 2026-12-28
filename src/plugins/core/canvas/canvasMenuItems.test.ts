@@ -72,7 +72,8 @@ describe("buildCanvasMenuItems", () => {
     const colour = items.find((i) => i.kind === "submenu");
     expect(colour?.kind).toBe("submenu");
     if (colour?.kind !== "submenu") throw new Error("missing submenu");
-    expect(colour.items.map((i) => i.label)).toEqual([
+    const presets = colour.items as MenuActionItem[];
+    expect(presets.map((i) => i.label)).toEqual([
       "Red",
       "Orange",
       "Yellow",
@@ -81,9 +82,9 @@ describe("buildCanvasMenuItems", () => {
       "Purple",
       "Clear color",
     ]);
-    colour.items[2].onSelect();
+    presets[2].onSelect();
     expect(actions.setNodeColor).toHaveBeenCalledWith("a", "3");
-    colour.items[6].onSelect();
+    presets[6].onSelect();
     expect(actions.setNodeColor).toHaveBeenCalledWith("a", undefined);
   });
 

@@ -49,6 +49,15 @@ describe("CanvasEdgeLabelEditor", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it("stays closed when the focus comes back after Escape", () => {
+    const onResume = vi.fn();
+    const { input } = setup({ onResume });
+    fireEvent.keyDown(input, { key: "Escape" });
+    onResume.mockClear();
+    fireEvent.focus(input);
+    expect(onResume).not.toHaveBeenCalled();
+  });
+
   it("commits the pending value when unmounted without blur", () => {
     const { unmount, input, onCommit } = setup();
     fireEvent.change(input, { target: { value: "pending" } });

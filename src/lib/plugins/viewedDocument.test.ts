@@ -41,6 +41,16 @@ describe("createViewedDocument", () => {
     expect(seen).toEqual(["edit"]);
   });
 
+  it("keeps its text when the app refuses a commit", () => {
+    const { document } = createViewedDocument("/p/a.x", {
+      text: "one",
+      mode: "edit",
+      onCommit: () => false,
+    });
+    expect(document.commit("two")).toBe(false);
+    expect(document.getText()).toBe("one");
+  });
+
   it("refuses a commit from a read-only view, and one that is not text", () => {
     const readOnly = createViewedDocument("/p/a.x", { text: "", mode: "view" });
     expect(() => readOnly.document.commit("two")).toThrow(/only an editable/);

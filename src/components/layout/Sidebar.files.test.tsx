@@ -76,6 +76,13 @@ describe("Sidebar files panel", () => {
     );
   });
 
+  it("offers a plugin's type that has no icon", () => {
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "" } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    expect(screen.getByRole("menuitem", { name: "New Board" }).querySelector("svg")).toBeNull();
+  });
+
   it("creates a document of a plugin's type in the entry's directory from the file menu", async () => {
     onTestFinished(registerBoardView());
     const createFromView = vi.fn(async () => null);
@@ -231,13 +238,6 @@ describe("Sidebar files panel layout", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Find a file/ }));
     expect(onOpenPalette).toHaveBeenCalled();
-  });
-
-  it("hides the files sidebar from the brand row", () => {
-    const toggleFiles = vi.fn();
-    renderSidebar({ workspace: makeWorkspace(), toggleFiles });
-    fireEvent.click(screen.getByRole("button", { name: "Hide files sidebar" }));
-    expect(toggleFiles).toHaveBeenCalled();
   });
 
   it.each(["combined", "beside", "split"] as const)(

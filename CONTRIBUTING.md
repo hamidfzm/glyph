@@ -302,7 +302,7 @@ The UI is localized with [react-i18next](https://react.i18next.com/). Translatio
 2. Add a `{ code, name, nativeName, dir }` entry to `LOCALES` in `src/lib/locales.ts`.
 3. Run `pnpm typecheck && pnpm test`. The language then appears in Settings → Appearance.
 
-No `i18n.ts` edit is needed: every non-`en` locale is **lazy-loaded** and code-split (an `import.meta.glob` discovers `src/locales/*/*.json` automatically), so its JSON is fetched only when a user selects it and never weighs down the main bundle. English is bundled inline as the synchronous fallback.
+No `i18n.ts` edit is needed: every non-`en` locale is **lazy-loaded** and code-split (an `import.meta.glob` discovers `src/locales/*/*.json` automatically), so its JSON is fetched only when a user selects it and never weighs down the main bundle. English is bundled inline as the synchronous fallback, except its settings text, which loads right after the first screen.
 
 Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` in the `src/lib/locales.ts` entry and the layout mirrors automatically. The UI uses CSS logical properties (`margin-inline-*`, `inset-inline-*`, `text-start/end`, Tailwind `ms-/me-/ps-/pe-/start-/end-`) rather than physical `left`/`right`, so prefer those in new styles. Spatial surfaces that are coordinate-based (the canvas board, the graph) deliberately stay physical and do not mirror.
 

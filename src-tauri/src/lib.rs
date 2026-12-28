@@ -15,15 +15,21 @@ mod media_guard;
 // `glyph mcp`, served before any Tauri builder exists.
 #[cfg(desktop)]
 mod mcp;
-// Menus (tauri::menu), sync (git2), and telemetry (sentry) don't exist on
-// mobile; their `generate_handler!` entries and managed state are gated too.
-#[cfg(desktop)]
+// The native menu, on macOS alone: Windows and Linux open theirs in the page.
+// CI runs the tests on those two, so they compile it as well.
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod menu;
-#[cfg(desktop)]
+#[cfg(any(target_os = "macos", test))]
+mod menu_definition;
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menu_runtime;
 mod navigation;
 mod navigation_runtime;
 mod notebook;
+#[cfg(desktop)]
+mod overlay_fullscreen;
 mod path_spelling;
 mod secrets;
 // The preview server behind `glyph serve`; desktop-only, like the CLI
@@ -31,6 +37,8 @@ mod secrets;
 #[cfg(desktop)]
 mod serve;
 mod setup;
+// Sync (git2) and telemetry (sentry) don't exist on mobile; their
+// `generate_handler!` entries and managed state are gated too.
 mod sync;
 #[cfg(desktop)]
 mod telemetry;
@@ -321,25 +329,21 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(navigation_runtime::init());
 
-    // Window-state restoration, the native menu bar, sync, and telemetry only
+    // Window-state restoration, sync, and telemetry only
     // exist on desktop (see the Cargo.toml target table).
     #[cfg(desktop)]
     let builder = builder
         .plugin(
-            // Restore size/position/etc, but NOT visibility: the window is
-            // created hidden (see tauri.conf.json) and revealed by the frontend
-            // once it has painted, so the plugin must not re-show it early.
             tauri_plugin_window_state::Builder::new()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
+                .with_state_flags(windows::restored_state())
                 .build(),
         )
-        .on_menu_event(menu::handle_menu_event)
         .manage(sync::SyncState::new())
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_menu_event(menu::handle_menu_event);
 
     // Elsewhere `watch_export_page` notices this, for an export's window alone.
     #[cfg(target_os = "macos")]
@@ -430,15 +434,15 @@ pub fn run() {
             watcher::unwatch_file,
             watcher::watch_directory,
             watcher::unwatch_directory,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_menu_state,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::apply_keybindings,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_menu_labels,
             #[cfg(desktop)]
-            menu_runtime::apply::set_overlay_fullscreen,
-            #[cfg(desktop)]
+            overlay_fullscreen::set_overlay_fullscreen,
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_plugin_menu_items,
             windows_runtime::take_pending_opens,
             windows_runtime::set_window_workspace,
@@ -532,10 +536,9 @@ pub fn run() {
 
 /// End the process without the teardown `ExitProcess` runs. `process::exit`
 /// still runs the main thread's thread-local destructors on the way out, and
-/// muda's dark menu bar keeps its two GDI brushes in thread-locals whose
-/// destructor calls `DeleteObject` there, which faults: every run that ever
-/// drew the menu bar dark crashed on exit (#1025; muda 0.20.0 here, and its
-/// main branch still has that destructor). `TerminateProcess` skips
+/// the native menu bar Glyph had on Windows crashed in one of them (#1025).
+/// That menu is gone, but a dependency's destructor is still code this process
+/// has no use for at that point. `TerminateProcess` skips
 /// thread-local destructors and DLL detach handlers, and nothing in this
 /// process persists anything from either: by the time `Exit` arrives, plugins
 /// have saved their state and the caller has flushed telemetry.
@@ -970,6 +973,7 @@ mod tests {
             include_str!("../capabilities/default.json"),
             include_str!("../capabilities/desktop.json"),
             include_str!("../capabilities/mobile.json"),
+            include_str!("../capabilities/title-bar.json"),
         ] {
             let conf: serde_json::Value = serde_json::from_str(capability).unwrap();
             let windows: Vec<&str> = conf["windows"]
@@ -1009,8 +1013,9 @@ mod tests {
         }
     }
 
-    // Paste reads and Copy Share Link writes plain text; the threat model's
-    // Clipboard entry accepts those two, and no image or HTML access.
+    // The menus' Paste reads plain text; Copy Share Link and the Edit menu's Copy
+    // and Cut write it. The threat model's Clipboard entry accepts that, and no
+    // image or HTML access.
     #[test]
     fn clipboard_grants_stay_plain_text() {
         let conf: serde_json::Value =

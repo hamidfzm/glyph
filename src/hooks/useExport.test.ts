@@ -88,6 +88,14 @@ describe("useExport", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("does nothing with no document open", async () => {
+    const { result } = renderExport({ filePath: undefined });
+    await act(async () => {
+      await result.current.exportHtml();
+    });
+    expect(pickSave).not.toHaveBeenCalled();
+  });
+
   it("does nothing in edit mode, where the only markdown body is an AI reply", async () => {
     document.body.innerHTML = `<div class="cm-editor"></div>${AI_REPLY_HTML}`;
     vi.mocked(pickSave).mockResolvedValue("/out.html");

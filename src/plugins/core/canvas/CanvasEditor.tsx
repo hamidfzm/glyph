@@ -86,7 +86,9 @@ export function CanvasEditor({ content, onChange, viewportKey }: CanvasEditorPro
     onStageDown: clearSelection,
     onConnect: (fromId, fromSide, target) => {
       const from = dataRef.current.nodes.find((n) => n.id === fromId);
+      /* v8 ignore start -- defensive: a card that goes ends the gesture first */
       if (!from) return;
+      /* v8 ignore stop */
       commit(
         addEdge(dataRef.current, {
           id: newCanvasId(),

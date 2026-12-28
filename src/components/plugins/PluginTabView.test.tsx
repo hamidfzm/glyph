@@ -48,7 +48,7 @@ describe("PluginTabView", () => {
     const { container } = render(<PluginTabView tab={tab()} />, { wrapper });
     const slot = container.querySelector("[data-plugin-slot='board']");
     expect(slot?.textContent).toBe("the board");
-    expect(slot?.classList.contains("flex-1")).toBe(true);
+    expect(slot).toHaveClass("flex-1", "markdown-host");
   });
 
   it("renders nothing until the view registers, then mounts it", () => {

@@ -5,8 +5,7 @@ import { useEffect } from "react";
 /**
  * Take the OS window fullscreen while the caller is mounted, so an overlay
  * covers the monitor and not just the app window. Restores on unmount unless
- * the window was already fullscreen. The backend command also hides the
- * in-window menu bar meanwhile.
+ * the window was already fullscreen.
  */
 export function useWindowFullscreen(): void {
   useEffect(() => {

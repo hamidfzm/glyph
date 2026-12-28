@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Disposer } from "./disposer";
 import {
+  blurEditableView,
   creatableViews,
   documentViewFor,
   documentViews,
@@ -85,5 +86,17 @@ describe("creatableViews", () => {
     const views = creatableViews(documentViews.list());
     expect(views.map(({ id }) => id)).toEqual(["maker"]);
     expect(newDocumentTitle(views[0])).toBe("New Board");
+  });
+});
+
+describe("blurEditableView", () => {
+  it("leaves a focused drawing alone, which holds no typing", () => {
+    document.body.innerHTML = '<div data-editable-view><svg tabindex="0"></svg></div>';
+    const drawing = document.querySelector("svg") as SVGSVGElement;
+    drawing.focus();
+    expect(document.activeElement).toBe(drawing);
+    expect(blurEditableView()).toBeNull();
+    expect(document.activeElement).toBe(drawing);
+    document.body.innerHTML = "";
   });
 });

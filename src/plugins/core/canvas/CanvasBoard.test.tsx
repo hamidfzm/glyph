@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ViewedDocument } from "@/lib/plugins/types";
 import { expectConsole } from "@/test/consoleGuard";
 import { CanvasBoard } from "./CanvasBoard";
+import { forgetLostTexts } from "./lostTextStore";
 import { t } from "./testHost";
 
 vi.mock("./CanvasEdges", () => ({
   CanvasEdges: ({ edges }: { edges: { label?: string }[] }) => {
     if (edges[0]?.label === "boom") throw new Error("edge exploded");
+    if (edges[0]?.label === "text") throw "just text";
     return <div>edges</div>;
   },
 }));
@@ -80,6 +82,12 @@ describe("a board that throws while drawing", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("edges")).toBeInTheDocument();
   });
+
+  it("says what was thrown when that is no Error", () => {
+    expectConsole(/just text|CanvasEdges/);
+    renderBoard(openDoc(board("text"), "view").doc);
+    expect(screen.getByRole("alert")).toHaveTextContent("just text");
+  });
 });
 
 it("keeps a new file from an edit to the old board, and gives the text back", () => {
@@ -90,4 +98,15 @@ it("keeps a new file from an edit to the old board, and gives the text back", ()
   change(board("new"), "view");
   expect(commit).not.toHaveBeenCalled();
   expect(screen.getByRole("alert")).toHaveTextContent("typed");
+});
+
+it("shows no notice for a field emptied before its card went away", () => {
+  const labelled = board("old").replace('"group"', '"group","label":"Plan"');
+  const { doc, change } = openDoc(labelled, "edit");
+  forgetLostTexts(doc.path);
+  const { container } = renderBoard(doc);
+  fireEvent.doubleClick(container.querySelector(".glyph-canvas-node") as Element);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+  change(board("new"), "view");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

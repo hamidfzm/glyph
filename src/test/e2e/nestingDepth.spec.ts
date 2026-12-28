@@ -1,11 +1,7 @@
-import { readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import tailwindcss from "@tailwindcss/vite";
-import { build } from "vite";
 import { MAX_DEPTH } from "@/lib/markdown/rehypeDepthLimit";
 import { APP_CLASS, costOf } from "@/lib/markdown/rehypeLayoutLimit";
+import { buildAppCss, buildProbe } from "./appBundle";
 import { runCspProbe, shippedCsp } from "./cspPage";
 
 // A document nested up to the limit must not end the page. The engine's layout
@@ -14,21 +10,6 @@ import { runCspProbe, shippedCsp } from "./cspPage";
 // layout, would pass. In Chromium as well (WebView2, the Android WebView):
 // it gives up at a fraction of the depth WebKit takes.
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-
-// The app's stylesheet, the plugins' own, and those of the libraries they load.
-const STYLES = [
-  "src/styles/app.css",
-  "src/preview/preview.css",
-  "src/web/web.css",
-  ...readdirSync(path.join(ROOT, "src/plugins/core"), { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".css"))
-    .map((file) => `src/plugins/core/${file}`),
-  "katex/dist/katex.min.css",
-  "leaflet/dist/leaflet.css",
-];
-
-const PROBE_ID = "virtual:nesting-probe";
 const PROBE = `
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -49,43 +30,8 @@ let probeJs: string;
 let appCss: string;
 
 test.beforeAll(async () => {
-  const built = await build({
-    configFile: false,
-    logLevel: "silent",
-    root: ROOT,
-    resolve: { alias: { "@": path.join(ROOT, "src") } },
-    plugins: [
-      {
-        name: "nesting-probe",
-        resolveId: (id) => (id === PROBE_ID ? `\0${PROBE_ID}` : null),
-        load: (id) => (id === `\0${PROBE_ID}` ? PROBE : null),
-      },
-    ],
-    build: {
-      write: false,
-      rollupOptions: {
-        input: PROBE_ID,
-        output: { format: "es", inlineDynamicImports: true },
-      },
-    },
-  });
-  const outputs = Array.isArray(built) ? built : [built];
-  const chunks = outputs.flatMap((result) => ("output" in result ? result.output : []));
-  const entry = chunks.find((chunk) => chunk.type === "chunk");
-  if (entry?.type !== "chunk") throw new Error("the nesting probe did not build");
-  probeJs = entry.code;
-
-  const styles = await build({
-    configFile: false,
-    logLevel: "silent",
-    root: ROOT,
-    plugins: [tailwindcss()],
-    build: { write: false, rollupOptions: { input: STYLES } },
-  });
-  appCss = (Array.isArray(styles) ? styles : [styles])
-    .flatMap((result) => ("output" in result ? result.output : []))
-    .map((file) => (file.fileName.endsWith(".css") && "source" in file ? String(file.source) : ""))
-    .join("");
+  probeJs = await buildProbe(PROBE);
+  appCss = await buildAppCss();
 });
 
 async function openProbe(page: Page, css = "") {

@@ -9,6 +9,7 @@ import type { ShellControllers } from "@/hooks/useShellControllers";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
 import { blurEditableView } from "@/lib/plugins/documentViews";
 import { nextEditorMode } from "@/lib/settings";
+import { closeWindow } from "@/lib/windowCommands";
 
 interface UseMenuHandlersOptions {
   modals: AppModals;
@@ -85,6 +86,7 @@ export function useMenuHandlers({
       toggleAutoSave: handleToggleAutoSave,
       closeTab: closeActiveTab,
       closeWorkspace,
+      closeWindow,
       toggleFilesSidebar: sidebar.toggleFiles,
       toggleOutlineSidebar: sidebar.toggleOutline,
       resetView: sidebar.resetLayout,

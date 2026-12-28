@@ -26,7 +26,8 @@ interface TabBarProps {
   onOpenPalette: () => void;
 }
 
-/** The header of the document column, and the row of tabs over it. */
+/** The header of the document column. The tabs are in the title bar, or here on
+ *  a phone, which has none. */
 export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProps) {
   const { t } = useTranslation("common");
   const { tabs, activeTabId, closeTab, openFileDialog, tocEntries } = useTabsContext();
@@ -51,10 +52,8 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
   const activeFile = activeFileOf(activeTab);
-  // The strip only appears once there is a second tab to switch to. A phone
-  // has no height to give it a row, so there it takes the breadcrumb's place.
-  const hasStrip = tabs.length > 1;
-  const strip = <TabStrip onContextMenu={openAt} />;
+  // On a phone the tabs take the breadcrumb's place once there is a second one.
+  const hasStrip = mobile && tabs.length > 1;
   const breadcrumb = activeTab ? (
     <TabBreadcrumb
       label={tabLabel(activeTab, tabViews, t)}
@@ -74,55 +73,44 @@ export function TabBar({ onToggleAIChat, aiChatOpen, onOpenPalette }: TabBarProp
   );
 
   return (
-    <>
-      {hasStrip && !mobile && (
-        <div className="tab-strip" data-print-hide="true">
-          {strip}
+    <div className="tab-bar-container" data-print-hide="true">
+      {hasStrip ? <TabStrip onContextMenu={openAt} /> : breadcrumb}
+      {mobile && (
+        <div className="mode-toggle">
+          {activeFile !== null && tocEntries.length > 0 && (
+            <ActionBarButton
+              onClick={toggleOutline}
+              label={outlineVisible ? t("sidebar.hideOutline") : t("sidebar.showOutline")}
+              command="toggle-outline-sidebar"
+              active={outlineVisible}
+            >
+              <OutlineIcon active={outlineVisible} />
+            </ActionBarButton>
+          )}
+          <ActionBarButton onClick={openFileDialog} label={t("emptyState.openFile")} command="open">
+            <FolderIcon />
+          </ActionBarButton>
         </div>
       )}
-      <div className="tab-bar-container" data-print-hide="true">
-        {hasStrip && mobile ? strip : breadcrumb}
-        {mobile && (
-          <div className="mode-toggle">
-            {activeFile !== null && tocEntries.length > 0 && (
-              <ActionBarButton
-                onClick={toggleOutline}
-                label={outlineVisible ? t("sidebar.hideOutline") : t("sidebar.showOutline")}
-                command="toggle-outline-sidebar"
-                active={outlineVisible}
-              >
-                <OutlineIcon active={outlineVisible} />
-              </ActionBarButton>
-            )}
-            <ActionBarButton
-              onClick={openFileDialog}
-              label={t("emptyState.openFile")}
-              command="open"
-            >
-              <FolderIcon />
-            </ActionBarButton>
-          </div>
-        )}
-        {/* Images have a single read-only view, so they get no mode switch
+      {/* Images have a single read-only view, so they get no mode switch
             (as opposed to an editable plugin view, which keeps view + edit). */}
-        {activeTab && activeFile && !isImageFile(activeFile.path) && (
-          <ModeSwitch tabId={activeTab.id} file={activeFile} />
-        )}
-        <TabBarActions onOpenPalette={onOpenPalette} />
-        {onToggleAIChat && (
-          <div className="mode-toggle">
-            <ActionBarButton
-              onClick={onToggleAIChat}
-              label={t("tabBar.aiChat")}
-              command="ai-chat"
-              active={aiChatOpen ?? false}
-            >
-              <SparkleIcon />
-            </ActionBarButton>
-          </div>
-        )}
-        <ContextMenu menu={menu} onClose={closeMenu} />
-      </div>
-    </>
+      {activeTab && activeFile && !isImageFile(activeFile.path) && (
+        <ModeSwitch tabId={activeTab.id} file={activeFile} />
+      )}
+      <TabBarActions onOpenPalette={onOpenPalette} />
+      {onToggleAIChat && (
+        <div className="mode-toggle">
+          <ActionBarButton
+            onClick={onToggleAIChat}
+            label={t("tabBar.aiChat")}
+            command="ai-chat"
+            active={aiChatOpen ?? false}
+          >
+            <SparkleIcon />
+          </ActionBarButton>
+        </div>
+      )}
+      <ContextMenu menu={menu} onClose={closeMenu} />
+    </div>
   );
 }

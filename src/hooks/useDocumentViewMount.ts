@@ -42,6 +42,7 @@ export function useDocumentViewMount(
     const viewed = createViewedDocument(filePath, {
       text: latest.content,
       mode: latest.mode,
+      /* v8 ignore next -- a view stays editable for as long as it is mounted */
       onCommit: latest.onCommit && ((text) => optionsRef.current.onCommit?.(text) ?? false),
     });
     viewedRef.current = viewed;

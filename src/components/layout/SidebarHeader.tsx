@@ -1,5 +1,7 @@
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { usePlatform } from "@/hooks/usePlatform";
 import { lastSegment } from "@/lib/paths";
+import { isMobile } from "@/lib/platform";
 import { SidebarBrand } from "./SidebarBrand";
 import { SidebarSearch } from "./SidebarSearch";
 
@@ -9,7 +11,8 @@ interface SidebarHeaderProps {
 }
 
 /** The part of the files sidebar that stays put while the rest scrolls: the
- *  brand row, the workspace's name and the search field. */
+ *  brand row on a phone, which has no title bar, the workspace's name and the
+ *  search field. */
 export function SidebarHeader({ workspaceRoot, onOpenPalette }: SidebarHeaderProps) {
   const { compact, closeCompactPanels } = useSidebarLayoutContext();
 
@@ -22,7 +25,7 @@ export function SidebarHeader({ workspaceRoot, onOpenPalette }: SidebarHeaderPro
 
   return (
     <div className="shrink-0 px-3.5">
-      <SidebarBrand />
+      {isMobile(usePlatform()) && <SidebarBrand />}
       <div
         className="px-2 py-2.5 text-[length:var(--glyph-text-md)] font-semibold text-[var(--color-text-primary)] truncate"
         title={workspaceRoot}

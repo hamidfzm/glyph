@@ -253,5 +253,12 @@
     "imagesNeedFolder": "要显示此文档的图片，请选择它所在的文件夹。",
     "noFolderImages": "该文件夹中没有此文档的图片。请选择此文档所在的文件夹。",
     "invalidLink": "此链接不包含 Glyph 能打开的文档。它可能在分享时被截断了。"
+  },
+  "titleBar": {
+    "menu": "Glyph 菜单",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "close": "关闭"
   }
 }

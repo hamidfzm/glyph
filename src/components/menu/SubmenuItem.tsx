@@ -1,43 +1,38 @@
+import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
 import type { ContextMenuSubmenuItem } from "@/lib/contextMenuItems";
-import { ActionButton } from "./ActionButton";
-import { ITEM_CLASS, SURFACE_CLASS } from "./contextMenuStyles";
+import { ITEM_CLASS, ITEM_END_CLASS } from "./contextMenuStyles";
 
-// A menu row that opens a nested panel of action items beside it, on the side
-// its arrow points to. The parent
-// owns the open/closed state so only one submenu is open at a time.
+/** A menu row that opens a nested menu beside it. The panel it sits in owns
+ *  which submenu is open, so only one is at a time. */
 export function SubmenuItem({
+  index,
   item,
   open,
-  onToggle,
-  onRun,
+  onOpen,
 }: {
+  /** Where the row stands in its panel, which reads it back from the element. */
+  index: number;
   item: ContextMenuSubmenuItem;
   open: boolean;
-  onToggle: () => void;
-  onRun: (onSelect: () => void) => void;
+  /** `byKeyboard`: the key that opened it also moves focus into it. */
+  onOpen: (row: HTMLElement, byKeyboard: boolean) => void;
 }) {
   return (
-    <div className="relative">
-      <button
-        type="button"
-        role="menuitem"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className={ITEM_CLASS}
-        onClick={onToggle}
-      >
-        <span className="truncate">{item.label}</span>
-        <span aria-hidden="true" className="opacity-60">
-          ›
-        </span>
-      </button>
-      {open && (
-        <div role="menu" className={`absolute ${SURFACE_CLASS} top-0 start-full -mt-1 ms-1`}>
-          {item.items.map((sub) => (
-            <ActionButton key={sub.label} item={sub} onSelect={() => onRun(sub.onSelect)} />
-          ))}
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      data-index={index}
+      role="menuitem"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      tabIndex={-1}
+      className={ITEM_CLASS}
+      // Enter and Space click with no pointer position.
+      onClick={(e) => onOpen(e.currentTarget, e.detail === 0)}
+    >
+      <span className="truncate">{item.label}</span>
+      <span aria-hidden="true" className={ITEM_END_CLASS}>
+        <ChevronRightIcon />
+      </span>
+    </button>
   );
 }

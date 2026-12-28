@@ -448,7 +448,7 @@ it("gives a card's table lightbox its own keys and presses", async () => {
   fireEvent.pointerDown(expand, { button: 0 });
   fireEvent.pointerUp(expand, { button: 0 });
   fireEvent.click(expand);
-  const dialog = screen.getByRole("dialog", { name: "Table viewer" });
+  const dialog = await screen.findByRole("dialog", { name: "Table viewer" });
   fireEvent.contextMenu(within(dialog).getByRole("cell", { name: "one" }));
   fireEvent.keyDown(document.body, { key: "Delete" });
   expect(screen.queryByRole("menu")).toBeNull();

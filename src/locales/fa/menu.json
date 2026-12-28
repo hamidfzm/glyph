@@ -41,5 +41,11 @@
   "aiReadAloud": "خواندن با صدای بلند",
   "documentation": "مستندات",
   "releaseNotes": "یادداشت‌های انتشار",
-  "reportIssue": "گزارش اشکال"
+  "reportIssue": "گزارش اشکال",
+  "cut": "برش",
+  "copy": "کپی",
+  "paste": "چسباندن",
+  "selectAll": "انتخاب همه",
+  "about": "درباره Glyph",
+  "aboutText": "Glyph {{version}}\nیک نمایشگر مدرن و چندسکویی مارک‌داون\n\nhttps://github.com/hamidfzm/glyph"
 }

@@ -30,7 +30,7 @@ const tableCard = JSON.stringify({
 // React bubbles the lightbox's presses to the card that rendered it, and the
 // board hears Delete on the document: neither may edit the board behind it.
 describe("CanvasEditor with a card's content in the lightbox", () => {
-  it("keeps the lightbox's presses and keys off the board", () => {
+  it("keeps the lightbox's presses and keys off the board", async () => {
     const onChange = vi.fn();
     const { container } = render(<CanvasEditor content={tableCard} onChange={onChange} />);
     const expand = within(nodesOf(container)[0] as HTMLElement).getByRole("button", {
@@ -41,7 +41,7 @@ describe("CanvasEditor with a card's content in the lightbox", () => {
     fireEvent.pointerUp(expand, { button: 0 });
     fireEvent.click(expand);
 
-    const dialog = screen.getByRole("dialog", { name: "Table viewer" });
+    const dialog = await screen.findByRole("dialog", { name: "Table viewer" });
     const cell = within(dialog).getByRole("cell", { name: "one" });
     fireEvent.pointerDown(cell, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(cell, { clientX: 200, clientY: 120 });
@@ -56,7 +56,7 @@ describe("CanvasEditor with a card's content in the lightbox", () => {
   });
 
   // Clicking an image focuses nothing, so the key reaches the board from <body>.
-  it("keeps Delete off the board while an image's lightbox is open, then hands it back", () => {
+  it("keeps Delete off the board while an image's lightbox is open, then hands it back", async () => {
     const onChange = vi.fn();
     const imageCard = JSON.stringify({
       nodes: [
@@ -77,7 +77,7 @@ describe("CanvasEditor with a card's content in the lightbox", () => {
     fireEvent.pointerDown(image, { button: 0 });
     fireEvent.pointerUp(image, { button: 0 });
     fireEvent.click(image);
-    const dialog = screen.getByRole("dialog", { name: "Image: Chart" });
+    const dialog = await screen.findByRole("dialog", { name: "Image: Chart" });
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { key: "Delete" });

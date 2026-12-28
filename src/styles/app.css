@@ -7,6 +7,7 @@
 @import "./wikilinkPreview.css";
 @import "./settings.css";
 @import "./tabs.css";
+@import "./title-bar.css";
 @import "./sidebar.css";
 @import "./search.css";
 @import "./editor.css";
@@ -42,9 +43,7 @@
   --color-alert-caution: #cf222e;
   --color-error: #bd0012;
   --color-error-bg: rgba(189, 0, 18, 0.08);
-  /* Translucent material for floating chrome (palette, modals, drawer).
-     Plain rgba, not color-mix: html2canvas, which captures blocks for the PDF
-     export, cannot parse modern color functions and aborts on the first one. */
+  /* Translucent material for floating chrome (palette, modals, drawer). */
   --glyph-material-bg: rgba(246, 247, 250, 0.9);
   --glyph-material-edge: rgba(255, 255, 255, 0.35);
 }
@@ -94,6 +93,15 @@ body {
   color: var(--color-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* html2canvas finds a font's baseline from a 1px image it sets beside a word
+   (its `SMALL_IMAGE`), in a box of its own at the end of the body. As a block,
+   which the reset makes of every image, that one drops to a line of its own,
+   and a PDF capture draws each line of text that much too low: through a
+   wikilink's line instead of above it. */
+body > div > img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+  display: inline;
 }
 
 /* No specificity, so a stylesheet rule with its own focus style keeps it. It

@@ -1,0 +1,110 @@
+[
+  {
+    "label": "Glyph",
+    "on": "macos",
+    "items": [
+      { "predefined": "about" },
+      { "predefined": "separator" },
+      { "id": "open-settings", "label": "settings", "accelerator": "CmdOrCtrl+,", "event": "menu-open-settings" },
+      { "id": "manage-plugins", "label": "managePlugins", "event": "menu-manage-plugins" },
+      { "predefined": "separator" },
+      { "predefined": "services" },
+      { "predefined": "separator" },
+      { "predefined": "hide" },
+      { "predefined": "hideOthers" },
+      { "predefined": "showAll" },
+      { "predefined": "separator" },
+      { "predefined": "quit" }
+    ]
+  },
+  {
+    "label": "file",
+    "items": [
+      { "id": "new", "label": "newDocument", "accelerator": "CmdOrCtrl+N", "event": "menu-new" },
+      { "id": "open", "label": "open", "accelerator": "CmdOrCtrl+O", "event": "menu-open-file" },
+      { "id": "open-folder", "label": "openFolder", "accelerator": "CmdOrCtrl+Shift+O", "event": "menu-open-folder" },
+      { "id": "new-workspace", "label": "newWorkspace", "event": "menu-new-workspace" },
+      { "plugins": "file" },
+      { "predefined": "separator" },
+      { "id": "save", "label": "save", "accelerator": "CmdOrCtrl+S", "event": "menu-save", "enabled": ["hasDirty"] },
+      { "id": "toggle-auto-save", "label": "autoSave", "event": "menu-toggle-auto-save", "checked": "autoSave" },
+      { "predefined": "separator" },
+      { "id": "print", "label": "print", "accelerator": "CmdOrCtrl+P", "event": "menu-print", "enabled": ["hasFile"] },
+      {
+        "label": "export",
+        "items": [
+          { "id": "export-html", "label": "exportHtml", "event": "menu-export-html", "enabled": ["hasFile"] },
+          { "id": "export-docx", "label": "exportDocx", "event": "menu-export-docx", "enabled": ["hasFile"] },
+          { "id": "export-epub", "label": "exportEpub", "event": "menu-export-epub", "enabled": ["hasFile"] },
+          { "id": "export-pdf", "label": "exportPdf", "event": "menu-export-pdf", "enabled": ["hasFile"] },
+          { "plugins": "export", "enabled": ["hasFile"] },
+          { "predefined": "separator" },
+          { "id": "export-website", "label": "exportWebsite", "event": "menu-export-website", "enabled": ["hasWorkspace"] }
+        ]
+      },
+      { "id": "copy-share-link", "label": "copyShareLink", "event": "menu-copy-share-link", "enabled": ["canShareLink"] },
+      { "predefined": "separator" },
+      { "id": "open-settings", "label": "settings", "accelerator": "CmdOrCtrl+,", "event": "menu-open-settings", "on": "app" },
+      { "id": "workspace-settings", "label": "workspaceSettings", "event": "menu-workspace-settings", "enabled": ["hasWorkspace"] },
+      { "id": "manage-plugins", "label": "managePlugins", "event": "menu-manage-plugins", "on": "app" },
+      { "predefined": "separator" },
+      { "id": "close-tab", "label": "closeTab", "accelerator": "CmdOrCtrl+W", "event": "menu-close-tab", "enabled": ["hasTab"] },
+      { "id": "close-workspace", "label": "closeWorkspace", "event": "menu-close-workspace", "enabled": ["hasWorkspace"] },
+      { "id": "close", "label": "close", "accelerator": "CmdOrCtrl+Shift+W", "event": "menu-close-window" }
+    ]
+  },
+  {
+    "label": "edit",
+    "items": [
+      { "predefined": "cut" },
+      { "predefined": "copy" },
+      { "predefined": "paste" },
+      { "predefined": "selectAll" },
+      { "predefined": "separator" },
+      { "id": "find", "label": "find", "accelerator": "CmdOrCtrl+F", "event": "menu-find", "enabled": ["hasFile"] },
+      { "id": "search-workspace", "label": "searchWorkspace", "accelerator": "CmdOrCtrl+Shift+F", "event": "menu-search-workspace", "enabled": ["hasWorkspace"] }
+    ]
+  },
+  {
+    "label": "view",
+    "items": [
+      { "id": "open-command-palette", "label": "commandPalette", "accelerator": "CmdOrCtrl+K", "event": "menu-open-command-palette" },
+      { "predefined": "separator" },
+      { "id": "toggle-files-sidebar", "label": "toggleFilesSidebar", "accelerator": "CmdOrCtrl+B", "event": "menu-toggle-files-sidebar" },
+      { "id": "toggle-outline-sidebar", "label": "toggleOutlineSidebar", "accelerator": "CmdOrCtrl+\\", "event": "menu-toggle-outline-sidebar" },
+      { "id": "toggle-edit", "label": "toggleEdit", "accelerator": "CmdOrCtrl+E", "event": "menu-toggle-edit", "enabled": ["hasFile"] },
+      { "plugins": "view" },
+      { "predefined": "separator" },
+      { "id": "zoom-in", "label": "zoomIn", "accelerator": "CmdOrCtrl+=", "event": "menu-zoom-in" },
+      { "id": "zoom-out", "label": "zoomOut", "accelerator": "CmdOrCtrl+-", "event": "menu-zoom-out" },
+      { "id": "actual-size", "label": "actualSize", "accelerator": "CmdOrCtrl+0", "event": "menu-zoom-reset" },
+      { "predefined": "separator" },
+      { "id": "reset-view", "label": "resetView", "event": "menu-reset-view" },
+      { "predefined": "separator", "on": "macos" },
+      { "predefined": "fullscreen", "on": "macos" }
+    ]
+  },
+  {
+    "label": "ai",
+    "items": [
+      { "id": "ai-chat", "label": "aiChat", "accelerator": "CmdOrCtrl+Shift+A", "event": "menu-ai-chat", "enabled": ["aiConfigured"] },
+      { "predefined": "separator" },
+      { "id": "ai-summarize", "label": "aiSummarize", "event": "menu-ai-action", "payload": "summarize", "enabled": ["aiConfigured", "hasContent"] },
+      { "id": "ai-explain", "label": "aiExplain", "event": "menu-ai-action", "payload": "explain", "enabled": ["aiConfigured", "hasContent"] },
+      { "id": "ai-simplify", "label": "aiSimplify", "event": "menu-ai-action", "payload": "simplify", "enabled": ["aiConfigured", "hasContent"] },
+      { "predefined": "separator" },
+      { "id": "ai-read-aloud", "label": "aiReadAloud", "event": "menu-ai-read-aloud", "enabled": ["ttsAvailable", "hasContent"] }
+    ]
+  },
+  {
+    "label": "help",
+    "items": [
+      { "id": "documentation", "label": "documentation", "event": "menu-documentation" },
+      { "id": "release-notes", "label": "releaseNotes", "event": "menu-release-notes" },
+      { "predefined": "separator" },
+      { "id": "report-issue", "label": "reportIssue", "event": "menu-report-issue" },
+      { "predefined": "separator" },
+      { "predefined": "about" }
+    ]
+  }
+]

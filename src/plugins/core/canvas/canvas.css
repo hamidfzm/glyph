@@ -3,8 +3,7 @@
    custom properties so the board tracks light/dark themes. */
 
 /* At no specificity, so a color scheme that sets these wins wherever its sheet
-   lands. Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%:
-   what captures a card for an export cannot parse color-mix()/color(). */
+   lands. Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%. */
 :where(:root) {
   --glyph-canvas-group-bg: rgba(246, 247, 250, 0.6);
   --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
