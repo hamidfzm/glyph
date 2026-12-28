@@ -588,9 +588,10 @@ but fix the method, path and headers.
   `settings.json`, `plugins.json`, and `workspace-sessions.json` in
   `setup.rs`; the renderer attaches with `getStore` and holds the per-key
   commands only.
-- **Desktop.** `capabilities/desktop.json` holds `window-state:default` alone.
-  There is no CLI plugin: nothing in the renderer needs the launch arguments,
-  so there is no command that returns them.
+- **Desktop.** `capabilities/desktop.json` holds `window-state:default` and the
+  title bar's drag permission below. There is no CLI plugin: nothing in the
+  renderer needs the launch arguments, so there is no command that returns
+  them.
 - **Title bar.** Glyph draws its own title bar on the desktop, so
   `capabilities/desktop.json` holds `core:window:allow-start-dragging` (Tauri's
   drag regions). On Windows and Linux it draws the window's buttons too, and

@@ -29,8 +29,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  /* The same height as the document's header, so with one tab open their
-     rules line up. */
+  /* The same height as the document's header, so their rules line up. */
   min-height: 48px;
   padding: 0 20px;
   border-bottom: 1px solid var(--color-border);

@@ -18,7 +18,9 @@ export function PluginToasts({ toasts }: { toasts: readonly PluginToast[] }) {
     // z-[200] clears the modal backdrop (z-index 100 in settings.css): installs are
     // driven from the Settings Plugins tab, and under its scrim the toast reads as a black smear.
     // Sitting above the modal means it must not swallow the clicks meant for it.
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2 pointer-events-none">
+    // A tall stack loses its oldest at the title row, where the window's buttons are; the
+    // padding is room for the shadows inside that clip.
+    <div className="fixed bottom-0 pt-6 pb-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center justify-end gap-2 max-h-[calc(100vh-var(--glyph-title-row,0px))] overflow-y-clip [&>*]:shrink-0 pointer-events-none">
       {toasts.map((toast) => (
         <div
           key={toast.id}

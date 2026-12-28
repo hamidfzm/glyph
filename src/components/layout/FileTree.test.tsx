@@ -16,6 +16,13 @@ describe("FileTree rendering", () => {
     expect(fileIdx).toBeGreaterThan(subdirIdx);
   });
 
+  it("reads a name in its own direction, so one that is cut loses its end", () => {
+    renderFileTree();
+    for (const name of ["subdir", "post.md"]) {
+      expect(screen.getByText(name)).toHaveAttribute("dir", "auto");
+    }
+  });
+
   it("renders nothing when the root has no entries", () => {
     renderFileTree({ nodes: new Map() });
     expect(screen.queryByText("post.md")).toBeNull();

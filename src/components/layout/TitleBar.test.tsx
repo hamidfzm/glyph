@@ -78,8 +78,18 @@ describe("TitleBar", () => {
     await renderTitleBar({ menu });
     const menuButton = screen.getByRole("button", { name: "Glyph menu" });
     fireEvent.pointerDown(menuButton);
-    fireEvent.click(menuButton);
+    fireEvent.click(menuButton, { detail: 1 });
     expect(menu.open).not.toHaveBeenCalled();
+    expect(menu.close).toHaveBeenCalledOnce();
+  });
+
+  it("opens the menu from the keyboard after a press that was released elsewhere", async () => {
+    const menu = appMenuValue({ isOpen: true });
+    await renderTitleBar({ menu });
+    const menuButton = screen.getByRole("button", { name: "Glyph menu" });
+    fireEvent.pointerDown(menuButton);
+    fireEvent.click(menuButton, { detail: 0 });
+    expect(menu.open).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -98,6 +108,21 @@ describe("TitleBar", () => {
   it("has no sidebar to toggle without a workspace", async () => {
     await renderTitleBar();
     expect(button("Hide files sidebar") ?? button("Show files sidebar")).toBeNull();
+  });
+
+  it.each([
+    ["ltr", 100],
+    ["rtl", -100],
+  ])("turns the wheel into a scroll towards the later tabs (%s)", async (dir, scrolled) => {
+    document.documentElement.dir = dir;
+    const bar = await renderTitleBar();
+    const strip = bar.querySelector(".tab-bar-scroll") as HTMLElement;
+    fireEvent.wheel(strip, { deltaY: 100 });
+    expect(strip.scrollLeft).toBe(scrolled);
+    // The browser scrolls sideways by itself.
+    fireEvent.wheel(strip, { deltaX: 40, deltaY: 10 });
+    expect(strip.scrollLeft).toBe(scrolled);
+    document.documentElement.dir = "";
   });
 
   it("starts a document from the plus button", async () => {

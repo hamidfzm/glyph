@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { MenuIcon } from "@/components/icons/MenuIcon";
 import { useAppMenu } from "@/contexts/AppMenuContext";
@@ -11,11 +11,11 @@ export function AppMenuButton() {
   const wasOpen = useRef(false);
   if (!menu) return null;
 
-  const handleClick = () => {
-    // Again here for a menu that is still loading, which no press closes.
-    if (wasOpen.current) menu.close();
+  const handleClick = (e: MouseEvent) => {
+    // A click from the keyboard has no detail, and no press of its own before it.
+    // Close again here for a menu that is still loading, which no press closes.
+    if (e.detail && wasOpen.current) menu.close();
     else menu.open();
-    wasOpen.current = false;
   };
 
   return (
