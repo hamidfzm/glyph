@@ -5,7 +5,7 @@ import { moveFocus } from "@/lib/takeFocus";
 /**
  * Gives the focus back to a surface over the app when something behind it gets
  * the focus: Tab from a button that has just been disabled starts at the top of
- * the page, and one pressed in a plugin's frame never reaches the surface.
+ * the page, and in a plugin's overlay it is the plugin's and the browser's.
  * A prompt over both, or a popup outside the app's root, keeps the focus.
  */
 export function useFocusInside(surface: RefObject<HTMLElement | null>) {

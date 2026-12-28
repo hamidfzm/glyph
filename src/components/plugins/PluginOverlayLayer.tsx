@@ -6,7 +6,6 @@ import { useFocusInside } from "@/hooks/useFocusInside";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import { coverApp } from "@/lib/appCover";
-import { keepTabInside } from "@/lib/keepTabInside";
 import type { OpenOverlay } from "@/lib/plugins/overlays";
 import { PluginMountSlot } from "./PluginMountSlot";
 
@@ -35,7 +34,6 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
       aria-modal="true"
       aria-label={overlay.label}
       tabIndex={-1}
-      onKeyDown={keepTabInside}
       data-print-hide="true"
       className="fixed inset-0 z-[200] bg-[var(--color-surface)] outline-none"
     >

@@ -2,7 +2,8 @@ import type { KeyboardEvent } from "react";
 
 const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
 
-/** For the `onKeyDown` of an open dialog: Tab goes around its controls. */
+/** For the `onKeyDown` of an open dialog whose first and last stops are the
+ *  app's own controls: Tab goes around them. */
 export function keepTabInside(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== "Tab" || e.defaultPrevented) return;
   const dialog = e.currentTarget;

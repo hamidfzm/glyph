@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { useRef } from "react";
 import { expect, it, vi } from "vitest";
 import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
@@ -28,7 +28,9 @@ const props = { items, index: 0, onIndexChange: vi.fn(), onClose: vi.fn() };
 it(
   "keeps the focus from the editor while it loads and once it has, and gives it back",
   async () => {
-    const editor = document.body.appendChild(document.createElement("div"));
+    const root = document.body.appendChild(document.createElement("div"));
+    root.id = "root";
+    const editor = root.appendChild(document.createElement("div"));
     editor.contentEditable = "true";
     editor.tabIndex = 0;
     const openViewer = () => {
@@ -40,6 +42,8 @@ it(
     const { unmount } = openViewer();
     expect(screen.getByRole("dialog")).toHaveFocus();
     expect(getSelection()?.rangeCount).toBe(0);
+    act(() => editor.focus());
+    expect(screen.getByRole("dialog")).toHaveFocus();
     expect(
       await screen.findByRole("dialog", { name: "The viewer" }, { timeout: CHUNK_LOAD_TIMEOUT_MS }),
     ).toHaveFocus();
@@ -51,7 +55,7 @@ it(
     expect(screen.getByRole("dialog", { name: "The viewer" })).toHaveFocus();
     again.unmount();
     expect(editor).toHaveFocus();
-    editor.remove();
+    root.remove();
   },
   CHUNK_LOAD_TIMEOUT_MS,
 );

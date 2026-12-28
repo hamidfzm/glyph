@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -77,6 +77,16 @@ describe("Lightbox", () => {
     expect(screen.getByRole("button", { name: "Close (Esc)" })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByRole("button", { name: "Actual size (1)" })).toHaveFocus();
+  });
+
+  it("takes the focus back from the app behind it", () => {
+    const root = document.body.appendChild(document.createElement("div"));
+    root.id = "root";
+    const field = root.appendChild(document.createElement("textarea"));
+    render(<Harness />);
+    act(() => field.focus());
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    root.remove();
   });
 
   it("leaves the focus with a prompt that opened while it loaded", () => {
