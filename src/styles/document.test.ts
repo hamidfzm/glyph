@@ -37,6 +37,28 @@ describe("editor styles", () => {
   });
 });
 
+describe("title bar styles", () => {
+  // On Windows they are characters, and a copy of the page pasted them as boxes.
+  it("keeps the window's icons out of a selection", () => {
+    const css = read("styles/title-bar.css");
+    expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
+  });
+
+  it("narrows the chat panel before its own buttons leave the window", () => {
+    const css = read("styles/ai-chat.css");
+    expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");
+  });
+
+  it.each(["[data-scroll-container]", ".markdown-host"])(
+    "keeps what %s shows from covering the window's buttons, except in print",
+    (host) => {
+      const [screen, print] = read("styles/title-bar.css").split("@media print");
+      expect(declarationsFor(screen, (s) => s === host)).toContain("contain: paint");
+      expect(declarationsFor(print, (s) => s.endsWith(host))).toContain("contain: none");
+    },
+  );
+});
+
 describe("document styles", () => {
   it("draws no rule beneath a heading, in any stylesheet", () => {
     const headings = declarationsFor(everySheet, styleHeading);
@@ -99,21 +121,6 @@ describe("document styles", () => {
     const quote = declarationsFor(everySheet, (s) => /\.markdown-body.*\bblockquote$/.test(s));
     expect(quote).toMatch(/border-inline-start:\s*\dpx solid var\(--color-border\)/);
     expect(quote).not.toContain("background");
-  });
-
-  // The PDF export captures one as an image when its text needs shaping
-  // (preparePdfContent.ts), and that capture cannot parse a mixed color.
-  it("mixes no color in a quote or a table", () => {
-    const captured = declarationsFor(
-      everySheet,
-      (s) => styleTable(s) || /\.markdown-body.*\b(blockquote|table)$/.test(s),
-    );
-    expect(captured).toContain("border-bottom");
-    expect(captured).not.toContain("color-mix(");
-    // Nor through a token that is one.
-    for (const [, token] of everySheet.matchAll(/(--[\w-]+):\s*color-mix\(/g)) {
-      expect(captured).not.toContain(`var(${token}`);
-    }
   });
 
   // The type's name is clipped, never removed: a screen reader still needs it.

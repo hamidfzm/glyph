@@ -1,7 +1,6 @@
 /* Tokens derived from the palette in app.css, plus the interface's type sizes.
    They live apart from the palette because a color scheme has to set every
-   token app.css sets (presets.test.ts), and none of these are its business.
-   The canvas board must not use the color-mix() ones: see app.css. */
+   token app.css sets (presets.test.ts), and none of these are its business. */
 :root {
   /* The fill under white text. Separate from the accent, which is a text color
      in the dark theme and far too light to carry white. */

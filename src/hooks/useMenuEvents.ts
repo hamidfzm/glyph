@@ -10,6 +10,7 @@ export interface MenuEventHandlers {
   toggleAutoSave: () => void;
   closeTab: () => void;
   closeWorkspace: () => void;
+  closeWindow: () => void;
   toggleFilesSidebar: () => void;
   toggleOutlineSidebar: () => void;
   resetView: () => void;
@@ -50,6 +51,7 @@ export function menuEventActions(handlers: MenuEventHandlers): Record<string, ()
     "menu-toggle-auto-save": handlers.toggleAutoSave,
     "menu-close-tab": handlers.closeTab,
     "menu-close-workspace": handlers.closeWorkspace,
+    "menu-close-window": handlers.closeWindow,
     "menu-toggle-files-sidebar": handlers.toggleFilesSidebar,
     "menu-toggle-outline-sidebar": handlers.toggleOutlineSidebar,
     "menu-reset-view": handlers.resetView,

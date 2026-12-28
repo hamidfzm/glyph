@@ -4,6 +4,9 @@ import { MarkdownImage } from "@/components/markdown/MarkdownImage";
 import { useLightbox } from "./LightboxContext";
 import { LightboxProvider } from "./LightboxProvider";
 
+// Loaded on demand in the app, which lazyLightbox.test.tsx covers.
+vi.mock("@/components/markdown/lazyLightbox", () => import("@/components/markdown/Lightbox"));
+
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     isFullscreen: () => Promise.resolve(false),

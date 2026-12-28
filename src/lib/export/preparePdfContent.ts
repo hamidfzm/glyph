@@ -72,8 +72,8 @@ export async function preparePdfRichContent(liveBody: Element, clone: Element): 
 // reordering or Arabic shaping (and its bundled font has no Arabic/Hebrew
 // glyphs), so RTL text can't render as PDF text; nor can it put an image
 // inside a line, so inline math can't either. Any block containing either is
-// captured from the live DOM as an image, the same treatment block math gets:
-// the webview's rendering is exact. Outermost matching blocks only, so a list
+// captured from the live DOM as an image, the same treatment block math gets,
+// drawn from the webview's own layout. Outermost matching blocks only, so a list
 // with one RTL item rasterizes once. Code blocks are not candidates and stay
 // selectable text.
 const TEXT_BLOCK_SELECTOR = "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, table";

@@ -1,7 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 // External Help-menu destinations, opened in the user's default browser via the
-// opener plugin when the matching native menu item fires. Kept out of AppShell
+// opener plugin when the matching menu item fires. Kept out of AppShell
 // so the wiring there stays a thin map of stable handler references.
 export const HELP_LINKS = {
   documentation: "https://github.com/hamidfzm/glyph#readme",

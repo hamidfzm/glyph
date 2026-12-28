@@ -109,7 +109,8 @@
       "katex": "$katex"
     },
     "patchedDependencies": {
-      "brotli@2.2.0": "patches/brotli@2.2.0.patch"
+      "brotli@2.2.0": "patches/brotli@2.2.0.patch",
+      "html2canvas@1.4.1": "patches/html2canvas@1.4.1.patch"
     }
   },
   "devDependencies": {

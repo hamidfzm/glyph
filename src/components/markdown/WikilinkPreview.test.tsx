@@ -63,6 +63,13 @@ describe("WikilinkPreview", () => {
     expect(nested).toHaveAttribute("data-filepath", "/w/Note.md");
   });
 
+  // title-bar.css keeps what is in such a host from covering the window's buttons.
+  it("keeps what the note positions inside itself", async () => {
+    vi.mocked(readNoteCached).mockResolvedValueOnce("# Note");
+    renderPreview();
+    expect((await screen.findByTestId("nested")).closest(".markdown-host")).not.toBeNull();
+  });
+
   it("previews only the linked section", async () => {
     vi.mocked(readNoteCached).mockResolvedValueOnce("## A\nalpha\n## B\nbeta");
     renderPreview({ heading: "B" });
@@ -188,6 +195,29 @@ describe("WikilinkPreview", () => {
     fireEvent.mouseDown(document.body);
     fireEvent.mouseLeave(await screen.findByRole("dialog"));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  // A preview over the window's buttons would take the click meant for Close.
+  it.each([
+    ["below the title row", "62px", "62px"],
+    ["at the window's edge where there is none", "", "8px"],
+  ])("stays %s, however tall the note", async (_name, titleRow, top) => {
+    vi.stubGlobal("innerHeight", 420);
+    document.documentElement.style.setProperty("--glyph-title-row", titleRow);
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(2000);
+    const anchor = document.createElement("a");
+    anchor.getBoundingClientRect = () => ({ top: 300, bottom: 318, left: 900 }) as DOMRect;
+    vi.mocked(readNoteCached).mockResolvedValueOnce("body");
+
+    renderPreview({ anchor });
+    const { style } = await screen.findByRole("dialog");
+    height.mockRestore();
+    document.documentElement.style.removeProperty("--glyph-title-row");
+    vi.unstubAllGlobals();
+
+    expect(style.top).toBe(top);
+    const bottom = Number.parseFloat(style.top) + Number.parseFloat(style.maxHeight);
+    expect(bottom).toBeLessThanOrEqual(420 - 8);
   });
 
   it("flips above the link when it would not fit below", async () => {

@@ -240,7 +240,8 @@ describe("risk tier", () => {
     expect(minters).toEqual(expect.arrayContaining(["grant_workspace", "seed_from_settings_json", "allow_asset_dir"]));
     const mints = new RegExp(`\\b(${minters.join("|")})\\(|asset_protocol_scope\\(\\)`);
     const shipped = (file) => shippedRust(read(file));
-    const minting = execFileSync("git", ["grep", "-lE", mints.source, "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
+    // git grep has no \b on macOS; the filter below applies it.
+    const minting = execFileSync("git", ["grep", "-lE", mints.source.replace("\\b", ""), "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
       .filter((file) => mints.test(shipped(file)));
