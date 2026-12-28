@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
+import { coverApp } from "@/lib/appCover";
 import { DEFAULT_SEARCH_OPTIONS } from "@/lib/workspaceSearch";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { searchController, TWO_HITS } from "@/test/fixtures/workspaceSearch";
@@ -42,6 +43,7 @@ describe("WorkspaceSearch", () => {
     expect(heading).toHaveAttribute("title", "/ws/notes/daily.md");
     // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
     expect(screen.getByText("daily.md")).toHaveAttribute("dir", "auto");
+    expect(screen.getByText("notes")).toHaveAttribute("dir", "auto");
     const marks = document.querySelectorAll("mark.workspace-search-mark");
     expect([...marks].map((mark) => mark.textContent)).toEqual(["needle", "needle"]);
   });
@@ -195,12 +197,15 @@ describe("WorkspaceSearch", () => {
       return dialog;
     };
 
-    it("leaves every key to one that blocks the window", async () => {
+    it("leaves the focus and every key to one that covers the app", async () => {
+      const uncover = coverApp("above");
       const { search, onClose } = renderSearch({ results: TWO_HITS });
-      const dialog = openDialog();
-      dialog.setAttribute("aria-modal", "true");
+      const field = screen.getByRole("textbox");
+      expect(field).not.toHaveFocus();
+      expect(search.onFocused).toHaveBeenCalled();
+      field.focus();
       await userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
-      dialog.remove();
+      uncover();
       expect(selected()).toEqual([true, false]);
       expect(search.openMatch).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();

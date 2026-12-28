@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
-import { hasOpenDialog, OPEN_MODAL } from "@/lib/openModal";
+import { isAppCovered } from "@/lib/appCover";
+import { hasOpenDialog } from "@/lib/openModal";
 import { lastSegment, parentDir, relativeToRoot } from "@/lib/paths";
 import type { SearchMatch } from "@/lib/workspaceSearch";
 import { FileIcon } from "./FileIcon";
@@ -47,9 +48,11 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   // hidden and shown again, and must not pull the focus out of the editor.
   useEffect(() => {
     if (!focusWanted) return;
+    onFocused();
+    // A prompt can open while this view's code is still loading.
+    if (isAppCovered()) return;
     inputRef.current?.focus();
     inputRef.current?.select();
-    onFocused();
   }, [focusWanted, onFocused]);
 
   // Reset selection when the result set changes so the top hit is primed.
@@ -67,8 +70,8 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    // Settings opens over the sidebar and leaves the focus here: its keys are its own.
-    if (hasOpenDialog(OPEN_MODAL)) return;
+    // The focus can stray back here from under a dialog, whose keys are its own.
+    if (isAppCovered()) return;
     if (event.key === "Escape") {
       // A link preview closes first, and a repeat is the press that closed a dialog.
       if (event.repeat || hasOpenDialog()) return;

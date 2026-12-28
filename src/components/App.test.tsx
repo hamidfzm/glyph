@@ -372,6 +372,31 @@ describe("App", () => {
     expect(treeRow()).toHaveFocus();
   });
 
+  it("closes the palette when the search opens under it, and comes back from one over it", async () => {
+    const listeners = captureMenuListeners();
+    mockWorkspaceLaunch();
+    const { wrapper } = withProviders();
+    const { container } = render(<App />, { wrapper });
+    await waitFor(() => expect(container.querySelector("[data-tree-path]")).not.toBeNull());
+    await settleListeners();
+    const openPalette = () =>
+      act(() => listeners["menu-open-command-palette"]?.({ payload: undefined }));
+    const palette = () => container.querySelector(".command-palette-overlay:not([inert])");
+
+    openPalette();
+    expect(palette()).not.toBeNull();
+    act(() => listeners["menu-search-workspace"]?.({ payload: undefined }));
+    const field = await screen.findByRole("textbox", { name: "Workspace search query" });
+    expect(palette()).toBeNull();
+    expect(field).toHaveFocus();
+
+    openPalette();
+    expect(field).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(palette()).toBeNull();
+    expect(field).toHaveFocus();
+  });
+
   it("goes in and out of focus mode, and only with a document open", async () => {
     const listeners = captureMenuListeners();
     mockWorkspaceLaunch();

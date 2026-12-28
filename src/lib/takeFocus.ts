@@ -1,3 +1,5 @@
+import { dropHeldKey } from "./keyboard";
+
 /** The editor the caret is in, which can outlast its focus. */
 function caretEditor(): HTMLElement | null {
   const node = getSelection()?.anchorNode;
@@ -26,6 +28,8 @@ export function takeFocus(target: HTMLElement | null | undefined): () => void {
     const active = document.activeElement;
     if (active === document.body || target?.closest('[aria-modal="true"]')?.contains(active)) {
       previous?.focus({ preventScroll: true });
+      // The Enter that closed the dialog would go on to add lines to a document.
+      dropHeldKey();
     }
   };
 }

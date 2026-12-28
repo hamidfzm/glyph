@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppMenuProvider } from "@/contexts/AppMenuProvider";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useAppModals } from "@/hooks/useAppModals";
@@ -180,6 +180,12 @@ export function AppShell() {
       ],
     ),
   });
+
+  // The search opens under the palette, which would be left open without the keyboard.
+  const { close: closePalette } = palette;
+  useEffect(() => {
+    if (workspaceSearch.focusWanted) closePalette();
+  }, [workspaceSearch.focusWanted, closePalette]);
 
   // Themed right-click menu for the markdown viewer: text-content actions only.
   // Other surfaces own their menus; menu/zoom commands have shortcuts/buttons.
