@@ -601,7 +601,8 @@ but fix the method, path and headers.
   Glyph window, and already could close one. Accepted. A document cannot cover
   the buttons: paint containment keeps a fixed position it sets on itself inside
   whatever shows it, which is the document's scroller, a link's preview, the
-  sidebar and a plugin's tab (`src/styles/title-bar.css`), and a link's preview
+  sidebar, a plugin's tab and its editable document view
+  (`src/styles/title-bar.css`), and a link's preview
   opens below the title bar. A plugin's overlay covers the whole window by
   design.
 

@@ -80,7 +80,8 @@ describe("Sidebar files panel", () => {
     onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "" } }));
     renderSidebar({ workspace: makeWorkspace() });
     fireEvent.contextMenu(screen.getByText("readme.md"));
-    expect(screen.getByRole("menuitem", { name: "New Board" }).querySelector("svg")).toBeNull();
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon], svg")).toBeNull();
   });
 
   it("creates a document of a plugin's type in the entry's directory from the file menu", async () => {

@@ -16,6 +16,19 @@ function isAction(item: MenuActionItem): boolean {
   );
 }
 
+/** What the API documents and no more: the app's own rows take fields it would not check here. */
+function menuItem(item: MenuItem): MenuItem {
+  if (item.kind === "separator") return { kind: "separator" };
+  if (item.kind === "submenu") {
+    return { kind: "submenu", label: item.label, items: item.items.map(actionItem) };
+  }
+  return actionItem(item);
+}
+
+function actionItem({ label, onSelect, danger }: MenuActionItem): MenuActionItem {
+  return { kind: "action", label, onSelect, danger };
+}
+
 function isMenuItem(item: MenuItem): boolean {
   if (item?.kind === "separator") return true;
   if (item?.kind !== "submenu") return isAction(item);
@@ -30,7 +43,7 @@ export function checkedContextMenu(menu: ContextMenuContribution): ContextMenuCo
   if (!Array.isArray(items) || !items.every(isMenuItem)) {
     throw new Error("a menu needs a list of actions, separators, and submenus of actions");
   }
-  return { x, y, items };
+  return { x, y, items: items.map(menuItem) };
 }
 
 /** Show `menu` in place of any open one; the disposer removes it. */

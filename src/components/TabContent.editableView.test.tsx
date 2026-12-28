@@ -94,6 +94,12 @@ async function openBoard(mode: "view" | "edit" | "split" = "edit", autoSave = tr
   return id;
 }
 
+it("keeps a fixed position drawn in the view off the window's buttons", async () => {
+  await openBoard();
+  // Clipped by title-bar.css, which jsdom does not lay out.
+  expect(document.querySelector("[data-editable-view]")).toHaveClass("markdown-host");
+});
+
 const field = () => screen.getByRole<HTMLInputElement>("textbox");
 const type = (value: string) => {
   field().focus();

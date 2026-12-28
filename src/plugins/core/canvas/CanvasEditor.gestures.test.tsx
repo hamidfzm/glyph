@@ -36,6 +36,21 @@ describe("CanvasEditor pointer gestures", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("draws no connection from a card deleted while it was being dragged out", () => {
+    const onChange = vi.fn();
+    const { container } = render(<CanvasEditor content={twoNodes} onChange={onChange} />);
+    // Over node B.
+    const target = { clientX: 350, clientY: 40 };
+    fireEvent.pointerDown(nodesOf(container)[0], { button: 0 });
+    fireEvent.pointerUp(stageOf(container));
+    fireEvent.pointerDown(container.querySelector(".glyph-canvas-connector") as Element);
+    fireEvent.pointerMove(stageOf(container), target);
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    onChange.mockClear();
+    fireEvent.pointerUp(stageOf(container), target);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("commits nothing when a card is dropped where it was", () => {
     const onChange = vi.fn();
     const { container } = render(<CanvasEditor content={oneText} onChange={onChange} />);

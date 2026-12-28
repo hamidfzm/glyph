@@ -18,7 +18,7 @@ export function EditableDocumentView(props: EditableDocumentViewProps) {
   return (
     <div
       ref={hostRef}
-      className="flex-1 relative min-h-0 min-w-0"
+      className="markdown-host flex-1 relative min-h-0 min-w-0"
       {...{ [EDITABLE_VIEW_ATTRIBUTE]: "" }}
     />
   );

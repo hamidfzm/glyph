@@ -507,6 +507,17 @@ describe("buildPluginContext context menus", () => {
     expect(contextMenus.list()).toEqual([]);
   });
 
+  it("draws nothing of an item but what the API documents", () => {
+    const extra = { ...item, danger: true, shortcut: 5, icon: {}, checked: {} };
+    const submenu = { kind: "submenu" as const, label: "Color", items: [extra], icon: {} };
+    context(new DisposerBag()).ui.showContextMenu({ ...menu, items: [extra, submenu] });
+    const action = { ...item, danger: true };
+    expect(contextMenus.list()[0].items).toEqual([
+      action,
+      { kind: "submenu", label: "Color", items: [action] },
+    ]);
+  });
+
   it("takes a submenu of actions", () => {
     const submenu = { kind: "submenu" as const, label: "Color", items: [item] };
     context(new DisposerBag()).ui.showContextMenu({ ...menu, items: [submenu] });
