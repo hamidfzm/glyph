@@ -4,8 +4,10 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useTabsContext } from "@/contexts/TabsContext";
+import { useActiveTabInView } from "@/hooks/useActiveTabInView";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useTabDragReorder } from "@/hooks/useTabDragReorder";
+import { isRtl } from "@/lib/locales";
 import { isLooseFilePath } from "@/lib/looseFile";
 import { findTabView } from "@/lib/plugins/tabViews";
 import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
@@ -21,9 +23,16 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
   const { tabs, activeTabId, workspace, setActiveTab, closeTab, moveTab } = useTabsContext();
   const tabViews = useRegistryEntries(usePluginsOptional()?.tabViews);
   const { indicator, handlersFor } = useTabDragReorder(moveTab);
+  useActiveTabInView(activeTabId);
 
   return (
-    <div className="tab-bar-scroll">
+    <div
+      className="tab-bar-scroll"
+      // A mouse wheel only turns one way, and the strip only scrolls the other.
+      onWheel={(e) => {
+        if (e.deltaX === 0) e.currentTarget.scrollLeft += isRtl() ? -e.deltaY : e.deltaY;
+      }}
+    >
       {tabs.map((tab, index) => {
         const dirty = activeFileOf(tab)?.dirty ?? false;
         const view = tab.kind === "plugin" ? findTabView(tabViews, tab.view) : undefined;
@@ -47,6 +56,10 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             // Dragging a tab reorders it; the title bar around it moves the window.
             data-tauri-drag-region="false"
             {...handlersFor(tab.id, index, label)}
+            // Chromium scrolls by the pointer after a middle press, with no click.
+            onMouseDown={(e) => {
+              if (e.button === 1) e.preventDefault();
+            }}
             onAuxClick={(e) => {
               if (e.button === 1) {
                 e.preventDefault();
@@ -65,7 +78,9 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             >
               {dirty && <span className="tab-dirty-dot" />}
               {view?.icon && <PluginIcon svg={view.icon} className="opacity-70 -ms-0.5" />}
-              <span className="tab-label">{label}</span>
+              <span className="tab-label" dir="auto">
+                {label}
+              </span>
             </button>
             <button
               type="button"

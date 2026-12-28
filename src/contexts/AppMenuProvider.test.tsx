@@ -91,7 +91,7 @@ describe("the app menu", () => {
 
     fireEvent.pointerDown(button());
     fireEvent.mouseDown(button());
-    fireEvent.click(button());
+    fireEvent.click(button(), { detail: 1 });
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

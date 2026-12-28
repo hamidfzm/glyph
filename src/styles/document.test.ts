@@ -78,6 +78,50 @@ describe("title bar styles", () => {
     );
   });
 
+  it("keeps a tab wide enough to read, and room beside the tabs to drag the window by", () => {
+    const tab = declarationsFor(read("styles/tabs.css"), (s) => s === ".tab-item");
+    expect(tab).toContain("min-width: 120px");
+    // Dragging one would select its name.
+    expect(tab).toContain("user-select: none");
+    const plus = declarationsFor(
+      read("styles/title-bar.css"),
+      (s) => s === ".window-bar > .mode-toggle-btn",
+    );
+    expect(plus).toContain("margin-inline-end: 48px");
+  });
+
+  // Without a workspace the menu's button is the last one there, and stays put.
+  it("pushes no button but the sidebar's to the sidebar's edge", () => {
+    const pushed = declarationsFor(
+      read("styles/title-bar.css"),
+      (s) => s.startsWith(".window-bar-lead ") && !s.includes('"toggle-files-sidebar"'),
+    );
+    expect(pushed).not.toContain("margin-inline-start: auto");
+    const sidebar = declarationsFor(read("styles/title-bar.css"), (s) =>
+      s.endsWith('[data-tip-command="toggle-files-sidebar"]'),
+    );
+    expect(sidebar).toContain("margin-inline-start: auto");
+  });
+
+  it("keeps the window's buttons in the window however wide the sidebars are", () => {
+    const css = read("styles/title-bar.css");
+    const lead = declarationsFor(css, (s) => s === ".window-bar-lead");
+    expect(lead).not.toContain("flex-shrink: 0");
+    // The tabs give way first, down to one of them.
+    expect(declarationsFor(css, (s) => s === ".window-bar .tab-bar-scroll")).toContain(
+      "flex: 0 9999 auto",
+    );
+    const some = ".window-bar .tab-bar-scroll:not(:empty)";
+    expect(declarationsFor(css, (s) => s === some)).toContain("min-width: 120px");
+  });
+
+  it("draws the window's edge on Linux alone", () => {
+    const css = read("styles/title-bar.css");
+    expect(declarationsFor(css, (s) => s === ".glyph-window-edge")).toContain("display: none");
+    const linux = '[data-platform="linux"] .glyph-window-edge';
+    expect(declarationsFor(css, (s) => s === linux)).toContain("display: block");
+  });
+
   it("narrows the chat panel before its own buttons leave the window", () => {
     const css = read("styles/ai-chat.css");
     expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");

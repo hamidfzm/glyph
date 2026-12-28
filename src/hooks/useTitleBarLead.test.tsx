@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
@@ -12,18 +12,20 @@ function Shell() {
   return (
     <>
       <div ref={ref} data-testid="lead" />
+      <div className="tab-item" data-active />
       <div className="document-column" />
     </>
   );
 }
 
+const shell = (over?: Parameters<typeof sidebarLayoutValue>[0]) => (
+  <SidebarLayoutContext.Provider value={sidebarLayoutValue(over)}>
+    <Shell />
+  </SidebarLayoutContext.Provider>
+);
+
 function renderShell() {
-  const { getByTestId } = render(
-    <SidebarLayoutContext.Provider value={sidebarLayoutValue()}>
-      <Shell />
-    </SidebarLayoutContext.Provider>,
-  );
-  return getByTestId("lead");
+  return render(shell()).getByTestId("lead");
 }
 
 beforeEach(() => {
@@ -56,6 +58,29 @@ it("ends where the document's column starts, and follows it", () => {
   edges = { left: 300, right: 1000 };
   resized();
   expect(lead.style.width).toBe("220px");
+});
+
+// The outline changes sides: the column moves, and is as wide as before.
+it.each([{ sidebarLayout: "beside" as const }, { swapSidebarSides: true }])(
+  "follows the column to where %o puts it",
+  (change) => {
+    edges = { left: 224, right: 1000 };
+    const { getByTestId, rerender } = render(shell());
+    edges = { left: 484, right: 1260 };
+    rerender(shell(change));
+    expect(getByTestId("lead").style.width).toBe("404px");
+  },
+);
+
+it("shows the active tab once the strip has its new room", () => {
+  edges = { left: 224, right: 1000 };
+  const widths: string[] = [];
+  const show = vi.fn(() => widths.push(screen.getByTestId("lead").style.width));
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(show);
+  const { rerender } = render(shell());
+  edges = { left: 484, right: 1260 };
+  rerender(shell({ swapSidebarSides: true }));
+  expect(widths).toEqual(["144px", "404px"]);
 });
 
 it("takes no width when the column starts before it", () => {
