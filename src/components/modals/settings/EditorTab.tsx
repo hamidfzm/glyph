@@ -103,6 +103,7 @@ export function EditorTab() {
           <Toggle
             checked={editor.pasteHtmlAsMarkdown}
             onChange={(v) => updateSettings("editor.pasteHtmlAsMarkdown", v)}
+            label={t("editor.pasteHtml.label")}
           />
         </div>
 
@@ -130,6 +131,7 @@ export function EditorTab() {
           <Toggle
             checked={editor.syncScroll}
             onChange={(v) => updateSettings("editor.syncScroll", v)}
+            label={t("editor.syncScroll.label")}
           />
         </div>
       </div>
@@ -144,6 +146,7 @@ export function EditorTab() {
           <Toggle
             checked={editor.spellCheck}
             onChange={(v) => updateSettings("editor.spellCheck", v)}
+            label={t("editor.spellCheck.label")}
           />
         </div>
 
@@ -163,6 +166,7 @@ export function EditorTab() {
                 <Toggle
                   checked={enabledLanguages.includes(option.language)}
                   onChange={(v) => setLanguageEnabled(option.language, v)}
+                  label={option.label}
                 />
               </div>
             ))}

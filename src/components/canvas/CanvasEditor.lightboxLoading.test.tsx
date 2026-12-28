@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { CanvasEditor } from "@/components/canvas/CanvasEditor";
+import { isAppCovered } from "@/lib/appCover";
 import { nodesOf } from "@/test/fixtures/canvas";
 
 // Held back, as while the viewer's code is still on its way.
@@ -40,6 +41,7 @@ it("keeps Delete off the board while a table's viewer loads, and Escape leaves t
   expand.focus();
   fireEvent.click(expand);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(isAppCovered()).toBe(true);
 
   fireEvent.keyDown(expand, { key: "Delete" });
   expect(onChange).not.toHaveBeenCalled();
@@ -47,6 +49,7 @@ it("keeps Delete off the board while a table's viewer loads, and Escape leaves t
 
   fireEvent.keyDown(expand, { key: "Escape" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(isAppCovered()).toBe(false);
   expect(expand).toHaveFocus();
 });
 

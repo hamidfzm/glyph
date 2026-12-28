@@ -23,6 +23,7 @@ export function LayoutTab() {
         <Toggle
           checked={layout.filesSidebarVisible}
           onChange={(v) => updateSettings("layout.filesSidebarVisible", v)}
+          label={t("layout.showFiles.label")}
         />
       </div>
 
@@ -36,6 +37,7 @@ export function LayoutTab() {
         <Toggle
           checked={layout.outlineSidebarVisible}
           onChange={(v) => updateSettings("layout.outlineSidebarVisible", v)}
+          label={t("layout.showOutline.label")}
         />
       </div>
 
@@ -65,6 +67,7 @@ export function LayoutTab() {
         <Toggle
           checked={layout.swapSidebarSides}
           onChange={(v) => updateSettings("layout.swapSidebarSides", v)}
+          label={t("layout.swap.label")}
         />
       </div>
 

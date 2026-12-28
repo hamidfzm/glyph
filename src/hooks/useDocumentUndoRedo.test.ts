@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { showOverlay } from "@/lib/plugins/overlays";
+import { coverApp } from "@/lib/appCover";
 import { useDocumentUndoRedo } from "./useDocumentUndoRedo";
 
 function dispatch(init: KeyboardEventInit, target?: Element) {
@@ -29,19 +29,14 @@ describe("useDocumentUndoRedo", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("leaves undo to a plugin overlay while one is open", () => {
+  it("leaves undo to what covers the document, such as a plugin overlay or the image viewer", () => {
     const onUndo = vi.fn();
     renderHook(() =>
       useDocumentUndoRedo({ activeTabId: "tab-1", platform: "macos", onUndo, onRedo: vi.fn() }),
     );
-    const close = showOverlay({
-      id: "editor",
-      label: "Editor",
-      mount: () => {},
-      close: () => close(),
-    });
+    const uncover = coverApp("above");
     const event = dispatch({ code: "KeyZ", key: "z", metaKey: true });
-    close();
+    uncover();
     expect(onUndo).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });

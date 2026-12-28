@@ -7,6 +7,7 @@ import {
 } from "@/contexts/SidebarLayoutContext";
 import { TabsContext } from "@/contexts/TabsContext";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import { coverApp } from "@/lib/appCover";
 import { deferred } from "@/test/deferred";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
@@ -112,6 +113,16 @@ describe("useWorkspaceSearch", () => {
     const { result } = renderSearch(null);
     act(() => result.current.openPanel());
     expect(result.current.open).toBe(false);
+  });
+
+  it("refuses to open under a dialog, which would cover it", () => {
+    const { result } = renderSearch();
+    const uncover = coverApp("above");
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(false);
+    uncover();
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(true);
   });
 
   it("never scans without a workspace", async () => {

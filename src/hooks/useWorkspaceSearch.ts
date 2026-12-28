@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
+import { isAppCovered } from "@/lib/appCover";
 import { locateLineInDocument, locateWhenRendered } from "@/lib/documentHighlight";
 import {
   DEFAULT_SEARCH_OPTIONS,
@@ -98,7 +99,7 @@ export function useWorkspaceSearch(): WorkspaceSearchController {
   // The menu item and palette entry are already workspace-gated; the raw
   // keyboard shortcut is not, so the guard here keeps all three consistent.
   const openPanel = useCallback(() => {
-    if (!root) return;
+    if (!root || isAppCovered()) return;
     // A name being typed in the tree is saved on blur, and the tree goes away.
     (document.activeElement as HTMLElement | null)?.blur();
     if (!filesVisible) toggleFiles();
