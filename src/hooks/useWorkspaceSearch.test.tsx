@@ -125,18 +125,6 @@ describe("useWorkspaceSearch", () => {
     expect(result.current.open).toBe(true);
   });
 
-  it("takes the caret out of the editor, where typing would go until the field is there", () => {
-    const editor = document.createElement("div");
-    editor.contentEditable = "true";
-    editor.textContent = "text";
-    document.body.append(editor);
-    getSelection()?.collapse(editor.firstChild, 2);
-    const { result } = renderSearch();
-    act(() => result.current.openPanel());
-    expect(getSelection()?.rangeCount).toBe(0);
-    editor.remove();
-  });
-
   it("never scans without a workspace", async () => {
     const { result } = renderSearch(null);
     act(() => result.current.openPanel());

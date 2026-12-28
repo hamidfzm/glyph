@@ -89,6 +89,22 @@ describe("useDocumentUndoRedo", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it.each([
+    ["the text field being typed in, such as the search or the palette", "text", false],
+    ["the document from one of its checkboxes", "checkbox", true],
+  ])("undoes %s", (_what, type, isDocument) => {
+    const field = document.createElement("input");
+    field.type = type;
+    document.body.append(field);
+    const onUndo = vi.fn();
+    renderHook(() =>
+      useDocumentUndoRedo({ activeTabId: "tab-1", platform: "linux", onUndo, onRedo: vi.fn() }),
+    );
+    const event = dispatch({ code: "KeyZ", key: "z", ctrlKey: true }, field);
+    expect(onUndo).toHaveBeenCalledTimes(isDocument ? 1 : 0);
+    expect(event.defaultPrevented).toBe(isDocument);
+  });
+
   it("is a no-op when no tab is active", () => {
     const onUndo = vi.fn();
     const onRedo = vi.fn();

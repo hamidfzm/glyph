@@ -55,7 +55,7 @@ describe("appCover", () => {
   });
 });
 
-describe("undo while a dialog is open", () => {
+describe("undo while something else has the keyboard", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
@@ -92,6 +92,16 @@ describe("undo while a dialog is open", () => {
     find("#prompt").focus();
     expect(undoReaches(find("#field"))).toBe(false);
     uncover();
+    expect(undoReaches(find("#document"))).toBe(true);
+  });
+
+  it("stops at the text field that has focus with no dialog open", () => {
+    document.body.innerHTML = `<div id="document"></div><input /><button>Files</button>`;
+    const find = (selector: string) => document.querySelector(selector) as HTMLElement;
+    find("input").focus();
+    expect(undoReaches(find("#document"))).toBe(false);
+    expect(undoReaches(find("input"))).toBe(true);
+    find("button").focus();
     expect(undoReaches(find("#document"))).toBe(true);
   });
 });

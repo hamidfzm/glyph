@@ -57,6 +57,16 @@ describe("Lightbox", () => {
     );
   });
 
+  it("takes the focus from an editor behind it, and gives it back on close", () => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    field.focus();
+    const { unmount } = render(<Harness />);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    unmount();
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
   it("closes on Escape", () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);

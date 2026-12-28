@@ -3,6 +3,7 @@ import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
 import { isAppCovered } from "@/lib/appCover";
+import { isTextField } from "@/lib/editableTarget";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
 import { isMac } from "@/lib/platform";
@@ -17,7 +18,8 @@ interface UseDocumentUndoRedoOptions {
 // Global keyboard shortcut for programmatic-edit undo/redo (task toggles,
 // future rename refactors). The undo/redo bindings come from the resolved
 // keybindings (remappable in Settings → Hotkeys). CodeMirror keeps its own
-// history for typed input; we defer to it whenever focus is inside the editor.
+// history for typed input, as does any other text field (the search, the
+// palette, the chat); we defer to it whenever focus is inside one.
 export function useDocumentUndoRedo({
   activeTabId,
   platform,
@@ -47,7 +49,7 @@ export function useDocumentUndoRedo({
         ((!!redoAccel && matchesAccelerator(event, redoAccel, platform)) || isLegacyRedoY);
       if (!isUndo && !isRedo) return;
       const target = event.target as Element | null;
-      if (target?.closest(".cm-editor")) return;
+      if (target?.closest(".cm-editor") || isTextField(target)) return;
       // What covers the document has its own keys (a drawing editor's undo),
       // and undoing the hidden document would write to disk.
       if (isAppCovered()) return;

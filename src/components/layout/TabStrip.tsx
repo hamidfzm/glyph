@@ -65,7 +65,9 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             >
               {dirty && <span className="tab-dirty-dot" />}
               {view?.icon && <PluginIcon svg={view.icon} className="opacity-70 -ms-0.5" />}
-              <span className="tab-label">{label}</span>
+              <span className="tab-label" dir="auto">
+                {label}
+              </span>
             </button>
             <button
               type="button"

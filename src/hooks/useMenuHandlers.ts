@@ -7,6 +7,7 @@ import { useCanSplit } from "@/hooks/useMediaQuery";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
+import { isAppCovered } from "@/lib/appCover";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
 import { nextEditorMode } from "@/lib/settings";
 import { closeWindow } from "@/lib/windowCommands";
@@ -53,7 +54,8 @@ export function useMenuHandlers({
   const autoSave = settings.behavior.autoSave;
 
   const closeActiveTab = useCallback(() => {
-    if (activeTabId) closeTab(activeTabId);
+    // On macOS the native menu runs this whatever covers the document.
+    if (activeTabId && !isAppCovered()) closeTab(activeTabId);
   }, [activeTabId, closeTab]);
 
   // Narrow (phone) viewports drop split from the cycle, so the toggle goes

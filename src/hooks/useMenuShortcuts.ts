@@ -3,6 +3,7 @@ import { type MenuEventHandlers, menuEventActions } from "@/hooks/useMenuEvents"
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
+import { isAppCovered } from "@/lib/appCover";
 import type { MenuFlags } from "@/lib/appMenu";
 import { BINDABLE_COMMANDS, type BindableCommand } from "@/lib/bindableCommands";
 import { resolveBindings } from "@/lib/keybindings";
@@ -57,6 +58,8 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       );
       if (!bound) return;
       event.preventDefault();
+      // The image viewer and a plugin overlay do not keep their keys from here.
+      if (isAppCovered()) return;
       if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
     };
     // Settings and the prompts keep their keys from the document, so the

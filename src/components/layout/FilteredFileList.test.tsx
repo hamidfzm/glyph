@@ -13,7 +13,7 @@ const defaultProps = {
 describe("FilteredFileList", () => {
   it("lists the matching files relative to the workspace root", () => {
     render(<FilteredFileList {...defaultProps} />);
-    expect(screen.getByText("Index.md")).toBeTruthy();
+    expect(screen.getByText("Index.md").tagName).toBe("BDI");
     expect(screen.getByText("Notes/Plan.md")).toBeTruthy();
   });
 
@@ -24,10 +24,9 @@ describe("FilteredFileList", () => {
 
   it("marks the open document in the list", () => {
     render(<FilteredFileList {...defaultProps} activeFilePath="/ws/Index.md" />);
-    expect(screen.getByText("Index.md").className).toContain("bg-[var(--glyph-accent-soft)]");
-    expect(screen.getByText("Notes/Plan.md").className).not.toContain(
-      "bg-[var(--glyph-accent-soft)]",
-    );
+    const row = (name: string) => screen.getByRole("button", { name });
+    expect(row("Index.md").className).toContain("bg-[var(--glyph-accent-soft)]");
+    expect(row("Notes/Plan.md").className).not.toContain("bg-[var(--glyph-accent-soft)]");
   });
 
   it("opens a file on click", () => {

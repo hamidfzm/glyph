@@ -178,6 +178,15 @@ describe("TabBar", () => {
     expect(screen.getByRole("button", { name: "file2.md" })).toBeInTheDocument();
   });
 
+  // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
+  it("lets the names of a file and its folders pick their own direction", () => {
+    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0" });
+    expect(screen.getByText("file1.md", { selector: ".tab-label" })).toHaveAttribute("dir", "auto");
+    expect(screen.getByText("file0.md", { selector: ".tab-breadcrumb-name > *" }).tagName).toBe(
+      "BDI",
+    );
+  });
+
   it("relabels a tab when its file is renamed under it", () => {
     const tab = makeFileTab(0);
     const { rerender, value, plugins } = renderTabBar({

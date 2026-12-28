@@ -39,7 +39,9 @@ export function TabBreadcrumb({
       {folders.map((folder, depth) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two folders on one path can share a name, and the list is rebuilt whole
         <Fragment key={depth}>
-          <span className="tab-breadcrumb-folder">{folder}</span>
+          <span className="tab-breadcrumb-folder" dir="auto">
+            {folder}
+          </span>
           <span className="tab-breadcrumb-sep" aria-hidden="true">
             /
           </span>
@@ -54,7 +56,7 @@ export function TabBreadcrumb({
         aria-label={t("tabBar.tabActions", { label })}
         onClick={(e) => onOpenMenu(e.currentTarget)}
       >
-        {label}
+        <bdi>{label}</bdi>
       </button>
     </div>
   );

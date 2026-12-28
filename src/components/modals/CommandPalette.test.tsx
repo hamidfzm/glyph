@@ -51,6 +51,8 @@ describe("CommandPalette", () => {
     });
     expect(screen.getByText("Files")).toBeInTheDocument();
     expect(screen.getByText("Commands")).toBeInTheDocument();
+    // A file's name keeps its own direction in a right-to-left language.
+    expect(screen.getByText("First Note").tagName).toBe("BDI");
     expect(screen.queryByText("Headings")).not.toBeInTheDocument();
   });
 

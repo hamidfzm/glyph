@@ -5,6 +5,7 @@ import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useDragPan } from "@/hooks/useDragPan";
+import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useLightboxKeys } from "@/hooks/useLightboxKeys";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import { coverApp } from "@/lib/appCover";
@@ -15,7 +16,6 @@ import {
   type LightboxItem,
   type NaturalSize,
 } from "@/lib/lightbox";
-import { moveFocus } from "@/lib/takeFocus";
 import { LightboxImage } from "./LightboxImage";
 import { LightboxTable } from "./LightboxTable";
 import { LightboxToolbar } from "./LightboxToolbar";
@@ -132,11 +132,9 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
     return () => stage.removeEventListener("wheel", handleWheel);
   }, []);
 
-  // A table opens from a keyboard-reachable button: take focus so the arrow and
-  // page keys scroll it, not the document behind.
-  useEffect(() => {
-    if (isTable) moveFocus(tableScrollerRef.current);
-  }, [isTable]);
+  // So that the arrow and page keys scroll what is shown, and no key types in an
+  // editor behind it.
+  useHeldFocus(true, () => (isTable ? tableScrollerRef.current : stageRef.current));
 
   if (!item) return null;
 
@@ -173,6 +171,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
       role="dialog"
       aria-modal="true"
       aria-label={label}
+      tabIndex={-1}
       data-print-hide="true"
       // React bubbles a portal's events up the tree that rendered it (a canvas
       // card would start a move or an edit); the modal keeps its presses.

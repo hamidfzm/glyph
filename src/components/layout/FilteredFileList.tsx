@@ -49,7 +49,7 @@ export function FilteredFileList({
               }`}
               title={path}
             >
-              {relativeToRoot(path, workspaceRoot)}
+              <bdi>{relativeToRoot(path, workspaceRoot)}</bdi>
             </button>
           </li>
         ))}

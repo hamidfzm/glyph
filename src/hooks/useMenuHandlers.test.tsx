@@ -11,6 +11,7 @@ import type { FocusMode } from "@/hooks/useFocusMode";
 import { useMenuHandlers } from "@/hooks/useMenuHandlers";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
+import { coverApp } from "@/lib/appCover";
 import { DEFAULT_SETTINGS, EDITOR_MODE } from "@/lib/settings";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
@@ -171,6 +172,14 @@ describe("useMenuHandlers", () => {
     expect(modals.openSettings).toHaveBeenCalled();
     expect(modals.openPlugins).toHaveBeenCalled();
     expect(modals.openWorkspaceSettings).toHaveBeenCalled();
+  });
+
+  it("keeps the document behind a dialog open for the native menu's Close Tab", () => {
+    const { handlers, value } = renderHandlers({ activeTabId: "tab-1" });
+    const uncover = coverApp("above");
+    handlers.closeTab();
+    uncover();
+    expect(value.closeTab).not.toHaveBeenCalled();
   });
 
   it("opens a folder with no argument, so the window manager routes the choice", () => {
