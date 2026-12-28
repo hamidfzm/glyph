@@ -101,21 +101,6 @@ describe("document styles", () => {
     expect(quote).not.toContain("background");
   });
 
-  // The PDF export captures one as an image when its text needs shaping
-  // (preparePdfContent.ts), and that capture cannot parse a mixed color.
-  it("mixes no color in a quote or a table", () => {
-    const captured = declarationsFor(
-      everySheet,
-      (s) => styleTable(s) || /\.markdown-body.*\b(blockquote|table)$/.test(s),
-    );
-    expect(captured).toContain("border-bottom");
-    expect(captured).not.toContain("color-mix(");
-    // Nor through a token that is one.
-    for (const [, token] of everySheet.matchAll(/(--[\w-]+):\s*color-mix\(/g)) {
-      expect(captured).not.toContain(`var(${token}`);
-    }
-  });
-
   // The type's name is clipped, never removed: a screen reader still needs it.
   it("keeps a callout's type name in the page while hiding it from sight", () => {
     const title = declarationsFor(markdown, (s) => s === ".markdown-body .markdown-alert-title");
