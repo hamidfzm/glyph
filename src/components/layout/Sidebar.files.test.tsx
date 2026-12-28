@@ -226,13 +226,6 @@ describe("Sidebar files panel layout", () => {
     expect(onOpenPalette).toHaveBeenCalled();
   });
 
-  it("hides the files sidebar from the brand row", () => {
-    const toggleFiles = vi.fn();
-    renderSidebar({ workspace: makeWorkspace(), toggleFiles });
-    fireEvent.click(screen.getByRole("button", { name: "Hide files sidebar" }));
-    expect(toggleFiles).toHaveBeenCalled();
-  });
-
   it.each(["combined", "beside", "split"] as const)(
     "ends the files column with the workspace's sync state in the %s layout",
     async (sidebarLayout) => {

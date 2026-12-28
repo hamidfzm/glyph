@@ -3,9 +3,10 @@ import { listen } from "@tauri-apps/api/event";
 import { platform } from "@tauri-apps/plugin-os";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type NativeMenuFlags, useNativeMenuState } from "./useNativeMenuState";
+import type { MenuFlags } from "@/lib/appMenu";
+import { useNativeMenuState } from "./useNativeMenuState";
 
-const baseFlags: NativeMenuFlags = {
+const baseFlags: MenuFlags = {
   hasTab: false,
   hasFile: false,
   hasContent: false,
@@ -74,7 +75,7 @@ describe("useNativeMenuState", () => {
   });
 
   it("re-invokes only when a flag actually changes", () => {
-    const { rerender } = renderHook((props: NativeMenuFlags) => useNativeMenuState(props), {
+    const { rerender } = renderHook((props: MenuFlags) => useNativeMenuState(props), {
       initialProps: baseFlags,
     });
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -100,39 +101,31 @@ describe("useNativeMenuState", () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it("does nothing on mobile (no native menu there)", () => {
-    vi.mocked(platform).mockReturnValue("android");
-    renderHook(() => useNativeMenuState(baseFlags));
-    expect(invoke).not.toHaveBeenCalled();
-    expect(listen).not.toHaveBeenCalled();
-  });
-
-  it.each(["macos", "linux"] as const)(
-    "re-sends the current flags when the window gains focus on %s",
+  it.each(["windows", "linux", "android"] as const)(
+    "does nothing on %s, which has no native menu",
     (os) => {
-      // One app menu serves every window there, so it may hold another window's
-      // state by the time this one is focused again.
       vi.mocked(platform).mockReturnValue(os);
-      const { rerender } = renderHook((props: NativeMenuFlags) => useNativeMenuState(props), {
-        initialProps: baseFlags,
-      });
-      rerender({ ...baseFlags, hasFile: true });
-      vi.mocked(invoke).mockClear();
-
-      focusWindow();
-
-      expect(invoke).toHaveBeenCalledTimes(1);
-      expect(invoke).toHaveBeenCalledWith("set_menu_state", {
-        flags: { ...baseFlags, hasFile: true },
-      });
+      renderHook(() => useNativeMenuState(baseFlags));
+      expect(invoke).not.toHaveBeenCalled();
+      expect(listen).not.toHaveBeenCalled();
     },
   );
 
-  it("does not listen for focus on Windows, where each window owns its menu", () => {
-    vi.mocked(platform).mockReturnValue("windows");
-    renderHook(() => useNativeMenuState(baseFlags));
+  it("re-sends the current flags when the window gains focus", () => {
+    // One menu serves every window, so it may hold another window's state by
+    // the time this one is focused again.
+    const { rerender } = renderHook((props: MenuFlags) => useNativeMenuState(props), {
+      initialProps: baseFlags,
+    });
+    rerender({ ...baseFlags, hasFile: true });
+    vi.mocked(invoke).mockClear();
+
+    focusWindow();
+
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect(listen).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledWith("set_menu_state", {
+      flags: { ...baseFlags, hasFile: true },
+    });
   });
 
   it("collapses a burst of focus events into one push in flight and one queued", async () => {

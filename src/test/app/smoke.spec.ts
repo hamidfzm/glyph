@@ -137,10 +137,59 @@ test("every web process of the app loads the media guard", { skip: skipNotLinux 
   }
 });
 
+test("the title bar carries the window's buttons and the app menu", { skip }, async () => {
+  const row = await execute<{ buttons: number; trailing: boolean }>(
+    session,
+    `const controls = document.querySelector(".window-controls");
+     return {
+       buttons: controls.querySelectorAll("button").length,
+       trailing: Math.abs(controls.getBoundingClientRect().right - innerWidth) < 1,
+     };`,
+  );
+  assert.deepEqual(row, { buttons: 3, trailing: true });
+
+  // A document can carry a fixed position of its own, and must not cover them.
+  // Until the window is revealed it has no size to hit anything in.
+  await waitFor("the close button to stay above the document", () =>
+    execute<boolean>(
+      session,
+      `const cover = document.createElement("div");
+       cover.style.cssText = "position: fixed; inset: 0; z-index: 9999";
+       document.querySelector("[data-scroll-container]").append(cover);
+       const close = document.querySelector(".window-controls [data-close]");
+       const { left, top } = close.getBoundingClientRect();
+       const hit = document.elementFromPoint(left + 20, top + 20);
+       cover.remove();
+       return close.contains(hit);`,
+    ),
+  );
+
+  // Its panel is laid out by stylesheets and inline styles the production CSP
+  // has to let through. Revealing the window resizes it, which closes a menu
+  // this opened before then, so open it until it stays.
+  await waitFor("the app menu to open under its button", () =>
+    execute<boolean>(
+      session,
+      `const button = document.querySelector('button[aria-label="Glyph menu"]');
+       const menu = document.querySelector("[role=menu]");
+       if (!menu) {
+         button.click();
+         return false;
+       }
+       return menu.querySelectorAll("[role=menuitem]").length === 5 &&
+         menu.getBoundingClientRect().top >= button.getBoundingClientRect().bottom;`,
+    ),
+  );
+  await execute(
+    session,
+    "document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))",
+  );
+  await waitFor("the app menu to close", () =>
+    execute<boolean>(session, "return document.querySelector('[role=menu]') === null"),
+  );
+});
+
 test("edit mode shows the document in the editor", { skip }, async () => {
-  // Click the toggle rather than sending Ctrl+E: on Linux that accelerator
-  // belongs to the native GTK menu, which synthesized WebDriver key events
-  // may never reach.
   await execute(session, "document.querySelector('button[aria-label=\"Edit mode\"]').click()");
   await waitFor("the editor to show the alpha body", async () => {
     const text = await execute<string>(

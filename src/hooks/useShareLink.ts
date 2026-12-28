@@ -12,7 +12,7 @@ interface ShareLinkOptions {
 
 /**
  * Copy a web viewer link carrying the active document as shown, unsaved edits
- * included. It goes through the clipboard plugin: a native menu click carries
+ * included. It goes through the clipboard plugin: a native macOS menu click carries
  * no user activation, and WebKit's clipboard API refuses a write without one.
  */
 export function useShareLink({ file, showNotice }: ShareLinkOptions): () => void {
