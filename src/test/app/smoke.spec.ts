@@ -138,6 +138,10 @@ test("every web process of the app loads the media guard", { skip: skipNotLinux 
 });
 
 test("the title bar carries the window's buttons and the app menu", { skip }, async () => {
+  // Until the window is revealed the page has no size to lay anything out in.
+  await waitFor("the window to be revealed", () =>
+    execute<boolean>(session, "return innerWidth > 0"),
+  );
   const row = await execute<{ buttons: number; trailing: boolean }>(
     session,
     `const controls = document.querySelector(".window-controls");
@@ -149,7 +153,6 @@ test("the title bar carries the window's buttons and the app menu", { skip }, as
   assert.deepEqual(row, { buttons: 3, trailing: true });
 
   // A document can carry a fixed position of its own, and must not cover them.
-  // Until the window is revealed it has no size to hit anything in.
   await waitFor("the close button to stay above the document", () =>
     execute<boolean>(
       session,
@@ -165,8 +168,8 @@ test("the title bar carries the window's buttons and the app menu", { skip }, as
   );
 
   // Its panel is laid out by stylesheets and inline styles the production CSP
-  // has to let through. Revealing the window resizes it, which closes a menu
-  // this opened before then, so open it until it stays.
+  // has to let through. The resize event of the reveal can come late, and
+  // closes a menu this opened before it, so open it until it stays.
   await waitFor("the app menu to open under its button", () =>
     execute<boolean>(
       session,
@@ -208,10 +211,9 @@ test("edit mode shows the document in the editor", { skip }, async () => {
     "return getComputedStyle(document.querySelector('.cm-editor')).display",
   );
   assert.equal(editorDisplay, "flex", "CodeMirror's injected stylesheet did not apply (CSP?)");
-  // Bound against the configured window height (tauri.conf.json, 720):
-  // window.innerHeight reports 0 under xvfb for the hidden-then-revealed
-  // window, and a healthy build puts the editor right under the header
-  // (top ~168 in CI) while the broken build measured ~6400.
+  // Bound against the configured window height (tauri.conf.json, 720): a healthy
+  // build puts the editor right under the header, while the broken build
+  // measured ~6400.
   const contentTop = await execute<number>(
     session,
     "return document.querySelector('.cm-content').getBoundingClientRect().top",
