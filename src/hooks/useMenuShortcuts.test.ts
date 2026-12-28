@@ -161,6 +161,7 @@ describe("useMenuShortcuts", () => {
     const { handlers } = setup("windows", FLAGS, {
       "open-command-palette": "CmdOrCtrl+P",
       print: "CmdOrCtrl+Alt+P",
+      "navigate-back": "CmdOrCtrl+G",
     });
     render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
     const save = screen.getByRole("button", { name: "Save" });
@@ -169,9 +170,10 @@ describe("useMenuShortcuts", () => {
     // False when a listener cancels the key.
     expect(press("KeyF", "f")).toBe(false);
     expect(handlers.find).not.toHaveBeenCalled();
-    // The palette's own listener is behind the prompt too.
+    // The listeners of other commands are behind the prompt too.
     expect(press("KeyP", "p")).toBe(false);
-    // Copy is no command of the app's, and undo none of its menu's.
+    expect(press("KeyG", "g")).toBe(false);
+    // Copy is no command of the app's, and a field needs undo.
     expect(press("KeyC", "c")).toBe(true);
     expect(press("KeyZ", "z")).toBe(true);
   });
@@ -187,6 +189,9 @@ describe("useMenuShortcuts", () => {
     const { handlers } = setup("macos");
     dispatch({ code: "KeyO", key: "o", metaKey: true });
     expect(handlers.openFile).not.toHaveBeenCalled();
+    render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(fireEvent.keyDown(save, { code: "KeyO", key: "o", metaKey: true })).toBe(true);
   });
 
   it("ignores keys pressed without the modifier", () => {

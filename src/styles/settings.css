@@ -50,12 +50,13 @@
   user-select: text;
 }
 
-/* Settings itself: the sections run the full height beside the pane. */
+/* Settings itself: the sections run the full height beside the pane. No taller
+   than leaves the title bar clear, where the window's buttons draw over it. */
 .settings-dialog {
   flex-direction: row;
   width: min(880px, 94vw);
   max-width: none;
-  height: min(640px, 88vh);
+  height: min(640px, 88vh, calc(100vh - 2 * var(--glyph-title-row, 0px)));
   max-height: none;
 }
 

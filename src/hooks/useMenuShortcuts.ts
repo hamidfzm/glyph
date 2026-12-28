@@ -28,7 +28,7 @@ const HANDLED_ELSEWHERE = new Set(["open-command-palette"]);
  * its print dialog) does not run in its place.
  *
  * Commands registered with `nativeMenu: false` already have their own document
- * listeners and are skipped, as is anything in HANDLED_ELSEWHERE.
+ * listeners and are not run here, as is anything in HANDLED_ELSEWHERE.
  */
 export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcutsOptions) {
   const { settings } = useSettings();
@@ -60,15 +60,13 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
     };
     // Settings and the prompts keep their keys from the document, so the
-    // webview's own shortcut would run there. Undo is no menu command: a field
-    // in Settings needs the webview's.
-    const menuKeys = commands.flatMap(({ id, nativeMenu }) =>
-      nativeMenu ? (resolved.get(id) ?? []) : [],
-    );
+    // webview's own shortcut would run there. Its undo should, in a field.
+    const appKeys = [...resolved].filter(([id]) => id !== "undo" && id !== "redo");
     const handleDialogKey = (event: KeyboardEvent) => {
       const { target } = event;
       if (!(target instanceof Element) || !target.closest(".settings-overlay")) return;
-      if (menuKeys.some((key) => matchesAccelerator(event, key, platform))) event.preventDefault();
+      if (appKeys.some(([, key]) => matchesAccelerator(event, key, platform)))
+        event.preventDefault();
     };
     document.addEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
     window.addEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);

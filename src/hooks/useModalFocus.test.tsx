@@ -156,6 +156,20 @@ describe("useModalFocus", () => {
     expect(button("Current")).toHaveFocus();
   });
 
+  it("still guards the document while a dialog over it animates out", () => {
+    const stack = (upper: boolean) => (
+      <App open>
+        <Dialog name="Lower">{SECTIONS}</Dialog>
+        <Dialog name="Upper" open={upper} exits />
+      </App>
+    );
+    const { rerender } = render(stack(true));
+    expect(screen.getByRole("dialog", { name: "Upper" })).toHaveFocus();
+    rerender(stack(false));
+    act(() => documentBox().focus());
+    expect(button("Current")).toHaveFocus();
+  });
+
   it("still guards the document under a preview of a note that passes for a dialog", () => {
     openOver(
       <>

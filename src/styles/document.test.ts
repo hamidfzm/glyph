@@ -44,8 +44,11 @@ describe("title bar styles", () => {
     expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
   });
 
-  it("starts a Settings that fills the window below its buttons", () => {
-    const [, small] = read("styles/settings.css").split("(max-height: 480px)");
+  it("keeps Settings below the window's buttons, also where it fills the window", () => {
+    const [large, small] = read("styles/settings.css").split("(max-height: 480px)");
+    expect(declarationsFor(large, (s) => s === ".settings-dialog")).toMatch(
+      /height: min\(.*100vh - 2 \* var\(--glyph-title-row,/,
+    );
     expect(declarationsFor(small, (s) => s === ".settings-dialog")).toMatch(
       /padding: var\(--glyph-title-row,/,
     );
