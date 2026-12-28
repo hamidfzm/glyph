@@ -410,7 +410,7 @@ export interface DocumentViewContribution {
   language: string;
   /** Names the document type in the Open File dialog, read whenever it opens. */
   title: () => string;
-  /** SVG markup for its files' icon in the file tree; see {@link CommandContribution.icon}. */
+  /** SVG markup for its files' icon wherever the app lists them; see {@link CommandContribution.icon}. */
   icon?: string;
   /**
    * Adds a "New ..." entry to the file tree's menu and the empty workspace. The
@@ -431,7 +431,8 @@ export interface DocumentViewContribution {
    * Commit what the user is typing when its field loses focus, which the app
    * sees to before it saves, exports or closes the tab or changes its mode, and
    * in a cleanup, the last moment a commit is taken. Undo keys pressed in a
-   * text field are left to that field. The view clips what it draws, a
+   * text field are left to that field. Escape leaves focus mode unless the view
+   * calls `preventDefault()` on it. The view clips what it draws, a
    * `position: fixed` element included.
    */
   editable?: boolean;

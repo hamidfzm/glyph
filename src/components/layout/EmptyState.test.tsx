@@ -1,6 +1,6 @@
 import { platform } from "@tauri-apps/plugin-os";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useSettings } from "@/hooks/useSettings";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
@@ -92,6 +92,16 @@ describe("EmptyState", () => {
     expect(tabs.openFile).toHaveBeenCalledWith(RECENT[1]);
   });
 
+  it("shows a new document's entry under the icon its plugin gives it", () => {
+    onTestFinished(
+      registerBoardView({
+        create: { title: () => "New Board", icon: "<svg><rect /></svg>", content: "{}" },
+      }),
+    );
+    renderEmptyState({ workspace: makeWorkspace() });
+    expect(row(/^New Board/).querySelector("[data-plugin-icon]")).toBeInTheDocument();
+  });
+
   it("shows a recent file under the icon its plugin view brings", () => {
     useStoredSettings(RECENT);
     renderEmptyState();
@@ -147,6 +157,7 @@ describe("EmptyState", () => {
     act(() => {
       remove = registerBoardView();
     });
+    expect(row(/^New Board/).querySelector("svg")).toBeInTheDocument();
     fireEvent.click(row(/^New Board/));
     expect(tabs.createDocumentInWorkspace).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: "board" }),

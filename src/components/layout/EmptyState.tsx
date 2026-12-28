@@ -79,7 +79,9 @@ export function EmptyState() {
                 {newFromViews.map((view) => (
                   <EmptyStateRow
                     key={contributionKey(view)}
-                    icon={view.create.icon && <PluginIcon svg={view.create.icon} />}
+                    icon={
+                      view.create.icon ? <PluginIcon svg={view.create.icon} /> : <FileTextIcon />
+                    }
                     label={newDocumentTitle(view)}
                     onClick={() => createDocumentInWorkspace(view)}
                   />
