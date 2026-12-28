@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useSyncExternalStore } from "react";
-import { RelinkConfirmModal } from "@/components/modals/RelinkConfirmModal";
+import { RelinkConfirmModal } from "@/components/modals/lazyRelinkConfirm";
 import { UnsavedChangesModal, type UnsavedChoice } from "@/components/modals/UnsavedChangesModal";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";

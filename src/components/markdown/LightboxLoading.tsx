@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { coverApp } from "@/lib/appCover";
 
 interface LightboxLoadingProps {
   onClose: () => void;
@@ -10,6 +11,7 @@ interface LightboxLoadingProps {
  *  dialog: Delete and presses stay off a canvas behind it, and Escape closes it. */
 export function LightboxLoading({ onClose }: LightboxLoadingProps) {
   const { t } = useTranslation("common");
+  useLayoutEffect(() => coverApp("above"), []);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {

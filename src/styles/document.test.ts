@@ -44,6 +44,16 @@ describe("title bar styles", () => {
     expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
   });
 
+  it("keeps Settings below the window's buttons, also where it fills the window", () => {
+    const [large, small] = read("styles/settings.css").split("(max-height: 480px)");
+    expect(declarationsFor(large, (s) => s === ".settings-dialog")).toMatch(
+      /height: min\(.*100vh - 2 \* var\(--glyph-title-row,/,
+    );
+    expect(declarationsFor(small, (s) => s === ".settings-dialog")).toMatch(
+      /padding: var\(--glyph-title-row,/,
+    );
+  });
+
   it("narrows the chat panel before its own buttons leave the window", () => {
     const css = read("styles/ai-chat.css");
     expect(declarationsFor(css, (s) => s === ".ai-chat-panel")).toContain("flex-shrink: 1");

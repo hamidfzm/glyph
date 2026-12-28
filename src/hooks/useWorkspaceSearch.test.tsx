@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useWorkspaceSearch } from "@/hooks/useWorkspaceSearch";
+import { coverApp } from "@/lib/appCover";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -80,6 +81,16 @@ describe("useWorkspaceSearch", () => {
     const { result } = renderSearch(null);
     act(() => result.current.openPanel());
     expect(result.current.open).toBe(false);
+  });
+
+  it("refuses to open under a dialog, which would cover it", () => {
+    const { result } = renderSearch();
+    const uncover = coverApp("above");
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(false);
+    uncover();
+    act(() => result.current.openPanel());
+    expect(result.current.open).toBe(true);
   });
 
   it("never scans without a workspace", async () => {

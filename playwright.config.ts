@@ -8,6 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
 // the nesting spec: its layout runs out of stack long before WebKit's. And so
 // do the PDF capture's and the task list's: the two engines lay a line of
 // mixed directions out differently, and each has drawn one wrong on its own.
+// The dialog spec holds what each engine's own undo does to a covered editor.
 // PLAYWRIGHT_CHROMIUM_CHANNEL=msedge (or chrome) runs that leg on an installed
 // browser instead of Playwright's own Chromium.
 export default defineConfig({
@@ -22,6 +23,7 @@ export default defineConfig({
         "nestingDepth.spec.ts",
         "pdfCapture.spec.ts",
         "taskList.spec.ts",
+        "dialogEditing.spec.ts",
       ],
       use: { ...devices["Desktop Chrome"], channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL },
     },
