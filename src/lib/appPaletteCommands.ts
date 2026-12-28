@@ -4,6 +4,7 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { ExternalLinkIcon } from "@/components/icons/ExternalLinkIcon";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FitIcon } from "@/components/icons/FitIcon";
+import { FocusIcon } from "@/components/icons/FocusIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
 import { LinkIcon } from "@/components/icons/LinkIcon";
@@ -84,6 +85,14 @@ export function appPaletteCommands(
       icon: OutlineIcon,
       shortcut: "Cmd/Ctrl+\\",
       run: actions.toggleOutlineSidebar,
+    },
+    {
+      id: "cmd:toggleFocusMode",
+      title: t("toggleFocusMode"),
+      section: "Commands",
+      icon: FocusIcon,
+      shortcut: "Cmd/Ctrl+.",
+      run: actions.toggleFocusMode,
     },
     {
       id: "cmd:resetView",

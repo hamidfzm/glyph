@@ -60,6 +60,7 @@ export function tabsContextValue(over: Partial<TabsContextValue> = {}): TabsCont
     tocEntries: [],
     readTocEntries: () => [],
     workspaceNotice: null,
+    showWorkspaceNotice: vi.fn(),
     dismissWorkspaceNotice: vi.fn(),
     ...over,
   };

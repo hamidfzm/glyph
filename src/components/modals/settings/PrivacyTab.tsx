@@ -20,6 +20,7 @@ export function PrivacyTab() {
           <Toggle
             checked={privacy.errorReporting}
             onChange={(v) => updateSettings("privacy.errorReporting", v)}
+            label={t("privacy.crashReports.label")}
           />
         </div>
       </div>

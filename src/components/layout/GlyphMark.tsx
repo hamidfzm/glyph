@@ -1,8 +1,8 @@
 // The app's mark, the same drawing as src-tauri/icons/icon.svg, in the
 // theme's own fill so it follows a color scheme.
-export function GlyphMark() {
+export function GlyphMark({ size = 27 }: { size?: number }) {
   return (
-    <svg className="shrink-0" width="27" height="27" viewBox="0 0 512 512" aria-hidden="true">
+    <svg className="shrink-0" width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">
       <rect x="16" y="16" width="480" height="480" rx="116" fill="var(--glyph-accent-fill)" />
       <path
         fill="var(--glyph-on-accent)"

@@ -37,11 +37,40 @@ describe("editor styles", () => {
   });
 });
 
+describe("focus mode styles", () => {
+  // An open chat panel's own display once outranked this and stayed on screen.
+  it("hides the chrome over any display its own styles set", () => {
+    const hidden = declarationsFor(
+      read("styles/focus-mode.css"),
+      (s) => s === "[data-focus-mode] .ai-chat-panel",
+    );
+    expect(hidden).toContain("display: none !important");
+  });
+
+  it("leaves the title bar its window buttons, and hides the rest in its place", () => {
+    const bar = declarationsFor(
+      read("styles/focus-mode.css"),
+      (s) => s === "[data-focus-mode] .window-bar > :not(.window-controls)",
+    );
+    expect(bar).toContain("visibility: hidden");
+  });
+});
+
 describe("title bar styles", () => {
   // On Windows they are characters, and a copy of the page pasted them as boxes.
   it("keeps the window's icons out of a selection", () => {
     const css = read("styles/title-bar.css");
     expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
+  });
+
+  it("keeps Settings below the window's buttons, also where it fills the window", () => {
+    const [large, small] = read("styles/settings.css").split("(max-height: 480px)");
+    expect(declarationsFor(large, (s) => s === ".settings-dialog")).toMatch(
+      /height: min\(.*100vh - 2 \* var\(--glyph-title-row,/,
+    );
+    expect(declarationsFor(small, (s) => s === ".settings-dialog")).toMatch(
+      /padding: var\(--glyph-title-row,/,
+    );
   });
 
   it("narrows the chat panel before its own buttons leave the window", () => {

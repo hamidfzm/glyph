@@ -8,7 +8,7 @@
   },
   "emptyState": {
     "openHeading": "打开 Markdown 文件",
-    "openHint": "将文件拖放到此处、使用菜单，或按 <kbd>{{shortcut}}</kbd>",
+    "openHint": "打开 Markdown 文件开始阅读，或将文件拖放到此处。",
     "folderHeading": "此文件夹中未打开任何文件",
     "folderHint": "从侧边栏选择一个文件开始阅读。",
     "newNote": "新建笔记",
@@ -16,7 +16,12 @@
     "openFile": "打开文件",
     "newDocument": "新建文档",
     "openFolder": "打开文件夹",
-    "newWorkspace": "新建工作区"
+    "newWorkspace": "新建工作区",
+    "start": "开始",
+    "recentFiles": "最近的文件"
+  },
+  "focusMode": {
+    "leave": "退出专注模式"
   },
   "statusBar": {
     "words_one": "{{formatted}} 个词",
@@ -83,16 +88,14 @@
     "close": "关闭搜索"
   },
   "workspaceSearch": {
-    "title": "在工作区中搜索",
+    "title": "搜索",
     "placeholder": "搜索所有笔记...",
     "queryLabel": "工作区搜索内容",
     "prompt": "输入内容以搜索此工作区中的所有笔记。",
     "searching": "搜索中...",
     "noResults": "没有匹配项",
-    "noWorkspace": "打开文件夹后即可跨笔记搜索。",
     "invalidPattern": "该正则表达式无效。",
     "failed": "搜索失败。",
-    "locateFailed": "已打开文件，但无法滚动到该匹配项。",
     "truncated": "仅显示前若干匹配项。请缩小搜索范围以查看其余结果。",
     "oversized_one": "{{count}} 个文件过大，未能搜索。",
     "oversized_other": "{{count}} 个文件过大，未能搜索。",

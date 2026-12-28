@@ -6,8 +6,8 @@ export function Toggle({
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
-  /** Accessible name, for a toggle with no visible label of its own. */
-  label?: string;
+  /** Accessible name: the text beside the toggle is not tied to it. */
+  label: string;
 }) {
   return (
     <label className="settings-toggle">

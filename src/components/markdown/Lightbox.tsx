@@ -1,4 +1,4 @@
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon } from "@/components/icons/ChevronLeftIcon";
@@ -7,6 +7,7 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
 import { useDragPan } from "@/hooks/useDragPan";
 import { useLightboxKeys } from "@/hooks/useLightboxKeys";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
+import { coverApp } from "@/lib/appCover";
 import {
   clampScale,
   fitScale,
@@ -14,6 +15,7 @@ import {
   type LightboxItem,
   type NaturalSize,
 } from "@/lib/lightbox";
+import { moveFocus } from "@/lib/takeFocus";
 import { LightboxImage } from "./LightboxImage";
 import { LightboxTable } from "./LightboxTable";
 import { LightboxToolbar } from "./LightboxToolbar";
@@ -113,6 +115,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
   }, [isFit, computeFit]);
 
   useWindowFullscreen();
+  useLayoutEffect(() => coverApp("above"), []);
 
   // Ctrl/Cmd + wheel zooms; a plain wheel keeps panning a zoomed image. Native
   // non-passive listener so preventDefault cancels the scroll.
@@ -132,7 +135,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
   // A table opens from a keyboard-reachable button: take focus so the arrow and
   // page keys scroll it, not the document behind.
   useEffect(() => {
-    if (isTable) tableScrollerRef.current?.focus();
+    if (isTable) moveFocus(tableScrollerRef.current);
   }, [isTable]);
 
   if (!item) return null;

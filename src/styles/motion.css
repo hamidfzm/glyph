@@ -106,6 +106,8 @@
 .settings-keycap:active,
 .lightbox-button:active,
 .tab-close:active,
+.glyph-leave-focus:active,
+.workspace-search-toggle:active,
 .mode-toggle-btn:active {
   transform: scale(0.96);
   transition: transform var(--glyph-fast) ease-out;
@@ -117,6 +119,7 @@
   background: var(--glyph-press);
 }
 
-.command-palette-item:active {
+.command-palette-item:active,
+.workspace-search-row:active {
   background: var(--glyph-press);
 }
