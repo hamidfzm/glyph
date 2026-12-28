@@ -87,6 +87,13 @@ describe("takeFocus", () => {
     expect(editor).toHaveFocus();
   });
 
+  it("leaves the caret where it is when there is nothing to focus", () => {
+    const editor = editorWithCaret();
+    takeFocus(null)();
+    expect(editor).toHaveFocus();
+    expect(getSelection()?.rangeCount).toBe(1);
+  });
+
   it("keeps the key that closed the dialog, still held, from what gets the focus back", () => {
     const { outside, giveBack } = openDialog();
     giveBack();

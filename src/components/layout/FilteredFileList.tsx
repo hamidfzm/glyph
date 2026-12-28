@@ -29,7 +29,10 @@ export function FilteredFileList({
   return (
     <section>
       <div className="flex items-center justify-between gap-2 px-2 mb-2">
-        <h3 className="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider truncate">
+        <h3
+          dir="auto"
+          className="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider truncate"
+        >
           {label}
         </h3>
         <ToolbarButton title={t("sidebar.clearFilter")} onClick={onClear}>
@@ -44,7 +47,7 @@ export function FilteredFileList({
               onClick={() => onOpen(path)}
               onKeyDown={ignoreHeldEnter}
               data-tree-path={path}
-              className={`w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] transition-colors ${
+              className={`block w-full text-start text-sm px-2 py-1 rounded-[var(--glyph-radius-sm)] transition-colors ${
                 activeFilePath === path ? SELECTED_ROW_CLASS : ROW_CLASS
               }`}
               title={path}

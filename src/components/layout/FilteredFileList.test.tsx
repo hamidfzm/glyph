@@ -19,7 +19,7 @@ describe("FilteredFileList", () => {
 
   it("heads the list with the filter's label", () => {
     render(<FilteredFileList {...defaultProps} />);
-    expect(screen.getByText("#work (2)")).toBeTruthy();
+    expect(screen.getByText("#work (2)")).toHaveAttribute("dir", "auto");
   });
 
   it("marks the open document in the list", () => {

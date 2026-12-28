@@ -51,7 +51,7 @@ describe("BacklinksList", () => {
 
   it("renders snippets for each entry", () => {
     render(<BacklinksList {...defaultProps} />);
-    expect(screen.getByText("see [[Cooking]]")).toBeInTheDocument();
+    expect(screen.getByText("see [[Cooking]]")).toHaveAttribute("dir", "auto");
     expect(screen.getByText("ref to [[Cooking]] here")).toBeInTheDocument();
   });
 

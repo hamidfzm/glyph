@@ -67,6 +67,16 @@ describe("Lightbox", () => {
     field.remove();
   });
 
+  it("leaves the focus with a prompt that opened while it loaded", () => {
+    const prompt = document.body.appendChild(document.createElement("div"));
+    prompt.setAttribute("aria-modal", "true");
+    const save = prompt.appendChild(document.createElement("button"));
+    save.focus();
+    render(<Harness />);
+    expect(save).toHaveFocus();
+    prompt.remove();
+  });
+
   it("closes on Escape", () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);

@@ -29,7 +29,12 @@ export function BacklinksList({ store, emptyLabel, onOpen }: BacklinksListProps)
             <div className="w-fit max-w-full truncate font-medium" dir="auto">
               {relativePath(row.source, root)}
             </div>
-            <div className="truncate text-xs text-[var(--color-text-tertiary)]">{row.snippet}</div>
+            <div
+              className="w-fit max-w-full truncate text-xs text-[var(--color-text-tertiary)]"
+              dir="auto"
+            >
+              {row.snippet}
+            </div>
           </button>
         </li>
       ))}

@@ -16,6 +16,7 @@ import {
   type LightboxItem,
   type NaturalSize,
 } from "@/lib/lightbox";
+import { OPEN_MODAL } from "@/lib/openModal";
 import { LightboxImage } from "./LightboxImage";
 import { LightboxTable } from "./LightboxTable";
 import { LightboxToolbar } from "./LightboxToolbar";
@@ -134,7 +135,11 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
 
   // So that the arrow and page keys scroll what is shown, and no key types in an
   // editor behind it.
-  useHeldFocus(true, () => (isTable ? tableScrollerRef.current : stageRef.current));
+  useHeldFocus(true, () => {
+    // A prompt can open while this view's code is still loading.
+    if (document.activeElement?.closest(OPEN_MODAL)) return null;
+    return isTable ? tableScrollerRef.current : stageRef.current;
+  });
 
   if (!item) return null;
 

@@ -55,10 +55,9 @@ describe("focus mode styles", () => {
   });
 
   it("leaves the title bar its window buttons, and hides the rest in its place", () => {
-    const bar = declarationsFor(read("styles/focus-mode.css"), (s) =>
-      s.startsWith("[data-focus-mode] > .window-bar > :not(.window-controls"),
+    expect(read("styles/focus-mode.css")).toMatch(
+      /\.window-bar > :not\(\.window-controls, \.glyph-window-edge\) \{\s*visibility: hidden/,
     );
-    expect(bar).toContain("visibility: hidden");
   });
 });
 
