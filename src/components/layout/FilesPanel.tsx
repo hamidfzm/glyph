@@ -77,8 +77,12 @@ export function FilesPanel({ workspace, search }: FilesPanelProps) {
   const handleCloseSearch = () => {
     flushSync(closeSearch);
     searchClosedAtRef.current = performance.now();
-    const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>("[data-tree-path]") ?? [])];
-    (rows.find((row) => row.dataset.treePath === activeFile?.path) ?? rows[0])?.focus();
+    const panel = panelRef.current;
+    const openRow = `[data-tree-path="${CSS.escape(activeFile?.path ?? "")}"]`;
+    const row =
+      panel?.querySelector<HTMLElement>(openRow) ??
+      panel?.querySelector<HTMLElement>("[data-tree-path]");
+    row?.focus();
   };
 
   // On a phone the sidebar is a drawer over the document, so opening a file

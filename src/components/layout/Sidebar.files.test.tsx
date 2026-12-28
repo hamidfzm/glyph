@@ -60,6 +60,30 @@ describe("Sidebar files panel", () => {
     expect(closeWorkspace).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["the open file", "C:\\notes\\b.md", "C:\\notes\\b.md"],
+    ["the first file when the open one is elsewhere", "C:\\elsewhere.md", "C:\\notes\\a.md"],
+    ["the first file when none is open", null, "C:\\notes\\a.md"],
+  ])("moves the focus from the closed search to %s", async (_, openPath, focused) => {
+    const root = "C:\\notes";
+    const nodes = ["a.md", "b.md"].map((name) => ({
+      name,
+      path: `${root}\\${name}`,
+      isDirectory: false,
+      modified: 0,
+    }));
+    const tab = makeFileTab();
+    const activeTab = openPath ? { ...tab, file: { ...tab.file, path: openPath } } : null;
+    const workspace = makeWorkspace({ root, nodes: new Map([[root, nodes]]) });
+    render(
+      <Wrapper opts={{ workspace, activeTab }}>
+        <SearchedSidebar />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Close search" }));
+    expect(document.activeElement).toHaveAttribute("data-tree-path", focused);
+  });
+
   it("gives way to a list a plugin sets while the search is open, not to one set before", () => {
     const closePanel = vi.fn();
     const search = searchController({ open: true, closePanel });
