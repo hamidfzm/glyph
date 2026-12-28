@@ -82,6 +82,8 @@ describe("WorkspaceSearch", () => {
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     expect(selected()).toEqual([false, true]);
 
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", repeat: true });
+    expect(search.openMatch).not.toHaveBeenCalled();
     await userEvent.keyboard("{Enter}");
     expect(search.openMatch).toHaveBeenCalledWith("/ws/notes/daily.md", second);
   });

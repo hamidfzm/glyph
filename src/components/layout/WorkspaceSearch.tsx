@@ -86,8 +86,9 @@ export function WorkspaceSearch({ workspaceRoot, search, onClose }: WorkspaceSea
       setSelectedIndex((prev) => Math.max(prev - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      // While a scan runs the hits are the last query's, and are not shown.
-      const hit = search.searching ? undefined : hits[selectedIndex];
+      // While a scan runs the hits are the last query's, and are not shown. A
+      // repeat is the press that opened the search.
+      const hit = search.searching || event.repeat ? undefined : hits[selectedIndex];
       if (hit) handleOpenMatch(hit.path, hit.match);
     }
   };

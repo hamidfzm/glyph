@@ -97,4 +97,22 @@ describe("LeaveFocusButton", () => {
     row.remove();
     other.remove();
   });
+
+  it("keeps the Enter that left focus mode from what gets the focus back", () => {
+    const field = document.createElement("textarea");
+    const handleKeyDown = vi.fn();
+    field.addEventListener("keydown", handleKeyDown);
+    document.body.append(field);
+    field.focus();
+    const { unmount } = render(<LeaveFocusButton onLeave={vi.fn()} />);
+    button().focus();
+    unmount();
+
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(false);
+    expect(handleKeyDown).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "a" });
+    fireEvent.keyDown(field, { key: "a", repeat: true });
+    expect(handleKeyDown).toHaveBeenCalledTimes(2);
+    field.remove();
+  });
 });

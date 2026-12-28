@@ -7,3 +7,16 @@ export const KEYBOARD_EVENT = {
 export function ignoreHeldEnter(e: Pick<KeyboardEvent, "key" | "repeat" | "preventDefault">) {
   if (e.key === "Enter" && e.repeat) e.preventDefault();
 }
+
+/** Drops what a key still held down goes on sending, until the next press. */
+export function dropHeldKey() {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else {
+      window.removeEventListener("keydown", handleKeyDown, true);
+    }
+  };
+  window.addEventListener("keydown", handleKeyDown, true);
+}

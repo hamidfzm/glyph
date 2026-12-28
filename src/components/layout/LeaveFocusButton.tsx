@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { dropHeldKey } from "@/lib/keyboard";
 
 const AWAKE_MS = 2000;
 
@@ -37,7 +38,10 @@ export function LeaveFocusButton({ onLeave }: { onLeave: () => void }) {
   }, []);
   useEffect(
     () => () => {
-      if (document.activeElement === document.body) previousRef.current?.focus();
+      if (document.activeElement !== document.body || !previousRef.current) return;
+      previousRef.current.focus();
+      // The Enter that pressed this button would go on to send a chat draft.
+      dropHeldKey();
     },
     [],
   );
