@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blockDraws } from "@/lib/plugins/blockDraws";
 import { canvasExports } from "@/plugins/core/canvas/exports";
+import { setLinkAddress } from "@/plugins/core/canvas/linkAddress";
 import { buildViewPage } from "./viewExport";
 
 const buildCanvasBoardHtml = () => buildViewPage(canvasExports, document.body, "html");
@@ -304,7 +305,8 @@ describe("the canvas's EPUB and DOCX page", () => {
     const text = addBox(world, "glyph-canvas-node", [10, 10, 200, 80]);
     text.innerHTML = '<div class="glyph-canvas-node-text markdown-body"><h1>Card</h1></div>';
     const link = addBox(world, "glyph-canvas-node", [10, 100, 200, 60]);
-    link.innerHTML = '<div class="glyph-canvas-node-link" title="https://glyph.dev"></div>';
+    link.innerHTML = '<div class="glyph-canvas-node-link"></div>';
+    setLinkAddress(link.children[0], "https://glyph.dev");
     const image = addBox(world, "glyph-canvas-node", [10, 200, 200, 60]);
     image.innerHTML = '<img class="glyph-canvas-node-image" src="https://x.dev/p.png" />';
     const file = addBox(world, "glyph-canvas-node", [10, 300, 200, 60]);

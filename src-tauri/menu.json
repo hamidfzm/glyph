@@ -72,6 +72,7 @@
       { "predefined": "separator" },
       { "id": "toggle-files-sidebar", "label": "toggleFilesSidebar", "accelerator": "CmdOrCtrl+B", "event": "menu-toggle-files-sidebar" },
       { "id": "toggle-outline-sidebar", "label": "toggleOutlineSidebar", "accelerator": "CmdOrCtrl+\\", "event": "menu-toggle-outline-sidebar" },
+      { "id": "toggle-focus-mode", "label": "toggleFocusMode", "accelerator": "CmdOrCtrl+.", "event": "menu-toggle-focus-mode", "enabled": ["hasTab"] },
       { "id": "toggle-edit", "label": "toggleEdit", "accelerator": "CmdOrCtrl+E", "event": "menu-toggle-edit", "enabled": ["hasFile"] },
       { "plugins": "view" },
       { "predefined": "separator" },

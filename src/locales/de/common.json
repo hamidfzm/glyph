@@ -8,14 +8,19 @@
   },
   "emptyState": {
     "openHeading": "Markdown-Datei öffnen",
-    "openHint": "Datei hierher ziehen, das Menü verwenden oder <kbd>{{shortcut}}</kbd> drücken",
+    "openHint": "Öffne eine Markdown-Datei, um mit dem Lesen zu beginnen, oder ziehe eine hierher.",
     "folderHeading": "Keine Datei in diesem Ordner geöffnet",
     "folderHint": "Wähle eine Datei in der Seitenleiste, um mit dem Lesen zu beginnen.",
     "newNote": "Neue Notiz",
     "openFile": "Datei öffnen",
     "newDocument": "Neues Dokument",
     "openFolder": "Ordner öffnen",
-    "newWorkspace": "Neuer Arbeitsbereich"
+    "newWorkspace": "Neuer Arbeitsbereich",
+    "start": "Start",
+    "recentFiles": "Zuletzt geöffnete Dateien"
+  },
+  "focusMode": {
+    "leave": "Fokusmodus verlassen"
   },
   "statusBar": {
     "words_one": "{{formatted}} Wort",
@@ -82,16 +87,14 @@
     "close": "Suche schließen"
   },
   "workspaceSearch": {
-    "title": "Im Arbeitsbereich suchen",
+    "title": "Suche",
     "placeholder": "Alle Notizen durchsuchen...",
     "queryLabel": "Suchbegriff für den Arbeitsbereich",
     "prompt": "Tippen, um alle Notizen in diesem Arbeitsbereich zu durchsuchen.",
     "searching": "Wird gesucht...",
     "noResults": "Keine Treffer",
-    "noWorkspace": "Öffne einen Ordner, um in Notizen zu suchen.",
     "invalidPattern": "Dieser reguläre Ausdruck ist ungültig.",
     "failed": "Suche fehlgeschlagen.",
-    "locateFailed": "Datei geöffnet, aber der Treffer konnte nicht angezeigt werden.",
     "truncated": "Es werden nur die ersten Treffer angezeigt. Grenze die Suche ein, um den Rest zu sehen.",
     "oversized_one": "{{count}} Datei war zu groß für die Suche.",
     "oversized_other": "{{count}} Dateien waren zu groß für die Suche.",

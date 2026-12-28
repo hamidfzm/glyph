@@ -32,6 +32,7 @@ export function CanvasEdgeLabelEditor({
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
+      e.preventDefault();
       edit.discard();
       onCancel();
     }

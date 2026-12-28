@@ -26,7 +26,6 @@ export const CanvasContext = createContext<CanvasHost | null>(null);
 
 export function useCanvasHost(): CanvasHost {
   const host = useContext(CanvasContext);
-  /* v8 ignore next -- defensive: every part is drawn inside CanvasBoard */
   if (!host) throw new Error("a canvas part rendered outside its board");
   return host;
 }

@@ -1,17 +1,12 @@
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
-import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
-import { ImageIcon } from "@/components/icons/ImageIcon";
 import { InlineRenameInput } from "@/components/layout/InlineRenameInput";
 import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
-import { PluginIcon } from "@/components/plugins/PluginIcon";
 import type { FileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { isImageFile } from "@/lib/imageExtensions";
 import { parentDir, stem } from "@/lib/paths";
-import { documentViewFor } from "@/lib/plugins/documentViews";
-import type { DocumentViewEntry } from "@/lib/plugins/types";
 import type { DirEntry } from "@/lib/tabs";
+import { FileIcon } from "./FileIcon";
 
 const INDENT_PX = 12;
 
@@ -42,8 +37,6 @@ export interface FileTreeEntryProps {
   onEditCommit: (editing: EntryEditingState, value: string) => void;
   onEditCancel: (editing: EntryEditingState) => void;
   dnd: FileTreeDragMove;
-  /** The document views plugins registered, which bring the icons of their files. */
-  views: readonly DocumentViewEntry[];
 }
 
 /** One row of the workspace tree: a file button, or a folder button plus its
@@ -111,7 +104,6 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
   }
 
   const isActive = activeFilePath === entry.path;
-  const viewIcon = documentViewFor(entry.name, props.views)?.icon;
   return (
     <li>
       <button
@@ -128,13 +120,7 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         title={entry.path}
       >
         <span className="w-3 shrink-0" aria-hidden="true" />
-        {viewIcon ? (
-          <PluginIcon svg={viewIcon} className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : isImageFile(entry.name) ? (
-          <ImageIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : (
-          <FileTextIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        )}
+        <FileIcon path={entry.name} className={isActive ? "opacity-90" : "opacity-60"} />
         <span className="truncate">{entry.name}</span>
       </button>
     </li>

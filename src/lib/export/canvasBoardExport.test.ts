@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { canvasExports } from "@/plugins/core/canvas/exports";
+import { setLinkAddress } from "@/plugins/core/canvas/linkAddress";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import { buildViewBoard } from "./viewExport";
 
@@ -98,7 +99,8 @@ describe("the canvas's PDF board", () => {
   it("captures link URLs and file display names", async () => {
     const world = mountWorld();
     const link = addBox(world, "glyph-canvas-node", [0, 0, 200, 60]);
-    link.innerHTML = '<div class="glyph-canvas-node-link" title="https://glyph.dev"></div>';
+    link.innerHTML = '<div class="glyph-canvas-node-link"></div>';
+    setLinkAddress(link.children[0], "https://glyph.dev");
     const file = addBox(world, "glyph-canvas-node", [0, 100, 200, 60]);
     file.innerHTML = '<div class="glyph-canvas-node-file" title="notes/plan.md"></div>';
 

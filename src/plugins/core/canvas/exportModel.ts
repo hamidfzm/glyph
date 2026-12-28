@@ -3,8 +3,9 @@
 // cannot load the app stylesheet the way the HTML export does.
 
 import type { DocumentViewSnapshot, ExportedBoard, ExportedBox } from "@/lib/plugins/types";
-import { BOARD_PADDING, readBoard } from "./boardDom";
+import { BOARD_PADDING, type BoardBox, readBoard } from "./boardDom";
 import { basename } from "./filePaths";
+import { exportedLink } from "./linkAddress";
 
 const FALLBACKS = {
   stroke: "#8e8e93",
@@ -72,16 +73,13 @@ function bakeEdgesSvg(live: HTMLElement, viewBox: string, w: number, h: number):
   return parts.join("");
 }
 
-function cardContent(card: Element): HTMLElement | undefined {
-  const text = card.querySelector<HTMLElement>(".glyph-canvas-node-text");
+function cardContent({ live, copy }: BoardBox): HTMLElement | undefined {
+  const text = copy.querySelector<HTMLElement>(".glyph-canvas-node-text");
   if (text) return text;
   const content = document.createElement("div");
-  const url = card.querySelector(".glyph-canvas-node-link")?.getAttribute("title");
-  const file = card.querySelector(".glyph-canvas-node-file")?.getAttribute("title");
-  if (url) {
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.append(url);
+  const link = exportedLink(live);
+  const file = copy.querySelector(".glyph-canvas-node-file")?.getAttribute("title");
+  if (link) {
     content.append(link);
   } else if (file) {
     const name = document.createElement("em");
@@ -99,7 +97,8 @@ export function canvasBoard(view: DocumentViewSnapshot): ExportedBoard | null {
 
   const originX = board.minX - BOARD_PADDING;
   const originY = board.minY - BOARD_PADDING;
-  const boxes = board.boxes.map(({ live, copy }): ExportedBox => {
+  const boxes = board.boxes.map((box): ExportedBox => {
+    const { live, copy } = box;
     const isGroup = live.classList.contains("glyph-canvas-group");
     const label = copy.querySelector(".glyph-canvas-node-group-label")?.textContent?.trim();
     return {
@@ -111,7 +110,7 @@ export function canvasBoard(view: DocumentViewSnapshot): ExportedBoard | null {
       borderColor: resolved(getComputedStyle(live).borderTopColor, FALLBACKS.border),
       background: isGroup ? GROUP_BG : CARD_BG,
       label: label || undefined,
-      content: cardContent(copy),
+      content: cardContent(box),
     };
   });
 

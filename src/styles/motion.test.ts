@@ -10,13 +10,27 @@ const read = (file: string) =>
   );
 
 /** The sheets whose motion follows docs/motion.md throughout. */
-const SHEETS = ["settings.css", "command-palette.css", "floating.css", "motion.css"];
+const SHEETS = [
+  "settings.css",
+  "command-palette.css",
+  "floating.css",
+  "focus-mode.css",
+  "workspace-search.css",
+  "motion.css",
+];
 const TIMED = /var\(--glyph-(fast|med|slow)\)/;
 
 it("keeps every duration token between 120 and 200 ms", () => {
   const durations = [...read("tokens.css").matchAll(/--glyph-(?:fast|med|slow): (\d+)ms;/g)];
   expect(durations.map(([, ms]) => Number(ms))).toEqual([120, 160, 200]);
 });
+
+it.each([".glyph-leave-focus", ".workspace-search-toggle", ".workspace-search-row"])(
+  "gives %s its press feedback",
+  (selector) => {
+    expect(read("motion.css")).toContain(`${selector}:active`);
+  },
+);
 
 describe.each(SHEETS)("%s", (sheet) => {
   const css = read(sheet);

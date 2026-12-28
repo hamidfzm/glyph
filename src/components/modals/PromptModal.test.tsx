@@ -187,6 +187,15 @@ describe("PromptModal", () => {
     });
   });
 
+  it("keeps the app's document shortcuts, undo among them, from its keys", () => {
+    const onDocumentKey = vi.fn();
+    document.addEventListener("keydown", onDocumentKey);
+    render(<PromptModal {...defaultProps} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Confirm" }), { key: "z", ctrlKey: true });
+    expect(onDocumentKey).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", onDocumentKey);
+  });
+
   it("returns focus to where it was when the prompt closes", () => {
     const outside = document.createElement("button");
     document.body.append(outside);
@@ -198,6 +207,13 @@ describe("PromptModal", () => {
 
     expect(outside).toHaveFocus();
     outside.remove();
+  });
+
+  it("cancels once on Escape pressed on one of its buttons", () => {
+    const onCancel = vi.fn();
+    render(<PromptModal {...defaultProps} onCancel={onCancel} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Confirm" }), { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   it("cancels on Escape and on nothing else", () => {

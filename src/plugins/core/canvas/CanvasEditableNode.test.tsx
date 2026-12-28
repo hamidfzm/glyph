@@ -171,7 +171,7 @@ describe("CanvasEditableNode", () => {
   it("cancels on Escape", () => {
     const { container, onEditCancel } = setup({ editing: true });
     const ta = container.querySelector(".glyph-canvas-node-editor")!;
-    fireEvent.keyDown(ta, { key: "Escape" });
+    expect(fireEvent.keyDown(ta, { key: "Escape" })).toBe(false);
     expect(onEditCancel).toHaveBeenCalledTimes(1);
   });
 

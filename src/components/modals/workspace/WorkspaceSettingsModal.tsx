@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginMountSlot } from "@/components/plugins/PluginMountSlot";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { startedFromKeyboard } from "@/lib/inputModality";
 import { contributionKey } from "@/lib/plugins/contributionKey";
@@ -39,14 +40,7 @@ export function WorkspaceSettingsModal({
   const [instant] = useState(startedFromKeyboard);
   const pluginPanels = useRegistryEntries(usePluginsOptional()?.workspaceSettingsPanels ?? null);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  const modalFocus = useModalFocus(open, onClose);
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
@@ -73,12 +67,12 @@ export function WorkspaceSettingsModal({
 
   return (
     <div
+      ref={modalFocus.ref}
+      tabIndex={-1}
       className="settings-overlay"
       data-instant={instant || undefined}
       onClick={handleBackdropClick}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
+      onKeyDown={modalFocus.onKeyDown}
       role="dialog"
       aria-modal="true"
       aria-label={t("modal.heading")}

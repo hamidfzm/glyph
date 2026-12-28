@@ -42,12 +42,7 @@ export function useDocumentViewMount(
     const viewed = createViewedDocument(filePath, {
       text: latest.content,
       mode: latest.mode,
-      onCommit:
-        latest.onCommit &&
-        ((text) =>
-          optionsRef.current.onCommit?.(text) ??
-          /* v8 ignore next -- a view stays editable for as long as it is mounted */
-          false),
+      onCommit: latest.onCommit && ((text) => optionsRef.current.onCommit?.(text) ?? false),
     });
     viewedRef.current = viewed;
     // Fresh per mount and removed whole: React clears a `ctx.markdown.mount`

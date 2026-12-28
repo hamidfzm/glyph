@@ -2,11 +2,11 @@ import { useEffect } from "react";
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
+import { isAppCovered } from "@/lib/appCover";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
 import { isMac } from "@/lib/platform";
 import { isEditableViewField } from "@/lib/plugins/documentViews";
-import { overlays } from "@/lib/plugins/overlays";
 
 interface UseDocumentUndoRedoOptions {
   activeTabId: string | null;
@@ -51,9 +51,9 @@ export function useDocumentUndoRedo({
       const target = event.target as Element | null;
       if (target?.closest(".cm-editor")) return;
       if (target && isEditableViewField(target)) return;
-      // A plugin overlay covers the document; its keys are its own (a drawing
-      // editor's undo), and undoing the hidden document would write to disk.
-      if (overlays.list().length > 0) return;
+      // What covers the document has its own keys (a drawing editor's undo),
+      // and undoing the hidden document would write to disk.
+      if (isAppCovered()) return;
       if (!activeTabId) return;
       event.preventDefault();
       if (isUndo) onUndo(activeTabId);

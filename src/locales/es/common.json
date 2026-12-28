@@ -8,14 +8,19 @@
   },
   "emptyState": {
     "openHeading": "Abrir un archivo Markdown",
-    "openHint": "Suelta un archivo aquí, usa el menú o pulsa <kbd>{{shortcut}}</kbd>",
+    "openHint": "Abre un archivo Markdown para empezar a leer, o suelta uno aquí.",
     "folderHeading": "No hay ningún archivo abierto en esta carpeta",
     "folderHint": "Elige un archivo en la barra lateral para empezar a leer.",
     "newNote": "Nueva nota",
     "openFile": "Abrir archivo",
     "newDocument": "Nuevo documento",
     "openFolder": "Abrir carpeta",
-    "newWorkspace": "Nuevo espacio de trabajo"
+    "newWorkspace": "Nuevo espacio de trabajo",
+    "start": "Empezar",
+    "recentFiles": "Archivos recientes"
+  },
+  "focusMode": {
+    "leave": "Salir del modo de concentración"
   },
   "statusBar": {
     "words_one": "{{formatted}} palabra",
@@ -82,16 +87,14 @@
     "close": "Cerrar búsqueda"
   },
   "workspaceSearch": {
-    "title": "Buscar en el espacio de trabajo",
+    "title": "Buscar",
     "placeholder": "Buscar en todas las notas...",
     "queryLabel": "Consulta de búsqueda del espacio de trabajo",
     "prompt": "Escribe para buscar en todas las notas de este espacio de trabajo.",
     "searching": "Buscando...",
     "noResults": "Sin coincidencias",
-    "noWorkspace": "Abre una carpeta para buscar en las notas.",
     "invalidPattern": "Esa expresión regular no es válida.",
     "failed": "La búsqueda falló.",
-    "locateFailed": "Se abrió el archivo, pero no se pudo desplazar hasta esa coincidencia.",
     "truncated": "Solo se muestran las primeras coincidencias. Acota la búsqueda para ver el resto.",
     "oversized_one": "{{count}} archivo era demasiado grande para buscar en él.",
     "oversized_other": "{{count}} archivos eran demasiado grandes para buscar en ellos.",

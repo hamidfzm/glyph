@@ -44,7 +44,7 @@ describe("CanvasEdgeLabelEditor", () => {
 
   it("cancels on Escape without committing", () => {
     const { input, onCommit, onCancel } = setup();
-    fireEvent.keyDown(input, { key: "Escape" });
+    expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(false);
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onCommit).not.toHaveBeenCalled();
   });

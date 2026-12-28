@@ -1,5 +1,6 @@
 import { useCanvasHost } from "./canvasContext";
 import { isExternalLink } from "./externalLink";
+import { setLinkAddress } from "./linkAddress";
 
 interface CanvasLinkNodeProps {
   url: string;
@@ -9,21 +10,25 @@ interface CanvasLinkNodeProps {
 /**
  * A link card. The URL is whatever the file's author wrote: one the app opens
  * outside opens like a markdown link, and anything else stays text, of which
- * the exports (which read the card's title) make no link either.
+ * the exports make no link either.
  */
 export function CanvasLinkNode({ url, interactive }: CanvasLinkNodeProps) {
   const { openExternal } = useCanvasHost();
   const label = <span className="glyph-canvas-node-link-url">{url}</span>;
   const openable = isExternalLink(url);
+  const cardRef = (card: HTMLElement | null) => {
+    if (card) setLinkAddress(card, openable ? url : undefined);
+  };
   if (!interactive || !openable) {
     return (
-      <div className="glyph-canvas-node-link" title={openable ? url : undefined}>
+      <div ref={cardRef} className="glyph-canvas-node-link" title={openable ? url : undefined}>
         {label}
       </div>
     );
   }
   return (
     <button
+      ref={cardRef}
       type="button"
       className="glyph-canvas-node-link"
       onClick={() => openExternal(url)}

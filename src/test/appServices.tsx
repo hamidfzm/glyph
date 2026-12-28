@@ -5,6 +5,8 @@ import { showContextMenu } from "@/lib/plugins/contextMenus";
 import { mountMarkdown } from "@/lib/plugins/markdownMounts";
 import type { ContextMenuContribution, Disposer, MarkdownMountOptions } from "@/lib/plugins/types";
 
+export { isAppCovered } from "@/lib/appCover";
+
 // The app's real markdown and menus for a core plugin's own tests, which may
 // not import the app. A test renders `AppSurfaces` beside what it tests.
 

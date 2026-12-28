@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { SearchMatch } from "@/lib/workspaceSearch";
+import { type SearchMatch, shortLead } from "@/lib/workspaceSearch";
 
 interface SearchResultRowProps {
   match: SearchMatch;
@@ -30,8 +30,8 @@ export function SearchResultRow({ match, selected, onOpen, onHover }: SearchResu
       tabIndex={-1}
     >
       <span className="workspace-search-line">{match.line}</span>
-      <span className="workspace-search-snippet">
-        {match.before}
+      <span className="workspace-search-snippet" dir="auto">
+        {shortLead(match.before)}
         <mark className="workspace-search-mark">{match.text}</mark>
         {match.after}
       </span>

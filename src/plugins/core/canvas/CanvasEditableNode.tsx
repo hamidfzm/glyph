@@ -47,6 +47,7 @@ export function CanvasEditableNode(props: CanvasEditableNodeProps) {
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
+      e.preventDefault();
       edit.discard();
       props.onEditCancel();
     }

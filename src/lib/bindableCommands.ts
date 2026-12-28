@@ -177,6 +177,15 @@ export const BINDABLE_COMMANDS: readonly BindableCommand[] = [
     nativeMenu: true,
   },
   {
+    id: "toggle-focus-mode",
+    label: "Focus Mode",
+    category: "View",
+    defaultAccelerator: "CmdOrCtrl+.",
+    event: "menu-toggle-focus-mode",
+    nativeMenu: true,
+    enabled: ["hasTab"],
+  },
+  {
     id: "move-tab-left",
     label: "Move Tab Left",
     category: "View",

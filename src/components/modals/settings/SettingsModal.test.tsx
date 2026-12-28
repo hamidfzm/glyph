@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
@@ -50,17 +51,6 @@ function withSettings(overrides: Partial<SettingsContextValue> = {}) {
 }
 
 describe("SettingsModal", () => {
-  it("renders nothing when closed", () => {
-    const { wrapper } = withSettings();
-    const { container } = render(
-      <SettingsModal open={false} onClose={vi.fn()} tab="appearance" onTabChange={vi.fn()} />,
-      {
-        wrapper,
-      },
-    );
-    expect(container.querySelector(".settings-overlay")).toBeNull();
-  });
-
   it("renders the modal with all top-level tabs when open", () => {
     const { wrapper } = withSettings();
     render(<Controlled onClose={vi.fn()} />, { wrapper });
@@ -172,6 +162,50 @@ describe("SettingsModal", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps what is typed while it is open out of the document behind it", async () => {
+    const user = userEvent.setup();
+    const { wrapper } = withSettings();
+    const onUndo = vi.fn();
+    document.addEventListener("keydown", onUndo);
+    const app = (open: boolean) => (
+      <>
+        <textarea aria-label="Document" />
+        {open && <Controlled onClose={vi.fn()} />}
+      </>
+    );
+    const { rerender } = render(app(false), { wrapper });
+    const documentBox = screen.getByRole("textbox", { name: "Document" });
+    documentBox.focus();
+
+    rerender(app(true));
+    expect(section("Appearance")).toHaveFocus();
+    await user.keyboard(" leaked{Control>}z{/Control}");
+    for (let i = 0; i < 40; i++) await user.tab();
+    await user.keyboard("leaked");
+    expect(documentBox).toHaveValue("");
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    expect(onUndo).not.toHaveBeenCalled();
+
+    rerender(app(false));
+    await user.keyboard("!");
+    expect(documentBox).toHaveValue("!");
+    document.removeEventListener("keydown", onUndo);
+  });
+
+  it.each<SettingsTabId>(["layout", "behavior", "markdown", "editor", "print", "privacy"])(
+    "names every switch in the %s section",
+    async (tab) => {
+      const { wrapper } = withSettings();
+      render(<Controlled onClose={vi.fn()} initial={tab} />, { wrapper });
+      const switches = await screen.findAllByRole("checkbox");
+      for (const control of switches) {
+        const row = control.closest(".settings-row") as HTMLElement;
+        const text = row.querySelector(".settings-label")?.textContent as string;
+        expect(control).toHaveAccessibleName(text);
+      }
+    },
+  );
 
   it("does not call onClose on other keys", () => {
     const onClose = vi.fn();

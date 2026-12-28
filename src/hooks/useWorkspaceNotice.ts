@@ -19,10 +19,13 @@ const AUTO_DISMISS_MS = 6000;
  * system in the app, so this is the lightest surface: a single message that can
  * always be closed manually. A refusal (folder rejected) auto-dismisses after a
  * few seconds; a `persistent` warning (e.g. a folder opened despite sitting
- * inside a parent git repo) stays up until the user dismisses it.
+ * inside a parent git repo) stays up until the user dismisses it. A passing
+ * notice covers a persistent one and gives it back: a failed save must not be
+ * lost to a file that did not open.
  */
 export function useWorkspaceNotice() {
-  const [notice, setNotice] = useState<WorkspaceNotice | null>(null);
+  const [persistent, setPersistent] = useState<WorkspaceNotice | null>(null);
+  const [passing, setPassing] = useState<WorkspaceNotice | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -34,16 +37,16 @@ export function useWorkspaceNotice() {
 
   const dismiss = useCallback(() => {
     clearTimer();
-    setNotice(null);
-  }, [clearTimer]);
+    if (passing) setPassing(null);
+    else setPersistent(null);
+  }, [clearTimer, passing]);
 
   const show = useCallback(
     (next: WorkspaceNotice, options?: { persistent?: boolean }) => {
       clearTimer();
-      setNotice(next);
-      if (!options?.persistent) {
-        timerRef.current = setTimeout(() => setNotice(null), AUTO_DISMISS_MS);
-      }
+      setPassing(options?.persistent ? null : next);
+      if (options?.persistent) setPersistent(next);
+      else timerRef.current = setTimeout(() => setPassing(null), AUTO_DISMISS_MS);
     },
     [clearTimer],
   );
@@ -51,5 +54,5 @@ export function useWorkspaceNotice() {
   // Clear any pending timer on unmount so it can't fire into a dead component.
   useEffect(() => clearTimer, [clearTimer]);
 
-  return { notice, show, dismiss };
+  return { notice: passing ?? persistent, show, dismiss };
 }

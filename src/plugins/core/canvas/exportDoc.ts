@@ -6,6 +6,7 @@
 
 import type { DocumentViewPageFormat, DocumentViewSnapshot } from "@/lib/plugins/types";
 import { BOARD_PADDING, type Board, type BoardBox, readBoard } from "./boardDom";
+import { exportedLink } from "./linkAddress";
 
 export function canvasPage(
   view: DocumentViewSnapshot,
@@ -46,17 +47,13 @@ function wrap(tag: string, ...children: (Node | string)[]): HTMLElement {
   return el;
 }
 
-function flowingCard({ copy }: BoardBox): HTMLElement | null {
+function flowingCard({ live, copy }: BoardBox): HTMLElement | null {
   const groupLabel = copy.querySelector(".glyph-canvas-node-group-label")?.textContent?.trim();
   if (groupLabel) return wrap("h2", groupLabel);
   const text = copy.querySelector(".glyph-canvas-node-text");
   if (text) return wrap("section", ...text.childNodes);
-  const url = copy.querySelector(".glyph-canvas-node-link")?.getAttribute("title");
-  if (url) {
-    const link = wrap("a", url);
-    link.setAttribute("href", url);
-    return wrap("p", link);
-  }
+  const link = exportedLink(live);
+  if (link) return wrap("p", link);
   const image = copy.querySelector("img.glyph-canvas-node-image");
   if (image) return wrap("p", image);
   const file = copy.querySelector(".glyph-canvas-node-file")?.getAttribute("title");

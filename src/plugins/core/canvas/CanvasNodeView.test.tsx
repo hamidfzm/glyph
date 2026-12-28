@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppSurfaces, appServices } from "@/test/appServices";
 import { CanvasNodeView } from "./CanvasNodeView";
+import { exportedLink } from "./linkAddress";
 import { boardRenderer } from "./testHost";
 import type { CanvasNode } from "./types";
 
@@ -51,6 +52,16 @@ describe("CanvasNodeView", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("javascript:alert(1)")).toBeInTheDocument();
     expect(container.querySelector(".glyph-canvas-node-link")).not.toHaveAttribute("title");
+    expect(exportedLink(container)).toBeNull();
+  });
+
+  it("exports the address a link card has now, and none once the app does not open it", () => {
+    const { container, rerender } = render(<CanvasNodeView node={link("https://glyph.dev/a")} />);
+    expect(exportedLink(container)).toHaveAttribute("href", "https://glyph.dev/a");
+    rerender(<CanvasNodeView node={link("https://glyph.dev/b")} interactive={false} />);
+    expect(exportedLink(container)).toHaveAttribute("href", "https://glyph.dev/b");
+    rerender(<CanvasNodeView node={link("javascript:alert(1)")} interactive={false} />);
+    expect(exportedLink(container)).toBeNull();
   });
 
   it("renders an inert link card when not interactive", () => {

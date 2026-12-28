@@ -6,6 +6,7 @@ import { useFileTreeInlineEdit } from "@/hooks/useFileTreeInlineEdit";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { contextMenuPoint } from "@/lib/contextMenuPoint";
 import { isEditableTarget } from "@/lib/editableTarget";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { lastSegment, parentDir } from "@/lib/paths";
 import { type CreatableView, creatableViews, documentViews } from "@/lib/plugins/documentViews";
 import { registeredExtensions } from "@/lib/plugins/fileTypes";
@@ -198,11 +199,6 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     [root],
   );
 
-  // The Enter that ended an inline edit must not press the row it moved focus to.
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && e.repeat) e.preventDefault();
-  };
-
   const views = useRegistryEntries(documentViews);
   const menu = useMemo<ContextMenuModel | null>(() => {
     if (!contextMenu) return null;
@@ -250,7 +246,6 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     onEditCommit: handleEditCommit,
     onEditCancel: handleEditCancel,
     dnd,
-    views,
   };
 
   // The empty area below the entries is the drop target for the workspace
@@ -270,7 +265,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         isRootDropTarget ? "bg-[var(--glyph-hover)]" : ""
       }`}
       onContextMenu={handleRootContextMenu}
-      onKeyDown={handleKeyDown}
+      onKeyDown={ignoreHeldEnter}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
