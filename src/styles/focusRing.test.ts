@@ -47,6 +47,12 @@ describe("keyboard focus", () => {
     expect(ring?.body).toContain("outline: 2px solid var(--color-accent)");
   });
 
+  it("draws none around the window for the viewer, which only holds the focus", () => {
+    const css = readFileSync(path.join(DIR, "lightbox.css"), "utf-8");
+    const overlay = rulesOf(css).find((rule) => rule.selectors.includes(".lightbox-overlay"));
+    expect(overlay?.body).toContain("outline: none");
+  });
+
   // The input sits in a box with the send button, and the box shows the focus.
   it("rings the chat composer's box while the input inside it has focus", () => {
     const box = rulesOf(readFileSync(path.join(DIR, "ai-chat.css"), "utf-8")).find((rule) =>

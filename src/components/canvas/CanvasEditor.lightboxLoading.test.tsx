@@ -29,8 +29,8 @@ const cardWith = (text: string) =>
     edges: [],
   });
 
-// Before the test that lets the viewer arrive. A table's button keeps the focus,
-// so the key reaches the board from inside it.
+// Before the test that lets the viewer arrive. A key at the table's button
+// reaches the board from inside it.
 it("keeps Delete off the board while a table's viewer loads, and Escape leaves the focus", () => {
   const onChange = vi.fn();
   const table = cardWith("| A |\n| --- |\n| one |");

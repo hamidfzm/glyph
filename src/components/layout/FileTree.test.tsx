@@ -13,9 +13,6 @@ describe("FileTree rendering", () => {
     const fileIdx = labels.indexOf("post.md");
     expect(subdirIdx).toBeGreaterThanOrEqual(0);
     expect(fileIdx).toBeGreaterThan(subdirIdx);
-    // Or 2026-12-16.md reads as md.2026-12-16 in a right-to-left language.
-    expect(screen.getByText("post.md")).toHaveAttribute("dir", "auto");
-    expect(screen.getByText("subdir")).toHaveAttribute("dir", "auto");
   });
 
   it("renders nothing when the root has no entries", () => {

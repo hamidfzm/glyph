@@ -2,7 +2,6 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { Lightbox } from "@/components/markdown/lazyLightbox";
 import { APP_ONLY_PART } from "@/lib/appOnlyParts";
 import type { LightboxItem } from "@/lib/lightbox";
-import { moveFocus } from "@/lib/takeFocus";
 import { LightboxContext, type LightboxContextValue } from "./LightboxContext";
 
 interface LightboxState {
@@ -39,9 +38,9 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openTable = useCallback((content: ReactNode, trigger: HTMLElement) => {
-    // The viewer gives the focus back to what has it now. WebKit gives a clicked
-    // button none, and types at the editor's caret while the viewer loads.
-    moveFocus(trigger);
+    // The viewer gives the focus back to what has it now, and WebKit gives a
+    // clicked button none. No scroll, or a button half out of sight moves the page.
+    trigger.focus({ preventScroll: true });
     // The document body resolves its direction with dir="auto"; the portal can't inherit it.
     const dir = getComputedStyle(trigger).direction;
     setState({ items: [{ kind: "table", content, dir }], index: 0, id: ++openCountRef.current });

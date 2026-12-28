@@ -14,13 +14,13 @@
 }
 
 /* The title bar stays as a plain strip: it moves the window and holds its
-   buttons. What else is in it keeps its place unseen, as the app menu opens under
-   its button for Alt and F10 too. */
+   buttons, and the window's edge where one is drawn. What else is in it keeps
+   its place unseen, as the app menu opens under its button for Alt and F10 too. */
 [data-focus-mode] > .window-bar {
   background: var(--color-surface);
 }
 
-[data-focus-mode] > .window-bar > :not(.window-controls) {
+[data-focus-mode] > .window-bar > :not(.window-controls, .glyph-window-edge) {
   visibility: hidden;
 }
 

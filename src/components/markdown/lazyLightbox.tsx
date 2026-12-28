@@ -1,5 +1,6 @@
-import { type ComponentProps, lazy, Suspense } from "react";
+import { type ComponentProps, lazy, Suspense, useRef } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { LightboxLoading } from "./LightboxLoading";
 
 // Kept out of the startup bundle: it opens on a click. One that fails to load
@@ -7,9 +8,13 @@ import { LightboxLoading } from "./LightboxLoading";
 const LightboxLazy = lazy(() => import("./Lightbox").then((m) => ({ default: m.Lightbox })));
 
 export function Lightbox(props: ComponentProps<typeof LightboxLazy>) {
+  const loadingRef = useRef<HTMLDivElement>(null);
+  // Held here and not in the stand-in, which is gone before the viewer closes and
+  // the focus goes back to where it was.
+  useHeldFocus(true, () => loadingRef.current);
   return (
     <ErrorBoundary fallback={null} onError={props.onClose}>
-      <Suspense fallback={<LightboxLoading onClose={props.onClose} />}>
+      <Suspense fallback={<LightboxLoading ref={loadingRef} onClose={props.onClose} />}>
         <LightboxLazy {...props} />
       </Suspense>
     </ErrorBoundary>
