@@ -57,7 +57,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - Per-workspace, Git-backed Cloud Sync to any remote you control, with an ahead/behind/dirty status line in the sidebar, and a settings repo that carries your settings and plugin list to every machine you use
 
 ### Appearance
-- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (macOS vibrancy, Windows Mica)
+- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (each system's own fonts and window buttons)
 - Localized, RTL-aware UI; customizable fonts, size, line height, and content width
 
 ### AI (optional)
@@ -234,7 +234,7 @@ Glyph is built around speed, native feel, and offline-first usage. The tables be
 
 | Feature | Glyph | Obsidian | Typora | MarkText | Zettlr | Joplin | VS Code |
 |---|---|---|---|---|---|---|---|
-| Native window styling | ✅ (vibrancy/Mica) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| Native window styling | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
 | Native bundle (non-Electron) | ✅ Tauri (~3 MB core) | ❌ | ✅ Qt | ❌ | ❌ | ❌ | ❌ |
 | macOS / Windows / Linux | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Mobile (iOS / Android) | ⚠️ experimental (viewing) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |

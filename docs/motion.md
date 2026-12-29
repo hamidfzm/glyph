@@ -1,6 +1,6 @@
 # Motion, Surfaces, and Press States
 
-Glyph's interaction foundation (issue #529): duration and easing tokens, an interruptible spring layer, translucent materials for the sidebar, and instant press feedback. All motion animates only `transform` and `opacity`, and everything respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`) and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`). The one exception is a busy indicator, which keeps turning under reduced motion: frozen, it reads as a hung app.
+Glyph's interaction foundation (issue #529): duration and easing tokens, an interruptible spring layer, translucent materials for the sidebar, and instant press feedback. All motion animates only `transform` and `opacity`, and everything respects `prefers-reduced-motion` (see the global reset in `src/styles/app.css`) and `prefers-reduced-transparency` (fallbacks in `src/styles/motion.css`). Two things keep moving under reduced motion: a busy indicator, which reads as a hung app when frozen, and the short fade of a wikilink's hover preview.
 
 ## What moves, and for how long
 
@@ -16,7 +16,7 @@ Motion says where something came from; it never makes the user wait. The tokens 
 Settings and the palette open and close on a spring instead (below), tuned to be within 1% of their end in the same 200 ms.
 
 - **What a key opens does not animate.** `src/lib/inputModality.ts` knows whether the last input was a key. After one, the surfaces on a spring snap open and closed, prompts and Workspace Settings skip their entrance, a switch does not slide, and the tooltip of a focused button is there at once. A toast always arrives: it reports the end of some work, not the key.
-- **Colors change at once.** Hover, selection and focus are states, not movement, so they carry no transition. `src/styles/motion.test.ts` holds the settings, palette, floating, focus mode, workspace search and motion stylesheets to these rules. The tab bar, the sidebar's buttons, the editor and the document still ease some colors.
+- **Colors change at once.** Hover, selection and focus are states, not movement, so they carry no transition. `src/styles/motion.test.ts` holds the settings, palette, floating, focus mode, workspace search and motion stylesheets to these rules. The tab bar, the sidebar, the editor, the document and the image viewers still ease some colors.
 - **Tooltips** (`src/components/layout/TooltipLayer.tsx`) wait half a second on the first button and not at all on the one beside it. A shell button takes part by carrying `data-tip`, and `data-tip-command` for the shortcut, instead of `title`. File rows, the image viewers, buttons inside the document and plugin buttons outside the header keep the native one.
 
 ## Springs (`src/lib/spring.ts`)
@@ -58,7 +58,7 @@ tap, opening a file) play the same exit spring before unmounting.
 
 ## Surfaces and materials
 
-Dialogs, the command palette and toasts are solid: `--glyph-raised` with `--glyph-shadow-pop`, and `--glyph-scrim` over the page behind a dialog (all in `tokens.css`). A theme that sets only the `--color-*` palette therefore themes them too.
+Dialogs, the command palette, menus and toasts are solid: `--glyph-raised` with `--glyph-shadow-pop`, and `--glyph-scrim` over the page behind a dialog (all in `tokens.css`). A theme that sets only the `--color-*` palette therefore themes them too.
 
 The sidebar is the translucent layer. The compact drawer always sits on `--glyph-material-bg` (`app.css`) blurred by `--glyph-material-blur`, because the document passes behind it; the docked sidebar blurs per platform through `--glyph-sidebar-filter` (macOS vibrancy, `none` elsewhere, both in `platform.css`). `prefers-reduced-transparency` swaps both for a solid surface; tune a platform's treatment through the variables rather than per component. `--glyph-material-edge` is the light catching a surface's top edge.
 
