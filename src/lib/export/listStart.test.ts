@@ -16,7 +16,7 @@ const pdfList = (html: string) => (convertHtmlToPdf(html) as unknown as PdfList[
 const attr = (el: Element, tag: string, name = "w:val") =>
   el.getElementsByTagName(tag)[0].getAttribute(name);
 
-/** The list each numbered paragraph is in, and the number that list starts at on its level. */
+/** The list each numbered paragraph is in, its definition, and the number that list starts at on its level. */
 async function docxLists(html: string) {
   const lists = Array.from((await docxNumbering(html)).getElementsByTagName("w:num"));
   return Array.from((await docxBody(html)).getElementsByTagName("w:numPr")).map((numbered) => {
@@ -25,7 +25,11 @@ async function docxLists(html: string) {
     const level = Array.from(list.getElementsByTagName("w:lvlOverride")).find(
       (el) => el.getAttribute("w:ilvl") === attr(numbered, "w:ilvl"),
     )!;
-    return { id, start: attr(level, "w:startOverride") };
+    return {
+      id,
+      definition: attr(list, "w:abstractNumId"),
+      start: attr(level, "w:startOverride"),
+    };
   });
 }
 
@@ -50,6 +54,15 @@ describe("an ordered list's start", () => {
     const [first, second] = await docxLists(html);
     expect([first.start, second.start]).toEqual(["9", "9"]);
     expect(second.id).not.toBe(first.id);
+  });
+
+  it("goes on in the DOCX after a list in a quote that has the same one", async () => {
+    const inner = '<blockquote><ol start="9"><li>x</li><li>y</li></ol></blockquote>';
+    const lists = await docxLists(`<ol start="9"><li>a${inner}</li><li>b</li></ol>`);
+    const [a, x, , b] = lists;
+    expect(b.id).toBe(a.id);
+    // Word counts on across lists that share a definition.
+    expect(x.definition).not.toBe(a.definition);
   });
 
   it.each([
