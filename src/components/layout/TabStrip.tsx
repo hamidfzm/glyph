@@ -8,10 +8,10 @@ import { useActiveTabInView } from "@/hooks/useActiveTabInView";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useTabDragReorder } from "@/hooks/useTabDragReorder";
 import { isRtl } from "@/lib/locales";
-import { isLooseFilePath } from "@/lib/looseFile";
 import { blurEditableView } from "@/lib/plugins/documentViews";
 import { findTabView } from "@/lib/plugins/tabViews";
 import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
+import { FileIcon } from "./FileIcon";
 
 interface TabStripProps {
   onContextMenu: (e: MouseEvent<HTMLElement>, tabId: string) => void;
@@ -21,7 +21,7 @@ interface TabStripProps {
  *  button to close, right-click for the tab's menu. */
 export function TabStrip({ onContextMenu }: TabStripProps) {
   const { t } = useTranslation("common");
-  const { tabs, activeTabId, workspace, setActiveTab, closeTab, moveTab } = useTabsContext();
+  const { tabs, activeTabId, setActiveTab, closeTab, moveTab } = useTabsContext();
   const tabViews = useRegistryEntries(usePluginsOptional()?.tabViews);
   const { indicator, handlersFor } = useTabDragReorder(moveTab);
   useActiveTabInView(activeTabId);
@@ -38,9 +38,6 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
         const dirty = activeFileOf(tab)?.dirty ?? false;
         const view = tab.kind === "plugin" ? findTabView(tabViews, tab.view) : undefined;
         const label = tabLabel(tab, tabViews, t);
-        // Mark file tabs opened from outside the workspace so they read as
-        // independent documents, not part of the project tree.
-        const loose = tab.kind === "file" && isLooseFilePath(tab.file.path, workspace?.root);
         return (
           // Wrapper is a div, not a button, so the close <button> below it
           // is a valid sibling instead of an HTML-invalid nested button.
@@ -51,7 +48,6 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             className="tab-item"
             data-active={tab.id === activeTabId || undefined}
             data-tab-kind={tab.kind}
-            data-loose={loose || undefined}
             data-drop={indicator?.index === index ? indicator.edge : undefined}
             data-tab-index={index}
             // Dragging a tab reorders it; the title bar around it moves the window.
@@ -81,8 +77,8 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
               onClick={() => setActiveTab(tab.id)}
               aria-label={label}
             >
-              {dirty && <span className="tab-dirty-dot" />}
-              {view?.icon && <PluginIcon svg={view.icon} className="opacity-70 -ms-0.5" />}
+              {tab.kind === "file" && <FileIcon path={tab.file.path} className="opacity-70" />}
+              {view?.icon && <PluginIcon svg={view.icon} className="opacity-70" />}
               <span className="tab-label" dir="auto">
                 {label}
               </span>
@@ -98,6 +94,7 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
               data-tip-command={tab.id === activeTabId ? "close-tab" : undefined}
               onClick={() => closeTab(tab.id)}
             >
+              {dirty && <span className="tab-dirty-dot" />}
               <CloseIcon size={12} />
             </button>
           </div>

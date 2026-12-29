@@ -57,6 +57,12 @@
   flex: none;
 }
 
+/* The mark of a file from outside the workspace. */
+.tab-breadcrumb > svg {
+  margin: 0;
+  opacity: 1;
+}
+
 /* A button: pressing it opens the tab's menu. */
 .tab-breadcrumb-name {
   appearance: none;
@@ -88,9 +94,7 @@
 .tab-item {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  height: 28px;
   font-size: var(--glyph-text-base);
   color: var(--color-text-secondary);
   background: none;
@@ -107,17 +111,10 @@
   background: var(--glyph-hover);
 }
 
+/* The same weight as the rest: a bolder name would change the tab's width. */
 .tab-item[data-active] {
-  background: var(--color-surface);
+  background: var(--glyph-press);
   color: var(--color-text-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-/* In the header (a phone) the ground is the surface itself. */
-.tab-bar-container .tab-item[data-active] {
-  background: var(--color-surface-secondary);
-  box-shadow: none;
 }
 
 /* Click target for "switch to this tab". A transparent button so the
@@ -127,10 +124,10 @@
   appearance: none;
   display: flex;
   align-items: center;
-  gap: 6px;
   background: none;
   border: none;
-  padding: 0;
+  border-radius: inherit;
+  padding: 0 9px;
   margin: 0;
   font: inherit;
   color: inherit;
@@ -138,6 +135,8 @@
   min-width: 0;
   flex: 1;
   text-align: start;
+  /* The strip would clip a ring drawn outside the tab. */
+  outline-offset: -2px;
 }
 
 .tab-label {
@@ -145,24 +144,22 @@
   text-overflow: ellipsis;
 }
 
-/* Loose file: a document opened from outside the workspace. Italic label plus a
-   thin accent bar on the leading edge mark it as an independent file, not part
-   of the project tree (JetBrains non-project-file style). */
-.tab-item[data-loose] .tab-label {
-  font-style: italic;
+/* On the icon, since the name can run the other way (dir="auto"). */
+.tab-activate > :not(.tab-label) {
+  margin-inline-end: 7px;
 }
 
-.tab-item[data-loose]::before {
+/* Room for the close button. Short of width, the name takes it while nothing
+   shows there; it counts in the tab's width either way, so no tab moves. */
+.tab-activate::after {
   content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2px;
-  height: 60%;
-  border-radius: 1px;
-  background: var(--color-accent);
-  opacity: 0.7;
+  /* Not a flex-basis, which Chromium leaves out of the tab's width. */
+  width: 19px;
+  flex: 0 9999 auto;
+}
+
+.tab-item:is(:hover, [data-active], :has(.tab-dirty-dot)) .tab-activate::after {
+  flex-shrink: 0;
 }
 
 /* Drop indicator while a tab drag is in progress: a vertical accent bar on the
@@ -187,6 +184,9 @@
 
 .tab-close {
   appearance: none;
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -198,18 +198,47 @@
   border-radius: var(--glyph-radius-sm);
   color: var(--color-text-tertiary);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.1s ease, background 0.1s ease, color 0.1s ease;
-  flex-shrink: 0;
+  transition: background 0.1s ease, color 0.1s ease;
 }
 
-.tab-item:hover .tab-close,
-.tab-item[data-active] .tab-close {
+.tab-close svg {
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+/* The unsaved dot holds the cross's place until the pointer is on the tab. */
+.tab-close .tab-dirty-dot {
+  position: absolute;
+}
+
+.tab-item:hover .tab-close svg,
+.tab-item[data-active] .tab-close:not(:has(.tab-dirty-dot)) svg {
   opacity: 1;
+}
+
+.tab-item:hover .tab-close .tab-dirty-dot {
+  opacity: 0;
+}
+
+/* A finger never hovers, so the active tab shows both, and on the others a tap
+   where the name runs under the unseen button is a tap on the name. */
+@media (hover: none) {
+  .tab-item:not([data-active]) .tab-close {
+    pointer-events: none;
+  }
+
+  .tab-item[data-active] .tab-close svg {
+    opacity: 1;
+  }
+
+  .tab-item[data-active] .tab-close .tab-dirty-dot {
+    top: -3px;
+    inset-inline-end: -3px;
+    opacity: 1;
+  }
 }
 
 .tab-close:hover {
   background: var(--glyph-hover);
   color: var(--color-text-primary);
 }
-
