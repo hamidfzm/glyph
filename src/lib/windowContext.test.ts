@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { injectedOpen, isPrimaryWindow } from "./windowContext";
+import { injectedOpen, isPrimaryWindow, mediaKey } from "./windowContext";
 
 type Injectable = {
   __GLYPH_OPEN__?: unknown;
@@ -10,6 +10,7 @@ afterEach(() => {
   const g = window as unknown as Injectable;
   g.__GLYPH_OPEN__ = undefined;
   g.__GLYPH_PRIMARY__ = undefined;
+  vi.unstubAllGlobals();
 });
 
 describe("windowContext", () => {
@@ -42,11 +43,19 @@ describe("windowContext", () => {
     expect(isPrimaryWindow()).toBe(true);
   });
 
+  it("takes only an injected string for the media key", () => {
+    vi.stubGlobal("__GLYPH_MEDIA_KEY__", "c0ffee");
+    expect(mediaKey()).toBe("c0ffee");
+    vi.stubGlobal("__GLYPH_MEDIA_KEY__", document.createElement("p"));
+    expect(mediaKey()).toBeUndefined();
+  });
+
   it("degrades gracefully when there is no window (SSR guard)", () => {
     vi.stubGlobal("window", undefined);
     try {
       expect(injectedOpen()).toBeNull();
       expect(isPrimaryWindow()).toBe(true);
+      expect(mediaKey()).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

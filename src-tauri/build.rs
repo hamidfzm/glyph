@@ -12,19 +12,20 @@ fn main() {
 }
 
 /// Linux: compiles `linux/media-guard.c`, the WebKit web extension that keeps
-/// GStreamer in the web process off local URIs (see `src/media_guard.rs`), to
-/// the path `tauri.linux.conf.json` bundles it from. The app finds it by the
-/// path it is bundled at, `GLYPH_MEDIA_GUARD`, and the tests load the build
-/// itself, `GLYPH_MEDIA_GUARD_BUILT`. Without GStreamer's headers a Linux build
-/// fails here instead of shipping without the guard.
+/// GStreamer in the web process off local files the app did not open (see
+/// `src/media_guard.rs`), to the path `tauri.linux.conf.json` bundles it from.
+/// The app finds it by the path it is bundled at, `GLYPH_MEDIA_GUARD`, and the
+/// tests load the build itself, `GLYPH_MEDIA_GUARD_BUILT`. Without GStreamer's
+/// and WebKit's headers a Linux build fails here instead of shipping without
+/// the guard.
 fn build_media_guard() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
         return;
     }
     let source = "linux/media-guard.c";
     println!("cargo:rerun-if-changed={source}");
-    // What picks the compiler and finds GStreamer, which `cargo_metadata(false)`
-    // below keeps cc and pkg-config from declaring.
+    // What picks the compiler and finds the libraries, which
+    // `cargo_metadata(false)` below keeps cc and pkg-config from declaring.
     for variable in ["CC", "CFLAGS", "PKG_CONFIG_PATH"] {
         println!("cargo:rerun-if-env-changed={variable}");
     }
@@ -38,12 +39,19 @@ fn build_media_guard() {
             })
         })
         .expect("tauri.linux.conf.json must bundle the media guard's .so");
-    let gstreamer = pkg_config::Config::new()
-        .cargo_metadata(false)
-        .probe("gstreamer-1.0")
-        .unwrap_or_else(|e| {
-            panic!("the media guard needs GStreamer's headers (libgstreamer1.0-dev): {e}")
-        });
+    let libraries = [
+        ("gstreamer-base-1.0", "libgstreamer1.0-dev"),
+        ("webkit2gtk-web-extension-4.1", "libwebkit2gtk-4.1-dev"),
+        ("gio-unix-2.0", "libglib2.0-dev"),
+    ]
+    .map(|(library, package)| {
+        pkg_config::Config::new()
+            .cargo_metadata(false)
+            .probe(library)
+            .unwrap_or_else(|e| {
+                panic!("the media guard needs {library}'s headers ({package}): {e}")
+            })
+    });
 
     let built = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by cargo"))
         .join("libglyph_media_guard.so");
@@ -54,19 +62,15 @@ fn build_media_guard() {
         .to_command();
     command.args(["-shared", "-fvisibility=hidden", "-Wall", "-Wextra", "-o"]);
     command.arg(&built).arg(source);
-    command.args(
-        gstreamer
-            .include_paths
-            .iter()
-            .map(|dir| format!("-I{}", dir.display())),
-    );
-    command.args(
-        gstreamer
-            .link_paths
-            .iter()
-            .map(|dir| format!("-L{}", dir.display())),
-    );
-    command.args(gstreamer.libs.iter().map(|lib| format!("-l{lib}")));
+    // WebKit's headers bring GTK and libsoup, which the guard does not call.
+    command.arg("-Wl,--as-needed");
+    for library in &libraries {
+        let includes = library.include_paths.iter();
+        command.args(includes.map(|dir| format!("-I{}", dir.display())));
+        let links = library.link_paths.iter();
+        command.args(links.map(|dir| format!("-L{}", dir.display())));
+        command.args(library.libs.iter().map(|lib| format!("-l{lib}")));
+    }
     let output = command
         .output()
         .unwrap_or_else(|e| panic!("could not run the C compiler for {source}: {e}"));
