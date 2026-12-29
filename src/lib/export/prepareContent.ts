@@ -109,6 +109,11 @@ export async function prepareContent({
     }
   }
 
+  // One that a pass above drew anew is not a copy of a live checkbox.
+  for (const checkbox of clone.querySelectorAll('input[type="checkbox"]')) {
+    checkbox.setAttribute("disabled", "");
+  }
+
   // Ahead of the image pass: a media element that cannot be packaged degrades
   // to a poster <img>, which that pass then inlines like any other image.
   const media = await packageExportMedia(clone, mediaLimit);

@@ -62,11 +62,12 @@ export async function rasterizeElement(el: HTMLElement, width: string): Promise<
     scale: SCALE,
     logging: false,
     // Clone only the head, the plugins' styles (mounted in the body) and the
-    // element's own line: html2canvas otherwise copies the whole document.
+    // element's own line: html2canvas otherwise copies the whole document. Not
+    // the picked color scheme: the text around a capture is black.
     ignoreElements: (node) => {
       if (node.matches(APP_ONLY_PART)) return true;
       const isOnPath = node.contains(el) || el.contains(node);
-      return !isOnPath && node.closest("head, style") === null;
+      return !isOnPath && node.closest("head, style[data-plugin-style]") === null;
     },
     onclone: (doc, clone) => {
       const root = doc.documentElement;

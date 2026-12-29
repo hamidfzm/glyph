@@ -559,7 +559,7 @@
 }
 
 /* An export writes a column's alignment as `align`, which any rule here beats. */
-.markdown-body :where(th, td):not([align]) {
+.markdown-body :is(th, td):where(:not([align])) {
   text-align: start;
 }
 

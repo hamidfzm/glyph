@@ -63,10 +63,11 @@ describe("rasterizeElement", () => {
     expect(options).toMatchObject({ x: -8, y: -8, width: 117, height: 36 });
   });
 
-  it("clones only the styles and the element's own line of the document", async () => {
+  it("clones only the head, the plugins' styles and the element's own line", async () => {
     html2canvas.mockResolvedValue({ width: 2, height: 2, toDataURL: () => "" });
     const section = document.createElement("section");
-    section.innerHTML = "<p><b>in</b></p><style></style><p>sibling</p>";
+    section.innerHTML =
+      "<p><b>in</b></p><style data-plugin-style></style><style></style><p>sibling</p>";
     document.body.append(section);
     try {
       const target = section.firstElementChild as HTMLElement;
@@ -75,7 +76,9 @@ describe("rasterizeElement", () => {
       expect(ignoreElements(document.head)).toBe(false);
       expect(ignoreElements(section)).toBe(false);
       expect(ignoreElements(target.firstElementChild as Element)).toBe(false);
-      expect(ignoreElements(section.querySelector("style") as Element)).toBe(false);
+      const [plugin, colorScheme] = section.querySelectorAll("style");
+      expect(ignoreElements(plugin)).toBe(false);
+      expect(ignoreElements(colorScheme)).toBe(true);
       expect(ignoreElements(section.lastElementChild as Element)).toBe(true);
     } finally {
       section.remove();
