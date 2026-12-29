@@ -64,24 +64,26 @@ fn erase(target: &Path) -> Result<(), String> {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
+// One function for every platform, not one each: mutation testing runs on Linux and
+// Windows, so the mutants of a version neither compiles would always survive.
 fn move_to_trash(target: &Path) -> Result<(), String> {
-    trash::delete(target).map_err(|e| e.to_string())
-}
-
-// The crate's default on macOS scripts Finder, which needs the user's leave to
-// control it (Apple Events); the file manager call needs none.
-#[cfg(target_os = "macos")]
-fn move_to_trash(target: &Path) -> Result<(), String> {
-    use trash::macos::{DeleteMethod, TrashContextExtMacos};
-    let mut trash = trash::TrashContext::new();
-    trash.set_delete_method(DeleteMethod::NsFileManager);
-    trash.delete(target).map_err(|e| e.to_string())
-}
-
-#[cfg(any(target_os = "android", target_os = "ios"))]
-fn move_to_trash(target: &Path) -> Result<(), String> {
-    erase(target)
+    #[cfg(mobile)]
+    {
+        erase(target)
+    }
+    // The crate's default on macOS scripts Finder, which needs the user's leave to
+    // control it (Apple Events); the file manager call needs none.
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut trash = trash::TrashContext::new();
+        trash.set_delete_method(DeleteMethod::NsFileManager);
+        trash.delete(target).map_err(|e| e.to_string())
+    }
+    #[cfg(all(desktop, not(target_os = "macos")))]
+    {
+        trash::delete(target).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]
