@@ -26,13 +26,23 @@ export function markCheckboxes(root: Element): void {
   for (const box of root.querySelectorAll(CHECKBOX)) box.replaceWith(mark(box));
 }
 
+function dropLeadingSpace(el: Element): void {
+  while (el.firstChild?.nodeType === 3 && !el.firstChild.textContent!.trim()) {
+    el.firstChild.remove();
+  }
+}
+
 /**
- * Take the checkbox a task's item starts with out of `li`, along with the space
- * around it, and say whether it was checked. Null when the item is no task.
+ * Take the checkbox a task starts with out of `li`, and say whether it was
+ * checked: null for an item that is no task. Either way the item then starts on
+ * its text, without the line break a loose list's markup puts ahead of it.
  */
 export function takeTaskBox(li: Element): boolean | null {
-  const box = li.querySelector(`:scope > ${CHECKBOX}, :scope > p:first-child > ${CHECKBOX}`);
-  if (!box) return null;
+  dropLeadingSpace(li);
+  const line = li.firstChild?.nodeName === "P" ? (li.firstChild as Element) : li;
+  dropLeadingSpace(line);
+  const box = line.firstChild as Element | null;
+  if (box?.nodeType !== 1 || !box.matches(CHECKBOX)) return null;
   const label = box.nextSibling;
   if (label?.nodeType === 3) (label as Text).data = (label as Text).data.trimStart();
   box.remove();

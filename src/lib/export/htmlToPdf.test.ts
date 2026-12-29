@@ -4,8 +4,12 @@ import { LINK_COLOR } from "./pdfInline";
 
 interface TaskItem {
   listType?: string;
+  margin: [number, number, number, number];
   text?: string[];
-  columns: [{ stack: [{ svg: string }] }, { text: string[]; margin: number[] }];
+  columns: [
+    { stack: [{ svg: string }] },
+    { text: string[]; margin: [number, number, number, number] },
+  ];
 }
 
 describe("convertHtmlToPdf", () => {
@@ -29,6 +33,9 @@ describe("convertHtmlToPdf", () => {
       const [done, open, plain] = ul;
       expect([done.listType, open.listType, plain.listType]).toEqual(["none", "none", undefined]);
       expect([done, open].map(({ columns }) => columns[1].text.join(""))).toEqual(["done", "open"]);
+      // Back by the box's width, with the text clear of it: in line with "plain".
+      expect(done.margin[0]).toBeLessThan(0);
+      expect(done.columns[1].margin[0]).toBe(-done.margin[0]);
       // A tick on the one that is done alone.
       expect(done.columns[0].stack[0].svg).toContain("<path");
       expect(open.columns[0].stack[0].svg).toContain("<rect");
@@ -44,6 +51,8 @@ describe("convertHtmlToPdf", () => {
     const [item] = ol.ol;
     expect(item.listType).toBeUndefined();
     expect(item.stack[0].columns[1].text).toEqual(["one"]);
+    expect(item.stack[0].margin[0]).toBe(0);
+    expect(item.stack[0].columns[1].margin[0]).toBeGreaterThan(0);
     expect(item.stack[1].ul).toHaveLength(1);
     const [ul] = convertHtmlToPdf(
       '<ul><li><input type="checkbox"> one<ul><li>sub</li></ul></li></ul>',
@@ -56,6 +65,13 @@ describe("convertHtmlToPdf", () => {
       '<ul><li><input type="checkbox"><strong>now</strong> later</li></ul>',
     ) as [{ ul: TaskItem[] }];
     expect(node.ul[0].columns[1].text).toEqual([expect.objectContaining({ bold: true }), " later"]);
+  });
+
+  it("leaves a checkbox in the middle of an item where it is", () => {
+    const [{ ul }] = convertHtmlToPdf(
+      '<ul><li>press <input type="checkbox" checked> to confirm</li></ul>',
+    ) as [{ ul: { text: string[] }[] }];
+    expect(ul[0].text.join("")).toBe("press [x] to confirm");
   });
 
   it("writes a checkbox outside a list as text", () => {

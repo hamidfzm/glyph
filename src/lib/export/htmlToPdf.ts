@@ -55,7 +55,7 @@ function imageBlock(el: Element): Content[] {
 // A line of body text tall, so a page break never parts a box from its text.
 const TASK_BOX_WIDTH = 13;
 const taskBox = (isChecked: boolean) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TASK_BOX_WIDTH} 16.7">` +
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TASK_BOX_WIDTH} 16.76">` +
   (isChecked
     ? `<rect x="0.5" y="2.5" width="8" height="8" rx="1.5" fill="${LINK_COLOR}"/>` +
       '<path d="M2.4 6.6 4 8.3 7 4.8" fill="none" stroke="#ffffff" stroke-width="1.2"/>'
@@ -69,10 +69,6 @@ function listItems(listEl: Element): Content[] {
     const clone = li.cloneNode(true) as Element;
     for (const sub of Array.from(clone.children)) {
       if (/^(ul|ol)$/i.test(sub.tagName)) sub.remove();
-    }
-    // A loose list's markup puts a line break ahead of the item's paragraph.
-    while (clone.firstChild?.nodeType === 3 && !clone.firstChild.textContent!.trim()) {
-      clone.firstChild.remove();
     }
     const isChecked = takeTaskBox(clone);
     let text: Content = { text: inlinePdf(clone) };

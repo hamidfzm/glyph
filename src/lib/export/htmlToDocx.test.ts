@@ -33,6 +33,22 @@ describe("convertHtmlToDocx", () => {
     expect(done).toContain('"done"');
   });
 
+  it("indents a task as its bullet would be", () => {
+    const [block] = convertHtmlToDocx('<ul><li><input type="checkbox"> a</li></ul>');
+    expect(JSON.stringify(block)).toMatch(/"w:left".{0,40}720.*"w:hanging".{0,40}360/);
+  });
+
+  it("starts a loose list's items on their text, a task's right after its box", () => {
+    const blocks = convertHtmlToDocx(
+      '<ul>\n<li>\n<p><input type="checkbox"> task</p>\n</li>\n<li>\n<p>plain</p>\n</li>\n</ul>',
+    );
+    const texts = blocks.map((block) =>
+      Array.from(JSON.stringify(block).matchAll(/"rootKey":"w:t",.*?,"([^"]*)"\]/g), (m) => m[1]),
+    );
+    expect(texts[0].slice(0, 2)).toEqual(["☐ ", "task"]);
+    expect(texts[1][0]).toBe("plain");
+  });
+
   it("writes a checkbox outside a list as text", () => {
     const [block] = convertHtmlToDocx('<p>a <input type="checkbox" checked> b</p>');
     expect(JSON.stringify(block)).toContain('"[x]"');
