@@ -3,6 +3,7 @@ import { relativePath as pluginRelativePath } from "@/plugins/core/backlinks/rel
 import {
   basename,
   displayName,
+  folderOutside,
   foldersInside,
   isPathInside,
   lastSegment,
@@ -229,5 +230,19 @@ describe("foldersInside", () => {
     ["a sibling folder that shares the root's prefix", "/ws-old/Projects/engine.md", "/ws", []],
   ])("lists the folders of %s", (_case, path, root, folders) => {
     expect(foldersInside(path, root)).toEqual(folders);
+  });
+});
+
+describe("folderOutside", () => {
+  it.each([
+    ["a file outside the root", "/elsewhere/Projects/engine.md", "/ws", "Projects"],
+    ["a Windows path", "D:\\Projects\\engine.md", "C:\\ws", "Projects"],
+    ["a sibling folder that shares the root's prefix", "/ws-old/engine.md", "/ws", "ws-old"],
+    ["a file inside the root", "/ws/Projects/engine.md", "/ws", null],
+    ["a file at the top of the disk", "/engine.md", "/ws", null],
+    ["an unsaved document", "Untitled", "/ws", null],
+    ["a mobile picker URI", "content://documents/document/primary%3Anote.md", "/ws", null],
+  ])("names the folder of %s", (_case, path, root, folder) => {
+    expect(folderOutside(path, root)).toBe(folder);
   });
 });

@@ -46,7 +46,6 @@
    room it gives way down to one tab, and the space before it only after that. */
 .window-bar .tab-bar-scroll {
   flex: 0 9999 auto;
-  align-self: flex-end;
   margin-inline-end: 4px;
 }
 
@@ -57,18 +56,6 @@
 /* However many tabs are open, this much is left to drag the window by. */
 .window-bar > .mode-toggle-btn {
   margin-inline-end: 48px;
-}
-
-/* The active tab runs into the header under it. The space below its name is the
-   space above the tab, so the name is level with the rest of the row. */
-.window-bar .tab-item {
-  height: calc(var(--glyph-title-row) - 6px);
-  padding-block: 0 6px;
-  border-radius: 8px 8px 0 0;
-}
-
-.window-bar .tab-item[data-active] {
-  box-shadow: none;
 }
 
 /* Over a dialog's backdrop (100), since the window can still be closed there,

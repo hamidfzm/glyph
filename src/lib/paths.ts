@@ -62,6 +62,14 @@ export function foldersInside(path: string, root: string): string[] {
   return relativeToRoot(path, root).split(/[\\/]/).slice(0, -1);
 }
 
+/** Name of the folder holding the file at `path` when that is outside `root`.
+ *  None for a mobile picker URI, whose segments are not folder names, or for an
+ *  unsaved document, which has no folder. */
+export function folderOutside(path: string, root: string): string | null {
+  if (URI_SCHEME.test(path) || isPathInside(path, root)) return null;
+  return lastSegment(parentDir(path, "")) || null;
+}
+
 /** True when `candidate` is `base` itself or a descendant (file or folder) of it. */
 export function isPathInside(candidate: string, base: string): boolean {
   return (
