@@ -13,6 +13,7 @@ import {
 import { isRtlText } from "@/lib/textDirection";
 import { cellAlignment } from "./cellAlignment";
 import { takeTaskBox } from "./checkboxes";
+import { CONTAINER_TAGS } from "./containerTags";
 import { inlineRuns, textRun } from "./docxInline";
 import { quoteChildren } from "./quoteChildren";
 
@@ -40,18 +41,6 @@ const HEADING_BY_TAG: Record<string, IParagraphOptions["heading"]> = {
   h5: HeadingLevel.HEADING_5,
   h6: HeadingLevel.HEADING_6,
 };
-
-const CONTAINER_TAGS = new Set([
-  "div",
-  "section",
-  "article",
-  "figure",
-  "nav",
-  "header",
-  "footer",
-  "main",
-  "details",
-]);
 
 function childElements(el: Element, tag: string): Element[] {
   return Array.from(el.children).filter((c) => c.tagName.toLowerCase() === tag);

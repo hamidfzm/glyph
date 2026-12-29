@@ -66,6 +66,11 @@ describe("a quote in the PDF export", () => {
     expect(JSON.stringify(list)).not.toMatch(/\[[x ]\]/);
   });
 
+  it("draws the checkbox of a numbered task beside its paragraph", () => {
+    const { stack } = pdfQuote(quoted('<ol><li><input type="checkbox"> task</li></ol>'));
+    expect(JSON.stringify(stack[1].ol)).toMatch(/<svg.*"task"/);
+  });
+
   it("fits a picture and a rule in what the indent leaves of the page", () => {
     const wide = '<svg width="2000" height="10" viewBox="0 0 2000 10"></svg>';
     const image = `<p><img src="${PNG}" data-capture-width="2000"></p>`;
@@ -126,6 +131,17 @@ describe("a quote in the DOCX export", () => {
       ["☑ done", "1440"],
       ["☐ open", "1440"],
     ]);
+  });
+
+  it("keeps a numbered task's number and checkbox beside its paragraph", async () => {
+    const body = await docxBody(quoted('<ol><li><input type="checkbox"> task</li></ol>'));
+    const task = body.children[1];
+    expect([task.textContent, leftOf(task)]).toEqual(["☐ task", "1440"]);
+    expect(task.getElementsByTagName("w:numPr")).toHaveLength(1);
+  });
+
+  it("writes nothing for an empty quote", async () => {
+    expect(await docxParagraphs("<p>a</p><blockquote> </blockquote>")).toEqual([["a", null]]);
   });
 
   it("indents a sub-list past its quoted list, and keeps their numbers and bullets", async () => {

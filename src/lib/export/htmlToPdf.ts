@@ -2,28 +2,13 @@ import type { Content, TableCell } from "pdfmake/interfaces";
 import { decodeSvgDataUrl } from "@/lib/svgDataUrl";
 import { cellAlignment } from "./cellAlignment";
 import { takeTaskBox } from "./checkboxes";
+import { CONTAINER_TAGS } from "./containerTags";
 import { decodeDataUri } from "./imageSize";
 import { codeRuns, cssColorToHex, inlinePdf, LINK_COLOR } from "./pdfInline";
 import { quoteChildren } from "./quoteChildren";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
 
 const HEADING_SIZES: Record<string, number> = { h1: 24, h2: 20, h3: 16, h4: 14, h5: 12, h6: 11 };
-
-// Block-level wrappers whose children are themselves blocks. Anything else that
-// reaches the fallback (spans, etc.) is inline-level and must go through
-// inlinePdf so marked math is extracted rather than its rendered glyph spans
-// being dumped as paragraphs.
-const CONTAINER_TAGS = new Set([
-  "div",
-  "section",
-  "article",
-  "figure",
-  "nav",
-  "header",
-  "footer",
-  "main",
-  "details",
-]);
 
 const QUOTE_INDENT = 16;
 
@@ -237,7 +222,8 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
     return Array.from(el.childNodes).flatMap((c) => blocksForNode(c, width));
   }
 
-  // Inline-level element at block position (e.g. a bare <a>): wrapped, since
+  // Inline-level element at block position (e.g. a bare <a>), which may hold
+  // marked math whose rendered glyph spans must not go in as text: wrapped, since
   // inlinePdf reads a node's children and would drop the element's own link or style.
   const wrapper = document.createElement("div");
   wrapper.append(el.cloneNode(true));

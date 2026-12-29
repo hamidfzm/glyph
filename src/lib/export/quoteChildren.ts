@@ -1,6 +1,9 @@
-const BLOCK =
-  "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, table, svg, " +
-  "div, section, article, figure, nav, header, footer, main, details";
+import { CONTAINER_TAGS } from "./containerTags";
+
+const BLOCK = [
+  "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, table, svg",
+  ...CONTAINER_TAGS,
+].join();
 
 /**
  * A quote's children as blocks. Text and inline markup between them, which only
