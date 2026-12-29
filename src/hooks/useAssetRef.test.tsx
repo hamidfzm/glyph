@@ -105,6 +105,13 @@ describe("useAssetRef", () => {
     await waitFor(() => expect(result.current.src).toBe("asset://localhost//elsewhere/g.png"));
   });
 
+  it("asks the backend for a loose file's neighbour by its on-disk name", async () => {
+    const { result } = renderHook(() => useAssetRef("my%20pic.png", "/notes/doc.md"));
+    expect(invoke).toHaveBeenCalledWith("allow_document_asset", { path: "/notes/my pic.png" });
+    await waitFor(() => expect(result.current.path).toBe("/notes/my pic.png"));
+    await waitFor(() => expect(result.current.src).toBe("asset://localhost//notes/my pic.png"));
+  });
+
   it("passes a remote URL straight through", () => {
     const { result } = renderHook(() => useAssetRef("https://example.com/h.png", "/notes/doc.md"));
     expect(result.current.src).toBe("https://example.com/h.png");
