@@ -76,6 +76,10 @@ describe("a list item in the PDF export", () => {
   it.each([
     ["a diagram", '<svg width="20" height="10" viewBox="0 0 20 10"></svg>'],
     ["a rule", "<hr>"],
+    [
+      "a quoted picture",
+      `<blockquote><blockquote><p><img src="${PNG}"></p></blockquote></blockquote>`,
+    ],
   ])("gives an item that is only %s a line for its marker", (_, inner) => {
     // pdfmake draws a marker on a line of text, and an empty text has none.
     expect(pdfItems(`<ol><li>${inner}</li></ol>`)[0].stack[0].text).toBe("\u00a0");

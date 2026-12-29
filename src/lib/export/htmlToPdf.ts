@@ -88,7 +88,8 @@ function listItems(listEl: Element, width: number): Content[] {
       ? blocks.map((sublist) => listNode(sublist, itemWidth))
       : blocks.flatMap((block) => blocksForNode(block, itemWidth));
     // pdfmake draws a marker only on a line of text, so a drawing that starts an item needs one.
-    const [first = {}] = below as object[];
+    let [first = {}] = below as { stack?: object[] }[];
+    while (first.stack) [first = {}] = first.stack;
     const isDrawing = "svg" in first || "image" in first || "canvas" in first;
     if (isDrawing && isChecked === null && !line.firstChild) text = { text: "\u00a0" };
     return { stack: [text, ...below], ...marker };
