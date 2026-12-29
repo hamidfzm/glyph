@@ -99,10 +99,12 @@ webview-supplied path:
   than what was open: up to 10 folders the user opened before are readable and
   writable again from launch, whether or not one is picked, until the user
   clears the list in Settings and restarts. Only an existing folder is granted,
-  on Windows never one on a network share or a device, and none joins the asset
-  scope until it is opened. Opening one goes through `request_open` like any
-  picked folder; one deleted or on a drive attached after launch is refused,
-  and the window says so
+  and none joins the asset scope until it is opened. On Windows a folder
+  spelled as a network or device path is refused before it is looked up; one on
+  a mapped drive, or behind a local link to a share, is granted, as an open tab
+  there is (see "Network paths" below). Opening one goes through
+  `request_open` like any picked folder; one deleted or on a drive attached
+  after launch is refused, and the window says so
 - `glyph mcp`'s `--vault` roots, or without them the same settings seed (the
   open tabs and recent files, never the recent workspaces, which the user has
   not opened to a client), re-read before each tool call, and, without
