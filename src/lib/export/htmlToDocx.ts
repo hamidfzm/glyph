@@ -62,6 +62,11 @@ function indentOf(ctx: Ctx): IParagraphOptions["indent"] {
   return ctx.indent ? { left: ctx.indent } : undefined;
 }
 
+// What a picture has of the page, in pixels: 15 twips each. Undefined for all of it.
+function imageWidthAt(indent: number): number | undefined {
+  return indent ? Math.floor((TEXT_WIDTH - indent) / 15) : undefined;
+}
+
 // A table's percentage is of the whole text width, whatever its indent.
 function tableBox(ctx: Ctx): Pick<ITableOptions, "width" | "indent"> {
   const size = Math.floor(100 * (1 - ctx.indent / TEXT_WIDTH));
@@ -166,13 +171,13 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     }
     // The box takes the bullet's place, at the indent of one.
     else if (isChecked !== null) listProps = { indent };
-    const children = inlineRuns(line);
+    const left = listProps.indent ? indent.left : INDENT_STEP * (wordLevel + 1);
+    const children = inlineRuns(line, { maxImageWidth: imageWidthAt(left) });
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
     out.push(
       new Paragraph({ ...listProps, bidirectional: isRtl(line.firstChild ? line : li), children }),
     );
-    const left = listProps.indent ? indent.left : INDENT_STEP * (wordLevel + 1);
     for (const block of blocks) {
       if (block.matches("ul, ol"))
         out.push(...listBlocks(block, block.matches("ol"), level + 1, ctx));
@@ -211,9 +216,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
     ];
   }
   if (tag === "p") {
-    // 15 twips to a pixel.
-    const maxImageWidth = indent && Math.floor((TEXT_WIDTH - ctx.indent) / 15);
-    const children = inlineRuns(el, { maxImageWidth });
+    const children = inlineRuns(el, { maxImageWidth: imageWidthAt(ctx.indent) });
     return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
   }
   if (tag === "ul" || tag === "ol") return listBlocks(el, tag === "ol", 0, ctx);

@@ -47,6 +47,14 @@ function imageBlock(el: Element, maxWidth: number): Content[] {
   return alt ? [{ text: alt, italics: true, margin: [0, 0, 0, 8] }] : [];
 }
 
+/** The image a paragraph holds and nothing else, the common `![](src)` case. */
+function soleImage(el: Element): Element | null {
+  const [child] = el.children;
+  // textContent is never null for an element.
+  const isAlone = el.children.length === 1 && !el.textContent!.trim();
+  return isAlone && child.matches("img") ? child : null;
+}
+
 // A line of body text tall, so a page break never parts a box from its text.
 const TASK_BOX_WIDTH = 13;
 const taskBox = (isChecked: boolean) =>
@@ -70,7 +78,22 @@ function listItems(listEl: Element, width: number): Content[] {
   return listed.map((li) => {
     const { line, blocks } = listItemParts(li);
     const isChecked = takeTaskBox(line);
-    let text: Content = { text: inlinePdf(line) };
+    // A picture that starts the item goes under its line, which would only describe it.
+    const [start] = quoteChildren(line);
+    const image = start && soleImage(start);
+    if (image) {
+      blocks.unshift(image);
+      line.replaceChildren();
+    }
+    const isOutline = blocks.every((block) => block.matches("ul, ol"));
+    const below = isOutline
+      ? blocks.map((sublist) => listNode(sublist, itemWidth))
+      : blocks.flatMap((block) => blocksForNode(block, itemWidth));
+    // pdfmake draws a marker only on a line of text, so a drawing that starts an item needs one.
+    let [first = {}] = below as { stack?: object[] }[];
+    while (first.stack) [first = {}] = first.stack;
+    const isDrawing = "svg" in first || "image" in first || "canvas" in first;
+    let text: Content = { text: isDrawing && !line.firstChild ? "\u00a0" : inlinePdf(line) };
     // The box stands in the bullet's place, or after the number.
     const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
     if (isChecked !== null) {
@@ -83,15 +106,6 @@ function listItems(listEl: Element, width: number): Content[] {
       };
     }
     if (blocks.length === 0) return { ...text, ...marker };
-    const isOutline = blocks.every((block) => block.matches("ul, ol"));
-    const below = isOutline
-      ? blocks.map((sublist) => listNode(sublist, itemWidth))
-      : blocks.flatMap((block) => blocksForNode(block, itemWidth));
-    // pdfmake draws a marker only on a line of text, so a drawing that starts an item needs one.
-    let [first = {}] = below as { stack?: object[] }[];
-    while (first.stack) [first = {}] = first.stack;
-    const isDrawing = "svg" in first || "image" in first || "canvas" in first;
-    if (isDrawing && isChecked === null && !line.firstChild) text = { text: "\u00a0" };
     return { stack: [text, ...below], ...marker };
   });
 }
@@ -144,15 +158,10 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
     ];
   }
   if (tag === "p") {
-    // A paragraph whose sole content is an image (the common `![](src)` case)
-    // becomes a block image. Mixed text+image paragraphs fall through to the
-    // inline path, where the image degrades to its alt text.
-    const onlyImg =
-      el.children.length === 1 &&
-      el.children[0].tagName.toLowerCase() === "img" &&
-      // textContent is never null for an element.
-      !el.textContent!.trim();
-    if (onlyImg) return imageBlock(el.children[0], width);
+    // Mixed text+image paragraphs fall through to the inline path, where the
+    // image degrades to its alt text.
+    const image = soleImage(el);
+    if (image) return imageBlock(image, width);
     const text = inlinePdf(el);
     return text.length ? [{ text, margin: [0, 0, 0, 8] }] : [];
   }
