@@ -66,7 +66,7 @@ function markerWidth(items: Element[], isBulleted: boolean): number {
 function listItems(listEl: Element, width: number): Content[] {
   const isBulleted = listEl.matches("ul");
   const listed = Array.from(listEl.children).filter((child) => child.matches("li"));
-  const itemWidth = width - markerWidth(listed, isBulleted);
+  const itemWidth = Math.max(1, width - markerWidth(listed, isBulleted));
   return listed.map((li) => {
     const { line, blocks } = listItemParts(li);
     const isChecked = takeTaskBox(line);
@@ -87,6 +87,10 @@ function listItems(listEl: Element, width: number): Content[] {
     const below = isOutline
       ? blocks.map((sublist) => listNode(sublist, itemWidth))
       : blocks.flatMap((block) => blocksForNode(block, itemWidth));
+    // pdfmake draws a marker only on a line of text, so a drawing that starts an item needs one.
+    const [first = {}] = below as object[];
+    const isDrawing = "svg" in first || "image" in first || "canvas" in first;
+    if (isDrawing && isChecked === null && !line.firstChild) text = { text: "\u00a0" };
     return { stack: [text, ...below], ...marker };
   });
 }

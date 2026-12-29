@@ -73,6 +73,21 @@ describe("a list item in the PDF export", () => {
     expect(item.stack.map((node) => Object.keys(node)[0])).toEqual(["text", "table"]);
   });
 
+  it.each([
+    ["a diagram", '<svg width="20" height="10" viewBox="0 0 20 10"></svg>'],
+    ["a rule", "<hr>"],
+  ])("gives an item that is only %s a line for its marker", (_, inner) => {
+    // pdfmake draws a marker on a line of text, and an empty text has none.
+    expect(pdfItems(`<ol><li>${inner}</li></ol>`)[0].stack[0].text).toBe("\u00a0");
+    expect(pdfItems(`<ol><li>a${inner}</li></ol>`)[0].stack[0].text).toEqual(["a"]);
+    const [task] = pdfItems(`<ul><li><input type="checkbox">${inner}</li></ul>`);
+    expect(JSON.stringify(task.stack[0])).toContain("<svg");
+  });
+
+  it("writes nothing for a wrapper that holds nothing", () => {
+    expect(pdfItems("<ul><li><div></div></li></ul>")[0].stack).toHaveLength(1);
+  });
+
   it("keeps a line in a wrapper whole", () => {
     const [item] = pdfItems(`<ul><li>item<div>some <b>bold</b> text</div></li></ul>`);
     expect(item.stack).toHaveLength(2);
@@ -107,6 +122,7 @@ describe("a list item in the PDF export", () => {
       '<svg width="20" height="10" viewBox="0 0 20 10"><rect width="9" height="9"/></svg>';
     const image = `<p><img src="${PNG}"></p>`;
     const html = nest(60, `${CODE}${TABLE}${svg}${image}<hr><blockquote>q</blockquote>`);
+    expect(JSON.stringify(convertHtmlToPdf(html))).not.toMatch(/"(width|x2)":(-|0[,}])/);
     const bytes = await buildPdf(html, { title: "Doc" });
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
   });
@@ -127,6 +143,12 @@ describe("a list item in the PDF export", () => {
 });
 
 describe("a list item in the DOCX export", () => {
+  it("keeps the indent of tasks past Word's nine levels", async () => {
+    const task = '<ul><li><input type="checkbox"> a';
+    const paragraphs = await docxParagraphs(`${task.repeat(11)}${"</li></ul>".repeat(11)}`);
+    expect(paragraphs.slice(-3).map(([, left]) => left)).toEqual(["6480", "7200", "7200"]);
+  });
+
   it.each([
     ["a code block", CODE, "pq", "720"],
     ["a quote", "<blockquote>\n<p>said</p>\n</blockquote>", "said", "1440"],
@@ -187,6 +209,20 @@ describe("a list item in the DOCX export", () => {
     const [line, code] = Array.from((await docxBody(`<ul><li>${CODE}</li></ul>`)).children);
     expect(line.getElementsByTagName("w:numPr")).toHaveLength(1);
     expect([line.textContent, code.textContent, leftOf(code)]).toEqual(["", "pq", "720"]);
+  });
+
+  it("puts the bullet of an item that is only a block on the side its text starts", async () => {
+    const [bullet] = (await docxBody("<ul><li><blockquote>سلام</blockquote></li></ul>")).children;
+    expect(bullet.getElementsByTagName("w:bidi")).toHaveLength(1);
+  });
+
+  it("lines a block up with its item past Word's nine levels, in a quote and out of one", async () => {
+    // Out of a quote, a bullet there stays at the ninth level's indent.
+    const [code] = (await docxParagraphs(nest(12, CODE))).slice(-1);
+    expect(code).toEqual(["pq", "6480"]);
+    const quoted = await docxParagraphs(`<blockquote>${nest(12, CODE)}</blockquote>`);
+    expect(quoted.map(([, left]) => left).slice(-5)).toEqual(Array(5).fill("7200"));
+    expect(quoted[7][1]).toBe("6480");
   });
 
   it("never moves a quote left of the item it is in", async () => {

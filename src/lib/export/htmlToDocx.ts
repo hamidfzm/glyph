@@ -24,7 +24,7 @@ const INDENT_STEP = 720; // twips (0.5in) per nesting/quote level
 // Quotes and lists nested deeper stop moving in, to leave room for text.
 const MAX_QUOTE_INDENT = INDENT_STEP * 6;
 export const WORD_LIST_LEVELS = 9;
-const MAX_LIST_INDENT = INDENT_STEP * WORD_LIST_LEVELS;
+const MAX_LIST_INDENT = INDENT_STEP * 10;
 const TEXT_WIDTH = 9026; // twips between the margins of docx's default A4 page
 
 type Block = Paragraph | Table;
@@ -169,11 +169,14 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     const children = inlineRuns(line);
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
-    out.push(new Paragraph({ ...listProps, bidirectional: isRtl(line), children }));
+    out.push(
+      new Paragraph({ ...listProps, bidirectional: isRtl(line.firstChild ? line : li), children }),
+    );
+    const left = listProps.indent ? indent.left : INDENT_STEP * (wordLevel + 1);
     for (const block of blocks) {
       if (block.matches("ul, ol"))
         out.push(...listBlocks(block, block.matches("ol"), level + 1, ctx));
-      else out.push(...blocksAt(indent.left, [block], ctx));
+      else out.push(...blocksAt(left, [block], ctx));
     }
   }
   return out;
