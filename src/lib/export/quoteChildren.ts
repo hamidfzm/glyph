@@ -6,9 +6,9 @@ const BLOCK = [
 ].join();
 
 /**
- * The children of a quote, or of a wrapper in one, as blocks. Text and inline
- * markup between them, which only raw HTML puts there, is joined in paragraphs,
- * so a styled word stays in its line.
+ * The children of a quote or a list item, or of a wrapper in one, as blocks.
+ * Text and inline markup between them, as in a tight list's item or raw HTML,
+ * is joined in paragraphs, so a styled word stays in its line.
  */
 export function quoteChildren(quote: Element): Element[] {
   const blocks: Element[] = [];
