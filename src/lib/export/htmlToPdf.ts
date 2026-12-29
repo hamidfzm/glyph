@@ -143,7 +143,7 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   if (tag === "blockquote") {
     // Quotes nested deeper than half the page stop moving in, to leave room for text.
     const indent = width > CONTENT_WIDTH / 2 ? QUOTE_INDENT : 0;
-    const stack = quoteChildren(el).flatMap((child) => blocksForNode(child, width - indent));
+    const stack = quoteChildren(el, "img").flatMap((child) => blocksForNode(child, width - indent));
     if (stack.length === 0) return [];
     return [{ stack, italics: true, color: "#555555", margin: [indent, 0, 0, 0] }];
   }
@@ -219,7 +219,9 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    return Array.from(el.childNodes).flatMap((c) => blocksForNode(c, width));
+    const isQuoted = width < CONTENT_WIDTH;
+    const children = isQuoted ? quoteChildren(el, "img") : Array.from(el.childNodes);
+    return children.flatMap((c) => blocksForNode(c, width));
   }
 
   // Inline-level element at block position (e.g. a bare <a>), which may hold

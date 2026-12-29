@@ -102,6 +102,20 @@ describe("a quote in the PDF export", () => {
     expect(stack[2].text).toEqual([expect.objectContaining({ text: "more" })]);
   });
 
+  it("keeps a line in a quoted wrapper whole, apart from the summary above it", () => {
+    const { stack } = pdfQuote(
+      "<blockquote><details><summary>more</summary>some <b>bold</b> text</details></blockquote>",
+    );
+    expect(stack.map(({ text }) => (text as unknown[]).length)).toEqual([1, 3]);
+  });
+
+  it("draws every picture a quote holds as raw HTML", () => {
+    const image = `<img src="${PNG}">`;
+    const figure = `<figure>${image}<figcaption>caption</figcaption></figure>`;
+    const { stack } = pdfQuote(`<blockquote>\n${image}\n${image}\n${figure}</blockquote>`);
+    expect(stack.map((node) => node.image ?? node.text)).toEqual([PNG, PNG, PNG, ["caption"]]);
+  });
+
   it("writes nothing for an empty quote", () => {
     expect(convertHtmlToPdf("<p>a</p><blockquote> <!-- c --></blockquote>")).toHaveLength(1);
   });
@@ -191,6 +205,16 @@ describe("a quote in the DOCX export", () => {
       await docxBody(nest("<table><tr><td>a</td></tr></table>"))
     ).getElementsByTagName("w:tblW");
     expect(Number(width.getAttribute("w:w"))).toBeGreaterThan(2000);
+  });
+
+  it("keeps a line in a quoted wrapper whole, apart from the summary above it", async () => {
+    const paragraphs = await docxParagraphs(
+      "<blockquote><details><summary>more</summary>some <b>bold</b> text</details></blockquote>",
+    );
+    expect(paragraphs).toEqual([
+      ["more", "720"],
+      ["some bold text", "720"],
+    ]);
   });
 
   it("keeps text and inline markup in one paragraph, apart from the blocks around them", async () => {

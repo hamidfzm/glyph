@@ -227,7 +227,8 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    return Array.from(el.childNodes).flatMap((c) => blocksForNode(c, ctx));
+    const children = ctx.quoteIndent ? quoteChildren(el) : Array.from(el.childNodes);
+    return children.flatMap((c) => blocksForNode(c, ctx));
   }
 
   // Unknown element: render its inline content as a paragraph.
