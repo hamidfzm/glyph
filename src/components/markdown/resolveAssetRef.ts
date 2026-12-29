@@ -1,6 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { isPathInside } from "@/lib/paths";
-import { resolveWorkspacePath } from "@/lib/relativePath";
+import { decodeHref, resolveWorkspacePath } from "@/lib/relativePath";
 
 // Strip a Windows verbatim ("\\?\", or UNC "\\?\UNC\") path prefix, which a path
 // the backend declined to respell still carries. It tells the OS to read the
@@ -33,15 +33,31 @@ export interface ResolvedAssetRef {
   path: string | undefined;
 }
 
+const REMOTE_URL = /^(https?:|data:)/i;
+
 export function resolveAssetRef(
   src: string | undefined,
   filePath: string | undefined,
   root?: string,
 ): ResolvedAssetRef {
-  if (!src || /^(https?:|data:)/i.test(src) || !filePath) return { src, path: undefined };
+  if (!src || REMOTE_URL.test(src) || !filePath) return { src, path: undefined };
   const resolved = resolveWorkspacePath(filePath, src, root);
   if (resolved === null || isPathInside(filePath, resolved)) {
     return { src: undefined, path: undefined };
   }
   return { src: toAssetUrl(resolved), path: resolved };
+}
+
+// `resolveAssetRef` for a reference written in Markdown or HTML, where a local
+// file's name arrives percent-encoded (micromark encodes spaces and non-ASCII
+// letters). Decoding runs before the clamp, so an encoded `../` cannot slip past
+// it, and the `./` keeps a decoded name from reading as a remote URL.
+// shortcut: a name holding `#` (`%23`) is still cut there, as links are.
+export function resolveMarkdownAssetRef(
+  src: string | undefined,
+  filePath: string | undefined,
+  root?: string,
+): ResolvedAssetRef {
+  if (!src || !filePath || REMOTE_URL.test(src)) return resolveAssetRef(src, filePath, root);
+  return resolveAssetRef(`./${decodeHref(src)}`, filePath, root);
 }

@@ -189,6 +189,18 @@ describe("decodeHref", () => {
     expect(decodeHref("my%20pics/a%20b.png")).toBe("my pics/a b.png");
   });
 
+  it.each([
+    ["50%off%20sale.png", "50%off sale.png"],
+    ["100%ab%20caf%C3%A9.png", "100%ab café.png"],
+    ["%F0%9F%8F%94%20%E0.png", "🏔 %E0.png"],
+    ["%C3%28%20x", "%C3( x"],
+    ["caf%C3%A9%90%20off.png", "café%90 off.png"],
+    ["%E2%82%AC%80%F0%9F%8F%94%BF", "€%80🏔%BF"],
+    ["%2525", "%25"],
+  ])("decodes what it can of %s around a stray percent sign", (href, decoded) => {
+    expect(decodeHref(href)).toBe(decoded);
+  });
+
   it.each(["50%-off.md", "%E0", "%"])("passes the malformed %s through verbatim", (href) => {
     expect(decodeHref(href)).toBe(href);
   });
