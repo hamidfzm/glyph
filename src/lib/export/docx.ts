@@ -1,5 +1,5 @@
 import { AlignmentType, Document, LevelFormat, Packer } from "docx";
-import { convertHtmlToDocx, OL_REFERENCE } from "./htmlToDocx";
+import { convertHtmlToDocx, OL_REFERENCE, WORD_LIST_LEVELS } from "./htmlToDocx";
 
 export interface DocxMetadata {
   title: string;
@@ -12,7 +12,7 @@ const NUMBERING = {
   config: [
     {
       reference: OL_REFERENCE,
-      levels: Array.from({ length: 5 }, (_, level) => ({
+      levels: Array.from({ length: WORD_LIST_LEVELS }, (_, level) => ({
         level,
         format: LevelFormat.DECIMAL,
         text: `%${level + 1}.`,

@@ -15,6 +15,7 @@ import { cellAlignment } from "./cellAlignment";
 import { takeTaskBox } from "./checkboxes";
 import { CONTAINER_TAGS } from "./containerTags";
 import { inlineRuns, textRun } from "./docxInline";
+import { listItemParts } from "./listItemParts";
 import { quoteChildren } from "./quoteChildren";
 
 export const OL_REFERENCE = "glyph-ordered";
@@ -22,8 +23,8 @@ const MONOSPACE = "Courier New";
 const INDENT_STEP = 720; // twips (0.5in) per nesting/quote level
 // Quotes and lists nested deeper stop moving in, to leave room for text.
 const MAX_QUOTE_INDENT = INDENT_STEP * 6;
-const MAX_LIST_INDENT = INDENT_STEP * 10;
-const MAX_LIST_LEVEL = 8; // the last of Word's nine, counted from 0
+export const WORD_LIST_LEVELS = 9;
+const MAX_LIST_INDENT = INDENT_STEP * WORD_LIST_LEVELS;
 const TEXT_WIDTH = 9026; // twips between the margins of docx's default A4 page
 
 type Block = Paragraph | Table;
@@ -31,8 +32,8 @@ type Block = Paragraph | Table;
 interface Ctx {
   // Each ordered list gets a fresh numbering instance so it restarts at 1.
   olInstance: number;
-  // How far the quotes around a block move it in, in twips.
-  quoteIndent: number;
+  // How far the quotes and list items around a block move it in, in twips.
+  indent: number;
 }
 
 const HEADING_BY_TAG: Record<string, IParagraphOptions["heading"]> = {
@@ -58,15 +59,15 @@ function isRtl(el: Element): true | undefined {
 }
 
 function indentOf(ctx: Ctx): IParagraphOptions["indent"] {
-  return ctx.quoteIndent ? { left: ctx.quoteIndent } : undefined;
+  return ctx.indent ? { left: ctx.indent } : undefined;
 }
 
 // A table's percentage is of the whole text width, whatever its indent.
 function tableBox(ctx: Ctx): Pick<ITableOptions, "width" | "indent"> {
-  const size = Math.floor(100 * (1 - ctx.quoteIndent / TEXT_WIDTH));
+  const size = Math.floor(100 * (1 - ctx.indent / TEXT_WIDTH));
   return {
     width: { size, type: WidthType.PERCENTAGE },
-    indent: ctx.quoteIndent ? { size: ctx.quoteIndent, type: WidthType.DXA } : undefined,
+    indent: ctx.indent ? { size: ctx.indent, type: WidthType.DXA } : undefined,
   };
 }
 
@@ -77,11 +78,11 @@ function keepTablesApart(blocks: Block[]): Block[] {
   );
 }
 
-function blocksAt(quoteIndent: number, nodes: Node[], ctx: Ctx): Block[] {
-  const outer = ctx.quoteIndent;
-  ctx.quoteIndent = quoteIndent;
+function blocksAt(indent: number, nodes: Node[], ctx: Ctx): Block[] {
+  const outer = ctx.indent;
+  ctx.indent = indent;
   const blocks = nodes.flatMap((node) => blocksForNode(node, ctx));
-  ctx.quoteIndent = outer;
+  ctx.indent = outer;
   return blocks;
 }
 
@@ -97,7 +98,8 @@ function codeBlock(el: Element, ctx: Ctx): Paragraph {
 }
 
 function quoteBlocks(el: Element, ctx: Ctx): Block[] {
-  const indent = Math.min(ctx.quoteIndent + INDENT_STEP, MAX_QUOTE_INDENT);
+  // A list may already be further in.
+  const indent = Math.max(ctx.indent, Math.min(ctx.indent + INDENT_STEP, MAX_QUOTE_INDENT));
   return blocksAt(indent, quoteChildren(el), ctx);
 }
 
@@ -145,40 +147,33 @@ function embedBlock(el: Element, ctx: Ctx): Table {
 function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx): Block[] {
   const out: Block[] = [];
   const instance = ordered ? ctx.olInstance++ : 0;
-  const wordLevel = Math.min(level, MAX_LIST_LEVEL);
+  const wordLevel = Math.min(level, WORD_LIST_LEVELS - 1);
   for (const li of childElements(listEl, "li")) {
-    const nested: Element[] = [];
-    const clone = li.cloneNode(true) as Element;
-    for (const sub of Array.from(clone.children)) {
-      const t = sub.tagName.toLowerCase();
-      if (t === "ul" || t === "ol") sub.remove();
-    }
-    for (const sub of Array.from(li.children)) {
-      const t = sub.tagName.toLowerCase();
-      if (t === "ul" || t === "ol") nested.push(sub);
-    }
-    const isChecked = takeTaskBox(clone);
+    const { line, blocks } = listItemParts(li);
+    const isChecked = takeTaskBox(line);
     const indent = {
-      left: Math.min(ctx.quoteIndent + INDENT_STEP * (level + 1), MAX_LIST_INDENT),
+      left: Math.min(ctx.indent + INDENT_STEP * (level + 1), MAX_LIST_INDENT),
       hanging: INDENT_STEP / 2,
     };
-    // A bullet or a number brings this indent itself, but for the quote's part.
-    const quoted = ctx.quoteIndent ? indent : undefined;
-    let listProps: IParagraphOptions = { bullet: { level: wordLevel }, indent: quoted };
+    // A bullet or a number brings this indent itself, but not what is around the list.
+    const nested = ctx.indent ? indent : undefined;
+    let listProps: IParagraphOptions = { bullet: { level: wordLevel }, indent: nested };
     if (ordered) {
       listProps = {
         numbering: { reference: OL_REFERENCE, level: wordLevel, instance },
-        indent: quoted,
+        indent: nested,
       };
     }
     // The box takes the bullet's place, at the indent of one.
     else if (isChecked !== null) listProps = { indent };
-    const children = inlineRuns(clone);
+    const children = inlineRuns(line);
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
-    out.push(new Paragraph({ ...listProps, bidirectional: isRtl(clone), children }));
-    for (const sublist of nested) {
-      out.push(...listBlocks(sublist, sublist.tagName.toLowerCase() === "ol", level + 1, ctx));
+    out.push(new Paragraph({ ...listProps, bidirectional: isRtl(line), children }));
+    for (const block of blocks) {
+      if (block.matches("ul, ol"))
+        out.push(...listBlocks(block, block.matches("ol"), level + 1, ctx));
+      else out.push(...blocksAt(indent.left, [block], ctx));
     }
   }
   return out;
@@ -214,7 +209,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
   if (tag === "p") {
     // 15 twips to a pixel.
-    const maxImageWidth = indent && Math.floor((TEXT_WIDTH - ctx.quoteIndent) / 15);
+    const maxImageWidth = indent && Math.floor((TEXT_WIDTH - ctx.indent) / 15);
     const children = inlineRuns(el, { maxImageWidth });
     return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
   }
@@ -235,7 +230,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    const children = el.closest("blockquote") ? quoteChildren(el) : Array.from(el.childNodes);
+    const children = el.closest("blockquote, li") ? quoteChildren(el) : Array.from(el.childNodes);
     return children.flatMap((c) => blocksForNode(c, ctx));
   }
 
@@ -251,7 +246,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
  */
 export function convertHtmlToDocx(bodyHtml: string): Block[] {
   const doc = new DOMParser().parseFromString(bodyHtml, "text/html");
-  const ctx: Ctx = { olInstance: 1, quoteIndent: 0 };
+  const ctx: Ctx = { olInstance: 1, indent: 0 };
   const out = Array.from(doc.body.childNodes).flatMap((node) => blocksForNode(node, ctx));
   return out.length ? keepTablesApart(out) : [new Paragraph({})];
 }
