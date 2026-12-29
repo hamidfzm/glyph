@@ -7,6 +7,8 @@ export interface InlineStyle {
   italics?: boolean;
   strike?: boolean;
   code?: boolean;
+  /** What a picture has of the page, in pixels, where that is less than all of it. */
+  maxImageWidth?: number;
 }
 
 const MONOSPACE = "Courier New";
@@ -14,10 +16,10 @@ const MONOSPACE = "Courier New";
 // height scales to preserve aspect ratio.
 const MAX_IMAGE_WIDTH = 600;
 
-function imageRun(el: Element): ParagraphChild | null {
+function imageRun(el: Element, maxWidth = MAX_IMAGE_WIDTH): ParagraphChild | null {
   const decoded = decodeDataUri(el.getAttribute("src") ?? "");
   if (!decoded) return null;
-  const scale = Math.min(1, MAX_IMAGE_WIDTH / decoded.width);
+  const scale = Math.min(1, maxWidth / decoded.width);
   return new ImageRun({
     type: decoded.type,
     data: decoded.data,
@@ -88,7 +90,7 @@ export function inlineRuns(node: Node, style: InlineStyle = {}): ParagraphChild[
       continue;
     }
     if (tag === "img") {
-      const run = imageRun(el);
+      const run = imageRun(el, style.maxImageWidth);
       runs.push(run ?? textRun(el.getAttribute("alt") ?? "", { ...style, italics: true }));
       continue;
     }

@@ -35,6 +35,18 @@ describe("buildPdf", () => {
     expect(bytes.length).toBeGreaterThan(100);
   });
 
+  it.each([
+    ["merged columns", '<tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr>'],
+    ["merged rows", '<tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr>'],
+    ["a short first row", "<tr><td>a</td></tr><tr><td>b</td><td>c</td></tr>"],
+    ["no cells", "<tr></tr>"],
+    ["no rows", ""],
+  ])("draws a table with %s, in a quote and out of one", async (_, rows) => {
+    const table = `<table>${rows}</table>`;
+    const bytes = await buildPdf(`${table}<blockquote>${table}</blockquote>`, { title: "Doc" });
+    expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
+  });
+
   it("renders a diagram styled by its own <style> block and leaves no host behind", async () => {
     // Mermaid and D2 put every fill and stroke in a <style> block with
     // descendant selectors. The content is mounted off-screen for the render so

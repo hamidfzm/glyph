@@ -57,8 +57,9 @@ function intrinsicSize(el: Element): Size | null {
 }
 
 // Embed an <svg> element as a pdfmake vector node, scaled down to fit the page
-// content box (a diagram taller than the page would otherwise overflow onto
-// blank pages). Only the width is passed; pdfmake keeps the aspect ratio.
+// content box, or a narrower `maxWidth` (a diagram taller than the page would
+// otherwise overflow onto blank pages). Only the width is passed; pdfmake keeps
+// the aspect ratio.
 //
 // An element mounted in the live document is passed through as-is: pdfmake then
 // renders it with `useCSS`, so the browser resolves the diagram's own <style>
@@ -69,10 +70,10 @@ function intrinsicSize(el: Element): Size | null {
 // document (an SVG image decoded from a data: URL) is never laid out, so it has
 // no computed style to read and goes as markup; `toXmlSvg` restores the
 // namespace the sanitizer strips and hands the renderer well-formed XML.
-export function svgNode(el: Element): Content {
+export function svgNode(el: Element, maxWidth = CONTENT_WIDTH): Content {
   registerEmbeddedFonts(el);
   const size = intrinsicSize(el);
-  const scale = size ? Math.min(1, CONTENT_WIDTH / size.width, CONTENT_HEIGHT / size.height) : 1;
+  const scale = size ? Math.min(1, maxWidth / size.width, CONTENT_HEIGHT / size.height) : 1;
   const svg = document.contains(el) ? (el as SVGElement) : toXmlSvg(el.outerHTML);
-  return { svg, width: (size?.width ?? CONTENT_WIDTH) * scale, margin: [0, 0, 0, 8] };
+  return { svg, width: (size?.width ?? maxWidth) * scale, margin: [0, 0, 0, 8] };
 }
