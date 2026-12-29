@@ -43,6 +43,7 @@ describe("WorkspaceSwitcher", () => {
     expect(screen.getByRole("menu", { name: "Switch workspace" })).toBeInTheDocument();
     expect(itemNames()).toEqual(["docswork", "docshome", "یادداشتhome", "Open Folder"]);
     expect(screen.getByText("یادداشت")).toHaveAttribute("dir", "auto");
+    expect(screen.getByText("work", { selector: "bdi" })).toBeInTheDocument();
     // The app's own words follow the interface.
     expect(screen.getByText("Open Folder")).not.toHaveAttribute("dir");
   });

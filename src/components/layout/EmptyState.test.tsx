@@ -1,5 +1,5 @@
 import { platform } from "@tauri-apps/plugin-os";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useSettings } from "@/hooks/useSettings";
@@ -107,6 +107,7 @@ describe("EmptyState", () => {
     expect(work).toHaveTextContent("worknotes");
     expect(work).toHaveAttribute("title", FOLDERS[0]);
     expect(screen.getByText("خانه")).toHaveAttribute("dir", "auto");
+    expect(within(work).getByText("notes", { selector: "bdi" })).toBeInTheDocument();
     fireEvent.click(work);
     expect(tabs.openWorkspace).toHaveBeenCalledExactlyOnceWith(FOLDERS[0]);
     // Which would adopt it here, past the window routing and its grant check.
