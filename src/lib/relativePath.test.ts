@@ -196,6 +196,8 @@ describe("decodeHref", () => {
     ["%C3%28%20x", "%C3( x"],
     ["caf%C3%A9%90%20off.png", "café%90 off.png"],
     ["%E2%82%AC%80%F0%9F%8F%94%BF", "€%80🏔%BF"],
+    ["%C0%AE%C0%AE%2F%20x", "%C0%AE%C0%AE/ x"],
+    ["%ED%A0%80%20x", "%ED%A0%80 x"],
     ["%2525", "%25"],
   ])("decodes what it can of %s around a stray percent sign", (href, decoded) => {
     expect(decodeHref(href)).toBe(decoded);
