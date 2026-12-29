@@ -4,7 +4,7 @@ import { useWorkspaceRoot } from "@/contexts/TabsContext";
 import { useAssetRef } from "@/hooks/useAssetRef";
 import { mediaLabel } from "@/lib/mediaExtensions";
 import { clampRootFor } from "@/lib/relativePath";
-import { resolveAssetRef } from "./resolveAssetRef";
+import { mediaSrc, resolveAssetRef } from "./resolveAssetRef";
 
 interface MarkdownMediaProps extends ComponentPropsWithoutRef<"video">, ExtraProps {
   filePath: string | undefined;
@@ -54,7 +54,7 @@ export function MarkdownMedia({
     <>
       <Tag
         {...rest}
-        src={media.src}
+        src={mediaSrc(media)}
         // The sanitizer keeps `poster` off <audio>, so it resolves to undefined
         // there and React omits it.
         poster={posterFrame.src}

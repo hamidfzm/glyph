@@ -11,7 +11,7 @@ The verified path from a cold Ubuntu 24.04 container: about 2 minutes of apt, a 
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgstreamer1.0-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb dbus
+sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgstreamer1.0-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb dbus gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 cargo install tauri-driver --version 2.0.6 --locked
 pnpm install --frozen-lockfile
 ```

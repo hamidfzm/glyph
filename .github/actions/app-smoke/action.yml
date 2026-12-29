@@ -9,14 +9,16 @@ runs:
     # webkit2gtk-driver is WebKitWebDriver (the native driver tauri-driver
     # proxies to); xvfb gives the hidden window a display; dbus provides
     # dbus-run-session, since the single-instance plugin hands the second
-    # launch over the D-Bus session bus.
+    # launch over the D-Bus session bus. The GStreamer plugins play the local
+    # audio of the media test.
     - name: Install WebDriver dependencies
       shell: bash
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
         sudo apt-get update
-        sudo apt-get install -y webkit2gtk-driver xvfb dbus
+        sudo apt-get install -y webkit2gtk-driver xvfb dbus \
+          gstreamer1.0-plugins-base gstreamer1.0-plugins-good
     # tauri-driver is a cargo binary; cache it so the ~30s build only runs when
     # the version changes. rust-cache also restores ~/.cargo/bin, so the binary
     # can already be there on a cache miss: --force overwrites it instead of
