@@ -74,7 +74,7 @@ Do **not** use `closing` (or `closed out`, `fixing`, `resolving`, or any other v
 ## Component Structure
 
 - `src/components/markdown/`: Markdown rendering (MarkdownViewer, LinkComponent, ImageComponent, MarkdownHeading)
-- `src/components/layout/`: App shell (Sidebar with WorkspaceSearch, StatusBar, TabBar, EmptyState)
+- `src/components/layout/`: App shell (TitleBar, TabBar, Sidebar with WorkspaceSearch, StatusBar, EmptyState)
 - `src/components/icons/`: SVG icon components
 - `src/components/modals/`: Overlay UI (CommandPalette, `settings/SettingsModal`)
 - `src/components/ai/`: AI chat (AIChatPanel)
@@ -97,6 +97,7 @@ Releases are not always cut from main's tip: hotfixes may build on a previous ta
 - `src-tauri/capabilities/default.json`: Tauri permission grants
 - `src-tauri/menu.json`: The app menu's items, shortcuts and enabled states, which the native macOS menu and the in-app menu on Windows and Linux are both built from
 - `src/hooks/useTabs.ts`: Core file/workspace loading and tab state (CLI args + dialog)
-- `src/components/App.tsx`: Root layout, menu event listeners, and theme injection
+- `src/components/App.tsx`: Provider stack and theme injection
+- `src/components/AppShell.tsx`: Window layout under the providers, and the wiring of menu events, shortcuts and autosave
 - `src/lib/settings.ts`: Settings types, defaults, and constants
 - `src/contexts/SettingsProvider.tsx`: Settings persistence via Tauri store
