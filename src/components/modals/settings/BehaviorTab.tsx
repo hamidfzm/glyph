@@ -75,7 +75,7 @@ export function BehaviorTab() {
               <div className="settings-section-title">{t(`behavior.${list}.title`)}</div>
               {behavior[list].map((path) => (
                 <div key={path} className="settings-path">
-                  {path}
+                  <bdi>{path}</bdi>
                 </div>
               ))}
               <button

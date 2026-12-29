@@ -44,7 +44,8 @@ describe("BehaviorTab", () => {
       ...DEFAULT_SETTINGS,
       behavior: { ...DEFAULT_SETTINGS.behavior, [list]: ["/p/a", "/p/b"] },
     });
-    expect(screen.getByText("/p/a")).toBeInTheDocument();
+    // Isolated, so a right-to-left name does not reorder the text around it.
+    expect(screen.getByText("/p/a", { selector: "bdi" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: clear }));
     expect(updateSettings).toHaveBeenCalledExactlyOnceWith(`behavior.${list}`, []);
   });
