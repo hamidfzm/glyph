@@ -1,7 +1,8 @@
 // Per-window bootstrap hints injected by the Rust window spawner via an
 // initialization script (see windows_runtime.rs). A freshly-spawned secondary
 // window learns which folder it was opened for, and that it must not touch the
-// shared session-restore state. The primary window has neither global set.
+// shared session-restore state. The primary window has neither of those set.
+// On Linux every window also gets the media key (see media_guard.rs).
 
 /** An open request that reached this window before it could listen for one:
  *  injected by the spawner, or queued by the backend (`take_pending_opens`). */
@@ -13,6 +14,7 @@ export interface PendingOpen {
 interface GlyphWindowGlobals {
   __GLYPH_OPEN__?: PendingOpen;
   __GLYPH_PRIMARY__?: boolean;
+  __GLYPH_MEDIA_KEY__?: string;
 }
 
 function globals(): GlyphWindowGlobals {
@@ -37,4 +39,12 @@ export function injectedOpen(): PendingOpen | null {
  */
 export function isPrimaryWindow(): boolean {
   return globals().__GLYPH_PRIMARY__ !== false;
+}
+
+/** What a local media URL has to carry for the app to open its file. Set on
+ *  Linux only; elsewhere the webview loads media as it loads images. */
+export function mediaKey(): string | undefined {
+  const value = globals().__GLYPH_MEDIA_KEY__;
+  // A document's element with this id would be the global where nothing set it.
+  return typeof value === "string" ? value : undefined;
 }

@@ -298,6 +298,24 @@ describe("packageExportMedia", () => {
     expect(el.querySelector("video")?.getAttribute("src")).toBe(packaged[0].href);
   });
 
+  it.each([
+    ["packaged", 100],
+    ["named", 0],
+  ])("keeps the media key out of the output of a %s file", async (_how, limit) => {
+    mockRead(10);
+    const el = body(
+      '<video src="asset://localhost/notes/clip.mp4?key=c0ffee" data-media-path="/notes/clip.mp4"></video>',
+    );
+
+    await packageExportMedia(el, limit);
+
+    expect(el.innerHTML).toContain("clip.mp4");
+    expect(el.innerHTML).not.toContain("c0ffee");
+    // The backend is asked for the file's own path, without the key.
+    const read = ["read_media_file", { path: "notes/clip.mp4", limit }];
+    expect(vi.mocked(invoke).mock.calls).toEqual(limit ? [read] : []);
+  });
+
   it("drops an orphan <source> so its asset URL cannot leak the local path", async () => {
     const el = body(
       '<p><source src="asset://localhost/notes/clip.mp4" data-media-path="/notes/clip.mp4"></p>',
