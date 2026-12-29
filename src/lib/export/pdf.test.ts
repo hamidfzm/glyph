@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { embeddedFaces, ROBOTO_FACES } from "@/test/pdfFaces";
 import { buildPdf } from "./pdf";
@@ -72,6 +73,39 @@ describe("buildPdf", () => {
       "</svg>";
     const bytes = await buildPdf(html, { title: "Doc" });
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
+  });
+});
+
+/** Where each code block's background ends, in points from the page's left edge. */
+function codeBlockEnds(bytes: Uint8Array): number[] {
+  const pdf = Buffer.from(bytes).toString("latin1");
+  const streams = Array.from(pdf.matchAll(/FlateDecode\n>>\nstream\n([\s\S]*?)\nendstream/g), (m) =>
+    inflateSync(Buffer.from(m[1], "latin1")).toString("latin1"),
+  );
+  const rects = streams.flatMap((s) => [...s.matchAll(/^([\d.]+) [\d.]+ ([\d.]+) [\d.]+ re$/gm)]);
+  return rects.map(([, x, width]) => Number(x) + Number(width));
+}
+
+// Covers patches/pdfmake@0.3.16.patch, a backport of bpampuch/pdfmake#2996: a page break
+// inside a list or a quote widened what followed by the indent. A release with it ends the patch.
+describe("a page break in the PDF export", () => {
+  const code = "<pre><code>code</code></pre>";
+  const longCode = `<pre><code>${"line\n".repeat(90)}</code></pre>`;
+  const task = '<li><input type="checkbox"> task</li>';
+  const nested = (inner: string) => `${"<ul><li>a".repeat(6)}${inner}${"</li></ul>".repeat(6)}`;
+
+  it.each([
+    ["a task", `<ul>${task.repeat(50)}</ul>`],
+    ["a numbered task", `<ol>${task.repeat(50)}</ol>`],
+    ["a nested task", nested(`<ul>${task.repeat(50)}</ul>`)],
+    ["a code block in a list", `<ul><li>item${longCode}</li></ul>`],
+    ["a code block in a quote", `<blockquote>${longCode}</blockquote>`],
+    ["a code block in nested lists", nested(longCode)],
+  ])("on %s leaves the code after it inside the right margin", async (_, html) => {
+    const ends = codeBlockEnds(await buildPdf(`${code}${html}${code}`, { title: "Doc" }));
+    expect(ends.length).toBeGreaterThan(1);
+    // An A4 page less its margin of 40.
+    for (const end of ends) expect(end).toBeCloseTo(555.28, 1);
   });
 });
 

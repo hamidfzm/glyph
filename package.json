@@ -110,7 +110,8 @@
     },
     "patchedDependencies": {
       "brotli@2.2.0": "patches/brotli@2.2.0.patch",
-      "html2canvas@1.4.1": "patches/html2canvas@1.4.1.patch"
+      "html2canvas@1.4.1": "patches/html2canvas@1.4.1.patch",
+      "pdfmake@0.3.16": "patches/pdfmake@0.3.16.patch"
     }
   },
   "devDependencies": {

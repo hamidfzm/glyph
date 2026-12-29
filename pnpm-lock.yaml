@@ -18,6 +18,9 @@ patchedDependencies:
   html2canvas@1.4.1:
     hash: 8c671a52a2c93f5e9dfae7f5683183ddaa96bd171273d5a6b8243ed6f04af2a8
     path: patches/html2canvas@1.4.1.patch
+  pdfmake@0.3.16:
+    hash: 7eaff148a079527d3c0ac0e7709b5a5cfffc376af5d55aafb816aae5c54efb51
+    path: patches/pdfmake@0.3.16.patch
 
 importers:
 
@@ -142,7 +145,7 @@ importers:
         version: 5.7.2
       pdfmake:
         specifier: ^0.3.16
-        version: 0.3.16
+        version: 0.3.16(patch_hash=7eaff148a079527d3c0ac0e7709b5a5cfffc376af5d55aafb816aae5c54efb51)
       react:
         specifier: ^19
         version: 19.3.1
@@ -6328,7 +6331,7 @@ snapshots:
       linebreak: 2.2.0
       png-js: 3.0.0
 
-  pdfmake@0.3.16:
+  pdfmake@0.3.16(patch_hash=7eaff148a079527d3c0ac0e7709b5a5cfffc376af5d55aafb816aae5c54efb51):
     dependencies:
       '@noble/hashes': 2.5.0
       '@pdfmake/svg-to-pdfkit': 0.2.0
