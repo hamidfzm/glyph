@@ -323,7 +323,11 @@ describe("a list item in the DOCX export", () => {
       );
     expect(await sides(`<p>سلام</p>${picture}<p>سلام</p>`)).toEqual([1, 1, 1]);
     expect(await sides(`${picture}<p>سلام</p>`)).toEqual([1, 1]);
+    expect(await sides(`سلام${CODE}${PICTURE}`)).toEqual([1, 0, 1]);
     expect(await sides(`<p>item</p>${picture}`)).toEqual([0, 0]);
+    // Each item goes by its own text, and the outer one's again after a sub-list.
+    const nested = `<ul><li><p>item</p>${picture}</li></ul>`;
+    expect(await sides(`<p>سلام</p>${nested}${picture}`)).toEqual([1, 0, 0, 1]);
   });
 
   it("lines a block up with its item past Word's nine levels, in a quote and out of one", async () => {

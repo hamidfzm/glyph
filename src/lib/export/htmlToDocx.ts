@@ -34,6 +34,8 @@ interface Ctx {
   olInstance: number;
   // How far the quotes and list items around a block move it in, in twips.
   indent: number;
+  // The list item around a block, for the side of the page a picture goes on.
+  item?: Element;
 }
 
 const HEADING_BY_TAG: Record<string, IParagraphOptions["heading"]> = {
@@ -182,11 +184,14 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
         children,
       }),
     );
+    const outer = ctx.item;
+    ctx.item = li;
     for (const block of blocks) {
       if (block.matches("ul, ol"))
         out.push(...listBlocks(block, block.matches("ol"), level + 1, ctx));
       else out.push(...blocksAt(left, [block], ctx));
     }
+    ctx.item = outer;
   }
   return out;
 }
@@ -222,7 +227,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   if (tag === "p") {
     const children = inlineRuns(el, { maxImageWidth: imageWidthAt(ctx.indent) });
     // A picture has no text to go by, so it stays on the side of the item it is in.
-    const speaker = el.textContent!.trim() ? el : (el.closest("li") ?? el);
+    const speaker = el.textContent!.trim() ? el : (ctx.item ?? el);
     const bidirectional = isRtl(speaker);
     return children.length ? [new Paragraph({ indent, bidirectional, children })] : [];
   }
