@@ -4,6 +4,7 @@
 
 import type { Content } from "pdfmake/interfaces";
 import { isExternalLinkUrl } from "@/lib/externalLink";
+import { checkboxText } from "./checkboxes";
 
 /** The light-theme accent as a literal: pdfmake cannot read CSS custom
  *  properties, and pages always export on white even in dark mode. */
@@ -61,6 +62,11 @@ export function inlinePdf(node: Node, style: InlineStyle = {}): Content[] {
     if (tag === "svg") continue;
     if (tag === "br") {
       out.push("\n");
+      continue;
+    }
+    const checkbox = checkboxText(el);
+    if (checkbox !== null) {
+      out.push(checkbox);
       continue;
     }
     if (tag === "img") {

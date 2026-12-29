@@ -87,6 +87,7 @@ const OWN_STYLE = [
 ].join("; ");
 
 const BODY = `
+<style data-plugin-style>.probe-hidden { display: none; }</style>
 <div class="markdown-body" dir="rtl">
   <p id="paragraph">${TEXT}</p>
   <ul id="list"><li>${TEXT}</li></ul>
@@ -115,6 +116,9 @@ const BODY = `
   <div dir="ltr"><p id="marks-marked">The <span dir="rtl">بِسْمِ</span> word and a 🇮🇷 flag.</p></div>
   <div dir="ltr"><h2 id="tracked">سرفصل فارسی</h2></div>
   <h2 id="untracked">سرفصل فارسی</h2>
+  <!-- As PluginStyles.tsx mounts a plugin's sheet: beside the document, not in the head. -->
+  <p id="plugin-styled" dir="ltr">Once<span class="probe-hidden"> and twice</span></p>
+  <p id="plugin-plain" dir="ltr">Once</p>
 </div>`;
 
 let probeJs: string;
@@ -181,6 +185,15 @@ test("captures the colors of a document's own style as the page paints them", as
   pixel.forEach((channel, i) => {
     expect(Math.abs(channel - purple[i])).toBeLessThanOrEqual(2);
   });
+});
+
+// KaTeX's own sheet comes this way: without it a formula is drawn twice.
+test("draws a block under the styles a plugin adds", async ({ page }) => {
+  await openProbe(page);
+  const apart = await page.evaluate(() =>
+    (window as never as Probe).inkApart("#plugin-styled", "#plugin-plain"),
+  );
+  expect(apart).toBe(0);
 });
 
 // html2canvas measures a font's baseline in the page, under the app's own

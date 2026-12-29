@@ -1,5 +1,6 @@
 import type { TocEntry } from "@/hooks/useTableOfContents";
 import { DOCUMENT_VIEW_CLASS, documentBody } from "@/lib/documentBody";
+import { syncCheckboxes } from "./checkboxes";
 import { dropLocalPaths, embedImage, imageReferences } from "./localAssets";
 import { type PackagedMedia, packageExportMedia } from "./mediaAssets";
 import {
@@ -76,6 +77,7 @@ export async function prepareContent({
     : "markdown-body";
 
   const clone = body.cloneNode(true) as HTMLElement;
+  syncCheckboxes(body, clone);
   const diagrams = pairDiagrams(body, clone);
   if (pdf) {
     inlineCodeColors(body, clone);
@@ -105,12 +107,6 @@ export async function prepareContent({
       el.removeAttribute("tabindex");
       el.removeAttribute("title");
     }
-  }
-
-  // Task-list checkboxes are interactive in the app; an exported document must
-  // show their state without being togglable.
-  for (const checkbox of Array.from(clone.querySelectorAll('input[type="checkbox"]'))) {
-    checkbox.setAttribute("disabled", "");
   }
 
   // Ahead of the image pass: a media element that cannot be packaged degrades

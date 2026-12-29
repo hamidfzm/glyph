@@ -14,6 +14,16 @@ describe("convertHtmlToPdf", () => {
     expect(list.ul).toHaveLength(2);
   });
 
+  it("writes whether each task is done, in a tight list and a loose one", () => {
+    const list = (open: string, close: string) =>
+      `<ul><li>${open}<input type="checkbox" checked disabled> done${close}</li>` +
+      `<li>${open}<input type="checkbox" disabled> open${close}</li></ul>`;
+    for (const html of [list("", ""), list("<p>", "</p>")]) {
+      const { ul } = convertHtmlToPdf(html)[0] as { ul: { text: string[] }[] };
+      expect(ul.map((item) => item.text.join(""))).toEqual(["[x] done", "[ ] open"]);
+    }
+  });
+
   it("boxes a note embed in a bordered table with its content inside", () => {
     // A `![[note]]` embed renders as a bordered block on screen; the PDF wraps
     // its content in a single-cell bordered table so it stays distinct. (The

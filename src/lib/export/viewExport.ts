@@ -5,6 +5,7 @@ import type {
   DocumentViewSnapshot,
   ExportedBoard,
 } from "@/lib/plugins/types";
+import { markCheckboxes, syncCheckboxes } from "./checkboxes";
 import { dropLocalPaths, embedImage, imageReferences, isAssetUrl } from "./localAssets";
 import { refuseRenderError } from "./refuseRenderError";
 import { DIAGRAM_THEMES, type DiagramPair, drawDiagrams, pairDiagrams } from "./themedDiagrams";
@@ -15,27 +16,6 @@ function removeAppOnlyParts(root: Element): void {
   for (const el of root.querySelectorAll(APP_ONLY_PART)) el.remove();
   for (const block of root.querySelectorAll("[data-fenced-source]")) {
     block.removeAttribute("data-fenced-source");
-  }
-}
-
-/**
- * Copy live checkbox state onto a copy's attributes, and disable the copies.
- * React drives the `checked` DOM property, but serialization reads the
- * attribute, which goes stale after the first toggle. An exported page cannot
- * write a toggle back to the file, so an editable-looking box would lie.
- */
-function syncCheckboxes(live: Element, copy: Element): void {
-  const copies = copy.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
-  live.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach((box, i) => {
-    copies[i].toggleAttribute("checked", box.checked);
-    copies[i].setAttribute("disabled", "");
-  });
-}
-
-/** The PDF has no widget for a checkbox and its font no glyph for one. */
-function markCheckboxes(root: Element): void {
-  for (const box of root.querySelectorAll("input[type=checkbox]")) {
-    box.replaceWith(document.createTextNode(box.hasAttribute("checked") ? "[x]" : "[ ]"));
   }
 }
 

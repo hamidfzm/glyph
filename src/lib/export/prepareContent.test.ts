@@ -114,6 +114,20 @@ describe("prepareContent", () => {
     expect(html).toContain("checked");
   });
 
+  it("exports a checkbox as it stands, not as it was first drawn", async () => {
+    setBody('<input type="checkbox" checked><input type="checkbox">');
+    const [first, second] = document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+    // The property alone, as React sets it when a task is toggled.
+    first.checked = false;
+    second.checked = true;
+    const html = await prepareHtml();
+    const states = Array.from(
+      new DOMParser().parseFromString(html ?? "", "text/html").querySelectorAll("input"),
+      (box) => box.hasAttribute("checked"),
+    );
+    expect(states).toEqual([false, true]);
+  });
+
   it("opens external links in a new tab but leaves in-page links alone", async () => {
     setBody(
       `<a href="https://example.com">ext</a>` +

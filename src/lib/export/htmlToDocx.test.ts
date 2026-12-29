@@ -14,6 +14,15 @@ describe("convertHtmlToDocx", () => {
     expect(blocks).toHaveLength(3);
   });
 
+  it("writes whether each task is done", () => {
+    const blocks = convertHtmlToDocx(
+      '<ul><li><input type="checkbox" checked disabled> done</li>' +
+        '<li><input type="checkbox" disabled> open</li></ul>',
+    );
+    expect(JSON.stringify(blocks[0])).toContain("[x]");
+    expect(JSON.stringify(blocks[1])).toContain("[ ]");
+  });
+
   it("produces a Table for table markup", () => {
     const blocks = convertHtmlToDocx(
       "<table><thead><tr><th>H</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>",
