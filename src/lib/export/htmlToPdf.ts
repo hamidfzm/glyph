@@ -10,6 +10,7 @@ import { takeTaskBox } from "./checkboxes";
 import { CONTAINER_TAGS } from "./containerTags";
 import { decodeDataUri } from "./imageSize";
 import { listItemParts } from "./listItemParts";
+import { listStart } from "./listStart";
 import { codeRuns, cssColorToHex, inlinePdf, LINK_COLOR } from "./pdfInline";
 import { quoteChildren } from "./quoteChildren";
 import { BODY_FONT_SIZE, CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
@@ -66,15 +67,16 @@ const taskBox = (isChecked: boolean) =>
   "</svg>";
 
 // What pdfmake moves a list's items in by: its widest marker, at least "9. ", in ems of Roboto.
-function markerWidth(items: Element[], isBulleted: boolean): number {
-  const digits = isBulleted ? 1 : String(items.length).length;
+function markerWidth(lastNumber: number): number {
+  const digits = String(lastNumber).length;
   return BODY_FONT_SIZE * (0.52 + 0.562 * digits);
 }
 
 function listItems(listEl: Element, width: number): Content[] {
   const isBulleted = listEl.matches("ul");
   const listed = Array.from(listEl.children).filter((child) => child.matches("li"));
-  const itemWidth = Math.max(1, width - markerWidth(listed, isBulleted));
+  const lastNumber = isBulleted ? 1 : listStart(listEl) + listed.length - 1;
+  const itemWidth = Math.max(1, width - markerWidth(lastNumber));
   return listed.map((li) => {
     const { line, blocks } = listItemParts(li);
     const isChecked = takeTaskBox(line);
@@ -115,7 +117,8 @@ function listItems(listEl: Element, width: number): Content[] {
 }
 
 function listNode(el: Element, width: number): ContentOrderedList | ContentUnorderedList {
-  return el.matches("ol") ? { ol: listItems(el, width) } : { ul: listItems(el, width) };
+  const items = listItems(el, width);
+  return el.matches("ol") ? { ol: items, start: listStart(el) } : { ul: items };
 }
 
 function tableNode(el: Element): Content {
