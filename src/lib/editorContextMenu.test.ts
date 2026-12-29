@@ -183,7 +183,9 @@ describe("editorContextMenu clipboard and dismissal", () => {
     const { view, parent } = mount({ anchor: 0, head: 3 });
     rightClick(view);
     expect(menu()).not.toBeNull();
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const escapeKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    document.dispatchEvent(escapeKey);
+    expect(escapeKey.defaultPrevented).toBe(true);
     expect(menu()).toBeNull();
     view.destroy();
     parent.remove();

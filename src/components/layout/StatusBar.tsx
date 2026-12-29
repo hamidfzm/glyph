@@ -4,10 +4,11 @@ import { PluginStatusBarItems } from "@/components/plugins/PluginStatusBarItems"
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useNoteZoomMap } from "@/contexts/ZoomContext";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useSettings } from "@/hooks/useSettings";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import { fileTypeLabel } from "@/lib/fileTypeLabel";
 import { countWords, readingMinutes } from "@/lib/markdown";
+import { documentViewFor, documentViews } from "@/lib/plugins/documentViews";
 import { ZOOM_DEFAULT } from "@/lib/settingsDisplay";
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
 
@@ -33,13 +34,15 @@ export function StatusBar({ onOpenSync }: StatusBarProps) {
     (settings.appearance.fontSize / ZOOM_DEFAULT) * noteMultiplier * 100,
   );
 
+  const views = useRegistryEntries(documentViews);
+
   if (!activeTabId) return null;
 
   const filePath = activeFile?.path;
-  // Text stats and font zoom are for notes only. A canvas has displayContent
-  // (its projected card text) but no reading order, and zooms on its own.
-  const isCanvas = !!filePath && isCanvasFile(filePath);
-  const isNote = displayContent != null && !isCanvas;
+  // Text stats and font zoom are for notes only. A plugin's view can project
+  // text (a canvas its cards), which has no reading order.
+  const hasView = !!filePath && documentViewFor(filePath, views) !== undefined;
+  const isNote = displayContent != null && !hasView;
   const words = isNote ? countWords(displayContent) : 0;
 
   const fileType = filePath ? fileTypeLabel(filePath) : null;

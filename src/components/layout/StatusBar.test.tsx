@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { SyncConfigProvider } from "@/contexts/SyncConfigProvider";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
@@ -9,6 +9,7 @@ import { useZoomApi } from "@/contexts/ZoomContext";
 import { ZoomProvider } from "@/contexts/ZoomProvider";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { FileTab, Workspace } from "@/lib/tabs";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { StatusBar } from "./StatusBar";
@@ -134,8 +135,8 @@ describe("StatusBar", () => {
     expect(screen.getByText("150%")).toBeInTheDocument();
   });
 
-  it("keeps the bar for a canvas without text stats or font zoom", () => {
-    // A canvas has displayContent (its projected card text), unlike notebooks.
+  it("keeps the bar for a plugin view with text, without text stats or font zoom", () => {
+    onTestFinished(registerBoardView());
     zoomFontSizeTo(20);
     renderStatusBar({ filePath: "/path/to/board.canvas", displayContent: "hello world test" });
     expect(screen.getByText("CANVAS")).toBeInTheDocument();

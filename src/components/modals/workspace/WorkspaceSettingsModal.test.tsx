@@ -324,6 +324,25 @@ describe("WorkspaceSettingsModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps what is typed while it is open out of the document behind it", async () => {
+    const user = userEvent.setup();
+    const app = (open: boolean) => (
+      <>
+        <textarea aria-label="Document" />
+        {open && <WorkspaceSettingsModal {...defaultProps} />}
+      </>
+    );
+    const { rerender } = render(app(false));
+    const documentBox = screen.getByRole("textbox", { name: "Document" });
+    documentBox.focus();
+    rerender(app(true));
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await user.keyboard("leaked");
+    expect(documentBox).toHaveValue("");
+    rerender(app(false));
+    expect(documentBox).toHaveFocus();
+  });
+
   it("closes on backdrop click but not on clicks inside the dialog", async () => {
     mockConfigFile(null);
     const onClose = vi.fn();

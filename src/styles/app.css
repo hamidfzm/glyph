@@ -1,11 +1,8 @@
 @import "tailwindcss";
-/* The web viewer's build scans only src/web, and its buttons take these classes. */
-@source "../components/layout/emptyStateStyles.ts";
 @import "./tokens.css";
 @import "./platform.css";
 @import "./markdown.css";
 @import "./wikilinkPreview.css";
-@import "./canvas.css";
 @import "./settings.css";
 @import "./tabs.css";
 @import "./title-bar.css";
@@ -14,6 +11,7 @@
 @import "./editor.css";
 @import "./command-palette.css";
 @import "./workspace-search.css";
+@import "./focus-mode.css";
 @import "./lightbox.css";
 @import "./imageViewer.css";
 @import "./print.css";
@@ -28,17 +26,14 @@
   --color-surface: #ffffff;
   --color-surface-secondary: #f6f7fa;
   --color-surface-tertiary: #eceef4;
-  /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%. */
-  --glyph-canvas-group-bg: rgba(246, 247, 250, 0.6);
-  --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
   --color-text-primary: #202332;
   --color-text-secondary: #636a7d;
   --color-text-tertiary: #636a7d;
   --color-border: #e6e8ef;
   --color-accent: #2f4fe0;
   --color-accent-hover: #2540c4;
-  /* Accent-tinted background for the update notification bar so it stands out
-     from the toolbar while keeping high-contrast primary text. */
+  /* Accent-tinted ground of the notices over the document, so they stand out from
+     the toolbar while keeping high-contrast primary text. */
   --color-banner-bg: #e6eaff;
   --color-alert-note: var(--color-accent);
   --color-alert-tip: #1a7f37;
@@ -61,8 +56,6 @@
   --color-surface: #191b23;
   --color-surface-secondary: #13151c;
   --color-surface-tertiary: #232733;
-  --glyph-canvas-group-bg: rgba(19, 21, 28, 0.6);
-  --glyph-canvas-selection: rgba(147, 168, 255, 0.45);
   --color-text-primary: #eceff9;
   --color-text-secondary: #a3abc0;
   --color-text-tertiary: #a3abc0;

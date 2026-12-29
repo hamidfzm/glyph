@@ -10,7 +10,7 @@ const defaultProps = {
 describe("UnsavedChangesModal", () => {
   it("names every affected file by its base name", () => {
     render(<UnsavedChangesModal {...defaultProps} />);
-    expect(screen.getByText("a.md")).toBeInTheDocument();
+    expect(screen.getByText("a.md").tagName).toBe("BDI");
     expect(screen.getByText("b.md")).toBeInTheDocument();
   });
 

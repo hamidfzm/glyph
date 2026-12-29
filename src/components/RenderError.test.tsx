@@ -1,14 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedContext } from "@/contexts/EmbedContext";
 import { MAX_DEPTH } from "@/lib/markdown/rehypeDepthLimit";
 import { MAX_LAYOUTS } from "@/lib/markdown/rehypeLayoutLimit";
+import { mountMarkdown } from "@/lib/plugins/markdownMounts";
 import { expectConsole } from "@/test/consoleGuard";
 import { AIChatMessage } from "./ai/AIChatMessage";
-import { CanvasViewer } from "./canvas/CanvasViewer";
 import { EmbedComponent } from "./markdown/EmbedComponent";
 import { MarkdownContent } from "./markdown/MarkdownContent";
 import { WikilinkPreviewBody } from "./markdown/WikilinkPreviewBody";
+import { MarkdownMounts } from "./plugins/MarkdownMounts";
 import { PluginDetail } from "./plugins/PluginDetail";
 
 const TOO_DEEP = "<div>".repeat(600);
@@ -68,15 +69,20 @@ it("counts costly layouts through the notes that embed each other", async () => 
 });
 
 describe("content that fails to render fails alone", () => {
-  it("in a canvas card, leaving the other cards", () => {
-    const box = { x: 0, y: 0, width: 100, height: 100 };
-    const nodes = [
-      { id: "a", type: "text", text: TOO_DEEP, ...box },
-      { id: "b", type: "text", text: "# Card", ...box },
-    ];
-    render(<CanvasViewer content={JSON.stringify({ nodes, edges: [] })} />);
+  it("in markdown a plugin mounted, such as a canvas card, leaving the other cards", () => {
+    const cards = [TOO_DEEP, "# Card"].map((markdown) => {
+      const el = document.body.appendChild(document.createElement("div"));
+      return { el, unmount: mountMarkdown({ el, markdown }) };
+    });
+    render(<MarkdownMounts />);
     expect(screen.getByText(MESSAGE)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Card" })).toBeInTheDocument();
+    act(() => {
+      for (const { el, unmount } of cards) {
+        unmount();
+        el.remove();
+      }
+    });
   });
 
   it("in an embedded note, leaving the note around it", async () => {

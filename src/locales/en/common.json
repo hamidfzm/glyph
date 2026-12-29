@@ -8,15 +8,19 @@
   },
   "emptyState": {
     "openHeading": "Open a Markdown file",
-    "openHint": "Drop a file here, use the menu, or press <kbd>{{shortcut}}</kbd>",
+    "openHint": "Open a Markdown file to start reading, or drop one here.",
     "folderHeading": "No file open in this folder",
     "folderHint": "Pick a file from the sidebar to start reading.",
     "newNote": "New Note",
-    "newCanvas": "New Canvas",
     "openFile": "Open File",
     "newDocument": "New Document",
     "openFolder": "Open Folder",
-    "newWorkspace": "New Workspace"
+    "newWorkspace": "New Workspace",
+    "start": "Start",
+    "recentFiles": "Recent Files"
+  },
+  "focusMode": {
+    "leave": "Leave Focus Mode"
   },
   "statusBar": {
     "words_one": "{{formatted}} word",
@@ -83,16 +87,14 @@
     "close": "Close search"
   },
   "workspaceSearch": {
-    "title": "Search in Workspace",
+    "title": "Search",
     "placeholder": "Search all notes...",
     "queryLabel": "Workspace search query",
     "prompt": "Type to search every note in this workspace.",
     "searching": "Searching...",
     "noResults": "No matches",
-    "noWorkspace": "Open a folder to search across notes.",
     "invalidPattern": "That regular expression is not valid.",
     "failed": "Search failed.",
-    "locateFailed": "Opened the file, but couldn't scroll to that match.",
     "truncated": "Showing the first matches only. Narrow the search to see the rest.",
     "oversized_one": "{{count}} file was too large to search.",
     "oversized_other": "{{count}} files were too large to search.",
@@ -145,7 +147,6 @@
     "open": "Open",
     "openInNewWindow": "Open in new window",
     "newNote": "New Note",
-    "newCanvas": "New Canvas",
     "newFolder": "New Folder",
     "rename": "Rename",
     "duplicate": "Make a copy",
@@ -154,25 +155,6 @@
     "copyAbsolutePath": "Copy absolute path",
     "reveal": "Show in system explorer",
     "delete": "Delete"
-  },
-  "canvasMenu": {
-    "newCard": "New card",
-    "newGroup": "New group",
-    "newLink": "New link",
-    "editText": "Edit text",
-    "editGroupLabel": "Edit label",
-    "editUrl": "Edit URL",
-    "editEdgeLabel": "Edit label",
-    "deleteConnection": "Delete connection",
-    "clearColor": "Clear color",
-    "color": "Color",
-    "delete": "Delete",
-    "colorRed": "Red",
-    "colorOrange": "Orange",
-    "colorYellow": "Yellow",
-    "colorGreen": "Green",
-    "colorCyan": "Cyan",
-    "colorPurple": "Purple"
   },
   "link": {
     "confirmMessage": "Open this link in your browser?\n\n{{url}}",
@@ -219,38 +201,6 @@
   "sourceView": {
     "banner": "Read-only source view. This file can't be edited in Glyph.",
     "paneLabel": "Source (read-only)"
-  },
-  "canvasToolbar": {
-    "addCard": "Add card",
-    "addCardLabel": "+ Card",
-    "addGroup": "Add group",
-    "addGroupLabel": "+ Group",
-    "addLink": "Add link",
-    "addLinkLabel": "+ Link",
-    "zoomOut": "Zoom out",
-    "zoomIn": "Zoom in",
-    "fit": "Fit to content",
-    "fitLabel": "Fit"
-  },
-  "canvasSelection": {
-    "toolbar": "Selection",
-    "clearColor": "Clear color",
-    "colorLabel": "Color {{color}}",
-    "customColor": "Custom color",
-    "delete": "Delete",
-    "deleteCount": "Delete ({{count}})"
-  },
-  "canvasEdge": {
-    "labelPlaceholder": "Label",
-    "labelAria": "Edge label"
-  },
-  "canvasNode": {
-    "groupPlaceholder": "Group name",
-    "linkPlaceholder": "https://example.com",
-    "textPlaceholder": "Type markdown…"
-  },
-  "canvasViewer": {
-    "error": "This canvas couldn't be opened."
   },
   "fileDialog": {
     "documents": "Documents",

@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { type RefObject, useCallback } from "react";
+import { type RefObject, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { SetTabsState } from "@/hooks/useTabStrip";
-import { isCanvasFile } from "@/lib/canvasExtensions";
+import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import { isCliExportProcess } from "@/lib/cliExport";
 import { D2_EXTENSIONS } from "@/lib/d2Extensions";
 import { loadFileContent } from "@/lib/documentContent";
@@ -11,7 +11,7 @@ import { shownInAnotherWindow } from "@/lib/documentWindow";
 import { isImageFile } from "@/lib/imageExtensions";
 import { MARKDOWN_EXTENSIONS } from "@/lib/markdownExtensions";
 import { isSupportedFile } from "@/lib/notebookExtensions";
-import { isPathInside } from "@/lib/paths";
+import { displayName, isPathInside } from "@/lib/paths";
 import { pickFiles } from "@/lib/pickers";
 import { isMobilePlatform } from "@/lib/platform";
 import { contributionTitle } from "@/lib/plugins/contributionKey";
@@ -35,7 +35,7 @@ export interface OpenFileOptions {
    * The open was not a direct request for this note (a workspace auto-loading
    * its remembered file, navigation history replaying an entry, session
    * restore). A note living in another window is then reported rather than
-   * raising that window.
+   * raising that window, and a file that does not open is not announced.
    */
   implicit?: boolean;
   /**
@@ -63,6 +63,7 @@ interface UseOpenDocumentOptions {
   withActiveTab: (prev: TabsState, id: string) => TabsState;
   addToRecent: (path: string) => void;
   getDefaultEditorMode: () => EditorMode;
+  onWorkspaceNotice: (notice: WorkspaceNotice) => void;
 }
 
 /** Everything that puts a new tab on the strip: files, blank buffers, plugin tab views. */
@@ -73,8 +74,11 @@ export function useOpenDocument({
   withActiveTab,
   addToRecent,
   getDefaultEditorMode,
+  onWorkspaceNotice,
 }: UseOpenDocumentOptions) {
   const { t } = useTranslation("workspace");
+  const onWorkspaceNoticeRef = useRef(onWorkspaceNotice);
+  onWorkspaceNoticeRef.current = onWorkspaceNotice;
 
   // Open a file as a document tab; if it's already open, activate its tab.
   // Resolves to the tab's id when this window ends up showing the file, or
@@ -86,7 +90,7 @@ export function useOpenDocument({
       // content as markdown (HTML included via the sanitizer), so opening a
       // random `.txt` / `.html` / etc. is a code-injection vector.
       // Images/SVGs are allowed: they render in the read-only image viewer,
-      // never as text. Source documents (`.d2`, `.ipynb`, and extensions an
+      // never as text. Source documents (`.d2`, `.ipynb`, `.canvas`, and extensions an
       // enabled plugin registered) are allowed because they render fenced as
       // code or in their plugin's view, never as markdown.
       // Android's document picker returns opaque `content://` URIs with no file
@@ -94,9 +98,19 @@ export function useOpenDocument({
       // picker's own type filters already restricted selection to supported
       // files, so trust them here. (iOS returns `file://` URLs that keep the
       // extension and take the normal path.)
+      // A restore or a history step that finds its note gone moves on; someone
+      // who asked for this file (a recent one, say) is told it did not open.
+      const reportFailure = () => {
+        if (options?.implicit) return;
+        onWorkspaceNoticeRef.current({
+          key: "error.couldntOpenFile",
+          values: { name: displayName(requested) },
+        });
+      };
       const isAndroidContentUri = requested.startsWith("content://");
       if (!isAndroidContentUri && !isSupportedFile(requested) && !isImageFile(requested)) {
         console.warn(`Refusing to open unsupported file: ${requested}`);
+        reportFailure();
         return undefined;
       }
       const tabOn = (path: string) =>
@@ -148,11 +162,10 @@ export function useOpenDocument({
           if (!tabOn(path)) invoke("unwatch_file", { path }).catch(() => {});
           return;
         }
-        // Canvases, images, and source documents open straight into
+        // Images and source documents (a canvas among them) open straight into
         // the viewer regardless of the user's default editor mode. So does a
         // headless export: it snapshots the viewer, which edit mode never mounts.
-        const opensInViewer =
-          isImage || isCanvasFile(path) || isSourceDocument(path) || isCliExportProcess();
+        const opensInViewer = isImage || isSourceDocument(path) || isCliExportProcess();
         const mode = opensInViewer ? EDITOR_MODE.view : getDefaultEditorMode();
         const newTab: FileTab = {
           id,
@@ -180,6 +193,7 @@ export function useOpenDocument({
         return landed?.id ?? id;
       } catch (err) {
         console.error("Failed to open file:", err);
+        reportFailure();
       }
       return undefined;
     },

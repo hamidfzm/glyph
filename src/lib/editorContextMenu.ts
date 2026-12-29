@@ -45,7 +45,10 @@ function openMenu(x: number, y: number, entries: (MenuEntry | "separator")[]): v
   }
 
   function onKey(event: KeyboardEvent): void {
-    if (event.key === "Escape") close();
+    if (event.key !== "Escape") return;
+    // Claimed, so the key that closes the menu does not also leave focus mode.
+    event.preventDefault();
+    close();
   }
 
   for (const entry of entries) {

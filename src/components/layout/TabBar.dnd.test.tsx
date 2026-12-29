@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TabsContextValue } from "@/contexts/TabsContext";
 import type { FileTab, Tab } from "@/lib/tabs";
 import { dragFromTo, ghostEl, moveTo, releaseAt, setHit } from "@/test/pointerDrag";
@@ -42,6 +42,10 @@ describe("pointer drag reordering", () => {
     document.body.style.userSelect = "";
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("keeps a plain click activating the tab when movement stays below the threshold", () => {
     const setActiveTab = vi.fn();
     const moveTab = vi.fn();
@@ -66,6 +70,45 @@ describe("pointer drag reordering", () => {
     expect(ghostEl()).toBeNull();
     expect(document.body.style.userSelect).toBe("");
     expect(document.body.dataset.pointerDrag).toBeUndefined();
+  });
+
+  it("scrolls on to the tabs beyond an end of the strip it is dragged to", () => {
+    vi.useFakeTimers();
+    renderTabBar({ tabs: makeTabs(3) });
+    strip().getBoundingClientRect = () => new DOMRect(0, 0, 300, 34);
+    dragFromTo(tabEl("file0.md"), tabEl("file1.md"));
+    moveTo(150, 20);
+    expect(strip().scrollLeft).toBe(0);
+    moveTo(290, 20);
+    // Not a step for every move.
+    moveTo(291, 20);
+    expect(strip().scrollLeft).toBe(16);
+    act(() => vi.advanceTimersByTime(50));
+    expect(strip().scrollLeft).toBe(32);
+    moveTo(10, 20);
+    act(() => vi.advanceTimersByTime(50));
+    expect(strip().scrollLeft).toBe(16);
+    releaseAt();
+  });
+
+  it("keeps scrolling under a pointer that holds still, and lands on the tab it brings", () => {
+    vi.useFakeTimers();
+    const moveTab = vi.fn();
+    renderTabBar({ tabs: makeTabs(3), moveTab });
+    strip().getBoundingClientRect = () => new DOMRect(0, 0, 300, 34);
+    dragFromTo(tabEl("file0.md"), tabEl("file1.md"));
+    moveTo(290, 20);
+    // A gap between two tabs.
+    setHit(strip());
+    act(() => vi.advanceTimersByTime(100));
+    expect(strip().scrollLeft).toBe(48);
+    setHit(tabEl("file2.md"));
+    act(() => vi.advanceTimersByTime(50));
+    expect(strip().scrollLeft).toBe(64);
+    releaseAt();
+    expect(moveTab).toHaveBeenCalledWith("tab-0", 2);
+    act(() => vi.advanceTimersByTime(150));
+    expect(strip().scrollLeft).toBe(64);
   });
 
   it("commits the target the indicator showed, not where the pointer was released", () => {
@@ -216,6 +259,22 @@ describe("pointer drag reordering", () => {
     expect(setActiveTab).toHaveBeenCalledWith("tab-0");
   });
 
+  // The press keeps the focus where it is, and on Linux the release pastes the
+  // selected text into whatever field has it.
+  it("ends the typing in a plugin's editable view on a middle press", () => {
+    renderTabBar();
+    const view = document.createElement("div");
+    view.setAttribute("data-editable-view", "");
+    const field = view.appendChild(document.createElement("input"));
+    document.body.append(view);
+    field.focus();
+    fireEvent.mouseDown(tabEl("file1.md"), { button: 0 });
+    expect(field).toHaveFocus();
+    fireEvent.mouseDown(tabEl("file1.md"), { button: 1 });
+    expect(field).not.toHaveFocus();
+    view.remove();
+  });
+
   it("leaves middle-click presses to the aux-click close instead of the drag", () => {
     const closeTab = vi.fn();
     const moveTab = vi.fn();
@@ -225,6 +284,9 @@ describe("pointer drag reordering", () => {
     moveTo(40, 40);
     expect(ghostEl()).toBeNull();
     releaseAt();
+    // Not prevented, the press scrolls the strip instead of coming to a click.
+    expect(fireEvent.mouseDown(tabEl("file1.md"), { button: 1 })).toBe(false);
+    expect(fireEvent.mouseDown(tabEl("file1.md"), { button: 0 })).toBe(true);
     fireEvent(tabEl("file1.md"), new MouseEvent("auxclick", { bubbles: true, button: 1 }));
     expect(closeTab).toHaveBeenCalledWith("tab-1");
     expect(moveTab).not.toHaveBeenCalled();

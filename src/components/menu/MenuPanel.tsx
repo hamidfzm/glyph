@@ -23,8 +23,8 @@ interface MenuPanelProps {
   label?: string;
   /** Where the panel opens: at a point, or beside the row of its parent. */
   anchor: ContextMenuPoint | HTMLElement;
-  /** Move focus to the first row on opening. */
-  focusFirst?: boolean;
+  /** Moves focus to the first row, again each time it changes. 0 leaves it. */
+  focusFirst?: number;
   onRun: (onSelect: () => void) => void;
   /** Close the panel and return to its parent. Absent on the root. */
   onBack?: () => void;
@@ -45,7 +45,7 @@ export function MenuPanel({
   items,
   label,
   anchor,
-  focusFirst = false,
+  focusFirst = 0,
   onRun,
   onBack,
   onTab,
@@ -57,7 +57,8 @@ export function MenuPanel({
   const [submenu, setSubmenu] = useState<{
     index: number;
     row: HTMLElement;
-    byKeyboard: boolean;
+    /** Counts the keys that opened it, each of which moves focus into it. */
+    keyOpens: number;
   } | null>(null);
   const hoverTimer = useRef(0);
   const cancelHover = () => window.clearTimeout(hoverTimer.current);
@@ -87,7 +88,7 @@ export function MenuPanel({
 
   const open = (index: number, row: HTMLElement, byKeyboard: boolean) => {
     cancelHover();
-    setSubmenu({ index, row, byKeyboard });
+    setSubmenu((prev) => ({ index, row, keyOpens: byKeyboard ? (prev?.keyOpens ?? 0) + 1 : 0 }));
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -133,7 +134,7 @@ export function MenuPanel({
     hoverTimer.current = window.setTimeout(() => {
       const index = Number(row.dataset.index);
       if (items[index]?.kind !== "submenu") setSubmenu(null);
-      else if (submenu?.index !== index) setSubmenu({ index, row, byKeyboard: false });
+      else if (submenu?.index !== index) setSubmenu({ index, row, keyOpens: 0 });
     }, HOVER_DELAY);
   };
 
@@ -193,7 +194,7 @@ export function MenuPanel({
           items={openItem.items}
           label={openItem.label}
           anchor={submenu.row}
-          focusFirst={submenu.byKeyboard}
+          focusFirst={submenu.keyOpens}
           onRun={onRun}
           onTab={onTab}
           onBack={() => {

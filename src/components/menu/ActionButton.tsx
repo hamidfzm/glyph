@@ -1,5 +1,6 @@
 import { CheckIcon } from "@/components/icons/CheckIcon";
 import type { ContextMenuActionItem } from "@/lib/contextMenuItems";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import { DANGER_CLASS, DISABLED_CLASS, ITEM_CLASS, ITEM_END_CLASS } from "./contextMenuStyles";
 
 /** A menu row that runs something. */
@@ -29,6 +30,8 @@ export function ActionButton({
       aria-keyshortcuts={item.shortcut?.replace("Ctrl", "Control")}
       tabIndex={-1}
       className={`${ITEM_CLASS} ${tone}`}
+      // An Enter still held is the one that opened this menu, or the one before.
+      onKeyDown={ignoreHeldEnter}
       onClick={item.disabled ? undefined : onSelect}
     >
       {item.icon && <span className="opacity-80">{item.icon}</span>}

@@ -1,17 +1,15 @@
-//! New notes, canvases, and folders, under the first default name nothing holds.
+//! New notes, plugin documents, and folders, under the first default name nothing holds.
 
 use std::fs;
 use std::path::Path;
 use tauri::State;
 
 use super::{ensure_dir_within_root, unique_path};
+use crate::extensions::checked_extensions;
 use crate::grants::GrantRegistry;
 
 const DEFAULT_NOTE_STEM: &str = "Untitled";
 const DEFAULT_FOLDER_NAME: &str = "Untitled Folder";
-/// A blank but spec-valid JSON Canvas, so the new file opens as an empty board
-/// rather than tripping the parser.
-const EMPTY_CANVAS: &str = "{\n\t\"nodes\": [],\n\t\"edges\": []\n}\n";
 
 #[tauri::command]
 pub fn create_note(
@@ -27,17 +25,21 @@ pub fn create_note(
     Ok(path.to_string_lossy().to_string())
 }
 
+/// A document of a type a plugin draws, holding the `content` its view starts from.
 #[tauri::command]
-pub fn create_canvas(
+pub fn create_document(
     dir: String,
     root: String,
+    extension: String,
+    content: String,
     grants: State<'_, GrantRegistry>,
 ) -> Result<String, String> {
     let root = grants.ensure_workspace(&root)?;
     let dir = Path::new(&dir);
     ensure_dir_within_root(&grants, dir, &root)?;
-    let path = unique_path(dir, DEFAULT_NOTE_STEM, Some("canvas"));
-    fs::write(&path, EMPTY_CANVAS).map_err(|e| format!("Failed to create canvas: {e}"))?;
+    checked_extensions(std::slice::from_ref(&extension))?;
+    let path = unique_path(dir, DEFAULT_NOTE_STEM, Some(&extension));
+    fs::write(&path, content).map_err(|e| format!("Failed to create document: {e}"))?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -58,7 +60,9 @@ pub fn create_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::entries::test_support::{create_canvas, create_folder, create_note};
+    use crate::commands::entries::test_support::{
+        app_with_root, create_document, create_folder, create_note,
+    };
     use crate::vault::test_support::unique_tmp;
     use tauri::test::mock_app;
     use tauri::Manager;
@@ -74,14 +78,32 @@ mod tests {
     }
 
     #[test]
-    fn create_canvas_makes_untitled_canvas_with_blank_board() {
-        let dir = unique_tmp("canvas");
+    fn create_document_makes_an_untitled_file_with_its_content() {
+        let dir = unique_tmp("document");
         let root = dir.to_string_lossy().to_string();
-        let path = create_canvas(root.clone(), root.clone()).unwrap();
+        let path = create_document(root.clone(), root.clone()).unwrap();
         assert!(path.ends_with("Untitled.canvas"));
-        let contents = fs::read_to_string(&path).unwrap();
-        assert!(contents.contains("\"nodes\""));
-        assert!(contents.contains("\"edges\""));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // Every malformed shape is in `checked_extensions`' own test.
+    #[test]
+    fn create_document_refuses_an_extension_that_is_a_path() {
+        let dir = unique_tmp("document_ext");
+        let root = dir.to_string_lossy().to_string();
+        let app = app_with_root(&root);
+        for extension in ["", "../x", "canvas/../../x", "CANVAS", "git.md"] {
+            let result = super::create_document(
+                root.clone(),
+                root.clone(),
+                extension.to_string(),
+                String::new(),
+                app.state::<GrantRegistry>(),
+            );
+            assert!(result.is_err(), "{extension}");
+        }
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -126,9 +148,16 @@ mod tests {
         let root = dir.to_string_lossy().to_string();
         let app = mock_app();
         app.manage(GrantRegistry::default());
-        let result = super::create_note(root.clone(), root.clone(), app.state::<GrantRegistry>());
-        let err = result.expect_err("must be denied");
-        assert!(err.starts_with("path is outside the allowed workspaces and files:"));
+        let grants = || app.state::<GrantRegistry>();
+        let document = ("canvas".to_string(), String::new());
+        for result in [
+            super::create_note(root.clone(), root.clone(), grants()),
+            super::create_document(root.clone(), root.clone(), document.0, document.1, grants()),
+        ] {
+            let err = result.expect_err("must be denied");
+            assert!(err.starts_with("path is outside the allowed workspaces and files:"));
+        }
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -136,12 +165,13 @@ mod tests {
     fn create_outside_root_is_refused() {
         let root = unique_tmp("guard_root");
         let outside = unique_tmp("guard_outside");
-        let result = create_note(
-            outside.to_string_lossy().to_string(),
-            root.to_string_lossy().to_string(),
-        );
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("outside the workspace"));
+        for create in [create_note, create_document] {
+            let result = create(
+                outside.to_string_lossy().to_string(),
+                root.to_string_lossy().to_string(),
+            );
+            assert!(result.unwrap_err().contains("outside the workspace"));
+        }
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&outside);
     }

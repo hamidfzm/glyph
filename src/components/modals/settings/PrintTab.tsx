@@ -36,6 +36,7 @@ export function PrintTab() {
         <Toggle
           checked={print.includeToc}
           onChange={(v) => updateSettings("print.includeToc", v)}
+          label={t("print.toc.label")}
         />
       </div>
 
@@ -62,6 +63,7 @@ export function PrintTab() {
         <Toggle
           checked={print.includeBackground}
           onChange={(v) => updateSettings("print.includeBackground", v)}
+          label={t("print.backgrounds.label")}
         />
       </div>
     </div>

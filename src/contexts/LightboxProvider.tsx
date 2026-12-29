@@ -18,7 +18,6 @@ interface LightboxState {
 // source order.
 export function LightboxProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LightboxState | null>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
   const openCountRef = useRef(0);
 
   const open = useCallback((img: HTMLImageElement) => {
@@ -39,18 +38,15 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openTable = useCallback((content: ReactNode, trigger: HTMLElement) => {
-    returnFocusRef.current = trigger;
+    // The viewer gives the focus back to what has it now, and WebKit gives a
+    // clicked button none. No scroll, or a button half out of sight moves the page.
+    trigger.focus({ preventScroll: true });
     // The document body resolves its direction with dir="auto"; the portal can't inherit it.
     const dir = getComputedStyle(trigger).direction;
     setState({ items: [{ kind: "table", content, dir }], index: 0, id: ++openCountRef.current });
   }, []);
 
-  const close = useCallback(() => {
-    setState(null);
-    // No scroll: a link followed out of the table has just scrolled the document.
-    returnFocusRef.current?.focus({ preventScroll: true });
-    returnFocusRef.current = null;
-  }, []);
+  const close = useCallback(() => setState(null), []);
   const setIndex = useCallback(
     // setIndex is only wired to the open lightbox, so the state is non-null here.
     (next: number) => setState((s) => ({ ...s!, index: next })),

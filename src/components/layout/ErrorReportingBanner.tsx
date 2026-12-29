@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { CloseIcon } from "@/components/icons/CloseIcon";
-import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
+import { InfoIcon } from "@/components/icons/InfoIcon";
+import {
+  BANNER_PRIMARY_BUTTON_CLASS,
+  BANNER_TEXT_BUTTON_CLASS,
+} from "@/components/layout/bannerStyles";
+import { Banner } from "./Banner";
 
 interface ErrorReportingBannerProps {
   onEnable: () => void;
@@ -9,36 +13,28 @@ interface ErrorReportingBannerProps {
 
 /**
  * First-run nudge to opt into crash reporting. "Enable" turns the setting on;
- * "No thanks" and the close button decline permanently. Mirrors
- * {@link DefaultAppBanner}.
+ * "No thanks" and the close button decline permanently.
  */
 export function ErrorReportingBanner({ onEnable, onDecline }: ErrorReportingBannerProps) {
   const { t } = useTranslation("common");
 
   return (
-    <div
-      data-print-hide="true"
-      className="flex items-center gap-3 px-4 py-2 border-b border-[var(--color-border)] border-s-4 border-s-[var(--color-accent)] bg-[var(--color-banner-bg)] text-sm text-[var(--color-text-primary)] select-none shrink-0"
+    <Banner
+      icon={<InfoIcon />}
+      dismissLabel={t("errorReportingBanner.dismiss")}
+      onDismiss={onDecline}
+      actions={
+        <>
+          <button type="button" className={BANNER_PRIMARY_BUTTON_CLASS} onClick={onEnable}>
+            {t("errorReportingBanner.enable")}
+          </button>
+          <button type="button" className={BANNER_TEXT_BUTTON_CLASS} onClick={onDecline}>
+            {t("errorReportingBanner.noThanks")}
+          </button>
+        </>
+      }
     >
-      <span>{t("errorReportingBanner.message")}</span>
-      <button type="button" className={`ms-auto ${BANNER_PRIMARY_BUTTON_CLASS}`} onClick={onEnable}>
-        {t("errorReportingBanner.enable")}
-      </button>
-      <button
-        type="button"
-        className="cursor-pointer text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-        onClick={onDecline}
-      >
-        {t("errorReportingBanner.noThanks")}
-      </button>
-      <button
-        type="button"
-        className="cursor-pointer text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-        onClick={onDecline}
-        aria-label={t("errorReportingBanner.dismiss")}
-      >
-        <CloseIcon size={14} />
-      </button>
-    </div>
+      {t("errorReportingBanner.message")}
+    </Banner>
   );
 }

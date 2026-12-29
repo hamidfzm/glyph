@@ -21,6 +21,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.autoReload}
             onChange={(v) => updateSettings("behavior.autoReload", v)}
+            label={t("behavior.autoReload.label")}
           />
         </div>
 
@@ -32,6 +33,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.autoSave}
             onChange={(v) => updateSettings("behavior.autoSave", v)}
+            label={t("behavior.autoSave.label")}
           />
         </div>
 
@@ -43,6 +45,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.reopenLastFile}
             onChange={(v) => updateSettings("behavior.reopenLastFile", v)}
+            label={t("behavior.reopenLastFile.label")}
           />
         </div>
 
@@ -56,6 +59,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.confirmExternalLinks}
             onChange={(v) => updateSettings("behavior.confirmExternalLinks", v)}
+            label={t("behavior.confirmExternalLinks.label")}
           />
         </div>
       </div>

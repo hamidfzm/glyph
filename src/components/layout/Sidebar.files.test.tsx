@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { type ReactNode, useState } from "react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PluginsContext } from "@/contexts/PluginsContext";
 import { SyncConfigProvider } from "@/contexts/SyncConfigProvider";
@@ -8,6 +9,7 @@ import { pickMoveDir } from "@/lib/pickers";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { FileTreeFilter } from "@/lib/plugins/types";
 import { expectConsole } from "@/test/consoleGuard";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import {
   makeFileTab,
@@ -16,12 +18,93 @@ import {
   renderSidebar,
   Wrapper,
 } from "@/test/fixtures/sidebar";
+import { searchController } from "@/test/fixtures/workspaceSearch";
 
 vi.mock("@/lib/pickers", () => ({
   pickMoveDir: vi.fn(),
 }));
 
+/** A sidebar whose search is open and can be closed. */
+function SearchedSidebar() {
+  const [open, setOpen] = useState(true);
+  const search = searchController({ open, closePanel: () => setOpen(false) });
+  return <Sidebar search={search} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />;
+}
+
 describe("Sidebar files panel", () => {
+  it("shows the search in the tree's place", async () => {
+    const open = searchController({ open: true });
+    const { container } = renderSidebar({ workspace: makeWorkspace(), search: open });
+    await waitFor(() => expect(container.querySelector("search")).toBeInTheDocument());
+    expect(container.querySelector("[data-tree-path]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
+  });
+
+  // Close workspace comes up under the pointer that closed the search.
+  it("does not close the workspace on the second half of a double click on Close search", async () => {
+    const closeWorkspace = vi.fn();
+    const now = vi.spyOn(performance, "now");
+    render(
+      <Wrapper opts={{ workspace: makeWorkspace(), tabs: { closeWorkspace } }}>
+        <SearchedSidebar />
+      </Wrapper>,
+    );
+    const closeSearch = await screen.findByRole("button", { name: "Close search" });
+    now.mockReturnValue(1000);
+    fireEvent.click(closeSearch);
+    now.mockReturnValue(1900);
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
+    expect(closeWorkspace).not.toHaveBeenCalled();
+    now.mockReturnValue(1901);
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace" }));
+    now.mockRestore();
+    expect(closeWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the open file", "C:\\notes\\b.md", "C:\\notes\\b.md"],
+    ["the first file when the open one is elsewhere", "C:\\elsewhere.md", "C:\\notes\\a.md"],
+    ["the first file when none is open", null, "C:\\notes\\a.md"],
+  ])("moves the focus from the closed search to %s", async (_, openPath, focused) => {
+    const root = "C:\\notes";
+    const nodes = ["a.md", "b.md"].map((name) => ({
+      name,
+      path: `${root}\\${name}`,
+      isDirectory: false,
+      modified: 0,
+    }));
+    const tab = makeFileTab();
+    const activeTab = openPath ? { ...tab, file: { ...tab.file, path: openPath } } : null;
+    const workspace = makeWorkspace({ root, nodes: new Map([[root, nodes]]) });
+    render(
+      <Wrapper opts={{ workspace, activeTab }}>
+        <SearchedSidebar />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Close search" }));
+    expect(document.activeElement).toHaveAttribute("data-tree-path", focused);
+  });
+
+  it("gives way to a list a plugin sets while the search is open, not to one set before", () => {
+    const closePanel = vi.fn();
+    const search = searchController({ open: true, closePanel });
+    const registry = createRegistry<FileTreeFilter>();
+    const filter = (label: string) => ({ label, paths: [], onClear: vi.fn() });
+    registry.register(filter("#old"));
+    render(
+      <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters: registry })}>
+        <Wrapper opts={{ workspace: makeWorkspace() }}>
+          <Sidebar search={search} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+        </Wrapper>
+      </PluginsContext.Provider>,
+    );
+    expect(closePanel).not.toHaveBeenCalled();
+    act(() => {
+      registry.register(filter("#new"));
+    });
+    expect(closePanel).toHaveBeenCalledOnce();
+  });
+
   it("file toolbar creates at the root and collapses all when expanded", async () => {
     const createNote = vi.fn();
     const createFolder = vi.fn();
@@ -75,13 +158,36 @@ describe("Sidebar files panel", () => {
     );
   });
 
-  it("creates a canvas in the entry's directory from the file menu", async () => {
-    const createCanvas = vi.fn(async () => null);
-    renderSidebar({ workspace: makeWorkspace(), tabs: { createCanvas } });
+  it("draws a plugin's type with its own icon", () => {
+    const icon = '<svg viewBox="0 0 16 16"><circle r="4"/></svg>';
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "", icon } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon]")).not.toBeNull();
+  });
+
+  it("offers a plugin's type that has no icon", () => {
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "" } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon], svg")).toBeNull();
+  });
+
+  it("creates a document of a plugin's type in the entry's directory from the file menu", async () => {
+    onTestFinished(registerBoardView());
+    const createFromView = vi.fn(async () => null);
+    renderSidebar({ workspace: makeWorkspace(), tabs: { createFromView } });
 
     fireEvent.contextMenu(screen.getByText("readme.md"));
-    fireEvent.click(screen.getByText("New Canvas"));
-    await waitFor(() => expect(createCanvas).toHaveBeenCalledWith("/tmp/notes"));
+    fireEvent.click(screen.getByText("New Board"));
+    await waitFor(() =>
+      expect(createFromView).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "board" }),
+        "/tmp/notes",
+      ),
+    );
   });
 
   it("renames an entry from the file menu", async () => {
@@ -144,19 +250,41 @@ describe("Sidebar files panel", () => {
       onClear: vi.fn(),
     };
 
-    function renderFiltered(filter: FileTreeFilter, opts: RenderOpts = {}) {
+    const plainSidebar = (
+      <Sidebar search={searchController()} onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
+    );
+
+    function renderFiltered(
+      filter: FileTreeFilter,
+      opts: RenderOpts = {},
+      sidebar: ReactNode = plainSidebar,
+    ) {
       const fileTreeFilters = createRegistry<FileTreeFilter>();
       const remove = fileTreeFilters.register(filter);
       const fullOpts = { activeTab: makeFileTab(), workspace: makeWorkspace(), ...opts };
       render(
         <PluginsContext.Provider value={pluginsContextValue({ fileTreeFilters })}>
-          <Wrapper opts={fullOpts}>
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={null} side="left" />
-          </Wrapper>
+          <Wrapper opts={fullOpts}>{sidebar}</Wrapper>
         </PluginsContext.Provider>,
       );
       return { fileTreeFilters, remove };
     }
+
+    it.each([
+      ["the open file", "/tmp/notes/deep/plan.md", "deep/plan.md"],
+      ["the first file when the open one is not in the list", "/tmp/post.md", "readme.md"],
+    ])("moves the focus from the closed search to %s", async (_, openPath, focused) => {
+      const tab = makeFileTab();
+      const activeTab = { ...tab, file: { ...tab.file, path: openPath } };
+      renderFiltered(work, { activeTab }, <SearchedSidebar />);
+      fireEvent.click(await screen.findByRole("button", { name: "Close search" }));
+      const row = screen.getByRole("button", { name: focused });
+      expect(row).toHaveFocus();
+
+      // The browser presses a button on every Enter it is not told to ignore.
+      expect(fireEvent.keyDown(row, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(row, { key: "Enter" })).toBe(true);
+    });
 
     // The filtered list replaces the tree: matches can live in folders the
     // lazily-loaded tree has never expanded.
@@ -212,6 +340,7 @@ describe("Sidebar files panel layout", () => {
   it("leads with the workspace's name and labels the tree", () => {
     renderSidebar({ workspace: makeWorkspace() });
     expect(screen.getByText("notes")).toHaveAttribute("title", "/tmp/notes");
+    expect(screen.getByText("notes")).toHaveAttribute("dir", "auto");
     expect(screen.getByRole("heading", { name: "Files" })).toBeInTheDocument();
   });
 
@@ -219,7 +348,12 @@ describe("Sidebar files panel layout", () => {
     const onOpenPalette = vi.fn();
     render(
       <Wrapper opts={{ activeTab: makeFileTab(), workspace: makeWorkspace() }}>
-        <Sidebar onOpenPalette={onOpenPalette} onOpenSync={null} side="left" />
+        <Sidebar
+          search={searchController()}
+          onOpenPalette={onOpenPalette}
+          onOpenSync={null}
+          side="left"
+        />
       </Wrapper>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Find a file/ }));
@@ -235,8 +369,18 @@ describe("Sidebar files panel layout", () => {
       render(
         <Wrapper opts={opts}>
           <SyncConfigProvider>
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="left" />
-            <Sidebar onOpenPalette={vi.fn()} onOpenSync={onOpenSync} side="right" />
+            <Sidebar
+              search={searchController()}
+              onOpenPalette={vi.fn()}
+              onOpenSync={onOpenSync}
+              side="left"
+            />
+            <Sidebar
+              search={searchController()}
+              onOpenPalette={vi.fn()}
+              onOpenSync={onOpenSync}
+              side="right"
+            />
           </SyncConfigProvider>
         </Wrapper>,
       );

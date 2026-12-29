@@ -1,10 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import { documentBody } from "@/lib/documentBody";
 import { errorMessage } from "@/lib/errorMessage";
 import type { ExportFormat } from "@/lib/export/writeExport";
 import { pickSave } from "@/lib/pickers";
+import {
+  blurEditableView,
+  documentViewFor,
+  editableViewElement,
+} from "@/lib/plugins/documentViews";
 import { epubMediaLimitBytes, type PrintSettings } from "@/lib/settings";
 import type { ExportNoticeActions } from "./useExportNotice";
 import type { TocEntry } from "./useTableOfContents";
@@ -51,12 +55,14 @@ export function useExport({
 
   const run = useCallback(
     async (format: ExportFormat) => {
-      // Judged from the file, not the DOM: a note's raw HTML can carry the
-      // board's class names and would otherwise route its export to the board
-      // builder, which then finds no board and writes nothing.
-      const canvas = filePath !== undefined && isCanvasFile(filePath);
+      const view = filePath === undefined ? undefined : documentViewFor(filePath);
+      // None when the view failed to mount: its source is on screen instead.
+      const viewElement = view?.exports ? editableViewElement() : null;
       // Cheap guard so we don't pop a save dialog with nothing to export.
-      if (!canvas && !documentBody()) return;
+      if (!viewElement && !documentBody()) return;
+      // What is being typed in the view is part of the document. As in a save,
+      // the typing goes on.
+      blurEditableView()?.focus();
 
       const dropSeenNotice = captureSeenNotice();
       try {
@@ -64,13 +70,13 @@ export function useExport({
         // docx/epub/pdf dependencies) weighs down startup; a failed chunk load
         // lands in the same catch as a failed export.
         const [
-          { exportCanvas },
+          { exportView },
           { exportDocument },
           { deriveExportMeta },
           { EXPORT_EXT },
           { exportableRoot, waitForRenderIdle },
         ] = await Promise.all([
-          import("@/lib/export/exportCanvas"),
+          import("@/lib/export/exportView"),
           import("@/lib/export/exportDocument"),
           import("@/lib/export/meta"),
           import("@/lib/export/writeExport"),
@@ -88,14 +94,18 @@ export function useExport({
         // The document can be closed while the native dialog sits open. There
         // is nothing to wait for then, and waiting would stall until the
         // gate's deadline instead of aborting.
-        if (!exportableRoot()) return;
+        if (viewElement ? !viewElement.isConnected : !exportableRoot()) return;
         dropSeenNotice();
         // Export reads the live DOM, so a diagram still compiling or a lazy
         // plugin chunk still in flight would be snapshotted half-rendered.
         // Same gate the CLI export uses; normally settles in one quiet window.
         await waitForRenderIdle();
-        if (canvas) await exportCanvas(format, path, meta);
-        else {
+        if (viewElement && view?.exports) {
+          // The tab can close during the wait, and what is left measures as empty.
+          if (viewElement.isConnected) {
+            await exportView(view.exports, viewElement, format, path, meta);
+          }
+        } else {
           const entries = readEntries();
           await exportDocument(format, path, meta, { entries, includeToc, epubMediaLimit });
         }

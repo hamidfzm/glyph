@@ -60,6 +60,46 @@ describe("WindowControls", () => {
     expect(button("Restore")).toBeInTheDocument();
   });
 
+  it("believes the last state it asked for, not the last to arrive", async () => {
+    render(<WindowControls />);
+    await act(async () => {});
+    const [event, handleResize] = vi.mocked(subscribe).mock.calls[0];
+    const resize = () => handleResize({ event, id: 0, payload: null });
+    let answerLate = (_: boolean) => {};
+    win.isMaximized.mockReturnValueOnce(new Promise((resolve) => (answerLate = resolve)));
+    win.isMaximized.mockResolvedValueOnce(true);
+    await act(async () => {
+      resize();
+      resize();
+    });
+    await act(async () => answerLate(false));
+    expect(button("Restore")).toBeInTheDocument();
+  });
+
+  it("draws the window's edge unless it is maximized or fills the screen", async () => {
+    const setSize = (width: number) => {
+      vi.stubGlobal("outerWidth", width);
+      fireEvent(window, new Event("resize"));
+    };
+    vi.stubGlobal("outerHeight", window.screen.height);
+    setSize(window.screen.width - 100);
+    const { container } = render(<WindowControls />);
+    await act(async () => {});
+    const edge = () => container.querySelector(".glyph-window-edge");
+    expect(edge()).toBeInTheDocument();
+
+    act(() => setSize(window.screen.width));
+    expect(edge()).toBeNull();
+    act(() => setSize(window.screen.width - 100));
+    expect(edge()).toBeInTheDocument();
+
+    win.isMaximized.mockResolvedValue(true);
+    const [event, handleResize] = vi.mocked(subscribe).mock.calls[0];
+    await act(async () => handleResize({ event, id: 0, payload: null }));
+    expect(edge()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps the focus in the document when pressed", async () => {
     render(<WindowControls />);
     await act(async () => {});

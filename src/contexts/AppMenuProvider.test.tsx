@@ -91,7 +91,7 @@ describe("the app menu", () => {
 
     fireEvent.pointerDown(button());
     fireEvent.mouseDown(button());
-    fireEvent.click(button());
+    fireEvent.click(button(), { detail: 1 });
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
@@ -135,6 +135,19 @@ describe("the app menu", () => {
     expect(openSettings).toHaveBeenCalledOnce();
     expect(focused).toBe(field);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("keeps the Enter that chose a row from what gets the focus back", async () => {
+    setup({ handlers: { toggleFocusMode: vi.fn() } as unknown as MenuEventHandlers });
+    const field = screen.getByLabelText("field");
+    field.focus();
+    await openMenu();
+    fireEvent.click(row("View"));
+    fireEvent.click(row("Focus Mode"));
+    expect(field).toHaveFocus();
+    // False once the default is prevented.
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(true);
   });
 
   it("passes an AI action its name and opens the palette", async () => {

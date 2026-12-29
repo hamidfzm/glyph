@@ -273,6 +273,8 @@ export interface CorePluginSettings {
   graph: boolean;
   /** Jupyter notebooks: .ipynb files drawn as their cells. */
   notebook: boolean;
+  /** Canvas boards: .canvas files drawn and edited as cards. */
+  canvas: boolean;
 }
 
 export interface Settings {
@@ -383,5 +385,6 @@ export const DEFAULT_SETTINGS: Settings = {
     dictionaryEn: true,
     graph: true,
     notebook: true,
+    canvas: true,
   },
 };

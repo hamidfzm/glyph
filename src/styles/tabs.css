@@ -96,8 +96,10 @@
   background: none;
   border-radius: 7px;
   white-space: nowrap;
-  min-width: 0;
+  /* Enough for a name to be told by. Past that the strip scrolls. */
+  min-width: 120px;
   max-width: 200px;
+  user-select: none;
   transition: background 0.1s ease, color 0.1s ease;
 }
 

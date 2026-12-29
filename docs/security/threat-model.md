@@ -180,7 +180,7 @@ looked up (see "Network paths" below).
 | `pick_save_document`, `pick_move_dir` | `default_dir`, the folder the dialog opens in, must be a granted workspace when one is given, checked before the dialog opens. A native dialog resolves that folder as it opens, before the user chooses anything, and on Windows resolving a network path connects to the host it names. A folder that passes is handed on as the renderer spelled it rather than canonicalized, since the dialog cannot open a `\\?\UNC\` path. `pick_save_document`, a new document's Save As, grants the file the user picks as Open File grants one (exact read, write and watch, and the media in its folder as assets), though it may not exist yet; a folder, a link to nothing, or a name inside a `.git` directory is refused. The grant is minted when the user picks, not when the document is written, so a file picked to be replaced stays readable even if the save then fails or the tab was closed while the dialog was open. `pick_move_dir` mints none |
 | `pick_save` | no starting folder: an export's dialog opens wherever the platform opens it. The grant it mints is for the file the user picks, to write only |
 | `watch_file`, `watch_directory` | readable (unwatch stays open; it only drops a watcher). A directory watch does not follow symbolic links, so a link to `/` or to the home folder inside a workspace puts no watch on the tree behind it; followed, it would take one watch per directory there and exhaust the user's quota. The `glyph serve` watch keeps the same rule |
-| `create_note`, `create_canvas`, `create_folder` | `root` must be a granted workspace and the target directory canonicalizes inside it; a network or device path is refused before that lookup. The entry takes the first default name nothing holds, and a link holds its name even when its target is missing, so creating never writes through one |
+| `create_note`, `create_document`, `create_folder` | `root` must be a granted workspace and the target directory canonicalizes inside it; a network or device path is refused before that lookup. The entry takes the first default name nothing holds, and a link holds its name even when its target is missing, so creating never writes through one. `create_document` takes its extension and its first text from the plugin view that offers the file, and refuses an extension that is not plain lowercase letters and digits |
 | `rename_path`, `duplicate_path`, `move_path`, `delete_path` | `root` must be a granted workspace and the entry itself canonicalizes strictly inside it (a network or device path is refused before that lookup, for a move's destination too; a trailing `..`, the root itself, or a symlink resolving outside is refused; `duplicate_path` refuses a folder containing a symlink rather than copying its target). `delete_path` takes those checks before it asks the system Trash to take the entry, and erases it only when the renderer passes `permanent`, a power the renderer already had when delete always erased; where the Trash refuses, nothing changes and the answer says so. `rename_path` and `move_path` also rewrite links in the workspace's own indexed notes and canvases, each write passing `ensure_writable`; a link or canvas card target that resolves outside the workspace is never rewritten or probed on disk, a file changed since the plan read it is left as it is, and `dryRun` reads without writing. Planning also reads the files the entry brings into the index, under the walk's own gates: it follows no link, and reads no file the index would not read where it lands. `move_path` respells its destination under the workspace root with links and `..` resolved, and refuses it unless that spelling still leads to the folder that was checked. The name a copy, a rename, or a move lands on is picked the way a new entry's is, so it is never one a link holds. Neither the entry nor its destination may sit inside the workspace's `.git` directory, and the name a rename lands on may not be `.git` itself, in any case: a folder built with ordinary writes and renamed `.git` would make its `hooks` git's own, and a file so named is a gitfile that sends git to whatever directory it names (a note keeps its extension, so `.git.md` is what it lands on). `relink::plan` refuses both ends of a move that name `.git` as well, so no caller of `relocate` lands there. `rename_path` also takes the window's plugin file type extensions, judged after the grant and before the entry is looked up, and refused unless each is lowercase ASCII letters and digits. A typed name ending in one splits there like a document's, so a note renamed `drawing.excalidraw` lands on that name. The list widens nothing: the entry stays in its folder under the checks above, and every name it can land on is one `write_file` could already write there |
 | `request_open` | folders only; the path must already be a granted workspace root |
 | `open_in_new_window` | readable |
@@ -588,9 +588,10 @@ but fix the method, path and headers.
   `settings.json`, `plugins.json`, and `workspace-sessions.json` in
   `setup.rs`; the renderer attaches with `getStore` and holds the per-key
   commands only.
-- **Desktop.** `capabilities/desktop.json` holds `window-state:default` alone.
-  There is no CLI plugin: nothing in the renderer needs the launch arguments,
-  so there is no command that returns them.
+- **Desktop.** `capabilities/desktop.json` holds `window-state:default` and the
+  title bar's drag permission below. There is no CLI plugin: nothing in the
+  renderer needs the launch arguments, so there is no command that returns
+  them.
 - **Title bar.** Glyph draws its own title bar on the desktop, so
   `capabilities/desktop.json` holds `core:window:allow-start-dragging` (Tauri's
   drag regions). On Windows and Linux it draws the window's buttons too, and
@@ -601,7 +602,8 @@ but fix the method, path and headers.
   Glyph window, and already could close one. Accepted. A document cannot cover
   the buttons: paint containment keeps a fixed position it sets on itself inside
   whatever shows it, which is the document's scroller, a link's preview, the
-  sidebar and a plugin's tab (`src/styles/title-bar.css`), and a link's preview
+  sidebar, a plugin's tab and its editable document view
+  (`src/styles/title-bar.css`), and a link's preview
   opens below the title bar. A plugin's overlay covers the whole window by
   design.
 
@@ -1112,11 +1114,16 @@ exist on desktop only, like `glyph mcp`.
   which hands its text to the app's own sanitized Markdown renderer. An icon a
   plugin of either kind gives its command, or a full-trust one its tab view, is
   drawn through a CSS mask: it loads as an image, so it runs no script, fetches
-  nothing, and is never parsed into the page. Core plugins (the compiled-in
+  nothing, and is never parsed into the page. A document view's icon is drawn
+  the same way. A full-trust plugin can also open a web link, only through the
+  external-link prompt above and only for the opener's schemes; show the app's
+  own context menu, whose labels render as text; and ask for the URL of an
+  image a document names, which stays inside the workspace like a Markdown
+  image's, or for a loose document is checked by the backend. Core plugins (the compiled-in
   `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes, theme
-  presets, the English dictionary, graph, and Jupyter notebooks today) are app
+  presets, the English dictionary, graph, Jupyter notebooks, and canvas today) are app
   code shipped in the signed binary: they load with full trust and no consent prompt, take the
-  permissions they need (`workspace:read` for tags, backlinks, and graph, and
+  permissions they need (`workspace:read` for tags, backlinks, graph, and canvas, and
   `workspace:write` as well for daily notes) from that same list rather than
   from disk, and only their on/off
   state lives in `settings.json`. The picked color scheme (theme presets

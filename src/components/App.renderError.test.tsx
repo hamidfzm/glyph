@@ -11,14 +11,14 @@ import { expectConsole } from "@/test/consoleGuard";
 import { restoreMatchMedia, stubMatchMedia } from "@/test/matchMedia";
 import { type Invoker, makeInvoker } from "@/test/tabsHarness";
 import { App } from "./App";
-import type { CanvasPane as RealCanvasPane } from "./CanvasPane";
+import type { DocumentViewPane as RealDocumentViewPane } from "./DocumentViewPane";
 import { ErrorBoundary } from "./ErrorBoundary";
 
-vi.mock("./CanvasPane", () => ({
-  CanvasPane: (({ content }) => {
+vi.mock("./DocumentViewPane", () => ({
+  DocumentViewPane: (({ content }) => {
     if (content.includes("broken")) throw new Error("board exploded");
     return <div>board</div>;
-  }) satisfies typeof RealCanvasPane,
+  }) satisfies typeof RealDocumentViewPane,
 }));
 
 // Deep enough to overflow the stack inside react-markdown, as a hostile or

@@ -40,7 +40,7 @@ export function CommandPaletteItem({
         {Icon && <Icon />}
         {iconSvg && <PluginIcon svg={iconSvg} />}
       </span>
-      <span className="command-palette-title">
+      <span className="command-palette-title" dir="auto">
         {renderHighlight(row.command.title, row.matches)}
       </span>
       {/* Isolated: a path keeps its own direction inside a right-to-left row. */}

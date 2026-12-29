@@ -30,6 +30,7 @@
   "commandPalette": "命令面板…",
   "toggleFilesSidebar": "切换文件侧边栏",
   "toggleOutlineSidebar": "切换大纲侧边栏",
+  "toggleFocusMode": "专注模式",
   "zoomIn": "放大",
   "zoomOut": "缩小",
   "actualSize": "实际大小",

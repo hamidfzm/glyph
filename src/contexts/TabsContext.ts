@@ -22,6 +22,7 @@ export interface TabsContextValue extends TabsApi {
   // warning when a folder is opened inside a parent git repo. A translation
   // key + values so the banner re-localizes live (see WorkspaceNoticeBanner).
   workspaceNotice: WorkspaceNotice | null;
+  showWorkspaceNotice: (notice: WorkspaceNotice) => void;
   dismissWorkspaceNotice: () => void;
 }
 

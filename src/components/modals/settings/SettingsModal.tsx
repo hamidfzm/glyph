@@ -1,4 +1,4 @@
-import { type ComponentType, useCallback, useEffect } from "react";
+import { type ComponentType, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { HashIcon } from "@/components/icons/HashIcon";
@@ -13,6 +13,7 @@ import { SlidersIcon } from "@/components/icons/SlidersIcon";
 import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { SyncIcon } from "@/components/icons/SyncIcon";
 import { PluginsTab } from "@/components/plugins/PluginsTab";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { useSettings } from "@/hooks/useSettings";
 import { isMobilePlatform } from "@/lib/platform";
 import { AITab } from "./AITab";
@@ -58,6 +59,7 @@ const revealTab = (tab: HTMLButtonElement | null) =>
   tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 
 interface SettingsModalProps {
+  /** False while it animates out: it lets go of the keyboard at once. */
   open: boolean;
   onClose: () => void;
   tab: SettingsTabId;
@@ -71,15 +73,7 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
   const { t } = useTranslation("settings");
   const { resetSettings } = useSettings();
 
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  const modalFocus = useModalFocus(open, onClose);
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
@@ -88,18 +82,16 @@ export function SettingsModal({ open, onClose, tab, onTabChange }: SettingsModal
     [onClose],
   );
 
-  if (!open) return null;
-
   // The settings repo runs on the desktop git engine, which mobile builds lack.
   const tabs = isMobilePlatform() ? TABS.filter(({ id }) => id !== "sync") : TABS;
 
   return (
     <div
+      ref={modalFocus.ref}
+      tabIndex={-1}
       className="settings-overlay"
       onClick={handleBackdropClick}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
+      onKeyDown={modalFocus.onKeyDown}
       role="dialog"
       aria-modal="true"
       aria-label={t("modal.title")}

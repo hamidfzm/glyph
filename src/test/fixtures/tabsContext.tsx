@@ -28,8 +28,8 @@ export function tabsContextValue(over: Partial<TabsContextValue> = {}): TabsCont
     toggleExpand: vi.fn(),
     createNote: vi.fn(),
     createNoteInWorkspace: vi.fn(),
-    createCanvasInWorkspace: vi.fn(),
-    createCanvas: vi.fn(),
+    createDocumentInWorkspace: vi.fn(),
+    createFromView: vi.fn(),
     commitEdit: vi.fn(),
     editFencedBlock: vi.fn(),
     createFolder: vi.fn(),
@@ -60,6 +60,7 @@ export function tabsContextValue(over: Partial<TabsContextValue> = {}): TabsCont
     tocEntries: [],
     readTocEntries: () => [],
     workspaceNotice: null,
+    showWorkspaceNotice: vi.fn(),
     dismissWorkspaceNotice: vi.fn(),
     ...over,
   };

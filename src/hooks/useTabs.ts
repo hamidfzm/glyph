@@ -23,6 +23,7 @@ import { useWorkspaceTree } from "@/hooks/useWorkspaceTree";
 import { useWriteQueue } from "@/hooks/useWriteQueue";
 import { isCliExportProcess } from "@/lib/cliExport";
 import { basename, isPathInside, movedPath } from "@/lib/paths";
+import { blurEditableView, type CreatableView } from "@/lib/plugins/documentViews";
 import { closeOverlays } from "@/lib/plugins/overlays";
 import { EDITOR_MODE, type EditorMode } from "@/lib/settings";
 import { type FileTab, fileTabs, type PersistedTab, removeTabs } from "@/lib/tabs";
@@ -166,6 +167,7 @@ export function useTabs(options: UseTabsOptions) {
     withActiveTab,
     addToRecent,
     getDefaultEditorMode,
+    onWorkspaceNotice: options.onWorkspaceNotice,
   });
 
   const getWorkspaceRoot = useCallback(() => workspaceRef.current?.root ?? null, [workspaceRef]);
@@ -220,8 +222,14 @@ export function useTabs(options: UseTabsOptions) {
       // writes they start finish before the tabs are checked.
       const closedOverlay = flushSync(closeOverlays);
       if (closedOverlay) await writesSettled();
-      const dirtyTabs = () =>
-        fileTabs(stateRef.current).filter((tab) => tab.file.dirty && (!inScope || inScope(tab)));
+      const dirtyTabs = () => {
+        // Text in a plugin view's field joins its tab as the field loses focus.
+        // Asked each round, since the user can type there while a save runs.
+        blurEditableView()?.focus();
+        return fileTabs(stateRef.current).filter(
+          (tab) => tab.file.dirty && (!inScope || inScope(tab)),
+        );
+      };
       const dirty = dirtyTabs();
       if (dirty.length === 0) return true;
 
@@ -272,17 +280,21 @@ export function useTabs(options: UseTabsOptions) {
   });
 
   const createNote = useCallback((dir: string) => createEntry(dir, "note"), [createEntry]);
-  const createCanvas = useCallback((dir: string) => createEntry(dir, "canvas"), [createEntry]);
+  const createFromView = useCallback(
+    ({ extensions: [extension], create: { content } }: CreatableView, dir: string) =>
+      createEntry(dir, { extension, content }),
+    [createEntry],
+  );
   const createFolder = useCallback((dir: string) => createEntry(dir, "folder"), [createEntry]);
 
-  // Create a note or board at the workspace root and open it in edit mode:
-  // both are empty, so the read-only view (which canvases default to) would
-  // have nothing to show.
+  // Create a document at the workspace root and open it in edit mode: it is
+  // empty, so the read-only view (which plugin documents default to) would have
+  // nothing to show.
   const createInWorkspace = useCallback(
-    async (kind: "note" | "canvas") => {
+    async (create: (root: string) => Promise<string | null>) => {
       const ws = workspaceRef.current;
       if (!ws) return;
-      const path = await createEntry(ws.root, kind);
+      const path = await create(ws.root);
       if (!path) return;
       const id = await openFile(path);
       setState((prev) => ({
@@ -297,13 +309,16 @@ export function useTabs(options: UseTabsOptions) {
         ),
       }));
     },
-    [createEntry, openFile, setState, workspaceRef],
+    [openFile, setState, workspaceRef],
   );
 
-  const createNoteInWorkspace = useCallback(() => createInWorkspace("note"), [createInWorkspace]);
-  const createCanvasInWorkspace = useCallback(
-    () => createInWorkspace("canvas"),
-    [createInWorkspace],
+  const createNoteInWorkspace = useCallback(
+    () => createInWorkspace(createNote),
+    [createInWorkspace, createNote],
+  );
+  const createDocumentInWorkspace = useCallback(
+    (view: CreatableView) => createInWorkspace((root) => createFromView(view, root)),
+    [createInWorkspace, createFromView],
   );
 
   // Delete a note/folder after confirming, then close any tabs under it.
@@ -449,8 +464,8 @@ export function useTabs(options: UseTabsOptions) {
     toggleExpand,
     createNote,
     createNoteInWorkspace,
-    createCanvasInWorkspace,
-    createCanvas,
+    createDocumentInWorkspace,
+    createFromView,
     createFolder,
     commitEdit,
     renamePath,

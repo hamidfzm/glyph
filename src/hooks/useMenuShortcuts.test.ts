@@ -1,7 +1,9 @@
-import { renderHook } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { UnsavedChangesModal } from "@/components/modals/UnsavedChangesModal";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
+import { coverApp } from "@/lib/appCover";
 import type { MenuFlags } from "@/lib/appMenu";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { MenuEventHandlers } from "./useMenuEvents";
@@ -41,6 +43,7 @@ function makeHandlers(): MenuEventHandlers {
     closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
+    toggleFocusMode: vi.fn(),
     resetView: vi.fn(),
     openSettings: vi.fn(),
     managePlugins: vi.fn(),
@@ -156,6 +159,40 @@ describe("useMenuShortcuts", () => {
     expect(handlers.find).toHaveBeenCalledOnce();
   });
 
+  it("runs nothing behind a prompt, nor leaves its key to the webview", () => {
+    const { handlers } = setup("windows", FLAGS, {
+      "open-command-palette": "CmdOrCtrl+P",
+      print: "CmdOrCtrl+Alt+P",
+      "navigate-back": "CmdOrCtrl+G",
+    });
+    render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
+    const save = screen.getByRole("button", { name: "Save" });
+    const press = (code: string, key: string, shiftKey = false) =>
+      fireEvent.keyDown(save, { code, key, ctrlKey: true, shiftKey });
+    // False when a listener cancels the key.
+    expect(press("KeyF", "f")).toBe(false);
+    expect(handlers.find).not.toHaveBeenCalled();
+    // The listeners of other commands are behind the prompt too.
+    expect(press("KeyP", "p")).toBe(false);
+    expect(press("KeyG", "g")).toBe(false);
+    // Copy is no command of the app's, and a field needs undo and redo.
+    expect(press("KeyC", "c")).toBe(true);
+    expect(press("KeyZ", "z")).toBe(true);
+    expect(press("KeyZ", "Z", true)).toBe(true);
+  });
+
+  it("runs nothing behind the image viewer, such as closing the document", () => {
+    const { handlers } = setup();
+    const uncover = coverApp("above");
+    const event = dispatch({ code: "KeyW", key: "w", ctrlKey: true });
+    // The window is not behind anything.
+    dispatch({ code: "KeyW", key: "W", ctrlKey: true, shiftKey: true });
+    uncover();
+    expect(handlers.closeTab).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.closeWindow).toHaveBeenCalledOnce();
+  });
+
   it("runs the command a user put on a key over the one it is the default of", () => {
     const { handlers } = setup("windows", FLAGS, { "open-settings": "CmdOrCtrl+N" });
     dispatch({ code: "KeyN", key: "n", ctrlKey: true });
@@ -167,6 +204,9 @@ describe("useMenuShortcuts", () => {
     const { handlers } = setup("macos");
     dispatch({ code: "KeyO", key: "o", metaKey: true });
     expect(handlers.openFile).not.toHaveBeenCalled();
+    render(createElement(UnsavedChangesModal, { files: ["/a.md"], onChoose: vi.fn() }));
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(fireEvent.keyDown(save, { code: "KeyO", key: "o", metaKey: true })).toBe(true);
   });
 
   it("ignores keys pressed without the modifier", () => {

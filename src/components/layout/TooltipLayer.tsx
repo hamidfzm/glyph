@@ -30,6 +30,8 @@ export function TooltipLayer() {
       target.button.getBoundingClientRect(),
       tip.getBoundingClientRect(),
       view,
+      // The title row, where the window's buttons are.
+      target.button.closest(".window-bar")?.getBoundingClientRect().bottom,
     );
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;

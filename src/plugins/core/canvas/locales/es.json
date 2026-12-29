@@ -1,0 +1,59 @@
+{
+  "title": "Lienzo",
+  "newCanvas": "Nuevo lienzo",
+  "canvasMenu": {
+    "newCard": "Nueva tarjeta",
+    "newGroup": "Nuevo grupo",
+    "newLink": "Nuevo enlace",
+    "editText": "Editar texto",
+    "editGroupLabel": "Editar etiqueta",
+    "editUrl": "Editar URL",
+    "editEdgeLabel": "Editar etiqueta",
+    "deleteConnection": "Eliminar conexión",
+    "clearColor": "Quitar color",
+    "color": "Color",
+    "delete": "Eliminar",
+    "colorRed": "Rojo",
+    "colorOrange": "Naranja",
+    "colorYellow": "Amarillo",
+    "colorGreen": "Verde",
+    "colorCyan": "Cian",
+    "colorPurple": "Morado"
+  },
+  "canvasToolbar": {
+    "addCard": "Añadir tarjeta",
+    "addCardLabel": "+ Tarjeta",
+    "addGroup": "Añadir grupo",
+    "addGroupLabel": "+ Grupo",
+    "addLink": "Añadir enlace",
+    "addLinkLabel": "+ Enlace",
+    "zoomOut": "Alejar",
+    "zoomIn": "Acercar",
+    "fit": "Ajustar al contenido",
+    "fitLabel": "Ajustar"
+  },
+  "canvasSelection": {
+    "toolbar": "Selección",
+    "clearColor": "Quitar color",
+    "colorLabel": "Color {{color}}",
+    "customColor": "Color personalizado",
+    "delete": "Eliminar",
+    "deleteCount": "Eliminar ({{count}})"
+  },
+  "canvasEdge": {
+    "labelPlaceholder": "Etiqueta",
+    "labelAria": "Etiqueta de la conexión"
+  },
+  "canvasNode": {
+    "groupPlaceholder": "Nombre del grupo",
+    "linkPlaceholder": "https://example.com",
+    "textPlaceholder": "Escribe markdown…"
+  },
+  "canvasViewer": {
+    "error": "No se pudo abrir este lienzo."
+  },
+  "canvasLostText": {
+    "message": "El texto que estabas escribiendo no se pudo guardar:",
+    "dismiss": "Descartar"
+  }
+}

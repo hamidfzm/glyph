@@ -37,11 +37,89 @@ describe("editor styles", () => {
   });
 });
 
+describe("focus mode styles", () => {
+  // An open chat panel's own display once outranked this and stayed on screen.
+  it("hides the chrome over any display its own styles set", () => {
+    const hidden = declarationsFor(read("styles/focus-mode.css"), (s) =>
+      s.startsWith("[data-focus-mode] .ai-chat-panel"),
+    );
+    expect(hidden).toContain("display: none !important");
+  });
+
+  // A document's own HTML can use the same class names.
+  it("hides nothing inside the document", () => {
+    const [selectors] = read("styles/focus-mode.css").split("{");
+    for (const selector of selectors.split(",")) {
+      expect(selector).toContain(":not([data-document-pane] *)");
+    }
+  });
+
+  it("leaves the title bar its window buttons, and hides the rest in its place", () => {
+    expect(read("styles/focus-mode.css")).toMatch(
+      /\.window-bar > :not\(\.window-controls, \.glyph-window-edge\) \{\s*visibility: hidden/,
+    );
+  });
+});
+
 describe("title bar styles", () => {
   // On Windows they are characters, and a copy of the page pasted them as boxes.
   it("keeps the window's icons out of a selection", () => {
     const css = read("styles/title-bar.css");
     expect(declarationsFor(css, (s) => s === ".window-button")).toContain("user-select: none");
+  });
+
+  it("keeps Settings below the window's buttons, also where it fills the window", () => {
+    const [large, small] = read("styles/settings.css").split("(max-height: 480px)");
+    expect(declarationsFor(large, (s) => s === ".settings-dialog")).toMatch(
+      /height: min\(.*100vh - 2 \* var\(--glyph-title-row,/,
+    );
+    expect(declarationsFor(small, (s) => s === ".settings-dialog")).toMatch(
+      /padding: var\(--glyph-title-row,/,
+    );
+  });
+
+  it("keeps a tab wide enough to read, and room beside the tabs to drag the window by", () => {
+    const tab = declarationsFor(read("styles/tabs.css"), (s) => s === ".tab-item");
+    expect(tab).toContain("min-width: 120px");
+    // Dragging one would select its name.
+    expect(tab).toContain("user-select: none");
+    const plus = declarationsFor(
+      read("styles/title-bar.css"),
+      (s) => s === ".window-bar > .mode-toggle-btn",
+    );
+    expect(plus).toContain("margin-inline-end: 48px");
+  });
+
+  // Without a workspace the menu's button is the last one there, and stays put.
+  it("pushes no button but the sidebar's to the sidebar's edge", () => {
+    const pushed = declarationsFor(
+      read("styles/title-bar.css"),
+      (s) => s.startsWith(".window-bar-lead ") && !s.includes('"toggle-files-sidebar"'),
+    );
+    expect(pushed).not.toContain("margin-inline-start: auto");
+    const sidebar = declarationsFor(read("styles/title-bar.css"), (s) =>
+      s.endsWith('[data-tip-command="toggle-files-sidebar"]'),
+    );
+    expect(sidebar).toContain("margin-inline-start: auto");
+  });
+
+  it("keeps the window's buttons in the window however wide the sidebars are", () => {
+    const css = read("styles/title-bar.css");
+    const lead = declarationsFor(css, (s) => s === ".window-bar-lead");
+    expect(lead).not.toContain("flex-shrink: 0");
+    // The tabs give way first, down to one of them.
+    expect(declarationsFor(css, (s) => s === ".window-bar .tab-bar-scroll")).toContain(
+      "flex: 0 9999 auto",
+    );
+    const some = ".window-bar .tab-bar-scroll:not(:empty)";
+    expect(declarationsFor(css, (s) => s === some)).toContain("min-width: 120px");
+  });
+
+  it("draws the window's edge on Linux alone", () => {
+    const css = read("styles/title-bar.css");
+    expect(declarationsFor(css, (s) => s === ".glyph-window-edge")).toContain("display: none");
+    const linux = '[data-platform="linux"] .glyph-window-edge';
+    expect(declarationsFor(css, (s) => s === linux)).toContain("display: block");
   });
 
   it("narrows the chat panel before its own buttons leave the window", () => {

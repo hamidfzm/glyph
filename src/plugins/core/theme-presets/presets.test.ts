@@ -19,18 +19,23 @@ function rules(css: string): Map<string, string[]> {
 }
 
 const appRules = rules(read("src/styles/app.css"));
+const canvasRules = rules(read("src/plugins/core/canvas/canvas.css"));
+
+/** The app's tokens under `selector`, and the ones the canvas plugin adds to them. */
+const tokens = (selector: string) =>
+  [...(appRules.get(selector) ?? []), ...(canvasRules.get(`:where(${selector})`) ?? [])].sort();
 
 describe("theme presets", () => {
   it.each(Object.keys(PRESET_CSS))(
-    "%s sets every token the app's light and dark themes set, and nothing else",
+    "%s sets every token the light and dark themes set, and nothing else",
     (preset) => {
       const presetRules = rules(read(`src/plugins/core/theme-presets/${preset}.css`));
       // The sidebar is translucent only on macOS (platform.css); tinting it
       // anywhere else would let the document show through a sidebar drawer.
       expect(presetRules).toEqual(
         new Map([
-          [":root", appRules.get(":root")],
-          [":root.dark", appRules.get(".dark")],
+          [":root", tokens(":root")],
+          [":root.dark", tokens(".dark")],
           [':root[data-platform="macos"]', ["--glyph-sidebar-bg"]],
           [':root.dark[data-platform="macos"]', ["--glyph-sidebar-bg"]],
         ]),

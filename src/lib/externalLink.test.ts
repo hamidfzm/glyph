@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { isExternalLink } from "@/plugins/core/canvas/externalLink";
 import { isExternalLinkUrl } from "./externalLink";
 
-describe("isExternalLinkUrl", () => {
+// The canvas core plugin keeps a copy, since a plugin cannot import the app.
+describe.each([
+  ["the app", isExternalLinkUrl],
+  ["the canvas plugin", isExternalLink],
+])("external links as %s sees them", (_, isExternal) => {
   it("accepts the schemes the opener allows", () => {
     for (const url of ["https://a.test", "HTTP://a.test", " mailto:x@a.test", "tel:+1"]) {
-      expect(isExternalLinkUrl(url), url).toBe(true);
+      expect(isExternal(url), url).toBe(true);
     }
   });
 
@@ -16,7 +21,7 @@ describe("isExternalLinkUrl", () => {
       "../a.md",
       "",
     ]) {
-      expect(isExternalLinkUrl(url), url).toBe(false);
+      expect(isExternal(url), url).toBe(false);
     }
   });
 });

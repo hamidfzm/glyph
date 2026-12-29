@@ -22,6 +22,9 @@ function setUp(initial: string, mount?: NotebookHost["mountMarkdown"]) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    getMode: () => "view",
+    onModeChange: () => () => {},
+    commit: () => false,
   };
   const dispose = vi.fn();
   const onDrawn = vi.fn();

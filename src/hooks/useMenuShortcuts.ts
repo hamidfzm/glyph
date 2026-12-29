@@ -3,6 +3,7 @@ import { type MenuEventHandlers, menuEventActions } from "@/hooks/useMenuEvents"
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
+import { isAppCovered } from "@/lib/appCover";
 import type { MenuFlags } from "@/lib/appMenu";
 import { BINDABLE_COMMANDS, type BindableCommand } from "@/lib/bindableCommands";
 import { resolveBindings } from "@/lib/keybindings";
@@ -25,10 +26,11 @@ const HANDLED_ELSEWHERE = new Set(["open-command-palette"]);
  * native menu, nothing else does. On macOS the native items' key equivalents
  * run them, so this stays off rather than run each one twice. As there, the
  * shortcut of a disabled item does nothing, and the webview's own (its find bar,
- * its print dialog) does not run in its place.
+ * its print dialog) does not run in its place. Nor does anything run on a
+ * document that a dialog covers, except closing the window.
  *
  * Commands registered with `nativeMenu: false` already have their own document
- * listeners and are skipped, as is anything in HANDLED_ELSEWHERE.
+ * listeners and are not run here, as is anything in HANDLED_ELSEWHERE.
  */
 export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcutsOptions) {
   const { settings } = useSettings();
@@ -48,7 +50,7 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       const run = actions[command.event];
       const accelerator = resolved.get(command.id);
       if (!run || !accelerator) return [];
-      return [{ accelerator, run, enabled: command.enabled ?? [] }];
+      return [{ id: command.id, accelerator, run, enabled: command.enabled ?? [] }];
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -57,9 +59,24 @@ export function useMenuShortcuts({ platform, handlers, flags }: UseMenuShortcuts
       );
       if (!bound) return;
       event.preventDefault();
+      // The image viewer and a plugin overlay do not keep their keys from here.
+      if (isAppCovered() && bound.id !== "close") return;
       if (bound.enabled.every((flag) => flagsRef.current[flag])) bound.run();
     };
+    // Settings and the prompts keep their keys from the document, so the
+    // webview's own shortcut would run there. Its undo should, in a field.
+    const appKeys = [...resolved].filter(([id]) => id !== "undo" && id !== "redo");
+    const handleDialogKey = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element) || !target.closest(".settings-overlay")) return;
+      if (appKeys.some(([, key]) => matchesAccelerator(event, key, platform)))
+        event.preventDefault();
+    };
     document.addEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
-    return () => document.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
+    window.addEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);
+    return () => {
+      document.removeEventListener(KEYBOARD_EVENT.KeyDown, handleKeyDown);
+      window.removeEventListener(KEYBOARD_EVENT.KeyDown, handleDialogKey, true);
+    };
   }, [platform, handlers, overrides]);
 }

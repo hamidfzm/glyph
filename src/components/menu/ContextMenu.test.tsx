@@ -51,6 +51,24 @@ describe("ContextMenu", () => {
     expect(screen.getByRole("menu").closest("[data-print-hide=true]")).not.toBeNull();
   });
 
+  // Alt+F4 raises one over an open menu.
+  it("leaves a prompt over it its keys", () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        <ContextMenu menu={menu([fileMenu()])} onClose={onClose} />
+        <div className="prompt-overlay">
+          <button type="button">Save</button>
+        </div>
+      </>,
+    );
+    const save = screen.getByRole("button", { name: "Save" });
+    for (const key of ["Enter", " ", "Escape"]) {
+      expect(fireEvent.keyDown(save, { key })).toBe(true);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("renders separators between groups", () => {
     render(
       <ContextMenu
@@ -252,6 +270,16 @@ describe("ContextMenu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Summarize Document" }));
     expect(onSelect).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("runs nothing for the Enter still held that opened the submenu", () => {
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    const row = screen.getByRole("menuitem", { name: "Open…" });
+    expect(row).toHaveFocus();
+    // False when a listener cancels the key, and with it the click.
+    expect(fireEvent.keyDown(row, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(row, { key: "Enter" })).toBe(true);
   });
 
   it("keeps a submenu open when its row is clicked again", () => {
@@ -566,6 +594,23 @@ describe("ContextMenu", () => {
       press(outward);
       expect(item("Export")).toHaveFocus();
       expect(screen.queryByRole("menu", { name: "Export" })).toBeNull();
+    });
+
+    it("moves back into a submenu the pointer left open", () => {
+      open();
+      press("ArrowRight");
+      expect(item("Open…")).toHaveFocus();
+      item("File").focus();
+      press("ArrowRight");
+      expect(item("Open…")).toHaveFocus();
+    });
+
+    it("leaves the focus on the row when a click opens its submenu", () => {
+      open();
+      item("File").focus();
+      fireEvent.click(item("File"), { detail: 1 });
+      expect(item("Open…")).toBeInTheDocument();
+      expect(item("File")).toHaveFocus();
     });
 
     it("goes back one level on Escape, and closes from the first", () => {
