@@ -25,3 +25,16 @@ export function checkboxText(el: Element): string | null {
 export function markCheckboxes(root: Element): void {
   for (const box of root.querySelectorAll(CHECKBOX)) box.replaceWith(mark(box));
 }
+
+/**
+ * Take the checkbox a task's item starts with out of `li`, along with the space
+ * around it, and say whether it was checked. Null when the item is no task.
+ */
+export function takeTaskBox(li: Element): boolean | null {
+  const box = li.querySelector(`:scope > ${CHECKBOX}, :scope > p:first-child > ${CHECKBOX}`);
+  if (!box) return null;
+  const label = box.nextSibling;
+  if (label?.nodeType === 3) (label as Text).data = (label as Text).data.trimStart();
+  box.remove();
+  return box.hasAttribute("checked");
+}

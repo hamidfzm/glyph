@@ -14,13 +14,28 @@ describe("convertHtmlToDocx", () => {
     expect(blocks).toHaveLength(3);
   });
 
-  it("writes whether each task is done", () => {
-    const blocks = convertHtmlToDocx(
+  it("gives each task a checkbox in place of its bullet, and a numbered one beside its number", () => {
+    const [done, open, plain, numbered] = convertHtmlToDocx(
       '<ul><li><input type="checkbox" checked disabled> done</li>' +
-        '<li><input type="checkbox" disabled> open</li></ul>',
-    );
-    expect(JSON.stringify(blocks[0])).toContain("[x]");
-    expect(JSON.stringify(blocks[1])).toContain("[ ]");
+        '<li><input type="checkbox" disabled> open</li><li>plain</li></ul>' +
+        '<ol><li><input type="checkbox" disabled> first</li></ol>',
+    ).map((block) => JSON.stringify(block));
+    expect(done).toContain("☑ ");
+    expect(open).toContain("☐ ");
+    expect(numbered).toContain("☐ ");
+    expect(plain).not.toMatch(/[☑☐]/);
+    expect([done, open, plain, numbered].map((block) => block.includes("w:numPr"))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(done).toContain('"done"');
+  });
+
+  it("writes a checkbox outside a list as text", () => {
+    const [block] = convertHtmlToDocx('<p>a <input type="checkbox" checked> b</p>');
+    expect(JSON.stringify(block)).toContain('"[x]"');
   });
 
   it("produces a Table for table markup", () => {

@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import { LINK_COLOR } from "./pdfInline";
 
+interface TaskItem {
+  listType?: string;
+  text?: string[];
+  columns: [{ stack: [{ svg: string }] }, { text: string[]; margin: number[] }];
+}
+
 describe("convertHtmlToPdf", () => {
   it("maps headings and paragraphs to content nodes", () => {
     const content = convertHtmlToPdf("<h1>Title</h1><p>Body</p>");
@@ -14,14 +20,49 @@ describe("convertHtmlToPdf", () => {
     expect(list.ul).toHaveLength(2);
   });
 
-  it("writes whether each task is done, in a tight list and a loose one", () => {
+  it("draws each task's checkbox where its bullet would be, in a tight list and a loose one", () => {
     const list = (open: string, close: string) =>
       `<ul><li>${open}<input type="checkbox" checked disabled> done${close}</li>` +
-      `<li>${open}<input type="checkbox" disabled> open${close}</li></ul>`;
-    for (const html of [list("", ""), list("<p>", "</p>")]) {
-      const { ul } = convertHtmlToPdf(html)[0] as { ul: { text: string[] }[] };
-      expect(ul.map((item) => item.text.join(""))).toEqual(["[x] done", "[ ] open"]);
+      `<li>${open}<input type="checkbox" disabled> open${close}</li><li>${open}plain${close}</li></ul>`;
+    for (const html of [list("", ""), list("\n<p>", "</p>")]) {
+      const { ul } = convertHtmlToPdf(html)[0] as { ul: TaskItem[] };
+      const [done, open, plain] = ul;
+      expect([done.listType, open.listType, plain.listType]).toEqual(["none", "none", undefined]);
+      expect([done, open].map(({ columns }) => columns[1].text.join(""))).toEqual(["done", "open"]);
+      // A tick on the one that is done alone.
+      expect(done.columns[0].stack[0].svg).toContain("<path");
+      expect(open.columns[0].stack[0].svg).toContain("<rect");
+      expect(open.columns[0].stack[0].svg).not.toContain("<path");
+      expect(plain.text).toEqual(["plain"]);
     }
+  });
+
+  it("keeps a numbered task's number, and a task's own sub-list", () => {
+    const [ol] = convertHtmlToPdf(
+      '<ol><li><input type="checkbox"> one<ul><li>sub</li></ul></li></ol>',
+    ) as [{ ol: { listType?: string; stack: [TaskItem, { ul: unknown[] }] }[] }];
+    const [item] = ol.ol;
+    expect(item.listType).toBeUndefined();
+    expect(item.stack[0].columns[1].text).toEqual(["one"]);
+    expect(item.stack[1].ul).toHaveLength(1);
+    const [ul] = convertHtmlToPdf(
+      '<ul><li><input type="checkbox"> one<ul><li>sub</li></ul></li></ul>',
+    ) as unknown as [{ ul: { listType?: string }[] }];
+    expect(ul.ul[0].listType).toBe("none");
+  });
+
+  it("keeps the styling of a task that starts with a styled word", () => {
+    const [node] = convertHtmlToPdf(
+      '<ul><li><input type="checkbox"><strong>now</strong> later</li></ul>',
+    ) as [{ ul: TaskItem[] }];
+    expect(node.ul[0].columns[1].text).toEqual([expect.objectContaining({ bold: true }), " later"]);
+  });
+
+  it("writes a checkbox outside a list as text", () => {
+    const [node] = convertHtmlToPdf('<p>a <input type="checkbox" checked> b</p>') as [
+      { text: string[] },
+    ];
+    expect(node.text.join("")).toBe("a [x] b");
   });
 
   it("boxes a note embed in a bordered table with its content inside", () => {
