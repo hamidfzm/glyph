@@ -10,6 +10,7 @@ import {
   WidthType,
 } from "docx";
 import { isRtlText } from "@/lib/textDirection";
+import { takeTaskBox } from "./checkboxes";
 import { inlineRuns, textRun } from "./docxInline";
 
 export const OL_REFERENCE = "glyph-ordered";
@@ -134,12 +135,17 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
       const t = sub.tagName.toLowerCase();
       if (t === "ul" || t === "ol") nested.push(sub);
     }
-    const listProps: IParagraphOptions = ordered
-      ? { numbering: { reference: OL_REFERENCE, level, instance } }
-      : { bullet: { level } };
-    out.push(
-      new Paragraph({ ...listProps, bidirectional: isRtl(clone), children: inlineRuns(clone) }),
-    );
+    const isChecked = takeTaskBox(clone);
+    let listProps: IParagraphOptions = { bullet: { level } };
+    if (ordered) listProps = { numbering: { reference: OL_REFERENCE, level, instance } };
+    // The box takes the bullet's place, at the indent of one.
+    else if (isChecked !== null) {
+      listProps = { indent: { left: INDENT_STEP * (level + 1), hanging: INDENT_STEP / 2 } };
+    }
+    const children = inlineRuns(clone);
+    // Characters, not docx's CheckBox: only Word shows the symbol that writes.
+    if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
+    out.push(new Paragraph({ ...listProps, bidirectional: isRtl(clone), children }));
     for (const sublist of nested) {
       out.push(...listBlocks(sublist, sublist.tagName.toLowerCase() === "ol", level + 1, ctx));
     }

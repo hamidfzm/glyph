@@ -555,13 +555,23 @@
   padding-block: 0.6em;
   padding-inline: 0 1.25em;
   border-bottom: 1px solid var(--color-border);
-  text-align: start;
   vertical-align: top;
+}
+
+/* An export writes a column's alignment as `align`, which any rule here beats. */
+.markdown-body :is(th, td):where(:not([align])) {
+  text-align: start;
 }
 
 /* :where(), so a boxed table's own cell padding wins wherever its rule sits. */
 .markdown-body :where(th, td):last-child {
   padding-inline-end: 0;
+}
+
+/* WebKit swaps a cell's side paddings here when the cell's text runs left to
+   right, so both sides carry half the gap. */
+.markdown-body :where(th, td):dir(rtl) {
+  padding-inline: 0.625em;
 }
 
 .markdown-body th {

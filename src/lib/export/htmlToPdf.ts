@@ -1,7 +1,8 @@
 import type { Content, TableCell } from "pdfmake/interfaces";
 import { decodeSvgDataUrl } from "@/lib/svgDataUrl";
+import { takeTaskBox } from "./checkboxes";
 import { decodeDataUri } from "./imageSize";
-import { codeRuns, cssColorToHex, inlinePdf } from "./pdfInline";
+import { codeRuns, cssColorToHex, inlinePdf, LINK_COLOR } from "./pdfInline";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
 
 const HEADING_SIZES: Record<string, number> = { h1: 24, h2: 20, h3: 16, h4: 14, h5: 12, h6: 11 };
@@ -51,23 +52,46 @@ function imageBlock(el: Element): Content[] {
   return alt ? [{ text: alt, italics: true, margin: [0, 0, 0, 8] }] : [];
 }
 
+// A line of body text tall, so a page break never parts a box from its text.
+const TASK_BOX_WIDTH = 13;
+const taskBox = (isChecked: boolean) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TASK_BOX_WIDTH} 16.76">` +
+  (isChecked
+    ? `<rect x="0.5" y="2.5" width="8" height="8" rx="1.5" fill="${LINK_COLOR}"/>` +
+      '<path d="M2.4 6.6 4 8.3 7 4.8" fill="none" stroke="#ffffff" stroke-width="1.2"/>'
+    : '<rect x="0.5" y="2.5" width="8" height="8" rx="1.5" fill="none" stroke="#777777" stroke-width="0.8"/>') +
+  "</svg>";
+
 function listItems(listEl: Element): Content[] {
   const items: Content[] = [];
+  const isBulleted = listEl.tagName.toLowerCase() === "ul";
   for (const li of Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === "li")) {
     const clone = li.cloneNode(true) as Element;
     for (const sub of Array.from(clone.children)) {
       if (/^(ul|ol)$/i.test(sub.tagName)) sub.remove();
     }
-    const text: Content = { text: inlinePdf(clone) };
+    const isChecked = takeTaskBox(clone);
+    let text: Content = { text: inlinePdf(clone) };
+    // The box stands in the bullet's place, or after the number.
+    const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
+    if (isChecked !== null) {
+      // The text clears the box by a margin, not a column: pdfmake sets a
+      // number back by the margins of its item's first line alone.
+      const box = { stack: [{ svg: taskBox(isChecked), width: TASK_BOX_WIDTH }], width: 0 };
+      text = {
+        columns: [box, { ...text, margin: [TASK_BOX_WIDTH, 0, 0, 0] }],
+        margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, 0],
+      };
+    }
     const nested = Array.from(li.children).filter((c) => /^(ul|ol)$/i.test(c.tagName));
     if (nested.length === 0) {
-      items.push(text);
+      items.push({ ...text, ...marker });
       continue;
     }
     const sublists = nested.map((n) =>
       n.tagName.toLowerCase() === "ol" ? { ol: listItems(n) } : { ul: listItems(n) },
     );
-    items.push({ stack: [text, ...sublists] });
+    items.push({ stack: [text, ...sublists], ...marker });
   }
   return items;
 }

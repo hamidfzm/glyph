@@ -1,4 +1,5 @@
 import { ExternalHyperlink, ImageRun, type ParagraphChild, TextRun } from "docx";
+import { checkboxText } from "./checkboxes";
 import { decodeDataUri } from "./imageSize";
 
 export interface InlineStyle {
@@ -77,6 +78,11 @@ export function inlineRuns(node: Node, style: InlineStyle = {}): ParagraphChild[
     }
     if (tag === "svg") continue;
 
+    const checkbox = checkboxText(el);
+    if (checkbox !== null) {
+      runs.push(textRun(checkbox, style));
+      continue;
+    }
     if (tag === "br") {
       runs.push(new TextRun({ break: 1 }));
       continue;
