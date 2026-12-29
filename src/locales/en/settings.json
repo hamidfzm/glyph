@@ -144,6 +144,10 @@
     "recentFiles": {
       "title": "Recent Files",
       "clear": "Clear Recent Files"
+    },
+    "recentWorkspaces": {
+      "title": "Recent Workspaces",
+      "clear": "Clear Recent Workspaces"
     }
   },
   "updates": {

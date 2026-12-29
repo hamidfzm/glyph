@@ -93,10 +93,20 @@ webview-supplied path:
   on Windows, a sheet on it on macOS); Linux sets no parent, which its dialog
   backend would ignore. No picker takes a window from the renderer
 - Session restore: at startup the backend reads the persisted settings store
-  itself and grants the previously open tabs and recent files
-- `glyph mcp`'s `--vault` roots, or without them the same settings seed,
-  re-read before each tool call, and, without `--vault`, any folder a tool
-  names that the user then allows in the MCP client (see
+  itself and grants the previously open tabs and recent files, and, when it
+  launches a window rather than an export or `glyph serve`, the folders in the
+  recent workspaces list (`seed_recent_workspaces`). That list is a wider grant
+  than what was open: up to 10 folders the user opened before are readable and
+  writable again from launch, whether or not one is picked, until the user
+  clears the list in Settings and restarts. Only an existing folder is granted,
+  on Windows never one on a network share or a device, and none joins the asset
+  scope until it is opened. Opening one goes through `request_open` like any
+  picked folder; one deleted or on a drive attached after launch is refused,
+  and the window says so
+- `glyph mcp`'s `--vault` roots, or without them the same settings seed (the
+  open tabs and recent files, never the recent workspaces, which the user has
+  not opened to a client), re-read before each tool call, and, without
+  `--vault`, any folder a tool names that the user then allows in the MCP client (see
   [MCP server](#mcp-server-glyph-mcp))
 
 A launch can name several paths (a file manager expands `%F` to every selected
@@ -672,9 +682,9 @@ whoever can write to that remote can write what this machine imports. The
 backend decides both what leaves the machine and what lands, from one list in
 `src-tauri/src/sync/settings_repo/settings.rs`.
 
-- **What never syncs.** Recent files, open tabs and the active tab (absolute
-  paths the backend turns into file grants at launch), `ai.apiKeys`,
-  `ai.ollamaUrl` (where prompts go), `ai.agentWriteTools` (the MCP write
+- **What never syncs.** Recent files, recent workspaces, open tabs and the
+  active tab (absolute paths the backend turns into file grants at launch),
+  `ai.apiKeys`, `ai.ollamaUrl` (where prompts go), `ai.agentWriteTools` (the MCP write
   switch), `ai.assistantTools` (whether the assistant may send notes to a
   provider), the default-app prompt, the external-link confirmation, update
   checks, and the whole `privacy` group are left out of every export and
@@ -977,8 +987,9 @@ exist on desktop only, like `glyph mcp`.
 - **Persisted-session grant staging.** The settings store (`settings.json`)
   is renderer-writable, and the backend seeds grants from it at the next
   launch, so a compromised renderer can stage grants for paths it names
-  there. This matches the trust the file already carries (it decides what
-  reopens on launch); it is accepted so session restore keeps working, and it
+  there: files and folders under `openTabs`, files under `recentFiles`, and up
+  to 10 folders under `recentWorkspaces`. This matches the trust the file
+  already carries (it decides what reopens on launch); it is accepted so session restore keeps working, and it
   only matters after the renderer is already compromised.
 - **Media beside a loose file.** A compromised renderer can load, and so
   read, every image, audio, and video file under the folder of any loose file

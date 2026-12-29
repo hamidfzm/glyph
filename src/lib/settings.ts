@@ -120,6 +120,7 @@ export interface BehaviorSettings {
   // uploaded.
   checkForUpdates: boolean;
   recentFiles: string[];
+  recentWorkspaces: string[];
   // Launch restore: the workspace pointer plus loose files outside it. The
   // workspace's own tabs live in its per-workspace session snapshot; legacy
   // entries (inline active file, expanded dirs, workspace files) are still
@@ -326,6 +327,7 @@ export const DEFAULT_SETTINGS: Settings = {
     confirmExternalLinks: true,
     checkForUpdates: true,
     recentFiles: [],
+    recentWorkspaces: [],
     openTabs: [],
     activeTabPath: "",
     defaultEditorMode: EDITOR_MODE.view,

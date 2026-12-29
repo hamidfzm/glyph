@@ -68,23 +68,26 @@ export function BehaviorTab() {
 
       <UpdatesSection />
 
-      {behavior.recentFiles.length > 0 && (
-        <div className="settings-section">
-          <div className="settings-section-title">{t("behavior.recentFiles.title")}</div>
-          {behavior.recentFiles.map((file) => (
-            <div key={file} className="settings-path">
-              {file}
+      {(["recentWorkspaces", "recentFiles"] as const).map(
+        (list) =>
+          behavior[list].length > 0 && (
+            <div key={list} className="settings-section">
+              <div className="settings-section-title">{t(`behavior.${list}.title`)}</div>
+              {behavior[list].map((path) => (
+                <div key={path} className="settings-path">
+                  {path}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="settings-reset-btn"
+                style={{ marginTop: 8 }}
+                onClick={() => updateSettings(`behavior.${list}`, [])}
+              >
+                {t(`behavior.${list}.clear`)}
+              </button>
             </div>
-          ))}
-          <button
-            type="button"
-            className="settings-reset-btn"
-            style={{ marginTop: 8 }}
-            onClick={() => updateSettings("behavior.recentFiles", [])}
-          >
-            {t("behavior.recentFiles.clear")}
-          </button>
-        </div>
+          ),
       )}
     </>
   );

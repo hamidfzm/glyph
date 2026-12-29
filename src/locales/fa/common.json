@@ -17,7 +17,8 @@
     "openFolder": "باز کردن پوشه",
     "newWorkspace": "فضای کاری جدید",
     "start": "شروع",
-    "recentFiles": "فایل‌های اخیر"
+    "recentFiles": "فایل‌های اخیر",
+    "recentWorkspaces": "فضاهای کاری اخیر"
   },
   "focusMode": {
     "leave": "خروج از حالت تمرکز"
@@ -39,6 +40,7 @@
     "collapseAll": "جمع کردن همه",
     "expandAll": "باز کردن همه",
     "closeWorkspace": "بستن فضای کاری",
+    "switchWorkspace": "تعویض فضای کاری",
     "outline": "رئوس مطالب",
     "files": "پرونده‌ها",
     "findFile": "یافتن پرونده",

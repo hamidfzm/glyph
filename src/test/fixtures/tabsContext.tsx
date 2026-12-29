@@ -22,6 +22,7 @@ export function tabsContextValue(over: Partial<TabsContextValue> = {}): TabsCont
     newDocument: vi.fn(),
     openFile: vi.fn(),
     openFolder: vi.fn(),
+    openWorkspace: vi.fn(),
     createWorkspace: vi.fn(),
     openPluginTab: vi.fn(),
     closeWorkspace: vi.fn(),

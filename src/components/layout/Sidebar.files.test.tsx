@@ -339,7 +339,7 @@ describe("Sidebar files panel", () => {
 describe("Sidebar files panel layout", () => {
   it("leads with the workspace's name and labels the tree", () => {
     renderSidebar({ workspace: makeWorkspace() });
-    expect(screen.getByText("notes")).toHaveAttribute("title", "/tmp/notes");
+    expect(screen.getByRole("button", { name: "notes" })).toHaveAttribute("title", "/tmp/notes");
     expect(screen.getByText("notes")).toHaveAttribute("dir", "auto");
     expect(screen.getByRole("heading", { name: "Files" })).toBeInTheDocument();
   });

@@ -11,6 +11,11 @@ use std::sync::Mutex;
 
 use crate::extensions::{has_extension, IMAGE_EXTENSIONS, MEDIA_EXTENSIONS};
 
+/// The list's own cap (`MAX_RECENT` in `useTabs.ts`), held here too since the
+/// renderer writes the list.
+#[cfg(desktop)]
+const MAX_RECENT_WORKSPACES: usize = 10;
+
 /// Managed state holding every path the webview may touch this session.
 #[derive(Default)]
 pub struct GrantRegistry {
@@ -499,6 +504,25 @@ impl GrantRegistry {
         }
         (workspaces, files)
     }
+
+    /// Seed grants on the persisted recent workspaces, so `request_open` takes
+    /// one the user picks from the list. Apart from `seed_from_settings_json`
+    /// because `glyph mcp` runs that one too, and a client may read what the
+    /// user has open, not every folder they ever opened.
+    #[cfg(desktop)]
+    pub fn seed_recent_workspaces(&self, raw: &str) {
+        let value: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+        let recent = value["settings"]["behavior"]["recentWorkspaces"].as_array();
+        for entry in recent.into_iter().flatten().take(MAX_RECENT_WORKSPACES) {
+            let path = entry
+                .as_str()
+                .filter(|path| self.refuse_remote(path).is_ok());
+            let resolved = path.and_then(|path| resolve(Path::new(path)).ok()?.ok());
+            if let Some(root) = resolved.filter(|root| root.is_dir()) {
+                let _ = self.grant_resolved_workspace(root);
+            }
+        }
+    }
 }
 
 /// Mirror a directory read grant into the asset-protocol scope; failure is
@@ -571,12 +595,15 @@ mod tests {
                 "behavior": {
                     "openTabs": [{ "kind": "folder", "path": nt_local }],
                     "recentFiles": [format!(r"{nt_local}\x.md")],
+                    "recentWorkspaces": [nt_local],
                 }
             }
         })
         .to_string();
         let (workspaces, files) = grants.seed_from_settings_json(&seed);
         assert!(workspaces.is_empty() && files.is_empty());
+        grants.seed_recent_workspaces(&seed);
+        assert!(grants.lock().unwrap().workspaces.is_empty());
 
         // A share the user already opened stays reachable, and only that one.
         grants
@@ -1553,6 +1580,70 @@ mod tests {
         assert!(grants.ensure_readable(&as_str(&loose)).is_ok());
         assert!(grants.ensure_readable(&as_str(&recent)).is_ok());
         assert!(grants.ensure_readable(&as_str(&gone)).is_err());
+    }
+
+    fn recent_workspaces_json(entries: serde_json::Value) -> String {
+        serde_json::json!({ "settings": { "behavior": { "recentWorkspaces": entries } } })
+            .to_string()
+    }
+
+    #[test]
+    fn seed_recent_workspaces_grants_each_folder_still_there() {
+        let tmp = TempDir::new().unwrap();
+        let [first, last, gone] = ["first", "last", "gone"].map(|name| tmp.path().join(name));
+        fs::create_dir(&first).unwrap();
+        fs::create_dir(&last).unwrap();
+        let file = tmp.path().join("note.md");
+        fs::write(&file, "x").unwrap();
+        let raw = recent_workspaces_json(serde_json::json!([
+            as_str(&first),
+            as_str(&gone),
+            42,
+            as_str(&file),
+            as_str(&last),
+        ]));
+
+        let grants = GrantRegistry::default();
+        grants.seed_recent_workspaces(&raw);
+
+        assert!(grants.ensure_workspace(&as_str(&first)).is_ok());
+        assert!(grants.ensure_workspace(&as_str(&last)).is_ok());
+        assert!(grants.ensure_workspace(&as_str(&gone)).is_err());
+        assert!(grants.ensure_readable(&as_str(&file)).is_err());
+        // Nothing beside or above a listed folder comes with it.
+        assert!(grants.ensure_workspace(&as_str(tmp.path())).is_err());
+
+        // A folder that goes away during the session is refused as well.
+        fs::remove_dir(&last).unwrap();
+        assert!(grants.ensure_workspace(&as_str(&last)).is_err());
+    }
+
+    #[test]
+    fn seed_recent_workspaces_stops_at_the_cap() {
+        let tmp = TempDir::new().unwrap();
+        let folders: Vec<String> = (0..=MAX_RECENT_WORKSPACES)
+            .map(|n| {
+                let folder = tmp.path().join(n.to_string());
+                fs::create_dir(&folder).unwrap();
+                as_str(&folder)
+            })
+            .collect();
+
+        let grants = GrantRegistry::default();
+        grants.seed_recent_workspaces(&recent_workspaces_json(serde_json::json!(folders)));
+
+        let (over, listed) = folders.split_last().unwrap();
+        assert!(listed.iter().all(|f| grants.ensure_workspace(f).is_ok()));
+        assert!(grants.ensure_workspace(over).is_err());
+    }
+
+    #[test]
+    fn seed_recent_workspaces_tolerates_garbage() {
+        let grants = GrantRegistry::default();
+        for raw in ["", "not json", "{}", &recent_workspaces_json("nope".into())] {
+            grants.seed_recent_workspaces(raw);
+        }
+        assert!(grants.lock().unwrap().workspaces.is_empty());
     }
 
     #[test]

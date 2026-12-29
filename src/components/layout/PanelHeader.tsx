@@ -9,7 +9,7 @@ interface PanelHeaderProps {
 // section's action buttons.
 export function PanelHeader({ label, actions }: PanelHeaderProps) {
   return (
-    <div className="flex items-center justify-between gap-2 min-h-5 px-2 mt-2.5 mb-[9px]">
+    <div className="flex items-center justify-between gap-2 min-h-5 px-2 mt-2.5 mb-1">
       <h3
         className="text-[length:var(--glyph-text-xs)] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[1.3px] truncate"
         title={label}

@@ -13,11 +13,17 @@ vi.mock("@/hooks/useSettings", () => ({ useSettings: vi.fn() }));
 
 const RECENT = ["/notes/work/plan.md", "/notes/board.canvas"];
 
-function useStoredSettings(recentFiles: string[], overrides: Record<string, string> = {}) {
+const FOLDERS = ["/notes/work", "/notes/خانه"];
+
+function useStoredSettings(
+  recentFiles: string[],
+  overrides: Record<string, string> = {},
+  recentWorkspaces: string[] = [],
+) {
   vi.mocked(useSettings).mockReturnValue({
     settings: {
       ...DEFAULT_SETTINGS,
-      behavior: { ...DEFAULT_SETTINGS.behavior, recentFiles },
+      behavior: { ...DEFAULT_SETTINGS.behavior, recentFiles, recentWorkspaces },
       keybindings: { ...DEFAULT_SETTINGS.keybindings, overrides },
     },
   } as ReturnType<typeof useSettings>);
@@ -92,6 +98,35 @@ describe("EmptyState", () => {
     expect(tabs.openFile).toHaveBeenCalledWith(RECENT[1]);
   });
 
+  it("lists the recent workspaces by name and folder, and opens one by its path", () => {
+    useStoredSettings([], {}, FOLDERS);
+    const tabs = renderEmptyState();
+
+    expect(screen.getByRole("heading", { name: "Recent Workspaces" })).toBeInTheDocument();
+    const work = row(/^work/);
+    expect(work).toHaveTextContent("worknotes");
+    expect(work).toHaveAttribute("title", FOLDERS[0]);
+    expect(screen.getByText("خانه")).toHaveAttribute("dir", "auto");
+    fireEvent.click(work);
+    expect(tabs.openWorkspace).toHaveBeenCalledExactlyOnceWith(FOLDERS[0]);
+    // Which would adopt it here, past the window routing and its grant check.
+    expect(tabs.openFolder).not.toHaveBeenCalled();
+  });
+
+  it("keeps to one centered column until there are files for the second", () => {
+    useStoredSettings([], {}, FOLDERS);
+    renderEmptyState();
+    const block = screen.getByRole("banner").parentElement;
+    expect(block).toHaveClass("w-[min(440px,100%)]", "m-auto");
+  });
+
+  it("leaves the open workspace out of the recent ones", () => {
+    const workspace = makeWorkspace();
+    useStoredSettings([], {}, [workspace.root]);
+    renderEmptyState({ workspace });
+    expect(screen.queryByText("Recent Workspaces")).not.toBeInTheDocument();
+  });
+
   it("shows a new document's entry under the icon its plugin gives it", () => {
     onTestFinished(
       registerBoardView({
@@ -123,7 +158,7 @@ describe("EmptyState", () => {
 
   it("offers a phone only what works there", () => {
     vi.mocked(platform).mockReturnValue("android");
-    useStoredSettings(RECENT);
+    useStoredSettings(RECENT, {}, FOLDERS);
     const tabs = renderEmptyState();
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([

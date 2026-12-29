@@ -32,6 +32,10 @@ export interface ContextMenuActionItem {
   disabled?: boolean;
   /** Makes the item a check item, on or off. */
   checked?: boolean;
+  /** The label is a name, not our words: it reads in its own direction. */
+  isName?: boolean;
+  /** Quiet text at the end of the row, such as the folder a workspace is in. */
+  detail?: string;
   /** The item's shortcut as the platform writes it, "Ctrl+Shift+O". */
   shortcut?: string;
 }

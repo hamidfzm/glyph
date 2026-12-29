@@ -17,7 +17,8 @@
     "openFolder": "Open Folder",
     "newWorkspace": "New Workspace",
     "start": "Start",
-    "recentFiles": "Recent Files"
+    "recentFiles": "Recent Files",
+    "recentWorkspaces": "Recent Workspaces"
   },
   "focusMode": {
     "leave": "Leave Focus Mode"
@@ -39,6 +40,7 @@
     "collapseAll": "Collapse all",
     "expandAll": "Expand all",
     "closeWorkspace": "Close workspace",
+    "switchWorkspace": "Switch workspace",
     "outline": "Outline",
     "files": "Files",
     "findFile": "Find a file",

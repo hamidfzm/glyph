@@ -159,6 +159,7 @@ export function defaultOptions(over: Partial<Parameters<typeof useTabs>[0]> = {}
     openTabs: [] as string[],
     activeTabPath: "",
     recentFiles: [],
+    recentWorkspaces: [],
     autoReload: false,
     // Autosave on is the default, so close keeps flush-saving silently unless a
     // test opts into the Save / Don't Save / Cancel prompt (#563).
