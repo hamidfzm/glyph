@@ -93,7 +93,8 @@ function listItems(listEl: Element, width: number): Content[] {
     let [first = {}] = below as { stack?: object[] }[];
     while (first.stack) [first = {}] = first.stack;
     const isDrawing = "svg" in first || "image" in first || "canvas" in first;
-    let text: Content = { text: isDrawing && !line.firstChild ? "\u00a0" : inlinePdf(line) };
+    const inline = inlinePdf(line);
+    let text: Content = { text: isDrawing && inline.length === 0 ? "\u00a0" : inline };
     // The gap that follows any other paragraph; blocks of other kinds stay close to their line.
     const gap = blocks[0]?.matches("p") ? 8 : 0;
     if (gap) text = { ...text, margin: [0, 0, 0, gap] };

@@ -176,7 +176,11 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
     out.push(
-      new Paragraph({ ...listProps, bidirectional: isRtl(line.firstChild ? line : li), children }),
+      new Paragraph({
+        ...listProps,
+        bidirectional: isRtl(line.textContent!.trim() ? line : li),
+        children,
+      }),
     );
     for (const block of blocks) {
       if (block.matches("ul, ol"))
@@ -217,7 +221,10 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
   if (tag === "p") {
     const children = inlineRuns(el, { maxImageWidth: imageWidthAt(ctx.indent) });
-    return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
+    // A picture has no text to go by, so it stays on the side of the item it is in.
+    const speaker = el.textContent!.trim() ? el : (el.closest("li") ?? el);
+    const bidirectional = isRtl(speaker);
+    return children.length ? [new Paragraph({ indent, bidirectional, children })] : [];
   }
   if (tag === "ul" || tag === "ol") return listBlocks(el, tag === "ol", 0, ctx);
   if (tag === "blockquote") return quoteBlocks(el, ctx);

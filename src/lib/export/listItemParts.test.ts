@@ -137,6 +137,12 @@ describe("a list item in the PDF export", () => {
     }
   });
 
+  it("keeps the marker of an item whose first picture leaves nothing on its line", () => {
+    const [{ stack }] = pdfItems(`<ul><li><p><img src="x.webp"></p><p>${PICTURE}</p></li></ul>`);
+    expect(stack[0].text).toBe("\u00a0");
+    expect(stack[1]).toHaveProperty("image");
+  });
+
   it("describes a picture it cannot draw on the item's line, beside a task's checkbox", () => {
     const shot = '<img src="x.webp" alt="shot">';
     const described = { text: [{ text: "shot", italics: true }] };
@@ -307,6 +313,17 @@ describe("a list item in the DOCX export", () => {
   it("puts the bullet of an item that is only a block on the side its text starts", async () => {
     const [bullet] = (await docxBody("<ul><li><blockquote>سلام</blockquote></li></ul>")).children;
     expect(bullet.getElementsByTagName("w:bidi")).toHaveLength(1);
+  });
+
+  it("puts an item's pictures and marker on the side its text starts", async () => {
+    const picture = `<p>${PICTURE}</p>`;
+    const sides = async (item: string) =>
+      Array.from((await docxBody(`<ul><li>${item}</li></ul>`)).getElementsByTagName("w:p")).map(
+        (p) => p.getElementsByTagName("w:bidi").length,
+      );
+    expect(await sides(`<p>سلام</p>${picture}<p>سلام</p>`)).toEqual([1, 1, 1]);
+    expect(await sides(`${picture}<p>سلام</p>`)).toEqual([1, 1]);
+    expect(await sides(`<p>item</p>${picture}`)).toEqual([0, 0]);
   });
 
   it("lines a block up with its item past Word's nine levels, in a quote and out of one", async () => {
