@@ -1,7 +1,6 @@
-import JSZip from "jszip";
 import type { Content } from "pdfmake/interfaces";
 import { describe, expect, it } from "vitest";
-import { buildDocx } from "./docx";
+import { docxBody, docxParagraphs, leftOf } from "@/test/docxBody";
 import { convertHtmlToPdf } from "./htmlToPdf";
 import { CONTENT_WIDTH } from "./svgPdfNode";
 
@@ -16,21 +15,6 @@ interface PdfQuote {
 
 const pdfQuotes = (html: string) => convertHtmlToPdf(html) as unknown as PdfQuote[];
 const pdfQuote = (html: string) => pdfQuotes(html)[0];
-
-async function docxBody(html: string): Promise<Element> {
-  const zip = await JSZip.loadAsync(await buildDocx(html, { title: "Doc" }));
-  const xml = await zip.file("word/document.xml")!.async("string");
-  return new DOMParser().parseFromString(xml, "text/xml").getElementsByTagName("w:body")[0];
-}
-
-const leftOf = (el: Element) => el.getElementsByTagName("w:ind")[0]?.getAttribute("w:left") ?? null;
-
-/** Each of the document's own paragraphs: its text and its indent in twips. */
-async function docxParagraphs(html: string) {
-  return Array.from((await docxBody(html)).children)
-    .filter((el) => el.tagName === "w:p")
-    .map((el) => [el.textContent, leftOf(el)]);
-}
 
 const INTRO = "<p>intro</p>\n";
 const quoted = (inner: string) => `<blockquote>\n${INTRO}${inner}\n</blockquote>`;

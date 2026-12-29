@@ -1,12 +1,18 @@
-import type { Content, TableCell } from "pdfmake/interfaces";
+import type {
+  Content,
+  ContentOrderedList,
+  ContentUnorderedList,
+  TableCell,
+} from "pdfmake/interfaces";
 import { decodeSvgDataUrl } from "@/lib/svgDataUrl";
 import { cellAlignment } from "./cellAlignment";
 import { takeTaskBox } from "./checkboxes";
 import { CONTAINER_TAGS } from "./containerTags";
 import { decodeDataUri } from "./imageSize";
+import { listItemParts } from "./listItemParts";
 import { codeRuns, cssColorToHex, inlinePdf, LINK_COLOR } from "./pdfInline";
 import { quoteChildren } from "./quoteChildren";
-import { CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
+import { BODY_FONT_SIZE, CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
 
 const HEADING_SIZES: Record<string, number> = { h1: 24, h2: 20, h3: 16, h4: 14, h5: 12, h6: 11 };
 
@@ -51,16 +57,20 @@ const taskBox = (isChecked: boolean) =>
     : '<rect x="0.5" y="2.5" width="8" height="8" rx="1.5" fill="none" stroke="#777777" stroke-width="0.8"/>') +
   "</svg>";
 
-function listItems(listEl: Element): Content[] {
-  const items: Content[] = [];
-  const isBulleted = listEl.tagName.toLowerCase() === "ul";
-  for (const li of Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === "li")) {
-    const clone = li.cloneNode(true) as Element;
-    for (const sub of Array.from(clone.children)) {
-      if (/^(ul|ol)$/i.test(sub.tagName)) sub.remove();
-    }
-    const isChecked = takeTaskBox(clone);
-    let text: Content = { text: inlinePdf(clone) };
+// What pdfmake moves a list's items in by: its widest marker, at least "9. ", in ems of Roboto.
+function markerWidth(items: Element[], isBulleted: boolean): number {
+  const digits = isBulleted ? 1 : String(items.length).length;
+  return BODY_FONT_SIZE * (0.52 + 0.562 * digits);
+}
+
+function listItems(listEl: Element, width: number): Content[] {
+  const isBulleted = listEl.matches("ul");
+  const listed = Array.from(listEl.children).filter((child) => child.matches("li"));
+  const itemWidth = Math.max(1, width - markerWidth(listed, isBulleted));
+  return listed.map((li) => {
+    const { line, blocks } = listItemParts(li);
+    const isChecked = takeTaskBox(line);
+    let text: Content = { text: inlinePdf(line) };
     // The box stands in the bullet's place, or after the number.
     const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
     if (isChecked !== null) {
@@ -72,17 +82,22 @@ function listItems(listEl: Element): Content[] {
         margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, 0],
       };
     }
-    const nested = Array.from(li.children).filter((c) => /^(ul|ol)$/i.test(c.tagName));
-    if (nested.length === 0) {
-      items.push({ ...text, ...marker });
-      continue;
-    }
-    const sublists = nested.map((n) =>
-      n.tagName.toLowerCase() === "ol" ? { ol: listItems(n) } : { ul: listItems(n) },
-    );
-    items.push({ stack: [text, ...sublists], ...marker });
-  }
-  return items;
+    if (blocks.length === 0) return { ...text, ...marker };
+    const isOutline = blocks.every((block) => block.matches("ul, ol"));
+    const below = isOutline
+      ? blocks.map((sublist) => listNode(sublist, itemWidth))
+      : blocks.flatMap((block) => blocksForNode(block, itemWidth));
+    // pdfmake draws a marker only on a line of text, so a drawing that starts an item needs one.
+    let [first = {}] = below as { stack?: object[] }[];
+    while (first.stack) [first = {}] = first.stack;
+    const isDrawing = "svg" in first || "image" in first || "canvas" in first;
+    if (isDrawing && isChecked === null && !line.firstChild) text = { text: "\u00a0" };
+    return { stack: [text, ...below], ...marker };
+  });
+}
+
+function listNode(el: Element, width: number): ContentOrderedList | ContentUnorderedList {
+  return el.matches("ol") ? { ol: listItems(el, width) } : { ul: listItems(el, width) };
 }
 
 function tableNode(el: Element): Content {
@@ -113,7 +128,7 @@ function tableNode(el: Element): Content {
   };
 }
 
-/** `width` is what a block has of the page: less inside a quote. */
+/** `width` is what a block has of the page: less inside a quote or a list. */
 function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   if (node.nodeType === 3) {
     const text = (node as Text).data.trim();
@@ -141,8 +156,7 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
     const text = inlinePdf(el);
     return text.length ? [{ text, margin: [0, 0, 0, 8] }] : [];
   }
-  if (tag === "ul") return [{ ul: listItems(el), margin: [0, 0, 0, 8] }];
-  if (tag === "ol") return [{ ol: listItems(el), margin: [0, 0, 0, 8] }];
+  if (tag === "ul" || tag === "ol") return [{ ...listNode(el, width), margin: [0, 0, 0, 8] }];
   if (tag === "blockquote") {
     // Quotes nested deeper than half the page stop moving in, to leave room for text.
     const indent = width > CONTENT_WIDTH / 2 ? QUOTE_INDENT : 0;
@@ -222,7 +236,7 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    const children = el.closest("blockquote") ? quoteChildren(el) : Array.from(el.childNodes);
+    const children = el.closest("blockquote, li") ? quoteChildren(el) : Array.from(el.childNodes);
     return children.flatMap((c) => blocksForNode(c, width));
   }
 
