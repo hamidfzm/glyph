@@ -12,6 +12,7 @@ mod image;
 mod launch_args;
 mod markdown;
 mod media_guard;
+mod media_guard_runtime;
 // `glyph mcp`, served before any Tauri builder exists.
 #[cfg(desktop)]
 mod mcp;

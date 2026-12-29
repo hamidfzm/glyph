@@ -6,7 +6,7 @@
 //!
 //! WebKit hands `asset://` media to GStreamer as well, never to Tauri's asset
 //! protocol handler, so the guard's source asks here for the file
-//! ([`answer`]): the asset scope decides, as it does for an image, and the web
+//! (`media_guard_runtime::answer`): the asset scope decides, as it does for an image, and the web
 //! process gets the open file rather than a path. A remote redirect can name an
 //! `asset://` URI too, so only one that carries this launch's key is answered,
 //! which the page adds to the media URLs it writes (`mediaSrc` in
@@ -25,13 +25,13 @@ use std::{
     sync::LazyLock,
 };
 
-use tauri::{Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager, Runtime, WebviewWindowBuilder};
 
 /// What a media URL has to carry for the app to open its file: 128 random
 /// bits, new at each launch. Without a random source there is none, and local
 /// media does not play.
 #[cfg(target_os = "linux")]
-static KEY: LazyLock<Option<String>> = LazyLock::new(|| {
+pub(crate) static KEY: LazyLock<Option<String>> = LazyLock::new(|| {
     let mut bytes = [0; 16];
     File::open("/dev/urandom")
         .and_then(|mut random| random.read_exact(&mut bytes))
@@ -57,43 +57,10 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     builder
 }
 
-/// Answers the guard's requests for a file, from every window: they share the
-/// web context of the first one built, which lives as long as the app.
-#[cfg(target_os = "linux")]
-pub fn answer<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    use gtk::{gio, glib};
-    use webkit2gtk::{UserMessage, UserMessageExt, WebContextExt, WebViewExt};
-
-    let scope = window.asset_protocol_scope();
-    window.with_webview(move |webview| {
-        let Some(context) = webview.inner().context() else {
-            return;
-        };
-        context.connect_user_message_received(move |_, message| {
-            if message.name().as_deref() != Some("glyph-open-media") {
-                return false;
-            }
-            let uri = message.parameters().and_then(|uri| uri.get::<String>());
-            let (message, scope) = (message.clone(), scope.clone());
-            // Off the main thread, which a slow disk or share would hold up.
-            glib::spawn_future_local(async move {
-                let file = gio::spawn_blocking(move || open_media(&scope, KEY.as_deref()?, &uri?))
-                    .await
-                    .ok()
-                    .flatten();
-                let file = file.map(|file| gio::UnixFDList::from_array([file]));
-                let reply = UserMessage::with_fd_list("glyph-media", None, file.as_ref());
-                message.send_reply(&reply);
-            });
-            true
-        });
-    })
-}
-
 /// The file an `asset://` media URL names, open, when the URL carries `key` and
 /// the asset scope allows the file.
 #[cfg(target_os = "linux")]
-fn open_media(scope: &tauri::scope::fs::Scope, key: &str, uri: &str) -> Option<File> {
+pub(crate) fn open_media(scope: &tauri::scope::fs::Scope, key: &str, uri: &str) -> Option<File> {
     let path = uri
         .strip_prefix("asset://localhost/")?
         .strip_suffix(&format!("?key={key}"))?;
@@ -145,11 +112,6 @@ pub fn guard<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn answer<R: Runtime>(_window: &WebviewWindow<R>) -> tauri::Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]
@@ -426,6 +388,11 @@ mod linux_tests {
         assert!(stdout.contains("1 passed"), "{stdout}");
     }
 
+    fn assert_in_child() {
+        let child = std::env::var_os("GLYPH_MEDIA_GUARD_CHILD").is_some();
+        assert!(child, "only `run_in_child` runs this test");
+    }
+
     #[test]
     fn local_uris_reach_only_the_guards_sources_which_refuse_to_start() {
         run_in_child("guarded_sources", None);
@@ -440,9 +407,7 @@ mod linux_tests {
     #[test]
     #[ignore = "a_player_without_gstreamer_plugins_has_a_sink_to_start_with runs it"]
     fn guarded_without_plugins() {
-        if std::env::var_os("GLYPH_MEDIA_GUARD_CHILD").is_none() {
-            return;
-        }
+        assert_in_child();
         let guard = load();
         unsafe { (guard.gst_init)(null_mut(), null_mut()) };
         let sink = || unsafe { (guard.find_factory)(c"autoaudiosink".as_ptr()) };
@@ -454,9 +419,7 @@ mod linux_tests {
     #[test]
     #[ignore = "local_uris_reach_only_the_guards_sources_which_refuse_to_start runs it"]
     fn guarded_sources() {
-        if std::env::var_os("GLYPH_MEDIA_GUARD_CHILD").is_none() {
-            return;
-        }
+        assert_in_child();
         let guard = load();
         unsafe { (guard.gst_init)(null_mut(), null_mut()) };
         let source = |uri| guard.source_for(uri).map(|(name, _)| name);

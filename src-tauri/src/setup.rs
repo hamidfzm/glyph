@@ -42,7 +42,7 @@ pub fn setup_app(
     // tauri.conf.json's window, which Tauri leaves to this hook
     // (`create: false`) so it gets the media guard like every other window.
     let window = windows_runtime::window_builder(app.handle(), windows::MAIN_WINDOW)?.build()?;
-    crate::media_guard::answer(&window)?;
+    crate::media_guard_runtime::answer(&window)?;
 
     for (file, auto_save) in STORES {
         let mut builder = app.store_builder(file);
