@@ -68,6 +68,13 @@ function tableBox(ctx: Ctx): Pick<ITableOptions, "width" | "indent"> {
   };
 }
 
+// Two tables with nothing between them read as one, at the first one's indent.
+function keepTablesApart(blocks: Block[]): Block[] {
+  return blocks.flatMap((block, i) =>
+    block instanceof Table && blocks[i - 1] instanceof Table ? [new Paragraph({}), block] : [block],
+  );
+}
+
 function blocksAt(quoteIndent: number, nodes: Node[], ctx: Ctx): Block[] {
   const outer = ctx.quoteIndent;
   ctx.quoteIndent = quoteIndent;
@@ -122,7 +129,7 @@ function tableBlock(el: Element, ctx: Ctx): Table {
 // into the surrounding document.
 function embedBlock(el: Element, ctx: Ctx): Table {
   // The table is what a quote moves in, not what the table holds.
-  const inner = blocksAt(0, Array.from(el.childNodes), ctx);
+  const inner = keepTablesApart(blocksAt(0, Array.from(el.childNodes), ctx));
   return new Table({
     ...tableBox(ctx),
     rows: [
@@ -237,5 +244,5 @@ export function convertHtmlToDocx(bodyHtml: string): Block[] {
   const doc = new DOMParser().parseFromString(bodyHtml, "text/html");
   const ctx: Ctx = { olInstance: 1, quoteIndent: 0 };
   const out = Array.from(doc.body.childNodes).flatMap((node) => blocksForNode(node, ctx));
-  return out.length ? out : [new Paragraph({})];
+  return out.length ? keepTablesApart(out) : [new Paragraph({})];
 }

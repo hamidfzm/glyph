@@ -167,6 +167,19 @@ describe("a quote in the DOCX export", () => {
     }
   });
 
+  it("keeps a quoted table apart from a table right before or after it", async () => {
+    // With nothing between them, a reader joins the two at the first one's indent.
+    const table = "<table><tr><td>cell</td></tr></table>";
+    const quote = `<blockquote>${table}</blockquote>`;
+    const embed = `<div class="markdown-embed">${quote}${table}</div>`;
+    for (const html of [`${quote}${table}`, `${table}${quote}`, `${quote}<div>${embed}</div>`]) {
+      const body = await docxBody(html);
+      for (const joined of Array.from(body.getElementsByTagName("w:tbl"))) {
+        expect(joined.nextElementSibling?.tagName).not.toBe("w:tbl");
+      }
+    }
+  });
+
   it("stops indenting quotes nested too deep to leave room for text", async () => {
     const nest = (inner: string) =>
       `${"<blockquote>".repeat(100)}${inner}${"</blockquote>".repeat(100)}`;
