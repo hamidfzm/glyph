@@ -34,6 +34,13 @@ const BLOCKS: [string, string, string][] = [
   ["a quote", "<blockquote>\n<p>said</p>\n</blockquote>", "stack"],
   ["a heading", "<h2>title</h2>", "fontSize"],
 ];
+const PICTURE = `<img src="${PNG}" alt="shot">`;
+/** `PNG` with the width its header declares changed to `width` pixels. */
+function pngOfWidth(width: number): string {
+  const bytes = Uint8Array.from(atob(PNG.split(",")[1]), (char) => char.charCodeAt(0));
+  new DataView(bytes.buffer).setUint32(16, width);
+  return `data:image/png;base64,${btoa(String.fromCharCode(...bytes))}`;
+}
 const nest = (depth: number, inner: string, tag = "ul") =>
   `${`<${tag}><li>a`.repeat(depth)}${inner}${`</li></${tag}>`.repeat(depth)}`;
 
@@ -88,6 +95,64 @@ describe("a list item in the PDF export", () => {
     expect(JSON.stringify(task.stack[0])).toContain("<svg");
   });
 
+  it("draws a picture under its step, between the paragraphs around it", () => {
+    for (const html of [
+      loose(`<p>${PICTURE}</p>\n<p>then</p>`),
+      tight(`<p>${PICTURE}</p>then`),
+      `<ol><li><p>item</p><p>${PICTURE}</p><p>then</p></li></ol>`,
+    ]) {
+      const [{ stack }] = pdfItems(html);
+      expect(stack.map((node) => Object.keys(node)[0])).toEqual(["text", "image", "text"]);
+      expect((stack[0].text as string[]).join("").trim()).toBe("item");
+      expect((stack[2].text as string[]).join("").trim()).toBe("then");
+    }
+  });
+
+  it("sets an item's paragraphs apart as it does any others", () => {
+    for (const box of ["", '<input type="checkbox"> ']) {
+      const [{ stack }] = pdfItems(`<ul><li><p>${box}a</p><p>b</p><p>c</p></li></ul>`);
+      expect(stack.map((node) => (node.margin as number[])[3])).toEqual([8, 8, 8]);
+    }
+  });
+
+  it("keeps text after a sub-list under it", () => {
+    for (const html of [loose("<ul><li>sub</li></ul>\n<p>then</p>"), tight("<ul></ul>then")]) {
+      const [{ stack }] = pdfItems(html);
+      expect(stack.map((node) => Object.keys(node)[0])).toEqual(["text", "ul", "text"]);
+    }
+  });
+
+  it("draws a picture that starts an item, under a line for its marker or checkbox", () => {
+    for (const inner of [PICTURE, `\n<p>${PICTURE}</p>\n`, `${PICTURE}<ul><li>sub</li></ul>`]) {
+      const [{ stack }] = pdfItems(`<ol><li>${inner}</li></ol>`);
+      expect(stack[0].text).toBe("\u00a0");
+      expect(stack[1]).toHaveProperty("image");
+    }
+    for (const tag of ["ul", "ol"]) {
+      const task = `<p><input type="checkbox"> ${PICTURE}</p>`;
+      const [{ stack }] = pdfItems(`<${tag}><li>${task}</li></${tag}>`);
+      // The line of text is what a numbered task's number stands on.
+      expect(JSON.stringify(stack[0])).toMatch(/<svg.*"\u00a0"/);
+      expect(stack[1]).toHaveProperty("image");
+    }
+  });
+
+  it("keeps the marker of an item whose first picture leaves nothing on its line", () => {
+    const [{ stack }] = pdfItems(`<ul><li><p><img src="x.webp"></p><p>${PICTURE}</p></li></ul>`);
+    expect(stack[0].text).toBe("\u00a0");
+    expect(stack[1]).toHaveProperty("image");
+  });
+
+  it("describes a picture it cannot draw on the item's line, beside a task's checkbox", () => {
+    const shot = '<img src="x.webp" alt="shot">';
+    const described = { text: [{ text: "shot", italics: true }] };
+    expect(pdfItems(`<ul><li>${shot}</li></ul>`)).toEqual([described]);
+    const [task] = pdfItems(`<ol><li><input type="checkbox">${shot}</li></ol>`) as unknown as [
+      { columns: Node[] },
+    ];
+    expect(task.columns[1]).toMatchObject(described);
+  });
+
   it("writes nothing for a wrapper that holds nothing", () => {
     expect(pdfItems("<ul><li><div></div></li></ul>")[0].stack).toHaveLength(1);
   });
@@ -131,18 +196,17 @@ describe("a list item in the PDF export", () => {
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
   });
 
-  it("leaves a list of text and sub-lists as it was", () => {
-    const list =
-      "<ul>\n<li>\n<p>a</p>\n<p>b</p>\n<ul>\n<li>sub</li>\n</ul>\n</li>\n<li>c</li>\n</ul>";
-    expect(convertHtmlToPdf(list)).toEqual([
+  it("leaves an item of one paragraph and sub-lists as it was", () => {
+    const sub = "<ul>\n<li>sub</li>\n</ul>";
+    const list = (li: string) => `<ul>\n<li>${li}\n</li>\n<li>c</li>\n</ul>`;
+    const expected = (text: string[]) => [
       {
-        ul: [
-          { stack: [{ text: ["a", "\n", "b", "\n", "\n"] }, { ul: [{ text: ["sub"] }] }] },
-          { text: ["c"] },
-        ],
+        ul: [{ stack: [{ text }, { ul: [{ text: ["sub"] }] }] }, { text: ["c"] }],
         margin: [0, 0, 0, 8],
       },
-    ]);
+    ];
+    expect(convertHtmlToPdf(list(`\n<p>a</p>\n${sub}`))).toEqual(expected(["a", "\n", "\n"]));
+    expect(convertHtmlToPdf(list(`a\n${sub}`))).toEqual(expected(["a\n", "\n"]));
   });
 });
 
@@ -209,6 +273,37 @@ describe("a list item in the DOCX export", () => {
     expect(paragraphs[2].getElementsByTagName("w:ilvl")[0].getAttribute("w:val")).toBe("1");
   });
 
+  it("writes further paragraphs and pictures as blocks under the item, in order", async () => {
+    const body = await docxBody(loose(`<p>${PICTURE}</p>\n<ul>\n<li>sub</li>\n</ul>\n<p>then</p>`));
+    const paragraphs = Array.from(body.getElementsByTagName("w:p"));
+    const numbered = (p: Element) => p.getElementsByTagName("w:numPr").length;
+    expect(paragraphs.map((p) => [p.textContent!.trim(), leftOf(p), numbered(p)])).toEqual([
+      ["item", null, 1],
+      ["", "720", 0],
+      ["sub", null, 1],
+      ["then", "720", 0],
+      ["next", null, 1],
+    ]);
+    expect(paragraphs[1].getElementsByTagName("w:drawing")).toHaveLength(1);
+  });
+
+  it.each([
+    ["on the item's line", (picture: string) => `<ul><li>${picture}</li></ul>`, 720],
+    ["under it", (picture: string) => `<ul><li><p>a</p><p>${picture}</p></li></ul>`, 720],
+    ["in a nested item", (picture: string) => nest(4, picture), 2880],
+    [
+      "in a quoted item",
+      (picture: string) => `<blockquote><ul><li>${picture}</li></ul></blockquote>`,
+      1440,
+    ],
+  ])("ends a wide picture %s at the page's margin", async (_, html, left) => {
+    const body = await docxBody(html(`<img src="${pngOfWidth(2000)}">`));
+    // 635 EMU to a twip.
+    const width = Number(body.getElementsByTagName("wp:extent")[0].getAttribute("cx")) / 635;
+    expect(left + width).toBeLessThanOrEqual(9026);
+    expect(left + width).toBeGreaterThan(8950);
+  });
+
   it("starts an item that is only a block on a line for its bullet", async () => {
     const [line, code] = Array.from((await docxBody(`<ul><li>${CODE}</li></ul>`)).children);
     expect(line.getElementsByTagName("w:numPr")).toHaveLength(1);
@@ -218,6 +313,21 @@ describe("a list item in the DOCX export", () => {
   it("puts the bullet of an item that is only a block on the side its text starts", async () => {
     const [bullet] = (await docxBody("<ul><li><blockquote>سلام</blockquote></li></ul>")).children;
     expect(bullet.getElementsByTagName("w:bidi")).toHaveLength(1);
+  });
+
+  it("puts an item's pictures and marker on the side its text starts", async () => {
+    const picture = `<p>${PICTURE}</p>`;
+    const sides = async (item: string) =>
+      Array.from((await docxBody(`<ul><li>${item}</li></ul>`)).getElementsByTagName("w:p")).map(
+        (p) => p.getElementsByTagName("w:bidi").length,
+      );
+    expect(await sides(`<p>سلام</p>${picture}<p>سلام</p>`)).toEqual([1, 1, 1]);
+    expect(await sides(`${picture}<p>سلام</p>`)).toEqual([1, 1]);
+    expect(await sides(`سلام${CODE}${PICTURE}`)).toEqual([1, 0, 1]);
+    expect(await sides(`<p>item</p>${picture}`)).toEqual([0, 0]);
+    // Each item goes by its own text, and the outer one's again after a sub-list.
+    const nested = `<ul><li><p>item</p>${picture}</li></ul>`;
+    expect(await sides(`<p>سلام</p>${nested}${picture}`)).toEqual([1, 0, 0, 1]);
   });
 
   it("lines a block up with its item past Word's nine levels, in a quote and out of one", async () => {
@@ -258,7 +368,7 @@ describe("a list item in the DOCX export", () => {
     expect((await docxParagraphs(html)).at(-1)).toEqual(["pq", "6480"]);
   });
 
-  it("leaves a list of text and sub-lists as it was", async () => {
+  it("leaves an item of one paragraph and sub-lists as it was", async () => {
     const list = "<ul>\n<li>\n<p>a</p>\n<ul>\n<li>sub</li>\n</ul>\n</li>\n<li>c</li>\n</ul>";
     const paragraphs = await docxParagraphs(list);
     expect(paragraphs.map(([text, left]) => [text!.trim(), left])).toEqual([

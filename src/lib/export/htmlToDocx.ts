@@ -34,6 +34,8 @@ interface Ctx {
   olInstance: number;
   // How far the quotes and list items around a block move it in, in twips.
   indent: number;
+  // The list item around a block, for the side of the page a picture goes on.
+  item?: Element;
 }
 
 const HEADING_BY_TAG: Record<string, IParagraphOptions["heading"]> = {
@@ -60,6 +62,11 @@ function isRtl(el: Element): true | undefined {
 
 function indentOf(ctx: Ctx): IParagraphOptions["indent"] {
   return ctx.indent ? { left: ctx.indent } : undefined;
+}
+
+// What a picture has of the page, in pixels: 15 twips each. Undefined for all of it.
+function imageWidthAt(indent: number): number | undefined {
+  return indent ? Math.floor((TEXT_WIDTH - indent) / 15) : undefined;
 }
 
 // A table's percentage is of the whole text width, whatever its indent.
@@ -166,18 +173,25 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     }
     // The box takes the bullet's place, at the indent of one.
     else if (isChecked !== null) listProps = { indent };
-    const children = inlineRuns(line);
+    const left = listProps.indent ? indent.left : INDENT_STEP * (wordLevel + 1);
+    const children = inlineRuns(line, { maxImageWidth: imageWidthAt(left) });
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
     out.push(
-      new Paragraph({ ...listProps, bidirectional: isRtl(line.firstChild ? line : li), children }),
+      new Paragraph({
+        ...listProps,
+        bidirectional: isRtl(line.textContent!.trim() ? line : li),
+        children,
+      }),
     );
-    const left = listProps.indent ? indent.left : INDENT_STEP * (wordLevel + 1);
+    const outer = ctx.item;
+    ctx.item = li;
     for (const block of blocks) {
       if (block.matches("ul, ol"))
         out.push(...listBlocks(block, block.matches("ol"), level + 1, ctx));
       else out.push(...blocksAt(left, [block], ctx));
     }
+    ctx.item = outer;
   }
   return out;
 }
@@ -211,10 +225,11 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
     ];
   }
   if (tag === "p") {
-    // 15 twips to a pixel.
-    const maxImageWidth = indent && Math.floor((TEXT_WIDTH - ctx.indent) / 15);
-    const children = inlineRuns(el, { maxImageWidth });
-    return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
+    const children = inlineRuns(el, { maxImageWidth: imageWidthAt(ctx.indent) });
+    // A picture has no text to go by, so it stays on the side of the item it is in.
+    const speaker = el.textContent!.trim() ? el : (ctx.item ?? el);
+    const bidirectional = isRtl(speaker);
+    return children.length ? [new Paragraph({ indent, bidirectional, children })] : [];
   }
   if (tag === "ul" || tag === "ol") return listBlocks(el, tag === "ol", 0, ctx);
   if (tag === "blockquote") return quoteBlocks(el, ctx);
