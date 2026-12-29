@@ -412,4 +412,12 @@ describe("LINK_COLOR", () => {
       0.0722 * channel(LINK_COLOR, 5);
     expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it("keeps the link and the style of an inline element that stands alone", () => {
+    expect(JSON.stringify(convertHtmlToPdf('<a href="https://a.b">site</a>'))).toContain(
+      '"link":"https://a.b"',
+    );
+    expect(JSON.stringify(convertHtmlToPdf("<em>plan.md</em>"))).toContain('"italics":true');
+    expect(JSON.stringify(convertHtmlToPdf("<strong>now</strong>"))).toContain('"bold":true');
+  });
 });

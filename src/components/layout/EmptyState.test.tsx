@@ -1,9 +1,10 @@
 import { platform } from "@tauri-apps/plugin-os";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { useSettings } from "@/hooks/useSettings";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
 import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { EmptyState } from "./EmptyState";
@@ -91,6 +92,30 @@ describe("EmptyState", () => {
     expect(tabs.openFile).toHaveBeenCalledWith(RECENT[1]);
   });
 
+  it("shows a new document's entry under the icon its plugin gives it", () => {
+    onTestFinished(
+      registerBoardView({
+        create: { title: () => "New Board", icon: "<svg><rect /></svg>", content: "{}" },
+      }),
+    );
+    renderEmptyState({ workspace: makeWorkspace() });
+    expect(row(/^New Board/).querySelector("[data-plugin-icon]")).toBeInTheDocument();
+  });
+
+  it("shows a recent file under the icon its plugin view brings", () => {
+    useStoredSettings(RECENT);
+    renderEmptyState();
+    const icon = () => row(/^board\.canvas/).querySelector("[data-plugin-icon]");
+    expect(icon()).toBeNull();
+    let remove = () => {};
+    act(() => {
+      remove = registerBoardView();
+    });
+    expect(icon()).toBeInTheDocument();
+    act(() => remove());
+    expect(icon()).toBeNull();
+  });
+
   it("has no recent section with nothing to list", () => {
     renderEmptyState();
     expect(screen.queryByText("Recent Files")).not.toBeInTheDocument();
@@ -123,7 +148,21 @@ describe("EmptyState", () => {
 
     fireEvent.click(row(/^New Note/));
     expect(tabs.createNoteInWorkspace).toHaveBeenCalledOnce();
-    fireEvent.click(row(/^New Canvas/));
-    expect(tabs.createCanvasInWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it("offers a new document of each type a plugin's view can create", () => {
+    const tabs = renderEmptyState({ workspace: makeWorkspace() });
+    expect(screen.queryByText("New Board")).not.toBeInTheDocument();
+    let remove = () => {};
+    act(() => {
+      remove = registerBoardView();
+    });
+    expect(row(/^New Board/).querySelector("svg")).toBeInTheDocument();
+    fireEvent.click(row(/^New Board/));
+    expect(tabs.createDocumentInWorkspace).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "board" }),
+    );
+    act(() => remove());
+    expect(screen.queryByText("New Board")).not.toBeInTheDocument();
   });
 });

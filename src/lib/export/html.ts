@@ -1,4 +1,4 @@
-import type { DOCUMENT_VIEW_CLASS } from "@/lib/documentBody";
+import type { ExportBodyClass } from "@/lib/documentBody";
 import { escapeStyleText, escapeXml } from "./escape";
 import { LAYOUT_OVERRIDES, SITE_LAYOUT, THEME_SCRIPT, THEME_TOGGLE_BUTTON } from "./siteChrome";
 import { DIAGRAM_THEME_CSS } from "./themedDiagrams";
@@ -11,7 +11,7 @@ export interface HtmlDocOptions {
   // below syncs to the reader's system preference.
   dark: boolean;
   // Wrapper class so bundled styles apply (markdown vs a plugin's document view).
-  bodyClass?: "markdown-body" | typeof DOCUMENT_VIEW_CLASS | "glyph-canvas-page";
+  bodyClass?: ExportBodyClass;
   // Multi-page site export: link a shared stylesheet instead of carrying the
   // collected app CSS inline in every page. The page then emits no <style> at
   // all (`css` is ignored); the shared sheet must include siteChromeCss().

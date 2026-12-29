@@ -71,6 +71,7 @@ function Tab({ mode = "view", searchOpen = false, onSearchClose = () => {}, ...r
         mode={mode}
         searchOpen={searchOpen}
         onSearchClose={onSearchClose}
+        onCommit={() => false}
         {...rest}
       />
       <MarkdownMounts />

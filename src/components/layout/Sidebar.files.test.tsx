@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PluginsContext } from "@/contexts/PluginsContext";
 import { SyncConfigProvider } from "@/contexts/SyncConfigProvider";
@@ -9,6 +9,7 @@ import { pickMoveDir } from "@/lib/pickers";
 import { createRegistry } from "@/lib/plugins/registry";
 import type { FileTreeFilter } from "@/lib/plugins/types";
 import { expectConsole } from "@/test/consoleGuard";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import {
   makeFileTab,
@@ -157,13 +158,36 @@ describe("Sidebar files panel", () => {
     );
   });
 
-  it("creates a canvas in the entry's directory from the file menu", async () => {
-    const createCanvas = vi.fn(async () => null);
-    renderSidebar({ workspace: makeWorkspace(), tabs: { createCanvas } });
+  it("draws a plugin's type with its own icon", () => {
+    const icon = '<svg viewBox="0 0 16 16"><circle r="4"/></svg>';
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "", icon } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon]")).not.toBeNull();
+  });
+
+  it("offers a plugin's type that has no icon", () => {
+    onTestFinished(registerBoardView({ create: { title: () => "New Board", content: "" } }));
+    renderSidebar({ workspace: makeWorkspace() });
+    fireEvent.contextMenu(screen.getByText("readme.md"));
+    const entry = screen.getByRole("menuitem", { name: "New Board" });
+    expect(entry.querySelector("[data-plugin-icon], svg")).toBeNull();
+  });
+
+  it("creates a document of a plugin's type in the entry's directory from the file menu", async () => {
+    onTestFinished(registerBoardView());
+    const createFromView = vi.fn(async () => null);
+    renderSidebar({ workspace: makeWorkspace(), tabs: { createFromView } });
 
     fireEvent.contextMenu(screen.getByText("readme.md"));
-    fireEvent.click(screen.getByText("New Canvas"));
-    await waitFor(() => expect(createCanvas).toHaveBeenCalledWith("/tmp/notes"));
+    fireEvent.click(screen.getByText("New Board"));
+    await waitFor(() =>
+      expect(createFromView).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "board" }),
+        "/tmp/notes",
+      ),
+    );
   });
 
   it("renames an entry from the file menu", async () => {

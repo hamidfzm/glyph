@@ -41,8 +41,8 @@ The startup chunk is the markdown viewer shell: React, the remark/rehype
 pipeline, the Tauri API glue, i18n, and the app shell components. Everything
 optional loads on first use:
 
-- Editor (CodeMirror), canvas, and the settings modals are `lazy()`
-  components (`lazyEditor`, `lazyCanvas`, `lazySettings`,
+- Editor (CodeMirror) and the settings modals are `lazy()`
+  components (`lazyEditor`, `lazySettings`,
   `lazyWorkspaceSettings`). The vim and VS Code keymaps load on top of the
   editor only when selected (`src/lib/editorKeymap.ts`), as the budgeted
   `vimKeymap-*` and `vscodeKeymap-*` chunks: a static import that pulls one
@@ -50,9 +50,9 @@ optional loads on first use:
 - The prompt that lists the links a rename or move changes (`lazyRelinkConfirm`)
   loads the first time it is shown. The unsaved-changes prompt stays in the startup
   chunk: a window that closes must not wait for code to ask.
-- The graph view and the notebook viewer are their core plugins' own chunks
-  (`src/plugins/core/graph/`, `src/plugins/core/notebook/`), fetched when the
-  plugin loads.
+- The graph view, the notebook viewer and the canvas board are their core
+  plugins' own chunks (`src/plugins/core/graph/`, `src/plugins/core/notebook/`,
+  `src/plugins/core/canvas/`), fetched when the plugin loads.
 - The AI chat panel (`lazyAIChatPanel`) loads on first open, and the AI
   providers, the assistant's tool loop and the code that runs its tool calls
   load on the first question (`useAIChat`). The plugin marketplace rides in the settings chunk as its

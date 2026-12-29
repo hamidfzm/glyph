@@ -3,7 +3,6 @@
 @import "./platform.css";
 @import "./markdown.css";
 @import "./wikilinkPreview.css";
-@import "./canvas.css";
 @import "./settings.css";
 @import "./tabs.css";
 @import "./title-bar.css";
@@ -27,9 +26,6 @@
   --color-surface: #ffffff;
   --color-surface-secondary: #f6f7fa;
   --color-surface-tertiary: #eceef4;
-  /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%. */
-  --glyph-canvas-group-bg: rgba(246, 247, 250, 0.6);
-  --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
   --color-text-primary: #202332;
   --color-text-secondary: #636a7d;
   --color-text-tertiary: #636a7d;
@@ -60,8 +56,6 @@
   --color-surface: #191b23;
   --color-surface-secondary: #13151c;
   --color-surface-tertiary: #232733;
-  --glyph-canvas-group-bg: rgba(19, 21, 28, 0.6);
-  --glyph-canvas-selection: rgba(147, 168, 255, 0.45);
   --color-text-primary: #eceff9;
   --color-text-secondary: #a3abc0;
   --color-text-tertiary: #a3abc0;

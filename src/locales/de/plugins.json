@@ -86,6 +86,10 @@
     "notebook": {
       "name": "Jupyter Notebooks",
       "description": ".ipynb-Dateien mit ihren Zellen öffnen, samt Code, Ausgaben, Mathematik und Bildern. Ausgeschaltet öffnet sich ein Notebook als JSON-Quelltext."
+    },
+    "canvas": {
+      "name": "Canvas-Boards",
+      "description": ".canvas-Dateien als Boards mit Karten öffnen und neue anlegen. Ausgeschaltet öffnet sich ein Canvas als JSON-Quelltext."
     }
   }
 }

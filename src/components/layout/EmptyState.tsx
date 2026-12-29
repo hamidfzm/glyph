@@ -1,16 +1,19 @@
 import { useTranslation } from "react-i18next";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
-import { NewCanvasIcon } from "@/components/icons/NewCanvasIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { usePlatform } from "@/hooks/usePlatform";
+import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useSettings } from "@/hooks/useSettings";
 import { formatAccelerator } from "@/lib/accelerator";
 import { resolveBindings } from "@/lib/keybindings";
 import { lastSegment, parentDir } from "@/lib/paths";
 import { isMobile } from "@/lib/platform";
+import { contributionKey } from "@/lib/plugins/contributionKey";
+import { creatableViews, documentViews, newDocumentTitle } from "@/lib/plugins/documentViews";
 import { EmptyStateRow } from "./EmptyStateRow";
 import { FileIcon } from "./FileIcon";
 import { GlyphMark } from "./GlyphMark";
@@ -32,8 +35,9 @@ export function EmptyState() {
     openFolder,
     createWorkspace,
     createNoteInWorkspace,
-    createCanvasInWorkspace,
+    createDocumentInWorkspace,
   } = useTabsContext();
+  const newFromViews = creatableViews(useRegistryEntries(documentViews));
   const mobile = isMobile(platform);
   const bindings = resolveBindings(settings.keybindings.overrides);
   // A phone has no keyboard, no folder workspaces, and lends the app a picked
@@ -72,11 +76,16 @@ export function EmptyState() {
                   label={t("emptyState.newNote")}
                   onClick={createNoteInWorkspace}
                 />
-                <EmptyStateRow
-                  icon={<NewCanvasIcon />}
-                  label={t("emptyState.newCanvas")}
-                  onClick={createCanvasInWorkspace}
-                />
+                {newFromViews.map((view) => (
+                  <EmptyStateRow
+                    key={contributionKey(view)}
+                    icon={
+                      view.create.icon ? <PluginIcon svg={view.create.icon} /> : <FileTextIcon />
+                    }
+                    label={newDocumentTitle(view)}
+                    onClick={() => createDocumentInWorkspace(view)}
+                  />
+                ))}
               </>
             ) : (
               <>

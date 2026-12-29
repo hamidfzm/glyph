@@ -1,3 +1,5 @@
+import { ask } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +20,9 @@ vi.mock("@/lib/documentHighlight", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/documentHighlight")>()),
   locateLineInDocument: vi.fn(() => true),
 }));
+
+vi.mock("@tauri-apps/plugin-dialog", () => ({ ask: vi.fn() }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => {}) }));
 
 const workspace = { root: "/ws", expanded: new Set<string>(), nodes: new Map() };
 const navigation = createNavigationApi(() => "/ws");
@@ -83,6 +88,16 @@ describe("usePluginAppBridge", () => {
     renderBridge();
     expect(pluginAppState().workspaceRoot).toBeNull();
     expect(pluginAppState().activeDocument).toBeNull();
+  });
+
+  it.each([true, false])("asks before opening a plugin's link (answer %s)", async (isAllowed) => {
+    vi.mocked(ask).mockReset().mockResolvedValue(isAllowed);
+    vi.mocked(openUrl).mockClear();
+    renderBridge({ workspace });
+    navigation.openExternal("https://jsoncanvas.org");
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(openUrl).mock.calls).toEqual(isAllowed ? [["https://jsoncanvas.org"]] : []);
   });
 
   it("opens the file a plugin navigates to", async () => {

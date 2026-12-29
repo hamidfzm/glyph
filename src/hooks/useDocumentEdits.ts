@@ -26,8 +26,9 @@ interface UseDocumentEditsOptions {
 }
 
 /**
- * Programmatic (non-typed) document edits (checklist toggles, canvas commits,
- * and plugin renderers saving their block) with a per-tab undo/redo stack.
+ * Programmatic (non-typed) document edits (checklist toggles, commits from
+ * plugin document views, and plugin renderers saving their block) with a
+ * per-tab undo/redo stack.
  * The text editor keeps its own history for typed input.
  */
 export function useDocumentEdits({
@@ -63,6 +64,22 @@ export function useDocumentEdits({
     [enqueueWrite, markSelfSave, stateRef],
   );
 
+  const applyToBuffer = useCallback(
+    (id: string, next: string) =>
+      updateActiveFile(id, (f) => ({
+        ...f,
+        editContent: next,
+        dirty: true,
+        revision: f.revision + 1,
+      })),
+    [updateActiveFile],
+  );
+
+  const pushHistory = useCallback((id: string, before: string, after: string) => {
+    const current = editHistory.current.get(id) ?? emptyHistory();
+    editHistory.current.set(id, pushEntry(current, { before, after }));
+  }, []);
+
   // Apply a programmatic edit. A tab in edit/split mode, or one still holding
   // unsaved edits, takes it in the buffer so the save path writes everything
   // together; only a clean view-mode tab writes straight to disk, following the
@@ -70,12 +87,7 @@ export function useDocumentEdits({
   const applyProgrammaticEdit = useCallback(
     async (id: string, file: FileState, next: string): Promise<boolean> => {
       if (file.mode !== EDITOR_MODE.view || file.dirty) {
-        updateActiveFile(id, (f) => ({
-          ...f,
-          editContent: next,
-          dirty: true,
-          revision: f.revision + 1,
-        }));
+        applyToBuffer(id, next);
         return true;
       }
 
@@ -102,20 +114,17 @@ export function useDocumentEdits({
         return false;
       }
     },
-    [updateActiveFile, writeForTab],
+    [applyToBuffer, updateActiveFile, writeForTab],
   );
 
   // Apply an edit and push one undo entry for it.
   const recordEdit = useCallback(
     async (id: string, file: FileState, before: string, next: string): Promise<boolean> => {
       const applied = await applyProgrammaticEdit(id, file, next);
-      if (applied) {
-        const current = editHistory.current.get(id) ?? emptyHistory();
-        editHistory.current.set(id, pushEntry(current, { before, after: next }));
-      }
+      if (applied) pushHistory(id, before, next);
       return applied;
     },
-    [applyProgrammaticEdit],
+    [applyProgrammaticEdit, pushHistory],
   );
 
   // Toggle a checklist item by source line number. Pushes the change onto the
@@ -134,20 +143,24 @@ export function useDocumentEdits({
     [findFile, recordEdit],
   );
 
-  // Commit a finished document edit produced by a non-text editor (e.g. the
-  // canvas board): apply it and push one undo entry, exactly like toggleTask.
-  // `next` is the full new content; a no-op (unchanged content) is ignored.
+  // Commit a finished document edit produced by a non-text editor (a plugin's
+  // document view) and push one undo entry. `next` is the full new content; a
+  // no-op (unchanged content) is ignored. It always joins the buffer, in view
+  // mode too: a commit can hold text typed just before its editor closed, which
+  // a failed direct write would lose. False when the tab is gone.
   const commitEdit = useCallback(
-    async (id: string, next: string) => {
+    (id: string, next: string): boolean => {
       const file = findFile(id);
-      if (!file) return;
+      if (!file) return false;
       /* v8 ignore start -- defensive: every open file has content loaded, so the null fallback is unreachable */
       const before = liveContentOf(file) ?? "";
       /* v8 ignore stop */
-      if (next === before) return;
-      await recordEdit(id, file, before, next);
+      if (next === before) return true;
+      applyToBuffer(id, next);
+      pushHistory(id, before, next);
+      return true;
     },
-    [findFile, recordEdit],
+    [applyToBuffer, findFile, pushHistory],
   );
 
   // Save a plugin renderer's block of the file at `path`. A source document is
@@ -188,6 +201,11 @@ export function useDocumentEdits({
     [applyProgrammaticEdit, findFile, forgetHistory],
   );
 
+  // An edit recorded while the undo or redo was being written owns the stack now.
+  const stepHistory = useCallback((id: string, from: TabHistory, to: TabHistory) => {
+    if (editHistory.current.get(id) === from) editHistory.current.set(id, to);
+  }, []);
+
   const undoEdit = useCallback(
     async (id: string) => {
       const history = editHistory.current.get(id);
@@ -195,9 +213,9 @@ export function useDocumentEdits({
       const result = popUndo(history);
       if (!result) return;
       const applied = await replay(id, result.entry.after, result.entry.before);
-      if (applied) editHistory.current.set(id, result.next);
+      if (applied) stepHistory(id, history, result.next);
     },
-    [replay],
+    [replay, stepHistory],
   );
 
   const redoEdit = useCallback(
@@ -207,9 +225,9 @@ export function useDocumentEdits({
       const result = popRedo(history);
       if (!result) return;
       const applied = await replay(id, result.entry.before, result.entry.after);
-      if (applied) editHistory.current.set(id, result.next);
+      if (applied) stepHistory(id, history, result.next);
     },
-    [replay],
+    [replay, stepHistory],
   );
 
   return { toggleTask, commitEdit, editFencedBlock, undoEdit, redoEdit, forgetHistory };

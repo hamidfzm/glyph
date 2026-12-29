@@ -3,12 +3,10 @@ import { useTabsContext } from "@/contexts/TabsContext";
 import { useDocumentView } from "@/hooks/useDocumentView";
 import { useCanSplit } from "@/hooks/useMediaQuery";
 import { useTaskList } from "@/hooks/useTaskList";
-import { isCanvasFile } from "@/lib/canvasExtensions";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { isImageFile } from "@/lib/imageExtensions";
 import { EDITOR_MODE, effectiveEditorMode } from "@/lib/settings";
 import { liveContentOf } from "@/lib/tabs";
-import { CanvasPane } from "./CanvasPane";
 import { DocumentViewPane } from "./DocumentViewPane";
 import { MarkdownEditor, SplitView } from "./editor/lazyEditor";
 import { ImageViewer } from "./markdown/ImageViewer";
@@ -37,10 +35,8 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     toggleTask,
   } = useTabsContext();
 
-  const handleCanvasChange = useCallback(
-    (serialized: string) => {
-      if (activeTabId) commitEdit(activeTabId, serialized);
-    },
+  const handleCommit = useCallback(
+    (text: string) => activeTabId !== null && commitEdit(activeTabId, text),
     [activeTabId, commitEdit],
   );
 
@@ -53,7 +49,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
     [activeTabId, activePath, editFencedBlock],
   );
 
-  const { view, readOnly, pending } = useDocumentView(activePath);
+  const { view, ownPane, pending } = useDocumentView(activePath);
 
   const { handleToggle: handleTaskToggle } = useTaskList({ activeTabId, toggleTask });
   // Split needs two panes' width; on a narrow (phone) viewport a split tab
@@ -108,7 +104,7 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
 
   if (pending) return <div className="flex-1" />;
 
-  if (readOnly) {
+  if (ownPane) {
     return (
       <DocumentViewPane
         key={`${activeTab.id}:${file.path}`}
@@ -116,22 +112,11 @@ export function TabContent({ searchOpen, onSearchClose }: TabContentProps) {
         content={content}
         filePath={file.path}
         mode={mode}
+        onCommit={handleCommit}
         initialScrollTop={file.scrollTop}
         onScrollChange={saveScrollPosition}
         searchOpen={searchOpen}
         onSearchClose={onSearchClose}
-      />
-    );
-  }
-
-  if (isCanvasFile(file.path)) {
-    return (
-      <CanvasPane
-        tabId={activeTab.id}
-        file={file}
-        content={content}
-        onOpenFile={handleOpenWikilink}
-        onChange={handleCanvasChange}
       />
     );
   }

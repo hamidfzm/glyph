@@ -34,7 +34,7 @@ describe("isFencedDocument", () => {
     ["an Android content id", "content://com.android.providers.downloads/document/msf%3A12", false],
     ["a markdown note", "/p/notes.md", false],
     ["a notebook, whatever plugin is on", "/p/analysis.ipynb", true],
-    ["a canvas", "/p/board.canvas", false],
+    ["a canvas, whatever plugin is on", "/p/board.canvas", true],
     ["a .d2 diagram", "/p/arch.d2", true],
     ["a file whose plugin is off", "/p/seq.puml", true],
   ])("%s: %s", (_, path, fenced) => {

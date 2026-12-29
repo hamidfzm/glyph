@@ -50,6 +50,7 @@ import { TitleBar } from "./layout/TitleBar";
 import { ContextMenu } from "./menu/ContextMenu";
 import { CommandPalette } from "./modals/CommandPalette";
 import { MarkdownMounts } from "./plugins/MarkdownMounts";
+import { PluginContextMenu } from "./plugins/PluginContextMenu";
 
 // All the wiring that used to live inside App: menu events, AI/TTS/Print
 // controllers, native-menu enable state, zoom, context menu, autosave. The
@@ -288,6 +289,7 @@ export function AppShell() {
       </AppMenuProvider>
 
       <MarkdownMounts />
+      <PluginContextMenu />
 
       <ExportToasts
         exporting={exporters.exporting}

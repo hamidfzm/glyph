@@ -13,7 +13,8 @@ const INDENT_PX = 12;
 const INPUT_CLASS =
   "w-full text-[length:var(--glyph-text-base)] leading-[17px] py-2 px-2 rounded-[7px] bg-[var(--color-surface)] border border-[var(--color-accent)] text-[var(--color-text-primary)] outline-none";
 
-export type EntryEditKind = "note" | "canvas" | "folder";
+/** A `note` is any file. */
+export type EntryEditKind = "note" | "folder";
 
 export interface EntryEditingState {
   path: string;

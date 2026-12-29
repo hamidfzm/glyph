@@ -404,7 +404,7 @@ pub fn run() {
             commands::directory::read_directory,
             commands::directory::list_markdown_files,
             commands::entries::create::create_note,
-            commands::entries::create::create_canvas,
+            commands::entries::create::create_document,
             commands::entries::create::create_folder,
             commands::entries::rename_path::rename_path,
             commands::entries::duplicate_path::duplicate_path,

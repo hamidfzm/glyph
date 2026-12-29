@@ -1,11 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { pickSave } from "@/lib/pickers";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
+import type { DocumentViewEntry, ExportedBoard } from "@/lib/plugins/types";
 import type { PrintSettings } from "@/lib/settings";
 import { deferred } from "@/test/deferred";
 import { useWithExportNotice } from "@/test/exportNoticeHarness";
 import { AI_REPLY_HTML } from "@/test/fixtures/aiReply";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { useExport } from "./useExport";
 import type { ExportNoticeActions } from "./useExportNotice";
@@ -16,20 +19,11 @@ vi.mock("@/lib/pickers", () => ({
 
 import type { TocEntry } from "./useTableOfContents";
 
-// Canvas export sources are mocked so the tests control the produced output.
-const buildBoardMock = vi.fn();
-const buildDocumentMock = vi.fn();
-const buildModelMock = vi.fn();
-const buildCanvasPdfMock = vi.fn();
-vi.mock("@/lib/canvas/exportDoc", () => ({
-  buildCanvasBoardHtml: (...args: unknown[]) => buildBoardMock(...args),
-  buildCanvasDocumentHtml: (...args: unknown[]) => buildDocumentMock(...args),
-}));
-vi.mock("@/lib/canvas/exportModel", () => ({
-  buildCanvasBoardModel: (...args: unknown[]) => buildModelMock(...args),
-}));
-vi.mock("@/lib/export/canvasPdf", () => ({
-  buildCanvasPdf: (...args: unknown[]) => buildCanvasPdfMock(...args),
+// What the board exports is mocked so the tests control the produced output.
+const canvas = { page: vi.fn(), board: vi.fn() };
+const buildBoardPdfMock = vi.fn();
+vi.mock("@/lib/export/boardPdf", () => ({
+  buildBoardPdf: (...args: unknown[]) => buildBoardPdfMock(...args),
 }));
 vi.mock("@/lib/export/pdfFonts", () => import("@/test/robotoVfs"));
 
@@ -58,21 +52,25 @@ function setBody(): void {
   mountDocumentBody("<h1>Intro</h1>");
 }
 
+const BOARD: ExportedBoard = { width: 10, height: 10, boxes: [], edges: "<svg/>" };
+
+function element(text: string): HTMLElement {
+  const el = document.createElement("section");
+  el.textContent = text;
+  return el;
+}
+
 function setCanvas(): void {
-  const board = document.createElement("div");
-  board.className = "glyph-canvas";
-  document.body.appendChild(board);
+  onTestFinished(registerBoardView({ exports: canvas }));
+  document.body.insertAdjacentHTML("beforeend", "<div data-editable-view><div></div></div>");
 }
 
 beforeEach(() => {
   vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
   vi.mocked(pickSave).mockReset();
-  buildBoardMock.mockReset().mockResolvedValue('<div class="glyph-canvas-export">board</div>');
-  buildDocumentMock.mockReset().mockResolvedValue("<section><h1>Card</h1></section>");
-  buildModelMock
-    .mockReset()
-    .mockResolvedValue({ width: 10, height: 10, cards: [], edgesSvg: "<svg/>" });
-  buildCanvasPdfMock.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3]));
+  canvas.page.mockReset().mockImplementation(() => element("card"));
+  canvas.board.mockReset().mockReturnValue(BOARD);
+  buildBoardPdfMock.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3]));
 });
 
 afterEach(() => {
@@ -88,6 +86,14 @@ describe("useExport", () => {
     });
     expect(pickSave).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("does nothing with no document open", async () => {
+    const { result } = renderExport({ filePath: undefined });
+    await act(async () => {
+      await result.current.exportHtml();
+    });
+    expect(pickSave).not.toHaveBeenCalled();
   });
 
   it("does nothing in edit mode, where the only markdown body is an AI reply", async () => {
@@ -237,8 +243,8 @@ describe("useExport", () => {
     spy.mockRestore();
   });
 
-  // Raw HTML in a note can carry the board's class names; the file decides.
-  it("exports a note as a document even when its DOM carries the board's class", async () => {
+  // Raw HTML in a note can carry the board's markup; the file decides.
+  it("exports a note as a document even when its DOM carries a board's markup", async () => {
     setBody();
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue("/out.html");
@@ -247,7 +253,7 @@ describe("useExport", () => {
       await result.current.exportHtml();
     });
 
-    expect(buildBoardMock).not.toHaveBeenCalled();
+    expect(canvas.page).not.toHaveBeenCalled();
     const call = vi.mocked(invoke).mock.calls.find((c) => c[0] === "write_file");
     expect(call).toBeTruthy();
   });
@@ -261,12 +267,12 @@ describe("useExport", () => {
     });
 
     expect(pickSave).toHaveBeenCalledWith("board.html", "HTML", ["html"]);
-    expect(buildBoardMock).toHaveBeenCalled();
+    expect(canvas.page).toHaveBeenCalledWith(expect.anything(), "html");
     const call = vi.mocked(invoke).mock.calls.find((c) => c[0] === "write_file");
     expect(call).toBeTruthy();
     const content = (call![1] as { content: string }).content;
-    expect(content).toContain("glyph-canvas-export");
-    expect(content).toContain('class="glyph-canvas-page"');
+    expect(content).toContain("<section>card</section>");
+    expect(content).toContain('class="glyph-view-page"');
   });
 
   it("exports a canvas tab to PDF as the spatial vector board", async () => {
@@ -278,13 +284,10 @@ describe("useExport", () => {
     });
 
     expect(pickSave).toHaveBeenCalledWith("board.pdf", "PDF", ["pdf"]);
-    expect(buildModelMock).toHaveBeenCalled();
-    expect(buildCanvasPdfMock).toHaveBeenCalledWith(
-      expect.objectContaining({ edgesSvg: "<svg/>" }),
+    expect(buildBoardPdfMock).toHaveBeenCalledWith(
+      BOARD,
       expect.objectContaining({ title: expect.any(String) }),
     );
-    // The linearised document path belongs to DOCX/EPUB, not PDF.
-    expect(buildDocumentMock).not.toHaveBeenCalled();
     const call = vi.mocked(invoke).mock.calls.find((c) => c[0] === "write_binary_file");
     expect(call).toBeTruthy();
     expect((call![1] as { contents: number[] }).contents).toEqual([1, 2, 3]);
@@ -293,8 +296,8 @@ describe("useExport", () => {
   it("skips the PDF write when the board model is empty", async () => {
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue("/out.pdf");
-    buildModelMock.mockResolvedValue(null);
-    const { result } = renderExport();
+    canvas.board.mockReturnValue(null);
+    const { result } = renderExport({ filePath: "/docs/board.canvas" });
     await act(async () => {
       await result.current.exportPdf();
     });
@@ -321,27 +324,25 @@ describe("useExport", () => {
     expect(vi.mocked(invoke).mock.calls.filter((c) => c[0] === "write_binary_file")).toHaveLength(
       1,
     );
-    // Diagrams are light in a book; DOCX has none to draw.
-    expect(buildDocumentMock.mock.calls).toEqual([[["light"]], [[]]]);
+    expect(canvas.page.mock.calls.map(([, format]) => format)).toEqual(["epub", "docx"]);
   });
 
   it("does not write when the canvas save dialog is cancelled", async () => {
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue(null);
-    const { result } = renderExport();
+    const { result } = renderExport({ filePath: "/docs/board.canvas" });
     await act(async () => {
       await result.current.exportPdf();
     });
-    expect(buildDocumentMock).not.toHaveBeenCalled();
+    expect(canvas.board).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
   });
 
   it("skips the write when the board yields no exportable content", async () => {
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue("/out.html");
-    buildBoardMock.mockResolvedValue(null);
-    buildDocumentMock.mockResolvedValue(null);
-    const { result } = renderExport();
+    canvas.page.mockReturnValue(null);
+    const { result } = renderExport({ filePath: "/docs/board.canvas" });
     await act(async () => {
       await result.current.exportHtml();
     });
@@ -355,7 +356,9 @@ describe("useExport", () => {
   it("reports a canvas export that fails to render", async () => {
     setCanvas();
     vi.mocked(pickSave).mockResolvedValue("/out.html");
-    buildBoardMock.mockRejectedValue(new Error("render failed"));
+    canvas.page.mockImplementation(() => {
+      throw new Error("render failed");
+    });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { result } = renderExport({ filePath: "/docs/board.canvas" });
     await act(async () => {
@@ -411,5 +414,125 @@ describe("useExport", () => {
       await pending;
     });
     expect(result.current.exporting).toBeNull();
+  });
+
+  describe("of a plugin's editable view", () => {
+    const page = vi.fn();
+    const board = vi.fn();
+    let dispose: () => void;
+
+    function register(over: Partial<DocumentViewEntry> = {}) {
+      dispose = registerDocumentView({
+        pluginId: "demo",
+        id: "board",
+        extensions: ["board"],
+        language: "json",
+        title: () => "Board",
+        mount: vi.fn(),
+        editable: true,
+        exports: { page, board },
+        ...over,
+      });
+    }
+
+    function mountView(): HTMLElement {
+      document.body.innerHTML = "<div data-editable-view><div><input></div></div>";
+      return document.querySelector("[data-editable-view] > div") as HTMLElement;
+    }
+
+    function showNoteInstead() {
+      document.body.innerHTML = "";
+      setBody();
+    }
+
+    beforeEach(() => {
+      page.mockReset().mockImplementation(() => element("drawn"));
+      board.mockReset().mockReturnValue(BOARD);
+      vi.mocked(pickSave).mockResolvedValue("/out");
+    });
+
+    afterEach(() => dispose());
+
+    it("writes the page and the board the plugin hands over", async () => {
+      register();
+      const live = mountView();
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      await act(() => result.current.exportHtml());
+      expect(page).toHaveBeenCalledWith(expect.objectContaining({ live }), "html");
+      expect(vi.mocked(invoke).mock.lastCall?.[1]).toMatchObject({
+        content: expect.stringContaining("<section>drawn</section>"),
+      });
+      await act(() => result.current.exportPdf());
+      expect(buildBoardPdfMock).toHaveBeenCalledWith(BOARD, expect.anything());
+      await act(() => result.current.exportEpub());
+      await act(() => result.current.exportDocx());
+      expect(page.mock.calls.map(([, format]) => format)).toEqual(["html", "epub", "docx"]);
+      expect(vi.mocked(invoke).mock.calls.map(([command]) => command)).toEqual([
+        "write_file",
+        "write_binary_file",
+        "write_binary_file",
+        "write_binary_file",
+      ]);
+    });
+
+    it("commits what is being typed first", async () => {
+      register();
+      const order: string[] = [];
+      const field = mountView().querySelector("input") as HTMLInputElement;
+      field.addEventListener("blur", () => order.push("commit"));
+      page.mockImplementation(() => {
+        order.push("page");
+        return null;
+      });
+      field.focus();
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      await act(() => result.current.exportHtml());
+      expect(order).toEqual(["commit", "page"]);
+      expect(field).toHaveFocus();
+    });
+
+    it("writes nothing when the tab closes while the export waits", async () => {
+      register();
+      mountView();
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      let pending!: Promise<void>;
+      await act(async () => {
+        pending = result.current.exportHtml();
+      });
+      await vi.waitFor(() => expect(result.current.exporting).toBe("html"));
+      showNoteInstead();
+      await act(() => pending);
+      expect(page).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when the tab closed behind the save dialog", async () => {
+      register();
+      mountView();
+      vi.mocked(pickSave).mockImplementation(async () => {
+        showNoteInstead();
+        return "/out";
+      });
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      await act(() => result.current.exportHtml());
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it("offers no save dialog for a view without exports", async () => {
+      register({ exports: undefined });
+      mountView();
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      await act(() => result.current.exportHtml());
+      expect(pickSave).not.toHaveBeenCalled();
+    });
+
+    it("exports the source when the view failed to mount", async () => {
+      register();
+      setBody();
+      const { result } = renderExport({ filePath: "/docs/plan.board" });
+      await act(() => result.current.exportHtml());
+      expect(page).not.toHaveBeenCalled();
+      expect(invoke).toHaveBeenCalledWith("write_file", expect.anything());
+    });
   });
 });

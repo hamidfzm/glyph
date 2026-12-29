@@ -48,6 +48,10 @@ describe("mountMarkdown", () => {
     ["something that is not an element", { el: {}, markdown: "" }],
     ["markdown that is not a string", { el: document.createElement("div"), markdown: 7 }],
     [
+      "a task handler that is not a function",
+      { el: document.createElement("div"), markdown: "", onTaskToggle: true },
+    ],
+    [
       "a path that is not a string",
       { el: document.createElement("div"), markdown: "", filePath: 7 },
     ],
