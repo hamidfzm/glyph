@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
@@ -35,6 +35,30 @@ const switcher = () => screen.getByRole("button", { name: "notes" });
 const itemNames = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
 
 describe("WorkspaceSwitcher", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.dir = "";
+  });
+
+  it.each([
+    ["left", "ltr", "300px"],
+    ["right", "rtl", "380px"],
+  ])("lines its menu up with the name's %s edge in %s", (_edge, dir, left) => {
+    document.documentElement.dir = dir;
+    // Read for the button and for the menu, which is 120 wide.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 300,
+      right: 500,
+      bottom: 60,
+      width: 120,
+      height: 90,
+    } as DOMRect);
+    renderSwitcher(["/work/docs"]);
+    fireEvent.click(switcher());
+    expect(screen.getByRole("menu").style.left).toBe(left);
+    expect(screen.getByRole("menu").style.top).toBe("60px");
+  });
+
   it("lists the other recent workspaces with the folder each is in", () => {
     renderSwitcher(["/work/docs", ROOT, "/home/docs", "/home/یادداشت"]);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
