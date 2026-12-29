@@ -1,0 +1,17 @@
+diff --git a/build/pdfmake.js b/build/pdfmake.js
+index 1d1184d6ed574f761408e9cc20ee8e1692f990e1..5716c714137e5a4d1ec2aba5a4cbb30a88ca0543 100644
+--- a/build/pdfmake.js
++++ b/build/pdfmake.js
+@@ -55722,8 +55722,10 @@ class DocumentContext extends (events_namespaceFn().EventEmitter) {
+     } = this.pageSnapshot();
+     pageCtx.availableWidth = this.getCurrentPage().pageSize.width - this.pageMargins.left - this.pageMargins.right;
+     if (isSnapshot && this.marginXTopParent) {
+-      pageCtx.availableWidth -= this.marginXTopParent[0];
+-      pageCtx.availableWidth -= this.marginXTopParent[1];
++      // The outer column group also includes enclosing stack margins and list indents.
++      // Detached blocks do not save active margins.
++      pageCtx.availableWidth -= pageCtx.activeMarginLeft ?? this.marginXTopParent[0];
++      pageCtx.availableWidth -= pageCtx.activeMarginRight ?? this.marginXTopParent[1];
+     }
+   }
+   pageSnapshot() {
