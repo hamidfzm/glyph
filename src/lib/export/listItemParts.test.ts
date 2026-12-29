@@ -137,9 +137,14 @@ describe("a list item in the PDF export", () => {
     }
   });
 
-  it("describes a picture it cannot draw, once", () => {
-    const [item] = pdfItems('<ul><li><img src="x.webp" alt="shot"></li></ul>');
-    expect(JSON.stringify(item).match(/shot/g)).toHaveLength(1);
+  it("describes a picture it cannot draw on the item's line, beside a task's checkbox", () => {
+    const shot = '<img src="x.webp" alt="shot">';
+    const described = { text: [{ text: "shot", italics: true }] };
+    expect(pdfItems(`<ul><li>${shot}</li></ul>`)).toEqual([described]);
+    const [task] = pdfItems(`<ol><li><input type="checkbox">${shot}</li></ol>`) as unknown as [
+      { columns: Node[] },
+    ];
+    expect(task.columns[1]).toMatchObject(described);
   });
 
   it("writes nothing for a wrapper that holds nothing", () => {

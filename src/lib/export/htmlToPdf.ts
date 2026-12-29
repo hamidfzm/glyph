@@ -78,10 +78,10 @@ function listItems(listEl: Element, width: number): Content[] {
   return listed.map((li) => {
     const { line, blocks } = listItemParts(li);
     const isChecked = takeTaskBox(line);
-    // A picture that starts the item goes under its line, which would only describe it.
+    // A picture that starts the item goes under its line, which can only describe one.
     const [start] = quoteChildren(line);
     const image = start && soleImage(start);
-    if (image) {
+    if (image && imageNode(image, itemWidth)) {
       blocks.unshift(image);
       line.replaceChildren();
     }
