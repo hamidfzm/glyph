@@ -3,6 +3,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectConsole } from "@/test/consoleGuard";
+import { boardView } from "@/test/fixtures/boardView";
 import {
   defaultOptions,
   type Invoker,
@@ -102,7 +103,7 @@ describe("useTabs creating entries", () => {
   });
 
   it("createNoteInWorkspace does nothing when the note cannot be created", async () => {
-    expectConsole(/Failed to create note/);
+    expectConsole(/Failed to create an entry/);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
         create_note: async () => {
@@ -124,7 +125,7 @@ describe("useTabs creating entries", () => {
     expect(result.current.tabs).toHaveLength(before);
   });
 
-  it("createCanvasInWorkspace creates a board at the root and opens it in edit mode", async () => {
+  it("createDocumentInWorkspace creates a file at the root and opens it in edit mode", async () => {
     const created = {
       name: "Untitled.canvas",
       path: "/p/ws/Untitled.canvas",
@@ -133,7 +134,7 @@ describe("useTabs creating entries", () => {
     };
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        create_canvas: async () => "/p/ws/Untitled.canvas",
+        create_document: async () => "/p/ws/Untitled.canvas",
         read_directory: async () => [created],
         read_file: async () => "{}",
       }) as typeof invoke,
@@ -145,15 +146,19 @@ describe("useTabs creating entries", () => {
     });
 
     await act(async () => {
-      await result.current.createCanvasInWorkspace();
+      await result.current.createDocumentInWorkspace(boardView());
     });
 
-    expect(invoke).toHaveBeenCalledWith("create_canvas", { dir: "/p/ws", root: "/p/ws" });
+    expect(invoke).toHaveBeenCalledWith("create_document", {
+      dir: "/p/ws",
+      root: "/p/ws",
+      extension: "canvas",
+      content: "{}",
+    });
     const tab = result.current.tabs.find(
       (t) => t.kind === "file" && t.file.path === "/p/ws/Untitled.canvas",
     );
     expect(tab).toBeTruthy();
-    // A new board is empty, so it must not open in the read-only canvas view.
     if (tab?.kind === "file") expect(tab.file.mode).toBe("edit");
   });
 
@@ -173,7 +178,7 @@ describe("useTabs creating entries", () => {
     expect(result.current.tabs).toHaveLength(0);
   });
 
-  it("createCanvas invokes create_canvas and refreshes the target directory", async () => {
+  it("createFromView invokes create_document and refreshes the target directory", async () => {
     const created = {
       name: "Untitled.canvas",
       path: "/p/ws/Untitled.canvas",
@@ -182,7 +187,7 @@ describe("useTabs creating entries", () => {
     };
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        create_canvas: async () => "/p/ws/Untitled.canvas",
+        create_document: async () => "/p/ws/Untitled.canvas",
         read_directory: async () => [created],
       }) as typeof invoke,
     );
@@ -194,11 +199,16 @@ describe("useTabs creating entries", () => {
 
     let newPath: string | null = null;
     await act(async () => {
-      newPath = await result.current.createCanvas("/p/ws");
+      newPath = await result.current.createFromView(boardView(), "/p/ws");
     });
 
     expect(newPath).toBe("/p/ws/Untitled.canvas");
-    expect(invoke).toHaveBeenCalledWith("create_canvas", { dir: "/p/ws", root: "/p/ws" });
+    expect(invoke).toHaveBeenCalledWith("create_document", {
+      dir: "/p/ws",
+      root: "/p/ws",
+      extension: "canvas",
+      content: "{}",
+    });
     const entries = result.current.workspace?.nodes.get("/p/ws");
     expect(entries?.some((e) => e.path === "/p/ws/Untitled.canvas")).toBe(true);
   });
@@ -300,7 +310,7 @@ describe("useTabs creating entries", () => {
     await act(async () => {
       a = await result.current.createNote("/p/ws");
       b = await result.current.createFolder("/p/ws");
-      c = await result.current.createCanvas("/p/ws");
+      c = await result.current.createFromView(boardView(), "/p/ws");
       d = await result.current.renamePath("/p/ws/x.md", "y");
     });
     expect([a, b, c, d]).toEqual([null, null, null, null]);

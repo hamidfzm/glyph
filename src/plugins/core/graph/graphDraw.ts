@@ -31,9 +31,9 @@ export function readGraphTheme(element: Element): GraphTheme {
   return {
     node: read("--color-text-secondary", "#888888"),
     nodeOrphan: read("--color-text-tertiary", "#666666"),
-    nodeActive: read("--color-accent", "#6d8bff"),
+    nodeActive: read("--color-accent", "#93a8ff"),
     edge: read("--color-border", "#44444466"),
-    edgeActive: read("--color-accent", "#6d8bff"),
+    edgeActive: read("--color-accent", "#93a8ff"),
     label: read("--color-text-primary", "#cccccc"),
   };
 }

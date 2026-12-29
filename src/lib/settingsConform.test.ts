@@ -32,6 +32,15 @@ describe("conformToDefaults", () => {
     });
   });
 
+  it.each(["recentFiles", "recentWorkspaces"])(
+    "drops anything but a path from %s, whose default is empty",
+    (list) => {
+      expect(conformToDefaults({ behavior: { [list]: ["/w/a", 42, null, "/w/b"] } })).toEqual({
+        behavior: { [list]: ["/w/a", "/w/b"] },
+      });
+    },
+  );
+
   it("checks the values of maps keyed by free-form ids", () => {
     expect(
       conformToDefaults({

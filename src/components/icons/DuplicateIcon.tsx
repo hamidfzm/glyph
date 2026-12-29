@@ -1,11 +1,12 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Make a copy" — file-tree context menu icon.
-export function DuplicateIcon({ className }: { className?: string }) {
+export function DuplicateIcon() {
   return (
-    <MenuIconBase className={className}>
-      <rect x="5" y="5" width="7.5" height="7.5" rx="1.5" />
-      <path d="M9.5 5V3.5a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1V9a1 1 0 0 0 1 1h1.5" />
-    </MenuIconBase>
+    <IconBase>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
+      <path d="M14.5 12.5v4" />
+      <path d="M12.5 14.5h4" />
+    </IconBase>
   );
 }

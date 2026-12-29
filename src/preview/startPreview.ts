@@ -13,11 +13,17 @@ export interface PreviewHost {
 export type PreviewMessage =
   HostMessage | { kind: "document"; content: string; baseUrl: null } | { kind: "invalidLink" };
 
+/** Whether the page is dark, and a signal when that changes. A `MediaQueryList` is one. */
+export interface DarkSource {
+  readonly matches: boolean;
+  addEventListener(type: "change", listener: () => void): void;
+}
+
 export interface StartPreviewOptions {
   root: HTMLElement;
   /** Absent for the web viewer, which calls `show` itself. */
   host?: PreviewHost;
-  darkQuery: MediaQueryList;
+  darkQuery: DarkSource;
   language: string;
 }
 
@@ -127,7 +133,7 @@ function noticeText(
   }
 }
 
-function applyTheme(darkQuery: MediaQueryList): boolean {
+function applyTheme(darkQuery: DarkSource): boolean {
   document.documentElement.classList.toggle("dark", darkQuery.matches);
   return darkQuery.matches;
 }

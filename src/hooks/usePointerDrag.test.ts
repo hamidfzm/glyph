@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ghostEl } from "@/test/pointerDrag";
 import { usePointerDrag } from "./usePointerDrag";
 
@@ -10,12 +10,13 @@ import { usePointerDrag } from "./usePointerDrag";
 // tab strip both alive).
 
 function mountInstance() {
+  const onDragMove = vi.fn(() => "target");
   const onDrop = vi.fn();
   const onReset = vi.fn();
   const hook = renderHook(() =>
     usePointerDrag<string, string>({
       ghostLabel: (payload) => payload,
-      onDragMove: () => "target",
+      onDragMove,
       onDrop,
       onReset,
     }),
@@ -32,7 +33,7 @@ function mountInstance() {
       } as unknown as ReactPointerEvent);
     });
   };
-  return { ...hook, onDrop, onReset, press };
+  return { ...hook, onDragMove, onDrop, onReset, press };
 }
 
 const moveTo = (x: number, y: number) => {
@@ -81,4 +82,23 @@ describe("usePointerDrag with several instances mounted", () => {
     active.unmount();
     idle.unmount();
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("leaves nothing of a drag whose release was lost once another press follows", () => {
+  vi.useFakeTimers();
+  const { onDragMove, press, unmount } = mountInstance();
+  press("a");
+  moveTo(40, 40);
+  press("b");
+  moveTo(80, 80);
+  release();
+  expect(ghostEl()).toBeNull();
+  onDragMove.mockClear();
+  vi.advanceTimersByTime(1000);
+  expect(onDragMove).not.toHaveBeenCalled();
+  unmount();
 });

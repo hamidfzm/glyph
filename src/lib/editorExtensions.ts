@@ -17,6 +17,7 @@ import { type EditorMenuLabels, editorContextMenu } from "@/lib/editorContextMen
 import { formatToolbar } from "@/lib/editorFormatToolbar";
 import type { KeymapExtensions } from "@/lib/editorKeymap";
 import { keymapNoticePanel } from "@/lib/editorKeymapNotice";
+import { editorMargin } from "@/lib/editorMargin";
 import { pasteHtmlExtension } from "@/lib/editorPasteHtml";
 import { glyphEditorTheme, glyphHighlight } from "@/lib/editorTheme";
 import {
@@ -122,6 +123,7 @@ export function buildEditorExtensions({
     wrapSelectionExtension,
     formatToolbar(() => formatLabelsRef.current),
     syntaxHighlighting(glyphHighlight),
+    editorMargin,
     spellcheckCompartment.of(spellcheckExtension),
     // After spell check, so a right-click on a misspelled word still gets
     // the suggestion menu instead of this one.

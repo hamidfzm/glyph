@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import type { TFunction } from "i18next";
 import { type ComponentPropsWithoutRef, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { OpenIcon } from "@/components/icons/OpenIcon";
+import { FolderIcon } from "@/components/icons/FolderIcon";
 import { useEmbedContext } from "@/contexts/EmbedContext";
 import { extractHeadingSection } from "@/lib/headingSection";
+import { basename } from "@/lib/paths";
 import { MarkdownContent } from "./MarkdownContent";
 
 type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"; content: string };
@@ -24,6 +25,8 @@ export function EmbedComponent(props: ComponentPropsWithoutRef<"div">) {
   const path = attrs["data-embed-path"] as string | undefined;
   const heading = attrs["data-embed-heading"] as string | undefined;
   const target = (attrs["data-embed-target"] as string | undefined) ?? "";
+  const depth = attrs["data-embed-depth"] as number | undefined;
+  const layouts = attrs["data-embed-layouts"] as number | undefined;
   // The index has not answered for this document yet, so the target is not
   // known to be missing; showing "not found" here would flash on every open.
   const pending = attrs["data-embed-pending"] !== undefined;
@@ -82,11 +85,20 @@ export function EmbedComponent(props: ComponentPropsWithoutRef<"div">) {
           aria-label={t("embed.openSource")}
           onClick={() => path && onOpenWikilink(path, heading)}
         >
-          <OpenIcon />
+          <FolderIcon />
         </button>
       )}
       <div className="markdown-embed__body">
-        {renderBody(state, path as string, heading, workspaceFiles, onOpenWikilink, t)}
+        {renderBody(
+          state,
+          path as string,
+          heading,
+          depth,
+          layouts,
+          workspaceFiles,
+          onOpenWikilink,
+          t,
+        )}
       </div>
     </div>
   );
@@ -96,6 +108,8 @@ function renderBody(
   state: LoadState,
   path: string,
   heading: string | undefined,
+  depth: number | undefined,
+  layouts: number | undefined,
   workspaceFiles: string[] | undefined,
   onOpenWikilink: ((path: string, heading?: string) => void) | undefined,
   t: TFunction<"common">,
@@ -106,7 +120,7 @@ function renderBody(
   if (state.status === "error") {
     return (
       <p className="markdown-embed__status markdown-embed--broken">
-        {t("embed.error", { target: path })}
+        {t("embed.error", { target: basename(path) })}
       </p>
     );
   }
@@ -129,6 +143,8 @@ function renderBody(
       workspaceFiles={workspaceFiles}
       onOpenWikilink={onOpenWikilink}
       showFrontmatter={false}
+      depth={depth}
+      layouts={layouts}
     />
   );
 }

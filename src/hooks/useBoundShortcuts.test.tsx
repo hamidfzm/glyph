@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsContext } from "@/contexts/SettingsContext";
 import type { Platform } from "@/hooks/usePlatform";
+import { coverApp } from "@/lib/appCover";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { useBoundShortcuts } from "./useBoundShortcuts";
 
@@ -50,6 +51,15 @@ describe("useBoundShortcuts", () => {
     const event = keydown({ code: "KeyP", key: "p" });
     expect(h.onPrint).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("runs nothing behind the image viewer, such as going back", () => {
+    const h = setup("windows");
+    const uncover = coverApp("above");
+    const event = keydown({ code: "KeyP", key: "p", ctrlKey: true });
+    uncover();
+    expect(h.onPrint).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("follows a remapped binding", () => {

@@ -163,6 +163,11 @@ describe("buildEditorExtensions", () => {
     expect(styled(".cm-strong")).toBe("**bold**");
   });
 
+  it("marks a heading's opening run, for the margin it can hang in", () => {
+    const { view } = mount("# Title\n");
+    expect(view.contentDOM.querySelector(".cm-heading-mark")?.textContent).toBe("# ");
+  });
+
   it("highlights a heading typed into an open document", () => {
     const { view } = mount("");
     view.dispatch({ changes: { from: 0, insert: "## Typed" } });

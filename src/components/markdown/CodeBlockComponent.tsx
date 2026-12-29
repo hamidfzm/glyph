@@ -3,6 +3,7 @@ import type { ExtraProps } from "react-markdown";
 import { useLightbox } from "@/contexts/LightboxContext";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
+import { codeLanguageLabel, fenceLanguage } from "@/lib/codeLanguage";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
 import { CopyButton } from "./CopyButton";
 import { CsvTable } from "./CsvTable";
@@ -32,6 +33,9 @@ export function CodeBlockComponent(props: CodeBlockProps) {
   const plugins = usePluginsOptional();
   const fencedRenderers = useRegistryEntries(plugins?.fencedRenderers ?? null);
   const lightbox = useLightbox();
+  const language = isValidElement<CodeProps>(children)
+    ? fenceLanguage(children.props.className)
+    : undefined;
 
   if (isValidElement<CodeProps>(children)) {
     const className = children.props.className ?? "";
@@ -45,8 +49,7 @@ export function CodeBlockComponent(props: CodeBlockProps) {
     }
     // Plugin-contributed fenced renderers handle any language without a
     // built-in handler above (e.g. a PlantUML plugin registering "plantuml").
-    const lang = /\blanguage-([\w-]+)\b/.exec(className)?.[1];
-    const custom = lang && fencedRenderers.find((r) => r.language === lang);
+    const custom = language && fencedRenderers.find((r) => r.language === language);
     if (custom) {
       // Keyed by language: react-markdown keys blocks by position, and a block
       // of another language taking this place is another block.
@@ -69,7 +72,10 @@ export function CodeBlockComponent(props: CodeBlockProps) {
     : "";
 
   return (
-    <div className="code-block-wrapper">
+    <div
+      className="code-block-wrapper"
+      data-language={language ? codeLanguageLabel(language) : undefined}
+    >
       {codeText && <CopyButton text={codeText} />}
       <pre {...rest}>{children}</pre>
     </div>

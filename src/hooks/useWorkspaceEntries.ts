@@ -3,8 +3,17 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { lastSegment, parentDir, pruneInside } from "@/lib/paths";
+import { currentPlatform, trashContext } from "@/lib/platform";
 import { readWithSettledFileTypes } from "@/lib/plugins/fileTypes";
 import type { DirEntry, Workspace } from "@/lib/tabs";
+
+/** What `delete_path` answers: gone, or the Trash refused it and nothing changed. */
+type Deleted = { outcome: "gone" } | { outcome: "trashRefused"; reason: string };
+
+/** What to create: a note, a folder, or a file of another type and what it holds. */
+export type NewEntry = "note" | "folder" | { extension: string; content: string };
+
+const CREATE_COMMANDS = { note: "create_note", folder: "create_folder" } as const;
 
 interface UseWorkspaceEntriesOptions {
   workspaceRef: RefObject<Workspace | null>;
@@ -28,16 +37,18 @@ export function useWorkspaceEntries({
 }: UseWorkspaceEntriesOptions) {
   const { t } = useTranslation("workspace");
 
-  // Create a note/canvas/folder inside `dir`, then expand `dir` and refresh
+  // Create an entry inside `dir`, then expand `dir` and refresh
   // its listing. Returns the created path, or null.
   const createEntry = useCallback(
-    async (dir: string, kind: "note" | "canvas" | "folder"): Promise<string | null> => {
+    async (dir: string, entry: NewEntry): Promise<string | null> => {
       const ws = workspaceRef.current;
       if (!ws) return null;
       try {
-        const command =
-          kind === "note" ? "create_note" : kind === "canvas" ? "create_canvas" : "create_folder";
-        const newPath = await invoke<string>(command, { dir, root: ws.root });
+        const target = { dir, root: ws.root };
+        const newPath =
+          typeof entry === "string"
+            ? await invoke<string>(CREATE_COMMANDS[entry], target)
+            : await invoke<string>("create_document", { ...target, ...entry });
         const entries = await loadDirectory(dir);
         setWorkspace((prev) => {
           if (!prev) return prev;
@@ -49,7 +60,7 @@ export function useWorkspaceEntries({
         });
         return newPath;
       } catch (err) {
-        console.error(`Failed to create ${kind}:`, err);
+        console.error("Failed to create an entry:", err);
         return null;
       }
     },
@@ -118,19 +129,28 @@ export function useWorkspaceEntries({
   );
 
   // Delete a note/folder after confirming, then refresh the parent listing and
-  // prune cached listings under it. Open tabs are closed by the caller.
+  // prune cached listings under it. It goes to the system Trash; where the
+  // Trash refuses it, erasing is asked about separately. Open tabs are closed
+  // by the caller.
   const deleteEntry = useCallback(
     async (path: string): Promise<boolean> => {
       const ws = workspaceRef.current;
       if (!ws) return false;
       const name = lastSegment(path);
-      const confirmed = await ask(t("confirmDelete.message", { name }), {
-        title: t("confirmDelete.title"),
-        kind: "warning",
-      });
-      if (!confirmed) return false;
+      const context = trashContext(currentPlatform());
+      const confirmDelete = (key: "message" | "permanentMessage") =>
+        ask(t(`confirmDelete.${key}`, { name, context }), {
+          title: t("confirmDelete.title"),
+          kind: "warning",
+        });
+      if (!(await confirmDelete("message"))) return false;
       try {
-        await invoke("delete_path", { path, root: ws.root });
+        const deleted = await invoke<Deleted>("delete_path", { path, root: ws.root });
+        if (deleted.outcome === "trashRefused") {
+          console.error("Failed to move to the Trash:", deleted.reason);
+          if (!(await confirmDelete("permanentMessage"))) return false;
+          await invoke("delete_path", { path, root: ws.root, permanent: true });
+        }
       } catch (err) {
         console.error("Failed to delete:", err);
         return false;

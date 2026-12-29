@@ -48,7 +48,7 @@ brew install node pnpm                          # or use nvm/fnm for Node
 
 ```bash
 sudo apt update
-sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+sudo apt install -y libwebkit2gtk-4.1-dev libgstreamer1.0-dev build-essential curl wget file \
   libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 # Install Node via nvm/fnm (reads .nvmrc), then `npm i -g pnpm`
@@ -57,14 +57,14 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 **Linux, Fedora**:
 
 ```bash
-sudo dnf install -y webkit2gtk4.1-devel openssl-devel curl wget file \
+sudo dnf install -y webkit2gtk4.1-devel gstreamer1-devel openssl-devel curl wget file \
   libappindicator-gtk3-devel librsvg2-devel libxdo-devel gcc gcc-c++ make
 ```
 
 **Linux, Arch**:
 
 ```bash
-sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
+sudo pacman -S --needed webkit2gtk-4.1 gstreamer base-devel curl wget file openssl \
   appmenu-gtk-module libappindicator-gtk3 librsvg xdotool
 ```
 
@@ -100,7 +100,7 @@ pnpm check:fix                  # Auto-fix all Biome issues
 pnpm test                       # Run frontend tests (Vitest)
 pnpm test:watch                 # Run frontend tests in watch mode
 pnpm test:coverage              # Run frontend tests with coverage
-pnpm test:e2e                   # WebKit smoke tests (Playwright; run `pnpm exec playwright install webkit` once first, and `pnpm build:web`)
+pnpm test:e2e                   # Engine smoke tests (Playwright; run `pnpm exec playwright install webkit chromium` once first, and `pnpm build:web`)
 pnpm test:app                   # Built-app smoke: drives the real binary over WebDriver (setup below)
 pnpm size:check                 # Bundle budget gate against dist/ (see docs/bundle-budgets.md)
 pnpm build:preview-handler      # Windows Explorer preview handler: page + DLL into dist-preview/
@@ -294,7 +294,7 @@ The UI is localized with [react-i18next](https://react.i18next.com/). Translatio
 
 **Adding a UI string:**
 1. Add the key to the relevant `src/locales/en/<namespace>.json`.
-2. Reference it with `useTranslation("<namespace>")` → `t("my.key")`, or `<Trans>` when the copy contains inline markup (see `EmptyState.tsx`).
+2. Reference it with `useTranslation("<namespace>")` → `t("my.key")`, or `<Trans>` when the copy contains inline markup (see `UpdateBanner.tsx`).
 3. Add the same key to the other locale files (or leave them to translators; the English fallback keeps the UI working meanwhile).
 
 **Translating into a new language:**
@@ -302,7 +302,7 @@ The UI is localized with [react-i18next](https://react.i18next.com/). Translatio
 2. Add a `{ code, name, nativeName, dir }` entry to `LOCALES` in `src/lib/locales.ts`.
 3. Run `pnpm typecheck && pnpm test`. The language then appears in Settings → Appearance.
 
-No `i18n.ts` edit is needed: every non-`en` locale is **lazy-loaded** and code-split (an `import.meta.glob` discovers `src/locales/*/*.json` automatically), so its JSON is fetched only when a user selects it and never weighs down the main bundle. English is bundled inline as the synchronous fallback.
+No `i18n.ts` edit is needed: every non-`en` locale is **lazy-loaded** and code-split (an `import.meta.glob` discovers `src/locales/*/*.json` automatically), so its JSON is fetched only when a user selects it and never weighs down the main bundle. English is bundled inline as the synchronous fallback, except its settings text, which loads right after the first screen.
 
 Right-to-left locales (Arabic, Hebrew, Persian) are supported: set `dir: "rtl"` in the `src/lib/locales.ts` entry and the layout mirrors automatically. The UI uses CSS logical properties (`margin-inline-*`, `inset-inline-*`, `text-start/end`, Tailwind `ms-/me-/ps-/pe-/start-/end-`) rather than physical `left`/`right`, so prefer those in new styles. Spatial surfaces that are coordinate-based (the canvas board, the graph) deliberately stay physical and do not mirror.
 

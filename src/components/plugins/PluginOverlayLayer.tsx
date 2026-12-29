@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ModalCloseIcon } from "@/components/icons/ModalCloseIcon";
+import { CloseIcon } from "@/components/icons/CloseIcon";
+import { useFocusInside } from "@/hooks/useFocusInside";
+import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
+import { coverApp } from "@/lib/appCover";
 import type { OpenOverlay } from "@/lib/plugins/overlays";
 import { PluginMountSlot } from "./PluginMountSlot";
 
@@ -20,11 +23,9 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
   // A layout effect runs before the plugin's mount (a passive effect in the
   // slot): keys leave the editor underneath, the plugin may then focus its
   // own content, and focus returns where it was on close.
-  useLayoutEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => previous?.focus();
-  }, []);
+  useHeldFocus(true, () => ref.current);
+  useFocusInside(ref);
+  useLayoutEffect(() => coverApp("above"), []);
 
   return createPortal(
     <div
@@ -46,9 +47,9 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
         onClick={overlay.close}
         aria-label={t("lightbox.close")}
         title={t("lightbox.close")}
-        className="absolute top-3 end-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] opacity-50 hover:bg-[var(--color-surface-secondary)] hover:opacity-100 focus-visible:opacity-100"
+        className="absolute top-3 end-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-[var(--glyph-radius-sm)] text-[var(--color-text-secondary)] opacity-50 hover:bg-[var(--glyph-hover)] hover:opacity-100 focus-visible:opacity-100"
       >
-        <ModalCloseIcon />
+        <CloseIcon />
       </button>
     </div>,
     document.body,

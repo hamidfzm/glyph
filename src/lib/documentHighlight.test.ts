@@ -79,7 +79,7 @@ describe("locateInDocument", () => {
   it("searches every cell of a notebook, not only the first", () => {
     document.body.innerHTML = `
       <div data-scroll-container>
-        <div class="notebook-body">
+        <div class="glyph-document-view">
           <div class="nb-cell markdown-body"><p>first cell</p></div>
           <div class="nb-cell markdown-body"><p>quick brown fox in a later cell</p></div>
         </div>

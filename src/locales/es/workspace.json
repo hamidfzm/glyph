@@ -1,6 +1,8 @@
 {
   "error": {
-    "couldntOpen": "No se pudo abrir esta carpeta: {{error}}"
+    "couldntOpen": "No se pudo abrir esta carpeta: {{error}}",
+    "couldntOpenFile": "No se pudo abrir \"{{name}}\". Puede que se haya movido o eliminado, o que Glyph no pueda leerlo.",
+    "couldntShowMatch": "Se abrió el archivo, pero no se pudo desplazar hasta esa coincidencia."
   },
   "notice": {
     "nestedWorkspace": "Esta carpeta está dentro de otro espacio de trabajo de Glyph (\"{{path}}\"). Los espacios de trabajo anidados no son compatibles.",
@@ -16,7 +18,11 @@
     "relinkStranded": "Algunos enlaces no se pudieron actualizar y ya no llevan a su destino: {{files}}"
   },
   "confirmDelete": {
-    "message": "¿Eliminar \"{{name}}\"? Esto no se puede deshacer.",
+    "message": "¿Mover \"{{name}}\" a la papelera?",
+    "message_windows": "¿Mover \"{{name}}\" a la Papelera de reciclaje?",
+    "message_mobile": "¿Eliminar \"{{name}}\"? Esto no se puede deshacer.",
+    "permanentMessage": "No se pudo mover \"{{name}}\" a la papelera. ¿Eliminarlo definitivamente? Esto no se puede deshacer.",
+    "permanentMessage_windows": "No se pudo mover \"{{name}}\" a la Papelera de reciclaje. ¿Eliminarlo definitivamente? Esto no se puede deshacer.",
     "title": "Eliminar"
   },
   "unsavedChanges": {

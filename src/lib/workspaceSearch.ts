@@ -54,3 +54,14 @@ export function searchWorkspace(
 ): Promise<SearchResults> {
   return invoke<SearchResults>("search_workspace", { path, query, options });
 }
+
+const LEAD_CHARS = 18;
+
+/** The end of `before`, cut at a word where there is one. A result row in the
+ *  sidebar is some thirty characters wide and must not lose the match itself. */
+export function shortLead(before: string): string {
+  const chars = [...before.trimStart()];
+  if (chars.length <= LEAD_CHARS) return chars.join("");
+  const tail = chars.slice(-LEAD_CHARS).join("");
+  return `…${tail.replace(/^\S*\s+(?=\S)/, "")}`;
+}

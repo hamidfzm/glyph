@@ -1,12 +1,11 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "New folder" — file-tree context menu / toolbar icon.
-export function NewFolderIcon({ className }: { className?: string }) {
+export function NewFolderIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M1.5 4.25 V11 a1 1 0 0 0 1 1 h6" />
-      <path d="M1.5 4.25 V3.5 a1 1 0 0 1 1-1 H5 l1.25 1.5 H11 a1 1 0 0 1 1 1 V7" />
-      <path d="M10.5 9.5v4M8.5 11.5h4" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M12 10.75v5" />
+      <path d="M9.5 13.25h5" />
+    </IconBase>
   );
 }

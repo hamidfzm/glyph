@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
+import GithubSlugger from "github-slugger";
 import remarkMath from "remark-math";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadGemoji } from "@/components/markdown/lazyGemoji";
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { PluginsContext } from "@/contexts/PluginsContext";
@@ -133,6 +134,19 @@ describe("markdownOutline", () => {
   it("leaves out a heading whose id an earlier one has, even with no text of its own", () => {
     const markdown = '<h2 id="setup"><img src="a.png"></h2>\n\n## Setup\n\n## Other';
     expect(outlineOf(markdown).map((entry) => entry.id)).toEqual(["other"]);
+  });
+
+  it("is empty for a document nested deeper than the viewer shows", () => {
+    expect(outlineOf("<h1>Deep<div>".repeat(300))).toEqual([]);
+  });
+
+  it("refuses a too deep document before reading its nested headings", () => {
+    const slug = vi.spyOn(GithubSlugger.prototype, "slug");
+    expect(outlineOf("<h1>Deep<div>".repeat(300))).toEqual([]);
+    expect(slug).not.toHaveBeenCalled();
+    outlineOf("# Title");
+    expect(slug).toHaveBeenCalled();
+    slug.mockRestore();
   });
 
   it("is empty for a document the pipeline cannot process", () => {

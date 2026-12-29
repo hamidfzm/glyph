@@ -398,6 +398,16 @@ mod tests {
     }
 
     #[test]
+    fn a_recent_workspace_is_not_open_to_a_client() {
+        let (_tmp, root, a, ..) = fixture();
+        let settings = json!({ "settings": { "behavior": { "recentWorkspaces": [root] } } });
+        let grants = GrantRegistry::default();
+        let state = observed(&[], &grants, Some(&settings.to_string()), None, true);
+        assert!(state.roots.is_empty());
+        assert!(grants.ensure_readable(&a).is_err());
+    }
+
+    #[test]
     fn a_vault_flag_hides_everything_outside_it() {
         let (_tmp, root, a, b, loose) = fixture();
         let (settings, sessions) = stores(&root, &a, &b, &loose);

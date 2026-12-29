@@ -6,6 +6,9 @@ import { LightboxProvider } from "@/contexts/LightboxProvider";
 import { LinkComponent } from "./LinkComponent";
 import { TableComponent } from "./TableComponent";
 
+// Loaded on demand in the app, which lazyLightbox.test.tsx covers.
+vi.mock("@/components/markdown/lazyLightbox", () => import("@/components/markdown/Lightbox"));
+
 const { scrollToHeading } = vi.hoisted(() => ({ scrollToHeading: vi.fn(() => true) }));
 vi.mock("@/lib/scrollToHeading", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scrollToHeading")>()),

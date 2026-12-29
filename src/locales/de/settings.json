@@ -151,6 +151,10 @@
     "recentFiles": {
       "title": "Zuletzt verwendete Dateien",
       "clear": "Zuletzt verwendete Dateien löschen"
+    },
+    "recentWorkspaces": {
+      "title": "Zuletzt verwendete Arbeitsbereiche",
+      "clear": "Zuletzt verwendete Arbeitsbereiche löschen"
     }
   },
   "updates": {

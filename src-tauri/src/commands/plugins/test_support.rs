@@ -1,17 +1,10 @@
-// Shared fixtures for the plugins test modules: temp roots, on-disk plugin
-// folders, and in-memory zip packages.
+// Shared fixtures for the plugins test modules: on-disk plugin folders and
+// in-memory zip packages.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) const PACKAGED_MANIFEST: &str = r#"{"id":"com.x.pkg","name":"Pkg","version":"1.0.0","apiVersion":"0.16.0","files":["main.js","assets/data.txt"]}"#;
-
-pub(crate) fn temp_root(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glyph_plugins_{tag}_{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 pub(crate) fn write_plugin(dir: &Path, id: &str, main: &str) {
     fs::create_dir_all(dir).unwrap();

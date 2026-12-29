@@ -1,22 +1,20 @@
-import { CanvasIcon } from "@/components/icons/CanvasIcon";
 import { ChevronRightIcon } from "@/components/icons/ChevronRightIcon";
-import { FileTextIcon } from "@/components/icons/FileTextIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { FolderOpenIcon } from "@/components/icons/FolderOpenIcon";
-import { ImageIcon } from "@/components/icons/ImageIcon";
 import { InlineRenameInput } from "@/components/layout/InlineRenameInput";
+import { ROW_CLASS, SELECTED_ROW_CLASS } from "@/components/layout/sidebarRowStyles";
 import type { FileTreeDragMove } from "@/hooks/useFileTreeDragMove";
-import { isCanvasFile } from "@/lib/canvasExtensions";
-import { isImageFile } from "@/lib/imageExtensions";
 import { parentDir, stem } from "@/lib/paths";
 import type { DirEntry } from "@/lib/tabs";
+import { FileIcon } from "./FileIcon";
 
 const INDENT_PX = 12;
 
 const INPUT_CLASS =
-  "w-full text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] bg-[var(--color-surface)] border border-[var(--color-accent)] text-[var(--color-text-primary)] outline-none";
+  "w-full text-[length:var(--glyph-text-base)] leading-[17px] py-2 px-2 rounded-[7px] bg-[var(--color-surface)] border border-[var(--color-accent)] text-[var(--color-text-primary)] outline-none";
 
-export type EntryEditKind = "note" | "canvas" | "folder";
+/** A `note` is any file. */
+export type EntryEditKind = "note" | "folder";
 
 export interface EntryEditingState {
   path: string;
@@ -46,7 +44,8 @@ export interface FileTreeEntryProps {
 export function FileTreeEntry(props: FileTreeEntryProps) {
   const { entry, depth, nodes, expanded, activeFilePath, onToggle, onOpenFile, editing, dnd } =
     props;
-  const indentStyle = { paddingLeft: `${depth * INDENT_PX + 8}px` };
+  // The leading side, so nesting shows in a right-to-left locale too.
+  const indentStyle = { paddingInlineStart: `${depth * INDENT_PX + 8}px` };
 
   if (editing && editing.path === entry.path) {
     return (
@@ -77,9 +76,9 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
           data-tree-path={entry.path}
           data-tree-drop-dir={entry.path}
           data-drop-target={isDropTarget || undefined}
-          className={`w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)] flex items-center gap-1.5 ${
+          className={`w-full text-start text-[length:var(--glyph-text-base)] leading-[17px] py-2 px-2 rounded-[7px] truncate transition-colors ${ROW_CLASS} flex items-center gap-1.5 ${
             isDropTarget
-              ? "bg-[var(--color-surface-tertiary)] ring-1 ring-inset ring-[var(--color-accent)]"
+              ? "bg-[var(--glyph-hover)] ring-1 ring-inset ring-[var(--color-accent)]"
               : ""
           }`}
           style={indentStyle}
@@ -91,7 +90,9 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
           ) : (
             <FolderIcon className="opacity-70" />
           )}
-          <span className="truncate">{entry.name}</span>
+          <span className="truncate" dir="auto">
+            {entry.name}
+          </span>
         </button>
         {isExpanded && children && (
           <ul>
@@ -114,23 +115,17 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         {...dnd.dragHandlersFor(entry.path)}
         data-tree-path={entry.path}
         data-tree-drop-dir={parentDir(entry.path, entry.path)}
-        className={`w-full text-start text-sm py-1 px-2 rounded-[var(--glyph-radius-sm)] truncate transition-colors flex items-center gap-1.5 ${
-          isActive
-            ? "bg-[var(--color-accent)] text-white font-medium"
-            : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-tertiary)] active:bg-[var(--color-border)]"
+        className={`w-full text-start text-[length:var(--glyph-text-base)] leading-[17px] py-2 px-2 rounded-[7px] truncate transition-colors flex items-center gap-1.5 ${
+          isActive ? SELECTED_ROW_CLASS : ROW_CLASS
         }`}
         style={indentStyle}
         title={entry.path}
       >
-        <span className="w-[10px]" aria-hidden="true" />
-        {isCanvasFile(entry.name) ? (
-          <CanvasIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : isImageFile(entry.name) ? (
-          <ImageIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        ) : (
-          <FileTextIcon className={isActive ? "opacity-90" : "opacity-60"} />
-        )}
-        <span className="truncate">{entry.name}</span>
+        <span className="w-3 shrink-0" aria-hidden="true" />
+        <FileIcon path={entry.name} className={isActive ? "opacity-90" : "opacity-60"} />
+        <span className="truncate" dir="auto">
+          {entry.name}
+        </span>
       </button>
     </li>
   );

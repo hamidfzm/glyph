@@ -13,6 +13,7 @@ import {
   resetPluginsMocks,
 } from "@/test/pluginsHarness";
 
+vi.mock("@/lib/plugins/sandbox/frame", () => import("@/test/sandboxFrameUnavailable"));
 vi.mock("@/lib/pickers", () => ({
   pickPluginDir: vi.fn(),
 }));
@@ -132,8 +133,8 @@ describe("PluginsProvider full-trust plugins", () => {
       set: vi.fn((_key: string, _value: unknown) => Promise.resolve()),
     };
     vi.mocked(getStore).mockResolvedValue(store as never);
-    // Sandboxed plugin: never parked at startup (jsdom has no Worker, so the
-    // load itself fails, which is fine; the gate must not have blocked it).
+    // Sandboxed plugin: never parked at startup (the sandbox frame is unavailable here,
+    // so the load itself fails, which is fine; the gate must not have blocked it).
     vi.mocked(invoke).mockImplementation((cmd) =>
       Promise.resolve(cmd === "list_plugins" ? [installedPlugin({ sandbox: true })] : undefined),
     );

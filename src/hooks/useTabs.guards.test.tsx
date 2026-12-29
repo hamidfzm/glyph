@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pickFiles } from "@/lib/pickers";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
 import {
   defaultOptions,
   type Invoker,
@@ -384,6 +385,32 @@ describe("useTabs guards and no-ops", () => {
     if (result.current.tabs[0].kind === "file") {
       expect(result.current.tabs[0].file.path).toBe("/p/solo.md");
     }
+  });
+
+  it("openFileDialog offers a document view's files only while its plugin is on", async () => {
+    vi.mocked(pickFiles).mockResolvedValue(null);
+    const { result } = renderHook(() => useTabs(defaultOptions()));
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+    const remove = registerDocumentView({
+      pluginId: "p",
+      id: "cells",
+      extensions: [".IPYNB"],
+      language: "json",
+      title: () => "Cell files",
+      mount: () => {},
+    });
+
+    await act(() => result.current.openFileDialog());
+    const [offered] = vi.mocked(pickFiles).mock.lastCall ?? [];
+    expect(offered).toContainEqual({ name: "Cell files", extensions: ["ipynb"] });
+    expect(offered?.[0].extensions).toContain("ipynb");
+
+    remove();
+    await act(() => result.current.openFileDialog());
+    const [afterwards] = vi.mocked(pickFiles).mock.lastCall ?? [];
+    expect(afterwards?.map((filter) => filter.name)).not.toContain("Cell files");
+    // Off, a notebook still opens, as its source.
+    expect(afterwards?.[0].extensions).toContain("ipynb");
   });
 
   it("keeps the last-opened tab active when activeTabPath matches nothing", async () => {

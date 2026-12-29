@@ -3,19 +3,25 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "مشکلی پیش آمد. فایل را دوباره باز کنید یا Glyph را دوباره اجرا کنید."
+    "fallback": "مشکلی پیش آمد. فایل را دوباره باز کنید یا Glyph را دوباره اجرا کنید.",
+    "content": "Glyph نتوانست این محتوا را نمایش دهد."
   },
   "emptyState": {
     "openHeading": "یک فایل Markdown باز کنید",
-    "openHint": "فایلی را اینجا رها کنید، از منو استفاده کنید یا <kbd>{{shortcut}}</kbd> را فشار دهید",
+    "openHint": "برای شروع خواندن، یک فایل Markdown باز کنید یا فایلی را اینجا رها کنید.",
     "folderHeading": "هیچ فایلی در این پوشه باز نیست",
     "folderHint": "برای شروع خواندن، فایلی را از نوار کناری انتخاب کنید.",
     "newNote": "یادداشت جدید",
-    "newCanvas": "بوم جدید",
     "openFile": "باز کردن فایل",
     "newDocument": "سند جدید",
     "openFolder": "باز کردن پوشه",
-    "newWorkspace": "فضای کاری جدید"
+    "newWorkspace": "فضای کاری جدید",
+    "start": "شروع",
+    "recentFiles": "فایل‌های اخیر",
+    "recentWorkspaces": "فضاهای کاری اخیر"
+  },
+  "focusMode": {
+    "leave": "خروج از حالت تمرکز"
   },
   "statusBar": {
     "words_one": "{{formatted}} واژه",
@@ -34,7 +40,10 @@
     "collapseAll": "جمع کردن همه",
     "expandAll": "باز کردن همه",
     "closeWorkspace": "بستن فضای کاری",
+    "switchWorkspace": "تعویض فضای کاری",
     "outline": "رئوس مطالب",
+    "files": "پرونده‌ها",
+    "findFile": "یافتن پرونده",
     "resize": "تغییر اندازه نوار کناری",
     "resizeBlock": "تغییر اندازه {{name}}",
     "clearFilter": "پاک کردن فیلتر",
@@ -43,12 +52,14 @@
   "tabBar": {
     "untitled": "بدون عنوان",
     "closeTab": "بستن {{label}}",
+    "tabActions": "کنش‌های {{label}}",
     "viewMode": "حالت نمایش",
     "view": "نمایش",
     "editMode": "حالت ویرایش",
     "edit": "ویرایش",
     "splitMode": "حالت تقسیم",
     "split": "تقسیم",
+    "modes": "حالت سند",
     "aiChat": "گفتگو با هوش مصنوعی",
     "commandPalette": "پالت فرمان",
     "contextMenu": {
@@ -78,16 +89,14 @@
     "close": "بستن جستجو"
   },
   "workspaceSearch": {
-    "title": "جستجو در فضای کاری",
+    "title": "جستجو",
     "placeholder": "جستجو در همه یادداشت‌ها...",
     "queryLabel": "عبارت جستجوی فضای کاری",
     "prompt": "برای جستجو در همه یادداشت‌های این فضای کاری تایپ کنید.",
     "searching": "در حال جستجو...",
     "noResults": "نتیجه‌ای یافت نشد",
-    "noWorkspace": "برای جستجو میان یادداشت‌ها یک پوشه باز کنید.",
     "invalidPattern": "این عبارت باقاعده معتبر نیست.",
     "failed": "جستجو ناموفق بود.",
-    "locateFailed": "پرونده باز شد، اما پیمایش به این مورد ممکن نبود.",
     "truncated": "تنها نخستین نتایج نمایش داده می‌شود. برای دیدن بقیه، جستجو را محدودتر کنید.",
     "oversized_one": "{{count}} فایل برای جستجو بیش از حد بزرگ بود.",
     "oversized_other": "{{count}} فایل برای جستجو بیش از حد بزرگ بودند.",
@@ -140,7 +149,6 @@
     "open": "باز کردن",
     "openInNewWindow": "باز کردن در پنجره جدید",
     "newNote": "یادداشت جدید",
-    "newCanvas": "بوم جدید",
     "newFolder": "پوشه جدید",
     "rename": "تغییر نام",
     "duplicate": "ساختن یک کپی",
@@ -149,25 +157,6 @@
     "copyAbsolutePath": "کپی مسیر مطلق",
     "reveal": "نمایش در پوشه",
     "delete": "حذف"
-  },
-  "canvasMenu": {
-    "newCard": "کارت جدید",
-    "newGroup": "گروه جدید",
-    "newLink": "پیوند جدید",
-    "editText": "ویرایش متن",
-    "editGroupLabel": "ویرایش برچسب",
-    "editUrl": "ویرایش نشانی",
-    "editEdgeLabel": "ویرایش برچسب",
-    "deleteConnection": "حذف اتصال",
-    "clearColor": "پاک کردن رنگ",
-    "color": "رنگ",
-    "delete": "حذف",
-    "colorRed": "قرمز",
-    "colorOrange": "نارنجی",
-    "colorYellow": "زرد",
-    "colorGreen": "سبز",
-    "colorCyan": "فیروزه‌ای",
-    "colorPurple": "بنفش"
   },
   "link": {
     "confirmMessage": "این پیوند در مرورگر شما باز شود؟\n\n{{url}}",
@@ -205,49 +194,13 @@
     "date": "تاریخ",
     "tags": "برچسب‌ها"
   },
-  "notebook": {
-    "errorTitle": "رندر این نوت‌بوک ممکن نبود",
-    "empty": "این نوت‌بوک هیچ سلولی ندارد.",
-    "sourceBanner": "نمای منبع فقط‌خواندنی؛ نوت‌بوک‌ها در Glyph قابل ویرایش نیستند.",
-    "unsupportedInteractive": "خروجی تعاملی ({{type}}) هنوز پشتیبانی نمی‌شود",
-    "unsupported": "خروجی پشتیبانی‌نشده"
-  },
-  "canvasToolbar": {
-    "addCard": "افزودن کارت",
-    "addCardLabel": "+ کارت",
-    "addGroup": "افزودن گروه",
-    "addGroupLabel": "+ گروه",
-    "addLink": "افزودن پیوند",
-    "addLinkLabel": "+ پیوند",
-    "zoomOut": "کوچک‌نمایی",
-    "zoomIn": "بزرگ‌نمایی",
-    "fit": "جا دادن محتوا در صفحه",
-    "fitLabel": "جا دادن"
-  },
-  "canvasSelection": {
-    "toolbar": "انتخاب",
-    "clearColor": "پاک کردن رنگ",
-    "colorLabel": "رنگ {{color}}",
-    "customColor": "رنگ سفارشی",
-    "delete": "حذف",
-    "deleteCount": "حذف ({{count}})"
-  },
-  "canvasEdge": {
-    "labelPlaceholder": "برچسب",
-    "labelAria": "برچسب یال"
-  },
-  "canvasNode": {
-    "groupPlaceholder": "نام گروه",
-    "linkPlaceholder": "https://example.com",
-    "textPlaceholder": "Markdown بنویسید…"
-  },
-  "canvasViewer": {
-    "error": "این بوم باز نشد."
+  "sourceView": {
+    "banner": "نمای منبع فقط‌خواندنی؛ این فایل در Glyph قابل ویرایش نیست.",
+    "paneLabel": "منبع (فقط‌خواندنی)"
   },
   "fileDialog": {
     "documents": "اسناد",
     "markdown": "Markdown",
-    "notebook": "نوت‌بوک Jupyter",
     "d2": "نمودار D2",
     "newWorkspace": "فضای کاری بدون عنوان"
   },
@@ -297,6 +250,7 @@
     "failed": "هنگام ساخت این پیش‌نمایش مشکلی پیش آمد. برای خواندن، فایل را در Glyph باز کنید.",
     "dropHint": "یک فایل Markdown را هر جای این صفحه رها کنید یا از رایانه‌تان باز کنید. فایل در مرورگر شما می‌ماند و هرگز بارگذاری نمی‌شود.",
     "copyLink": "کپی پیوند",
+    "darkTheme": "پوسته تیره",
     "linkCopied": "پیوند کپی شد",
     "copyFailed": "کپی پیوند ممکن نشد",
     "linkTooLong": "این سند برای اشتراک‌گذاری به‌صورت پیوند بیش از حد بزرگ است",
@@ -304,5 +258,12 @@
     "imagesNeedFolder": "برای نمایش تصاویر این سند، پوشه‌ای را انتخاب کنید که سند در آن است.",
     "noFolderImages": "هیچ‌یک از تصاویر این سند در آن پوشه نیست. پوشه‌ای را انتخاب کنید که سند در آن است.",
     "invalidLink": "این پیوند سندی ندارد که Glyph بتواند باز کند. شاید هنگام اشتراک‌گذاری کوتاه شده باشد."
+  },
+  "titleBar": {
+    "menu": "منوی Glyph",
+    "minimize": "کوچک کردن",
+    "maximize": "بزرگ کردن",
+    "restore": "بازگرداندن اندازه",
+    "close": "بستن"
   }
 }

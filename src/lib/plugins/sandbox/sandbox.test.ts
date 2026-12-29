@@ -4,8 +4,16 @@ import type { ExporterContribution, InstalledPlugin } from "@/lib/plugins/types"
 import type { DictionaryContribution } from "@/lib/spellcheck/dictionarySources";
 import { expectConsole } from "@/test/consoleGuard";
 import { FakeWorker } from "@/test/fakeWorker";
+import { buildSandboxFrame, spawnInFrame } from "./frame";
 import type { SandboxHostApi } from "./sandbox";
 import { startSandbox } from "./sandbox";
+
+// jsdom would append the frame and never run it; frame.test.ts and the
+// real-engine spec cover the frame itself.
+vi.mock("./frame", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./frame")>()),
+  spawnInFrame: vi.fn(),
+}));
 
 const plugin: InstalledPlugin = {
   id: "com.x.boxed",
@@ -49,37 +57,25 @@ async function startActivated(api = apiStub()) {
 }
 
 describe("startSandbox", () => {
-  it("spawns a real Worker from a blob URL when no spawner is injected", async () => {
+  it("starts in a frame whose policy names the plugin's hosts when no spawner is injected", async () => {
     const worker = new FakeWorker();
-    const createObjectURL = vi.fn(() => "blob:bootstrap");
-    // jsdom has neither Worker nor URL.createObjectURL; stub both.
-    // A function expression so `new Worker(...)` can construct it.
-    const workerCtor = vi.fn(function fakeWorkerCtor() {
-      return worker;
-    });
-    vi.stubGlobal("Worker", workerCtor);
-    const originalCreateObjectURL = URL.createObjectURL;
-    URL.createObjectURL = createObjectURL;
-    try {
-      const promise = startSandbox(plugin, {}, apiStub());
-      worker.emit({ type: "activated" });
-      await promise;
-      expect(createObjectURL).toHaveBeenCalledTimes(1);
-      expect(workerCtor).toHaveBeenCalledWith("blob:bootstrap");
-      expect(worker.posted[0]).toMatchObject({ type: "init" });
-    } finally {
-      URL.createObjectURL = originalCreateObjectURL;
-      vi.unstubAllGlobals();
-    }
+    vi.mocked(spawnInFrame).mockReturnValue(worker);
+    const promise = startSandbox(plugin, {}, apiStub());
+    worker.emit({ type: "activated" });
+    await promise;
+    expect(spawnInFrame).toHaveBeenCalledWith(
+      expect.stringContaining("onmessage"),
+      buildSandboxFrame(["network:example.com"]),
+    );
+    expect(worker.posted[0]).toMatchObject({ type: "init" });
   });
 
-  it("sends init with source, permissions, and settings, then resolves on activated", async () => {
+  it("sends init with source and settings, then resolves on activated", async () => {
     const { worker } = await startActivated();
     expect(worker.posted[0]).toEqual({
       type: "init",
       source: plugin.mainSource,
       apiVersion: PLUGIN_API_VERSION,
-      permissions: ["network:example.com"],
       settings: { theme: "dark" },
     });
   });

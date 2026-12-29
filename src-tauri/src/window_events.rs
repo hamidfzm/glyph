@@ -4,8 +4,6 @@
 
 use tauri::{DragDropEvent, Manager, Runtime, Window, WindowEvent};
 
-#[cfg(desktop)]
-use crate::menu;
 use crate::{is_supported_file, windows, windows_runtime};
 
 pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
@@ -25,10 +23,6 @@ pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) 
                 }
             }
             windows_runtime::forget_window(window.app_handle(), &registry, label);
-        }
-        #[cfg(desktop)]
-        if let Some(menus) = window.try_state::<menu::MenuRegistry<R>>() {
-            menus.remove(window.label());
         }
     }
     // Drag and drop of folders or markdown files, routed the same way as
@@ -81,6 +75,7 @@ pub fn handle_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) 
 mod tests {
     use super::*;
     use crate::grants::GrantRegistry;
+    use crate::vault::test_support::unique_tmp;
     use crate::windows::{DragSources, OpenKind, WindowRegistry};
     use std::path::PathBuf;
     use tauri::test::{mock_app, MockRuntime};
@@ -100,16 +95,6 @@ mod tests {
         app.manage(GrantRegistry::default());
         app.manage(DragSources::default());
         (app, window)
-    }
-
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_window_events_{}_{}",
-            name,
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     fn drop_of(paths: Vec<PathBuf>) -> WindowEvent {

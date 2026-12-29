@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { showOverlay } from "@/lib/plugins/overlays";
+import { coverApp } from "@/lib/appCover";
 import { useDocumentUndoRedo } from "./useDocumentUndoRedo";
 
 function dispatch(init: KeyboardEventInit, target?: Element) {
@@ -29,21 +29,34 @@ describe("useDocumentUndoRedo", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("leaves undo to a plugin overlay while one is open", () => {
+  it("leaves undo to what covers the document, such as a plugin overlay or the image viewer", () => {
     const onUndo = vi.fn();
     renderHook(() =>
       useDocumentUndoRedo({ activeTabId: "tab-1", platform: "macos", onUndo, onRedo: vi.fn() }),
     );
-    const close = showOverlay({
-      id: "editor",
-      label: "Editor",
-      mount: () => {},
-      close: () => close(),
-    });
+    const uncover = coverApp("above");
     const event = dispatch({ code: "KeyZ", key: "z", metaKey: true });
-    close();
+    uncover();
     expect(onUndo).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    ["<textarea></textarea>", false],
+    ["<input>", false],
+    ["<div contenteditable='true'></div>", false],
+    ["<input type='checkbox'>", true],
+    ["<button></button>", true],
+  ])("in a plugin's editable view, from %s, undoes the document: %s", (html, undoes) => {
+    const onUndo = vi.fn();
+    renderHook(() =>
+      useDocumentUndoRedo({ activeTabId: "tab-1", platform: "macos", onUndo, onRedo: vi.fn() }),
+    );
+    document.body.innerHTML = `<div data-editable-view>${html}</div>`;
+    const target = document.querySelector("[data-editable-view] > *") as Element;
+    const event = dispatch({ code: "KeyZ", key: "z", metaKey: true }, target);
+    expect(onUndo).toHaveBeenCalledTimes(undoes ? 1 : 0);
+    expect(event.defaultPrevented).toBe(undoes);
   });
 
   it("calls onRedo for Shift+Cmd+Z", () => {
@@ -92,6 +105,23 @@ describe("useDocumentUndoRedo", () => {
     const event = dispatch({ code: "KeyZ", key: "z", metaKey: true }, input);
     expect(onUndo).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    ["the text field being typed in, such as the search or the palette", "text", false],
+    ["the document from one of its checkboxes", "checkbox", true],
+    ["a canvas from the color picker in its toolbar", "color", true],
+  ])("undoes %s", (_what, type, isDocument) => {
+    const field = document.createElement("input");
+    field.type = type;
+    document.body.append(field);
+    const onUndo = vi.fn();
+    renderHook(() =>
+      useDocumentUndoRedo({ activeTabId: "tab-1", platform: "linux", onUndo, onRedo: vi.fn() }),
+    );
+    const event = dispatch({ code: "KeyZ", key: "z", ctrlKey: true }, field);
+    expect(onUndo).toHaveBeenCalledTimes(isDocument ? 1 : 0);
+    expect(event.defaultPrevented).toBe(isDocument);
   });
 
   it("is a no-op when no tab is active", () => {

@@ -4,7 +4,7 @@ import { WikilinkAnchor } from "./WikilinkAnchor";
 
 // The popover's own behaviour is covered in WikilinkPreview.test.tsx; here it is
 // a marker so the tests can assert purely on hover timing and click routing.
-vi.mock("./WikilinkPreview", () => ({
+vi.mock("./lazyWikilinkPreview", () => ({
   WikilinkPreview: ({ target }: { target: string }) => <div data-testid="preview">{target}</div>,
 }));
 

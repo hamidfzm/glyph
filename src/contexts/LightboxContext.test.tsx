@@ -4,6 +4,9 @@ import { MarkdownImage } from "@/components/markdown/MarkdownImage";
 import { useLightbox } from "./LightboxContext";
 import { LightboxProvider } from "./LightboxProvider";
 
+// Loaded on demand in the app, which lazyLightbox.test.tsx covers.
+vi.mock("@/components/markdown/lazyLightbox", () => import("@/components/markdown/Lightbox"));
+
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     isFullscreen: () => Promise.resolve(false),
@@ -117,7 +120,10 @@ describe("LightboxProvider", () => {
     const trigger = screen.getByRole("button", { name: "probe" });
     // happy-dom does not resolve dir="auto"; the document body would.
     trigger.style.direction = "rtl";
+    const focus = vi.spyOn(trigger, "focus");
     fireEvent.click(trigger);
+    // Or a button half out of sight moves the page.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
 
     const dialog = screen.getByRole("dialog", { name: "Table viewer" });
     expect(dialog.querySelector(".lightbox-table-scroller")).toHaveAttribute("dir", "rtl");

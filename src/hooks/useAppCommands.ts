@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FileTextIcon } from "@/components/icons/FileTextIcon";
+import { HashIcon } from "@/components/icons/HashIcon";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import type { TocEntry } from "@/hooks/useTableOfContents";
@@ -39,8 +40,8 @@ export interface AppActions extends MenuEventHandlers {
   openWorkspaceFile: (path: string) => void;
   /** Open Settings on the Plugins tab. */
   managePlugins: () => void;
-  /** Open Workspace Settings on the Cloud Sync tab. Palette-only: the status
-   *  bar's sync pill is the other entry point, and there is no menu item. */
+  /** Open Workspace Settings on the Cloud Sync tab. Palette-only: the sync
+   *  line in the sidebar is the other entry point, and there is no menu item. */
   openSyncSettings: () => void;
   /** Run a plugin-contributed export format through the shared pipeline. */
   runPluginExporter: (exporter: ExporterContribution) => void;
@@ -79,6 +80,7 @@ export function useAppCommands({
           title: basename(path),
           subtitle: path,
           section: "Files",
+          icon: FileTextIcon,
           path,
           run: () => actions.openWorkspaceFile(path),
         });
@@ -92,6 +94,7 @@ export function useAppCommands({
         title: entry.text,
         subtitle: `H${entry.level}`,
         section: "Headings",
+        icon: HashIcon,
         run: () => scrollToHeading(entry.id),
       });
     }

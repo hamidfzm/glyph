@@ -17,6 +17,7 @@
   "closeTab": "关闭标签页",
   "toggleFilesSidebar": "切换文件侧边栏",
   "toggleOutlineSidebar": "切换大纲侧边栏",
+  "toggleFocusMode": "专注模式",
   "resetView": "重置视图",
   "openSettings": "设置…",
   "openSyncSettings": "云同步…",

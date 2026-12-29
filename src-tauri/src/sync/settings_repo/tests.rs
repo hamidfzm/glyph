@@ -110,6 +110,7 @@ fn nothing_that_never_syncs_reaches_the_remote() {
         "behavior": {
             "autoSave": true,
             "recentFiles": ["NS-recent"],
+            "recentWorkspaces": ["NS-workspace"],
             "openTabs": [{"kind": "file", "path": "NS-tab"}],
             "activeTabPath": "NS-active",
             "defaultAppPrompt": "NS-prompt",
@@ -607,7 +608,7 @@ fn a_hostile_remote_cannot_reach_what_never_syncs() {
         &[
             (
                 "settings/behavior.json",
-                r#"{"recentFiles":["\\\\evil\\share\\x.md"],"checkForUpdates":false,"autoSave":false}"#,
+                r#"{"recentFiles":["\\\\evil\\share\\x.md"],"recentWorkspaces":["C:/planted"],"checkForUpdates":false,"autoSave":false}"#,
                 0o100644,
             ),
             (
@@ -622,6 +623,7 @@ fn a_hostile_remote_cannot_reach_what_never_syncs() {
 
     let settings = b.settings_now();
     assert_eq!(settings["behavior"]["recentFiles"], json!(["C:/mine.md"]));
+    assert!(settings["behavior"].get("recentWorkspaces").is_none());
     assert_eq!(settings["behavior"]["checkForUpdates"], json!(true));
     assert_eq!(
         settings["behavior"]["autoSave"],

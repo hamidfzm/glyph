@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { SettingsTabId } from "@/components/modals/settings/SettingsModal";
 import type { WorkspaceSettingsTabId } from "@/components/modals/workspace/WorkspaceSettingsModal";
+import { isSettingsCovered } from "@/lib/appCover";
 
 /** Open/closed state of the shell's overlay modals, plus their openers. */
 export function useAppModals() {
@@ -24,21 +25,25 @@ export function useAppModals() {
     setSettingsTab,
     setWorkspaceSettingsTab,
     openSettings: useCallback(() => {
+      if (isSettingsCovered()) return;
       setSettingsOpen(true);
       setSettingsOnTop(true);
     }, []),
     // Plugin management is the Settings modal's Plugins tab.
     openPlugins: useCallback(() => {
+      if (isSettingsCovered()) return;
       setSettingsTab("plugins");
       setSettingsOpen(true);
       setSettingsOnTop(true);
     }, []),
     closeSettings: useCallback(() => setSettingsOpen(false), []),
     openSyncSettings: useCallback(() => {
+      if (isSettingsCovered()) return;
       setWorkspaceSettingsTab("sync");
       setSettingsOnTop(false);
     }, []),
     openWorkspaceSettings: useCallback(() => {
+      if (isSettingsCovered()) return;
       setWorkspaceSettingsTab("website");
       setSettingsOnTop(false);
     }, []),

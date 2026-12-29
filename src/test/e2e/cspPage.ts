@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
 const conf = JSON.parse(
@@ -28,10 +30,25 @@ interface CspProbeOptions {
   files?: Record<string, RoutedFile>;
   /** Markup inserted before the probe script. */
   bodyHtml?: string;
+  /** Markup for the head, where the app's own stylesheet is linked. */
+  headHtml?: string;
   /** The title prefix the probe reports with (e.g. "D2_"). */
   titlePrefix: string;
   /** The page's origin, for a probe that needs a secure context (a loopback host). */
   origin?: string;
+  /**
+   * Serve the page from a real loopback server at `http://localhost:<port>`
+   * instead of a routed origin (`origin` is then ignored). Chromium refuses a
+   * routed page's requests to a real loopback server as reaching a local
+   * network from a public one.
+   */
+  loopback?: boolean;
+  /**
+   * Filled with the URL of each request a routed host answered. Chromium
+   * reports a request event for a load its CSP then blocks, so an event is
+   * not proof that anything was sent.
+   */
+  served?: string[];
 }
 
 // The probe script is served as a separate file: the CSP under test has no
@@ -43,6 +60,7 @@ export async function runCspProbe(page: Page, opts: CspProbeOptions): Promise<st
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${opts.csp}">
+${opts.headHtml ?? ""}
 </head>
 <body>
 ${opts.bodyHtml ?? ""}
@@ -54,18 +72,30 @@ ${opts.bodyHtml ?? ""}
     "/run.js": { contentType: "text/javascript", body: opts.runJs },
     ...opts.files,
   };
-  const pageOrigin = opts.origin ?? ORIGIN;
-  for (const origin of [pageOrigin, REMOTE]) {
-    await page.route(`${origin}/**`, (route) => {
-      const url = new URL(route.request().url());
-      const file = files[url.pathname];
-      if (file) {
-        return route.fulfill(file);
-      }
-      return route.fulfill({ contentType: "text/html", body: html });
-    });
+  const answer = (url: string): RoutedFile => {
+    opts.served?.push(url);
+    return files[new URL(url).pathname] ?? { contentType: "text/html", body: html };
+  };
+  let pageOrigin = opts.origin ?? ORIGIN;
+  const server = opts.loopback
+    ? createServer((req, res) => {
+        const file = answer(`${pageOrigin}${req.url}`);
+        res.writeHead(200, { "content-type": file.contentType, ...file.headers });
+        res.end(file.body);
+      })
+    : undefined;
+  if (server) {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    pageOrigin = `http://localhost:${(server.address() as AddressInfo).port}`;
   }
-  await page.goto(`${pageOrigin}/`);
-  await page.waitForFunction((prefix) => document.title.startsWith(prefix), opts.titlePrefix);
-  return page.title();
+  for (const origin of server ? [REMOTE] : [pageOrigin, REMOTE]) {
+    await page.route(`${origin}/**`, (route) => route.fulfill(answer(route.request().url())));
+  }
+  try {
+    await page.goto(`${pageOrigin}/`);
+    await page.waitForFunction((prefix) => document.title.startsWith(prefix), opts.titlePrefix);
+    return await page.title();
+  } finally {
+    server?.close();
+  }
 }

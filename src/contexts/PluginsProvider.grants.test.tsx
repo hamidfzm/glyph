@@ -13,6 +13,7 @@ import {
   resetPluginsMocks,
 } from "@/test/pluginsHarness";
 
+vi.mock("@/lib/plugins/sandbox/frame", () => import("@/test/sandboxFrameUnavailable"));
 vi.mock("@/lib/pickers", () => ({
   pickPluginDir: vi.fn(),
 }));
@@ -98,8 +99,8 @@ describe("PluginsProvider grants and updates", () => {
         arrayBuffer: () => Promise.resolve(new Uint8Array([1]).buffer),
       }),
     );
-    // Sandboxed like the consent said, but jsdom has no Worker, so the load
-    // itself fails after a successful install: the grant must survive.
+    // Sandboxed like the consent said, but the sandbox frame is unavailable
+    // here, so the load fails after a successful install: the grant must survive.
     vi.mocked(invoke).mockImplementation((cmd) => {
       if (cmd === "list_plugins") return Promise.resolve([]);
       if (cmd === "install_plugin_from_registry")

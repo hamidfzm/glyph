@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { toggleTaskAtLine } from "./taskList";
+import { toggleTaskAtLine as toggleTaskInCanvas } from "@/plugins/core/canvas/taskList";
+import { toggleTaskAtLine as toggleTaskInApp } from "./taskList";
 
-describe("toggleTaskAtLine", () => {
+// The canvas core plugin keeps a copy, since a plugin cannot import the app.
+describe.each([
+  ["the app", toggleTaskInApp],
+  ["the canvas plugin", toggleTaskInCanvas],
+])("toggleTaskAtLine of %s", (_, toggleTaskAtLine) => {
   it("toggles unchecked → checked", () => {
     expect(toggleTaskAtLine("- [ ] todo", 1)).toBe("- [x] todo");
   });
@@ -67,6 +72,7 @@ describe("the shared task fixture", () => {
   );
 
   it.each(expected.lines)("agrees with the Rust matcher on $line", ({ line, task }) => {
-    expect(toggleTaskAtLine(line, 1) !== line).toBe(task);
+    expect(toggleTaskInApp(line, 1) !== line).toBe(task);
+    expect(toggleTaskInCanvas(line, 1) !== line).toBe(task);
   });
 });

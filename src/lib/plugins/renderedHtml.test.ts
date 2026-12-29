@@ -33,6 +33,11 @@ describe("prepareRenderedHtml", () => {
     expect(await pending).toBe("<p>Second tab</p>");
   });
 
+  it("rejects when a part of the document failed to render", async () => {
+    mountDocumentBody('<p>Fine</p><p data-render-error="">Not shown.</p>');
+    await expect(prepareRenderedHtml()).rejects.toThrow("Not shown.");
+  });
+
   it("is null when the document closes while rendering settles", async () => {
     vi.useFakeTimers();
     try {

@@ -110,6 +110,16 @@ describe("exportSite", () => {
     expect(page).toContain('<footer class="plugin-stamp">stamped</footer>');
   });
 
+  it("names the page that cannot be rendered", async () => {
+    mockFs({
+      "/ws/README.md": "# Home",
+      "/ws/deep.md": `${"*a ".repeat(170)}${"b* ".repeat(170)}`,
+    });
+    await expect(exportSite({ root: "/ws", outDir: "/out" })).rejects.toThrow(
+      "/ws/deep.md: Nested more than 160 levels deep",
+    );
+  });
+
   it("writes one page per file, promotes README, and emits shared style.css", async () => {
     const fs = mockFs({
       "/ws/README.md": "# Home",

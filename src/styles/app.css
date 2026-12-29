@@ -1,21 +1,22 @@
 @import "tailwindcss";
-/* The web viewer's build scans only src/web, and its buttons take these classes. */
-@source "../components/layout/emptyStateStyles.ts";
+@import "./tokens.css";
 @import "./platform.css";
 @import "./markdown.css";
 @import "./wikilinkPreview.css";
-@import "./notebook.css";
-@import "./canvas.css";
 @import "./settings.css";
 @import "./tabs.css";
+@import "./title-bar.css";
+@import "./sidebar.css";
 @import "./search.css";
 @import "./editor.css";
 @import "./command-palette.css";
 @import "./workspace-search.css";
+@import "./focus-mode.css";
 @import "./lightbox.css";
 @import "./imageViewer.css";
 @import "./print.css";
 @import "./ai-chat.css";
+@import "./floating.css";
 @import "./motion.css";
 @import "./drag.css";
 
@@ -23,33 +24,26 @@
   /* Native widgets (select popups, scrollbars) follow the app theme; WebKitGTK renders them unreadable otherwise. */
   color-scheme: light;
   --color-surface: #ffffff;
-  --color-surface-secondary: #f5f5f7;
-  --color-surface-tertiary: #e8e8ed;
-  /* Plain rgba equivalents of surface-secondary @ 60% and accent @ 45%.
-     The canvas board avoids color-mix()/color() because its PNG export
-     re-renders the DOM through html2canvas, which can't parse modern color
-     functions and aborts the whole capture on the first one it meets. */
-  --glyph-canvas-group-bg: rgba(245, 245, 247, 0.6);
-  --glyph-canvas-selection: rgba(47, 79, 224, 0.45);
-  --color-text-primary: #1d1d1f;
-  --color-text-secondary: #6e6e73;
-  --color-text-tertiary: #aeaeb2;
-  --color-border: #d2d2d7;
+  --color-surface-secondary: #f6f7fa;
+  --color-surface-tertiary: #eceef4;
+  --color-text-primary: #202332;
+  --color-text-secondary: #636a7d;
+  --color-text-tertiary: #636a7d;
+  --color-border: #e6e8ef;
   --color-accent: #2f4fe0;
   --color-accent-hover: #2540c4;
-  /* Accent-tinted background for the update notification bar so it stands out
-     from the toolbar while keeping high-contrast primary text. */
+  /* Accent-tinted ground of the notices over the document, so they stand out from
+     the toolbar while keeping high-contrast primary text. */
   --color-banner-bg: #e6eaff;
-  --color-alert-note: #0969da;
+  --color-alert-note: var(--color-accent);
   --color-alert-tip: #1a7f37;
   --color-alert-important: #8250df;
   --color-alert-warning: #9a6700;
   --color-alert-caution: #cf222e;
-  --color-error: #d70015;
-  --color-error-bg: rgba(215, 0, 21, 0.08);
-  /* Translucent material for floating chrome (palette, modals, status bar).
-     Plain rgba, not color-mix, for the same html2canvas reason as above. */
-  --glyph-material-bg: rgba(245, 245, 247, 0.85);
+  --color-error: #bd0012;
+  --color-error-bg: rgba(189, 0, 18, 0.08);
+  /* Translucent material for floating chrome (palette, modals, drawer). */
+  --glyph-material-bg: rgba(246, 247, 250, 0.9);
   --glyph-material-edge: rgba(255, 255, 255, 0.35);
 }
 
@@ -59,28 +53,26 @@
 }
 
 .dark {
-  --color-surface: #1c1c1e;
-  --color-surface-secondary: #2c2c2e;
-  --color-surface-tertiary: #3a3a3c;
-  --glyph-canvas-group-bg: rgba(44, 44, 46, 0.6);
-  --glyph-canvas-selection: rgba(109, 139, 255, 0.45);
-  --color-text-primary: #f5f5f7;
-  --color-text-secondary: #98989d;
-  --color-text-tertiary: #636366;
-  --color-border: #38383a;
-  --color-accent: #6d8bff;
-  --color-accent-hover: #5b7cff;
+  --color-surface: #191b23;
+  --color-surface-secondary: #13151c;
+  --color-surface-tertiary: #232733;
+  --color-text-primary: #eceff9;
+  --color-text-secondary: #a3abc0;
+  --color-text-tertiary: #a3abc0;
+  --color-border: #303441;
+  --color-accent: #93a8ff;
+  --color-accent-hover: #aab9ff;
   --color-banner-bg: #1e2547;
-  --color-alert-note: #58a6ff;
+  --color-alert-note: var(--color-accent);
   --color-alert-tip: #3fb950;
   --color-alert-important: #bf8cff;
   --color-alert-warning: #d29922;
   --color-alert-caution: #f85149;
   --color-error: #ff6961;
-  --color-error-bg: rgba(255, 105, 97, 0.14);
-  /* Surface-secondary's RGB, not surface's: composited over the page it must
-     stay one step lighter, or the chrome dissolves into the document. */
-  --glyph-material-bg: rgba(44, 44, 46, 0.85);
+  --color-error-bg: rgba(255, 105, 97, 0.11);
+  /* Lighter than the page, unlike surface-secondary here: a palette or modal
+     floats over the document and would dissolve into it. */
+  --glyph-material-bg: rgba(32, 35, 46, 0.94);
   --glyph-material-edge: rgba(255, 255, 255, 0.08);
 }
 
@@ -102,13 +94,43 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* html2canvas finds a font's baseline from a 1px image it sets beside a word
+   (its `SMALL_IMAGE`), in a box of its own at the end of the body. As a block,
+   which the reset makes of every image, that one drops to a line of its own,
+   and a PDF capture draws each line of text that much too low: through a
+   wikilink's line instead of above it. */
+body > div > img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+  display: inline;
+}
+
+/* No specificity, so a stylesheet rule with its own focus style keeps it. It
+   is unlayered, though, so it beats a Tailwind outline utility. Containers
+   focused only from code are not controls and get no ring. */
+:where(:focus-visible:not([tabindex="-1"])) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* An icon that points along the line flips where the text around it runs
+   right to left. `:dir()` reads that direction, so an icon in an English
+   document stays as drawn inside a Persian interface, and the reverse. */
+.glyph-mirrored:dir(rtl) {
+  scale: -1 1;
+}
+
+/* Mirrored, a chevron points left, so its quarter turn runs the other way to
+   point down. */
+.glyph-mirrored.rotate-90:dir(rtl) {
+  rotate: -90deg;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-text-tertiary) transparent;
+  scrollbar-color: var(--glyph-scrollbar) transparent;
 }
 
 /* One global opt-out, so stylesheets added later are covered without being

@@ -26,11 +26,15 @@ export default defineConfig(async ({ mode }) => ({
     // The dev server sends the Tauri config's devCsp with its pages: a desktop dev
     // window loads them from here, past the Tauri protocol that would attach it.
     devCsp(path.resolve(__dirname, "src-tauri")),
+    // Bundle analysis, on in CI only. A dry run uploads nothing: the plugin writes the stats it would send to
+    // dist/<bundle name>-esm-stats.json, and a CI job that builds nothing uploads them, so no package loaded
+    // here ever sees the Codecov token. That one CI build's app carries the file too; a release sets no flag.
     codecovVitePlugin({
-      enableBundleAnalysis: Boolean(process.env.CODECOV_TOKEN),
+      enableBundleAnalysis: Boolean(process.env.CODECOV_BUNDLE_STATS),
+      dryRun: true,
       bundleName: `${pkg.name}-frontend`,
-      uploadToken: process.env.CODECOV_TOKEN,
-      gitService: "github",
+      // A dry run sends none, though the plugin's log says otherwise.
+      telemetry: false,
     }),
     // Uploads source maps to Sentry so production stack traces are readable.
     // Only active when SENTRY_AUTH_TOKEN is present; maps are deleted from the
@@ -60,14 +64,14 @@ export default defineConfig(async ({ mode }) => ({
     sourcemap: sentryAuthToken ? true : false,
     rollupOptions: {
       output: {
-        // The `@terrastruct/d2` browser build resolves to its own `index.js`, so
+        // The `@d2lang/d2` browser build resolves to its own `index.js`, so
         // its lazy chunk would otherwise be named `index-<hash>.js` and collide
         // with the entry chunk in bundle-size diffs. Give it a stable name; it
         // stays lazy (only the dynamic import in the D2 core plugin's d2Render.ts
         // references it). The English dictionary's text would be `en-<hash>.js`,
         // which reads like a locale; it too stays lazy, behind its `load`.
         manualChunks(id) {
-          if (id.includes("@terrastruct/d2")) return "d2";
+          if (id.includes("@d2lang/d2")) return "d2";
           if (/dictionary-en[\\/]en\.(aff|dic)\?raw$/.test(id)) return "dictionary-en";
         },
       },

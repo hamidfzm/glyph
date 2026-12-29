@@ -151,6 +151,10 @@
     "recentFiles": {
       "title": "Archivos recientes",
       "clear": "Borrar archivos recientes"
+    },
+    "recentWorkspaces": {
+      "title": "Espacios de trabajo recientes",
+      "clear": "Borrar espacios de trabajo recientes"
     }
   },
   "updates": {

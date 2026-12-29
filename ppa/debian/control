@@ -11,6 +11,8 @@ Standards-Version: 4.6.0
 Homepage: {{HOMEPAGE}}
 
 Package: glyph
+# The source package carries the prebuilt files of each architecture's .deb, one
+# directory per architecture, and debian/rules installs the build's own.
 Architecture: amd64 arm64
 Depends: ${shlibs:Depends}, ${misc:Depends}, libwebkit2gtk-4.1-0, libgtk-3-0
 Description: Cross-platform markdown viewer

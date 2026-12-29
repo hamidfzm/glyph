@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
+import { platform } from "@tauri-apps/plugin-os";
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPathInside, movedPath } from "@/lib/paths";
@@ -15,11 +16,13 @@ import {
   deliver,
   fileOf,
   holdWrites,
+  type Invoker,
   makeInvoker,
   relinked,
   renamesTo,
   resetTabsMocks,
   type TabsHook,
+  trashed,
   vaultSnapshot,
   writesOf,
 } from "@/test/tabsHarness";
@@ -62,7 +65,7 @@ describe("useTabs renaming, moving and deleting", () => {
     vi.mocked(ask).mockResolvedValue(true);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        delete_path: async () => undefined,
+        delete_path: trashed,
         read_directory: async () => [],
       }) as typeof invoke,
     );
@@ -95,11 +98,83 @@ describe("useTabs renaming, moving and deleting", () => {
     expect(invoke).not.toHaveBeenCalledWith("delete_path", expect.anything());
   });
 
+  it("deletePath words the confirmation for the Trash, or the Recycle Bin on Windows", async () => {
+    vi.mocked(ask).mockClear();
+    vi.mocked(ask).mockResolvedValue(false);
+    const { result } = renderHook(() => useTabs(defaultOptions()));
+    await openWorkspace(result);
+
+    await act(async () => {
+      await result.current.deletePath("/p/ws/note.md");
+    });
+    vi.mocked(platform).mockImplementation(() => "windows");
+    try {
+      await act(async () => {
+        await result.current.deletePath("/p/ws/note.md");
+      });
+    } finally {
+      vi.mocked(platform).mockImplementation(() => "macos");
+    }
+
+    expect(vi.mocked(ask).mock.calls.map(([message]) => message)).toEqual([
+      'Move "note.md" to the Trash?',
+      'Move "note.md" to the Recycle Bin?',
+    ]);
+  });
+
+  describe("when the Trash refuses the entry", () => {
+    const refusing: Invoker = async (_cmd, args) =>
+      args?.permanent
+        ? { outcome: "gone" }
+        : { outcome: "trashRefused", reason: "no Trash on this drive" };
+
+    async function deleteRefused(answers: boolean[]) {
+      vi.mocked(ask).mockClear();
+      for (const answer of answers) vi.mocked(ask).mockResolvedValueOnce(answer);
+      vi.mocked(invoke).mockImplementation(
+        makeInvoker({ delete_path: refusing, read_directory: async () => [] }) as typeof invoke,
+      );
+      const { result } = renderHook(() => useTabs(defaultOptions()));
+      await openWorkspace(result);
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await result.current.deletePath("/p/ws/note.md");
+      });
+      return ok;
+    }
+
+    it("erases it once the user agrees to a permanent delete", async () => {
+      expectConsole(/Failed to move to the Trash/);
+
+      expect(await deleteRefused([true, true])).toBe(true);
+
+      expect(vi.mocked(ask).mock.calls[1][0]).toBe(
+        "\"note.md\" couldn't be moved to the Trash. Delete it permanently instead? This can't be undone.",
+      );
+      expect(invoke).toHaveBeenCalledWith("delete_path", {
+        path: "/p/ws/note.md",
+        root: "/p/ws",
+        permanent: true,
+      });
+    });
+
+    it("keeps it when the user declines the permanent delete", async () => {
+      expectConsole(/Failed to move to the Trash/);
+
+      expect(await deleteRefused([true, false])).toBe(false);
+
+      expect(invoke).not.toHaveBeenCalledWith(
+        "delete_path",
+        expect.objectContaining({ permanent: true }),
+      );
+    });
+  });
+
   it("deletePath closes every open tab under the deleted path", async () => {
     vi.mocked(ask).mockResolvedValue(true);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        delete_path: async () => undefined,
+        delete_path: trashed,
         read_directory: async () => [],
       }) as typeof invoke,
     );
@@ -380,7 +455,7 @@ describe("useTabs renaming, moving and deleting", () => {
     vi.mocked(ask).mockResolvedValue(true);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        delete_path: async () => undefined,
+        delete_path: trashed,
         read_directory: async (_cmd, args) => {
           const p = String(args?.path ?? "");
           if (p === "/p/ws")
@@ -417,7 +492,7 @@ describe("useTabs renaming, moving and deleting", () => {
     vi.mocked(ask).mockResolvedValue(true);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        delete_path: async () => undefined,
+        delete_path: trashed,
         read_directory: async () => [],
       }) as typeof invoke,
     );
@@ -435,7 +510,7 @@ describe("useTabs renaming, moving and deleting", () => {
     vi.mocked(ask).mockResolvedValue(true);
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
-        delete_path: async () => undefined,
+        delete_path: trashed,
         unwatch_file: async () => {
           throw new Error("watcher gone");
         },

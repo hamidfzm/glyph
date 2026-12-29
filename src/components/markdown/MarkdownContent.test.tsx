@@ -279,3 +279,64 @@ describe("MarkdownContent", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 });
+
+describe("MarkdownContent local asset names", () => {
+  it.each([
+    ["![p](<img/my pic.png>)", "/ws/notes/img/my pic.png"],
+    ["![p](img/my%20pic.png)", "/ws/notes/img/my pic.png"],
+    ["![p](img/عکس.png)", "/ws/notes/img/عکس.png"],
+    ["![p](<img/100% real.png>)", "/ws/notes/img/100% real.png"],
+    ["![p](<img/50%off sale.png>)", "/ws/notes/img/50%off sale.png"],
+    ["![p](<img/100%ab café.png>)", "/ws/notes/img/100%ab café.png"],
+    ["![p](img/bad%ZZ.png)", "/ws/notes/img/bad%ZZ.png"],
+    ["![p](https%3A//example.com/x.png)", "/ws/notes/https:/example.com/x.png"],
+  ])("resolves %s to the file on disk", (content, path) => {
+    const { container } = renderInWorkspace(
+      <MarkdownContent content={content} filePath="/ws/notes/doc.md" />,
+    );
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(`asset://localhost/${path}`);
+  });
+
+  it("resolves an encoded video, poster and source name to the files on disk", () => {
+    const { container } = renderInWorkspace(
+      <MarkdownContent
+        content={
+          '<video src="my%20clip.mp4" poster="my%20still.png"><source src="my%20alt.webm"></video>'
+        }
+        filePath="/ws/doc.md"
+      />,
+    );
+    const video = container.querySelector("video");
+    expect(video?.getAttribute("src")).toBe("asset://localhost//ws/my clip.mp4");
+    expect(video?.getAttribute("poster")).toBe("asset://localhost//ws/my still.png");
+    expect(container.querySelector("source")?.getAttribute("src")).toBe(
+      "asset://localhost//ws/my alt.webm",
+    );
+  });
+
+  it("refuses an image whose encoded ../ escapes the workspace root", () => {
+    const { container } = renderInWorkspace(
+      <MarkdownContent content="![p](%2E%2E/%2E%2E%2Fsecret.png)" filePath="/ws/notes/doc.md" />,
+    );
+    expect(container.querySelector("img")).not.toBeNull();
+    expect(container.querySelector("img")?.hasAttribute("src")).toBe(false);
+  });
+
+  it("renders no player when its only source escapes through an encoded ../", () => {
+    const { container } = renderInWorkspace(
+      <MarkdownContent
+        content={'<video><source src="..%2F..%2Fsecret.mp4"></video>'}
+        filePath="/ws/notes/doc.md"
+      />,
+    );
+    expect(container.querySelector("video")).toBeNull();
+  });
+
+  it("leaves the percent-encoding of a remote image alone", () => {
+    const url = "https://example.com/a%20b.png?q=1%262";
+    const { container } = renderInWorkspace(
+      <MarkdownContent content={`![p](${url})`} filePath="/ws/notes/doc.md" />,
+    );
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(url);
+  });
+});

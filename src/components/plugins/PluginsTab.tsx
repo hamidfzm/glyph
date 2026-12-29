@@ -9,7 +9,7 @@ import { PluginPermissionsLine } from "./PluginPermissionsLine";
 const rowClass =
   "flex items-start gap-3 py-3 border-b border-[var(--color-border)] last:border-b-0";
 const btnClass =
-  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-secondary)]";
+  "px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--glyph-hover)]";
 
 /**
  * The Plugins tab of Settings, VS Code-style: list installed plugins (toggle

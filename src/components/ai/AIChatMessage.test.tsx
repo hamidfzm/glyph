@@ -7,6 +7,20 @@ import { AIChatMessage } from "./AIChatMessage";
 vi.mock("@/lib/documentHighlight", () => ({ locateInDocument: vi.fn().mockReturnValue(true) }));
 
 describe("AIChatMessage", () => {
+  it("names the assistant over its reply, and not over the user's message", () => {
+    const { rerender } = render(
+      <AIChatMessage turn={{ id: 1, role: "assistant", content: "Done." }} />,
+    );
+    expect(screen.getByText("Glyph")).toBeInTheDocument();
+    rerender(<AIChatMessage turn={{ id: 2, role: "user", content: "typed text" }} />);
+    expect(screen.queryByText("Glyph")).toBeNull();
+  });
+
+  it("names the assistant while its reply is still pending", () => {
+    render(<AIChatMessage turn={{ id: 1, role: "assistant", content: "" }} pending />);
+    expect(screen.getByText("Glyph")).toBeInTheDocument();
+  });
+
   it("renders a user turn's raw content when it has no display label", () => {
     render(<AIChatMessage turn={{ id: 1, role: "user", content: "typed text" }} />);
     expect(screen.getByText("typed text")).toBeInTheDocument();

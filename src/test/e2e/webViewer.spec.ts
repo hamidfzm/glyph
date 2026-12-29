@@ -145,6 +145,33 @@ test("a hostile shared document reaches no other origin and runs no script", asy
   expect(workers).toBe(0);
 });
 
+test("the theme the reader picks is the one thing the page keeps, until they switch back to the system's", async ({
+  page,
+}) => {
+  await serveViewer(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await openHostile(page);
+
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  expect(await page.evaluate(() => Object.values(localStorage))).toEqual(["dark"]);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => document.cookie)).toBe("");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Dark theme" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/dark/);
+});
+
 test("an in-document link scrolls without losing the shared document", async ({ page }) => {
   await serveViewer(page);
   await openHostile(page);

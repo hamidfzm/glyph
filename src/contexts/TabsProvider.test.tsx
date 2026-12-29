@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UnsavedChoice } from "@/components/modals/UnsavedChangesModal";
 import { useTabs } from "@/hooks/useTabs";
@@ -7,6 +7,7 @@ import type { TabViewEntry } from "@/lib/plugins/types";
 import { EMPTY_SNAPSHOT } from "@/lib/vault";
 import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import { PluginsContext } from "./PluginsContext";
+import { useTabsContext } from "./TabsContext";
 import { TabsProvider } from "./TabsProvider";
 
 vi.mock("@/hooks/useTabs", () => ({ useTabs: vi.fn() }));
@@ -60,6 +61,15 @@ describe("TabsProvider", () => {
     expect(latest()?.tabViews).toEqual(new Set(["notes/board", "slides/deck"]));
   });
 
+  it("lets a view raise a notice and close it", () => {
+    vi.mocked(useTabs).mockReturnValue(tabsStub as unknown as ReturnType<typeof useTabs>);
+    const { result } = renderHook(useTabsContext, { wrapper: TabsProvider });
+    act(() => result.current.showWorkspaceNotice({ key: "error.couldntShowMatch" }));
+    expect(result.current.workspaceNotice).toEqual({ key: "error.couldntShowMatch" });
+    act(() => result.current.dismissWorkspaceNotice());
+    expect(result.current.workspaceNotice).toBeNull();
+  });
+
   it("shows no prompt until a close asks for one", () => {
     renderProvider();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -93,7 +103,8 @@ describe("TabsProvider", () => {
         unsaved: [],
       });
     });
-    expect(screen.getByText("notes/a.md")).toBeInTheDocument();
+    // The prompt's code loads on first use.
+    expect(await screen.findByText("notes/a.md")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Update Links" }));
 

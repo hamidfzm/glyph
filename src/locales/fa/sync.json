@@ -51,7 +51,7 @@
     "lastRunConflicts": "، {{count}} تعارض نیازمند رسیدگی است"
   },
   "indicator": {
-    "off": "همگام‌سازی خاموش",
+    "off": "فضای کاری محلی",
     "configured": "همگام‌سازی پیکربندی‌شده",
     "conflicts": "تعارض‌ها ({{count}})",
     "changes": "همگام‌سازی +{{ahead}}/-{{behind}}",

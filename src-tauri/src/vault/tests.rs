@@ -17,7 +17,8 @@ use super::resolve::{MatchedBy, TieBreak};
 use super::store::with_vault;
 use super::test_support::*;
 use super::{apply_changes, forget, relocate, Direction, Vault, VaultStore};
-use crate::commands::create::{move_path, rename_path};
+use crate::commands::entries::move_path::move_path;
+use crate::commands::entries::rename_path::rename_path;
 use crate::grants::GrantRegistry;
 
 fn build(root: &Path) -> Vault {

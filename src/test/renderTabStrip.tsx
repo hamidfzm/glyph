@@ -1,6 +1,5 @@
 import { render } from "@testing-library/react";
-import { vi } from "vitest";
-import { TabBar } from "@/components/layout/TabBar";
+import { TitleBar } from "@/components/layout/TitleBar";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import type { TabsContextValue } from "@/contexts/TabsContext";
 import { sidebarLayoutValue } from "./fixtures/sidebarLayout";
@@ -11,7 +10,7 @@ export function renderTabStrip(over: Partial<TabsContextValue> = {}) {
   return render(
     <TabsWrapper value={tabsContextValue(over)}>
       <SidebarLayoutContext.Provider value={sidebarLayoutValue()}>
-        <TabBar onToggleAIChat={null} onOpenPalette={vi.fn()} />
+        <TitleBar />
       </SidebarLayoutContext.Provider>
     </TabsWrapper>,
   );

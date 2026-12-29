@@ -1,6 +1,8 @@
 {
   "error": {
-    "couldntOpen": "无法打开此文件夹：{{error}}"
+    "couldntOpen": "无法打开此文件夹：{{error}}",
+    "couldntOpenFile": "无法打开 \"{{name}}\"。它可能已被移动或删除，或者 Glyph 无法读取它。",
+    "couldntShowMatch": "已打开文件，但无法滚动到该匹配项。"
   },
   "notice": {
     "nestedWorkspace": "此文件夹位于另一个 Glyph 工作区 (\"{{path}}\") 内。不支持嵌套工作区。",
@@ -16,7 +18,11 @@
     "relinkStranded": "部分链接无法更新，已不再指向原来的目标：{{files}}"
   },
   "confirmDelete": {
-    "message": "删除 \"{{name}}\"？此操作无法撤销。",
+    "message": "将 \"{{name}}\" 移到回收站？",
+    "message_windows": "将 \"{{name}}\" 移到回收站？",
+    "message_mobile": "删除 \"{{name}}\"？此操作无法撤销。",
+    "permanentMessage": "无法将 \"{{name}}\" 移到回收站。改为永久删除？此操作无法撤销。",
+    "permanentMessage_windows": "无法将 \"{{name}}\" 移到回收站。改为永久删除？此操作无法撤销。",
     "title": "删除"
   },
   "unsavedChanges": {

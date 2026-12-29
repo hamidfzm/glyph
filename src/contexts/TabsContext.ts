@@ -22,6 +22,7 @@ export interface TabsContextValue extends TabsApi {
   // warning when a folder is opened inside a parent git repo. A translation
   // key + values so the banner re-localizes live (see WorkspaceNoticeBanner).
   workspaceNotice: WorkspaceNotice | null;
+  showWorkspaceNotice: (notice: WorkspaceNotice) => void;
   dismissWorkspaceNotice: () => void;
 }
 
@@ -40,6 +41,11 @@ export function useTabsContext(): TabsContextValue {
 // resolution.
 export function useWorkspaceRoot(): string | undefined {
   return useContext(TabsContext)?.workspace?.root;
+}
+
+// The active document's path, undefined without a provider or a file tab.
+export function useActiveFilePath(): string | undefined {
+  return useContext(TabsContext)?.activeFile?.path;
 }
 
 // The workspace index, empty when there is no provider (the command palette

@@ -231,26 +231,12 @@ fn search_workspace_capped(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::UNIX_EPOCH;
+    use crate::vault::test_support::unique_tmp;
     use tauri::test::{mock_app, MockRuntime};
     use tauri::Manager;
 
     fn literal() -> SearchOptions {
         SearchOptions::default()
-    }
-
-    fn unique_tmp(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_search_{}_{}_{}",
-            name,
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let _ = fs::create_dir_all(&dir);
-        dir
     }
 
     fn app_with_workspace(dir: &Path) -> tauri::App<MockRuntime> {

@@ -21,7 +21,7 @@ const defaultTreeProps = {
   onToggle: vi.fn(),
   onOpenInNewWindow: vi.fn(),
   onCreateNote: vi.fn(async () => null),
-  onCreateCanvas: vi.fn(async () => null),
+  onCreateFromView: vi.fn(async () => null),
   onCreateFolder: vi.fn(async () => null),
   onDuplicate: vi.fn(async () => null),
   onMove: vi.fn(),

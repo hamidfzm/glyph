@@ -5,7 +5,12 @@
 examine_globs = [
     "src/grants.rs",
     "src/commands/file.rs",
-    "src/commands/create.rs",
+    "src/commands/entries/mod.rs",
+    "src/commands/entries/create.rs",
+    "src/commands/entries/rename_path.rs",
+    "src/commands/entries/duplicate_path.rs",
+    "src/commands/entries/move_path.rs",
+    "src/commands/entries/delete_path.rs",
     "src/commands/create_file.rs",
     "src/path_spelling.rs",
 ]

@@ -1,11 +1,10 @@
-import { MenuIconBase } from "./MenuIconBase";
+import { IconBase } from "./IconBase";
 
-// "Collapse all" — chevrons pointing inward (toward each other).
-export function CollapseAllIcon({ className }: { className?: string }) {
+export function CollapseAllIcon() {
   return (
-    <MenuIconBase className={className}>
-      <path d="M4.5 3.5 7 6l2.5-2.5" />
-      <path d="M4.5 10.5 7 8l2.5 2.5" />
-    </MenuIconBase>
+    <IconBase>
+      <path d="M7 5l5 5 5-5" />
+      <path d="M7 19l5-5 5 5" />
+    </IconBase>
   );
 }

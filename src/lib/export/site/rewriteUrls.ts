@@ -179,6 +179,9 @@ export function rehypeSiteUrls(ctx: SiteUrlContext) {
       else if (node.tagName === "image") rewriteSvgImage(ctx, props);
       else if (node.tagName === "video" || node.tagName === "audio") rewriteMedia(ctx, props);
       else if (node.tagName === "source") rewriteAssetRef(ctx, props, "src");
+      // Absolute paths on the exporter's machine, which no page may publish.
+      delete props.dataWikilinkPath;
+      delete props.dataEmbedPath;
     });
   };
 }

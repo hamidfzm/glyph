@@ -51,10 +51,6 @@ describe("toSfnt", () => {
     expect(sfnt.length).toBe(offset);
   });
 
-  it("rejects WOFF2, whose glyphs pdfkit would draw empty", async () => {
-    await expect(toSfnt(buildWoff([], "wOF2"))).rejects.toThrow(TypeError);
-  });
-
   it("rejects a table that inflates past its declared size", async () => {
     const font = buildWoff([
       { tag: "glyf", data: filled(4096, 1), compress: true, declaredLength: 1000 },

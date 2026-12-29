@@ -1,9 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { PluginsContext } from "@/contexts/PluginsContext";
 import type { TabsContextValue } from "@/contexts/TabsContext";
 import type { FencedBlock } from "@/lib/fencedBlockEdit";
+import { registerDocumentView } from "@/lib/plugins/documentViews";
+import type { DocumentViewEntry } from "@/lib/plugins/types";
 import type { EditorMode } from "@/lib/settings";
 import type { FileTab, PluginTab } from "@/lib/tabs";
+import { pluginsContextValue } from "@/test/fixtures/pluginsContext";
 import { TabsWrapper, tabsContextValue } from "@/test/fixtures/tabsContext";
 import { TabContent } from "./TabContent";
 
@@ -73,29 +77,16 @@ vi.mock("./markdown/ImageViewer", () => ({
   ),
 }));
 
-vi.mock("./canvas/lazyCanvas", () => ({
-  CanvasViewer: ({ filePath, content }: { filePath?: string; content: string }) => (
-    <div data-testid="canvas-viewer" data-content={content}>
-      {filePath}
-    </div>
-  ),
-  CanvasEditor: ({ filePath, onChange }: { filePath?: string; onChange: (s: string) => void }) => (
-    <button type="button" data-testid="canvas-editor" onClick={() => onChange("CANVAS")}>
-      {filePath}
-    </button>
-  ),
-}));
-
-vi.mock("./notebook/lazyNotebook", () => ({
-  NotebookViewer: ({ filePath }: { filePath?: string }) => (
-    <div data-testid="notebook-viewer">{filePath}</div>
-  ),
-  NotebookSource: ({ filePath }: { filePath?: string }) => (
-    <div data-testid="notebook-source">{filePath}</div>
-  ),
-  NotebookSplit: ({ filePath }: { filePath?: string }) => (
-    <div data-testid="notebook-split">{filePath}</div>
-  ),
+vi.mock("./DocumentViewPane", () => ({
+  DocumentViewPane: ({
+    view,
+    filePath,
+    mode,
+  }: {
+    view?: DocumentViewEntry;
+    filePath: string;
+    mode: EditorMode;
+  }) => <div data-testid="document-view">{`${filePath} ${mode} ${view?.id ?? "source"}`}</div>,
 }));
 
 function makeNotebookTab(mode: EditorMode = "view"): FileTab {
@@ -105,23 +96,6 @@ function makeNotebookTab(mode: EditorMode = "view"): FileTab {
     file: {
       path: "/p/analysis.ipynb",
       content: '{"cells": []}',
-      scrollTop: 0,
-      mode,
-      editContent: null,
-      dirty: false,
-      virtual: false,
-      revision: 0,
-    },
-  };
-}
-
-function makeCanvasTab(mode: EditorMode = "view"): FileTab {
-  return {
-    id: "tab-canvas",
-    kind: "file",
-    file: {
-      path: "/p/board.canvas",
-      content: '{"nodes":[],"edges":[]}',
       scrollTop: 0,
       mode,
       editContent: null,
@@ -304,26 +278,57 @@ describe("TabContent", () => {
     expect(openFile).not.toHaveBeenCalled();
   });
 
-  it("renders the notebook viewer for an .ipynb tab in view mode", () => {
+  it.each(["view", "split", "edit"] as const)(
+    "shows a notebook read-only in %s mode while no plugin draws it",
+    (mode) => {
+      const tab = makeNotebookTab(mode);
+      renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
+      expect(screen.getByTestId("document-view")).toHaveTextContent(
+        `/p/analysis.ipynb ${mode} source`,
+      );
+      // Never the markdown editor: that would expose a write path.
+      expect(screen.queryByTestId("lazy-editor")).toBeNull();
+      expect(screen.queryByTestId("lazy-split")).toBeNull();
+    },
+  );
+
+  it("hands a file to the plugin view registered for it, and back once it goes", () => {
     const tab = makeNotebookTab("view");
     renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("notebook-viewer")).toHaveTextContent("/p/analysis.ipynb");
-    expect(screen.queryByTestId("markdown-viewer")).toBeNull();
+
+    let remove = () => {};
+    act(() => {
+      remove = registerDocumentView({
+        pluginId: "p",
+        id: "cells",
+        extensions: ["ipynb"],
+        language: "json",
+        title: () => "Cells",
+        mount: () => {},
+      });
+    });
+    expect(screen.getByTestId("document-view")).toHaveTextContent("/p/analysis.ipynb view cells");
+
+    act(() => remove());
+    expect(screen.getByTestId("document-view")).toHaveTextContent("/p/analysis.ipynb view source");
   });
 
-  it("renders the notebook source view for an .ipynb tab in edit mode", () => {
-    const tab = makeNotebookTab("edit");
-    renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("notebook-source")).toBeInTheDocument();
-    // Never the markdown editor — that would expose a write path.
-    expect(screen.queryByTestId("lazy-editor")).toBeNull();
-  });
+  it("holds a notebook back while the plugins start, rather than flash its JSON", () => {
+    const tab = makeNotebookTab("view");
+    const tabs = tabsContextValue({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
+    const ui = (initialLoadDone: boolean) => (
+      <PluginsContext.Provider value={pluginsContextValue({ initialLoadDone })}>
+        <TabsWrapper value={tabs}>
+          <TabContent searchOpen={false} onSearchClose={() => {}} />
+        </TabsWrapper>
+      </PluginsContext.Provider>
+    );
+    const { rerender } = render(ui(false));
+    expect(screen.queryByTestId("document-view")).toBeNull();
 
-  it("renders the notebook split view for an .ipynb tab in split mode", () => {
-    const tab = makeNotebookTab("split");
-    renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("notebook-split")).toBeInTheDocument();
-    expect(screen.queryByTestId("lazy-split")).toBeNull();
+    // The plugin failed to load: the source is better than nothing.
+    rerender(ui(true));
+    expect(screen.getByTestId("document-view")).toHaveTextContent("source");
   });
 
   it("renders the image viewer for an image tab, even with null content", () => {
@@ -332,40 +337,6 @@ describe("TabContent", () => {
     expect(screen.getByTestId("image-viewer")).toHaveTextContent("/p/diagram.svg");
     // The null-content guard must not pre-empt the image branch.
     expect(screen.queryByTestId("markdown-viewer")).toBeNull();
-  });
-
-  it("renders the read-only canvas viewer for a .canvas tab in view mode", () => {
-    const tab = makeCanvasTab("view");
-    renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("canvas-viewer")).toHaveTextContent("/p/board.canvas");
-    expect(screen.queryByTestId("markdown-viewer")).toBeNull();
-  });
-
-  it("shows unsaved edits in the canvas viewer (editContent wins over content)", () => {
-    const tab = makeCanvasTab("view");
-    tab.file.editContent = '{"nodes":[{"id":"new"}],"edges":[]}';
-    tab.file.dirty = true;
-    renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("canvas-viewer")).toHaveAttribute(
-      "data-content",
-      tab.file.editContent,
-    );
-  });
-
-  it("renders the canvas editor in edit mode and commits changes via commitEdit", () => {
-    const tab = makeCanvasTab("edit");
-    const commitEdit = vi.fn();
-    const { getByTestId } = renderTabContent({
-      activeTab: tab,
-      activeTabId: tab.id,
-      activeFile: tab.file,
-      commitEdit,
-    });
-    expect(getByTestId("canvas-editor")).toBeInTheDocument();
-    // Canvas JSON must never reach the markdown editor.
-    expect(screen.queryByTestId("lazy-editor")).toBeNull();
-    getByTestId("canvas-editor").click();
-    expect(commitEdit).toHaveBeenCalledWith(tab.id, "CANVAS");
   });
 
   it("saves a plugin block of the viewed document through editFencedBlock", async () => {
@@ -394,19 +365,6 @@ describe("TabContent", () => {
     expect(editFencedBlock).not.toHaveBeenCalled();
   });
 
-  it("drops canvas commits when no tab id is active", () => {
-    const tab = makeCanvasTab("edit");
-    const commitEdit = vi.fn();
-    const { getByTestId } = renderTabContent({
-      activeTab: tab,
-      activeTabId: null,
-      activeFile: tab.file,
-      commitEdit,
-    });
-    getByTestId("canvas-editor").click();
-    expect(commitEdit).not.toHaveBeenCalled();
-  });
-
   it("drops editor changes when no tab id is active", () => {
     const tab = makeFileTab("edit");
     const updateEditContent = vi.fn();
@@ -418,12 +376,5 @@ describe("TabContent", () => {
     });
     getByTestId("lazy-editor").click();
     expect(updateEditContent).not.toHaveBeenCalled();
-  });
-
-  it("renders the canvas editor in split mode too", () => {
-    const tab = makeCanvasTab("split");
-    renderTabContent({ activeTab: tab, activeTabId: tab.id, activeFile: tab.file });
-    expect(screen.getByTestId("canvas-editor")).toBeInTheDocument();
-    expect(screen.queryByTestId("lazy-split")).toBeNull();
   });
 });

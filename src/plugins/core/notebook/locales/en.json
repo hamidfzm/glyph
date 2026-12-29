@@ -1,0 +1,7 @@
+{
+  "title": "Jupyter Notebook",
+  "errorTitle": "Couldn't render this notebook",
+  "empty": "This notebook has no cells.",
+  "unsupportedInteractive": "Interactive output ({{type}}) is not supported yet",
+  "unsupported": "Unsupported output"
+}

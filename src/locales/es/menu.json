@@ -30,6 +30,7 @@
   "commandPalette": "Paleta de comandos…",
   "toggleFilesSidebar": "Mostrar u ocultar barra de archivos",
   "toggleOutlineSidebar": "Mostrar u ocultar barra de esquema",
+  "toggleFocusMode": "Modo de concentración",
   "zoomIn": "Acercar",
   "zoomOut": "Alejar",
   "actualSize": "Tamaño real",
@@ -41,5 +42,11 @@
   "aiReadAloud": "Leer en voz alta",
   "documentation": "Documentación",
   "releaseNotes": "Notas de la versión",
-  "reportIssue": "Informar de un problema"
+  "reportIssue": "Informar de un problema",
+  "cut": "Cortar",
+  "copy": "Copiar",
+  "paste": "Pegar",
+  "selectAll": "Seleccionar todo",
+  "about": "Acerca de Glyph",
+  "aboutText": "Glyph {{version}}\nUn visor de Markdown moderno y multiplataforma\n\nhttps://github.com/hamidfzm/glyph"
 }

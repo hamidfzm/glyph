@@ -16,6 +16,11 @@ describe("useDocumentMarkdown", () => {
     expect(result.current).toBe("```\n# not a heading\n```\n");
   });
 
+  it("shows a notebook as JSON while no plugin claims it", () => {
+    const { result } = renderHook(() => useDocumentMarkdown("/p/a.ipynb", '{"cells": []}'));
+    expect(result.current).toBe('```json\n{"cells": []}\n```\n');
+  });
+
   it("re-fences an open source document when a plugin claims or releases its extension", () => {
     const { result } = renderHook(() => useDocumentMarkdown("/p/a.d2", "x -> y"));
     expect(result.current).toBe("```\nx -> y\n```\n");

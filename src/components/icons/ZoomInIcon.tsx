@@ -1,21 +1,12 @@
-// Magnifier with a plus, for the lightbox "zoom in" control.
-export function ZoomInIcon({ className = "" }: { className?: string }) {
+import { IconBase } from "./IconBase";
+
+export function ZoomInIcon() {
   return (
-    <svg
-      className={`inline-block ${className}`}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="7" cy="7" r="4.5" />
-      <path d="M10.5 10.5L14 14" />
-      <path d="M7 5v4M5 7h4" />
-    </svg>
+    <IconBase>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20" />
+      <path d="M10.5 8v5" />
+      <path d="M8 10.5h5" />
+    </IconBase>
   );
 }

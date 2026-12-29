@@ -29,8 +29,11 @@ describe("loadRobotoVfs", () => {
       vi.fn(async (url: string) => new Response(face(url))),
     );
     const vfs = await loadRobotoVfs();
-    for (const [name, file] of Object.entries(vfs))
-      expect(file).toEqual({ data: robotoFace(name) });
+    // toEqual walks each ~150 KB face byte by byte, past the timeout on a busy runner.
+    for (const [name, file] of Object.entries(vfs)) {
+      const { data } = file as { data: Uint8Array };
+      expect(Buffer.from(robotoFace(name)).equals(data)).toBe(true);
+    }
   });
 
   it("reads the fonts from the app's own origin, never the network", async () => {

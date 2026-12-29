@@ -1,14 +1,16 @@
 node_modules/
 dist/
 dist-preview/
+dist-webkit-extensions/
 dist-web/
 dist-quicklook/
 coverage/
 # glyph-md/plugin-template and glyph-md/plugins checkouts for the plugin contract check
 .ecosystem/
 src-tauri/target/
-# `cargo llvm-cov --output-path ../coverage-rust.lcov`, the same path CI uses.
-coverage-rust.lcov
+# `cargo llvm-cov --output-path ../coverage-rust.lcov`, the paths CI uses
+# (coverage-rust-windows.lcov on Windows).
+coverage-rust*.lcov
 junit*.xml
 test-results/
 playwright-report/

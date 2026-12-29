@@ -1,4 +1,5 @@
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { OWN_ACCENT_FILL } from "./ownAccentFill";
 
 /**
  * The picked color scheme's stylesheet, the only scheme in the document. It
@@ -8,5 +9,10 @@ import { useColorScheme } from "@/hooks/useColorScheme";
 export function ColorSchemeStyle() {
   const { status } = useColorScheme();
   if (status.kind !== "active") return null;
-  return <style data-color-scheme>{status.scheme.css}</style>;
+  return (
+    <>
+      <style>{OWN_ACCENT_FILL}</style>
+      <style data-color-scheme>{status.scheme.css}</style>
+    </>
+  );
 }

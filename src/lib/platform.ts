@@ -24,9 +24,22 @@ export function isMobile(platform: Platform): boolean {
   return platform === "android" || platform === "ios";
 }
 
+/** Whether Glyph draws the window's buttons and menu itself. macOS supplies
+ *  both, and is the only platform where the native menu exists to talk to. */
+export function hasInAppTitleBar(platform: Platform): boolean {
+  return platform === "windows" || platform === "linux";
+}
+
 /** Synchronous mobile check for code that runs before `usePlatform` settles. */
 export function isMobilePlatform(): boolean {
   return isMobile(currentPlatform());
+}
+
+/** The i18n context that words a Trash message for the platform: Windows says
+ *  Recycle Bin, and mobile has no Trash to send a deleted note to. */
+export function trashContext(platform: Platform): "windows" | "mobile" | undefined {
+  if (platform === "windows") return "windows";
+  return isMobile(platform) ? "mobile" : undefined;
 }
 
 export function modKey(platform: Platform): string {

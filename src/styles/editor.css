@@ -12,12 +12,29 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-inline-start: auto;
-  padding: 0 4px;
   /* Keep the toggle in the bar even if the tab list grows wide enough to
    * fight for horizontal space (e.g. after a TOC scroll triggers a layout
    * pass that re-measures the flex children). */
   flex-shrink: 0;
+}
+
+/* Read, Edit and Split: one control, set apart from the actions beside it. */
+.mode-switch {
+  display: flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--color-surface-secondary);
+}
+
+.mode-switch button {
+  width: 35px;
+  height: 29px;
+}
+
+.mode-switch .mode-toggle-btn[data-active] {
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.13);
 }
 
 .mode-toggle-btn {
@@ -25,30 +42,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 33px;
+  height: 33px;
   padding: 0;
   border: none;
   background: none;
-  border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-tertiary);
+  border-radius: 7px;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: background 0.1s ease, color 0.1s ease;
 }
 
-.mode-toggle-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-
 .mode-toggle-btn:hover {
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-hover);
   color: var(--color-text-primary);
 }
 
 .mode-toggle-btn[data-active] {
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  background: var(--glyph-accent-soft);
 }
 
 /* Syntax highlighting tokens — uses CSS variables for theme-aware colors */
@@ -61,12 +73,31 @@
 .cm-heading-2 { font-size: 1.2em; }
 .cm-heading-3 { font-size: 1.1em; }
 
+/* Where the pane leaves room (editorMargin.ts), a heading's # marks hang in
+   the margin, so its text starts on the body's edge, as it does in Read. The
+   box is as wide as the longest mark, "###### ". */
+.cm-hanging-marks .cm-heading-mark {
+  display: inline-block;
+  width: 7ch;
+  margin-inline-start: -7ch;
+  text-align: end;
+  white-space: pre;
+  font: 400 var(--glyph-text-sm) / 1 var(--glyph-code-font, monospace);
+  color: var(--color-text-tertiary);
+}
+
+/* The highlighter's own span may sit inside the mark, at the heading's size. */
+.cm-hanging-marks .cm-heading-mark * {
+  font: inherit;
+  color: inherit;
+}
+
 .cm-strong { font-weight: 700; color: var(--color-text-primary); }
 .cm-emphasis { font-style: italic; }
 .cm-strikethrough { text-decoration: line-through; color: var(--color-text-tertiary); }
 
 .cm-link { color: var(--color-accent); text-decoration: underline; }
-.cm-url { color: var(--color-accent); opacity: 0.7; }
+.cm-url { color: var(--color-accent); }
 
 .cm-code {
   color: var(--color-text-secondary);
@@ -97,7 +128,7 @@
 /* CodeMirror autocomplete popup — themed to match Glyph surfaces.
  * Selectors mirror @codemirror/autocomplete's emitted DOM exactly. */
 .cm-tooltip.cm-tooltip-autocomplete {
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow);
@@ -121,8 +152,8 @@
 }
 
 .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--glyph-accent-fill);
+  color: var(--glyph-on-accent);
 }
 
 .cm-tooltip.cm-tooltip-autocomplete .cm-completionLabel {
@@ -143,7 +174,7 @@
 }
 
 .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail {
-  color: color-mix(in srgb, #ffffff 75%, transparent);
+  color: var(--glyph-on-accent);
 }
 
 .cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon {
@@ -163,12 +194,12 @@
   z-index: 1000;
   min-width: 160px;
   padding: 4px;
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .spellcheck-menu-item {
@@ -185,8 +216,11 @@
 }
 
 .spellcheck-menu-item:hover {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--glyph-hover);
+}
+
+.spellcheck-menu-item:active {
+  background: var(--glyph-press);
 }
 
 .spellcheck-menu-action {
@@ -210,31 +244,36 @@
   position: absolute;
   z-index: 20;
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--color-surface);
+  gap: 1px;
+  padding: 4px;
+  background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
   box-shadow: var(--glyph-shadow);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
 }
 
-
 .cm-format-toolbar-button {
-  min-width: 28px;
-  padding: 3px 6px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
   border: none;
   background: none;
   border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-primary);
-  font-size: 0.8125rem;
-  line-height: 1.2;
+  color: var(--color-text-secondary);
+  font-size: var(--glyph-text-base);
+  line-height: 1;
   cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
 }
 
 .cm-format-toolbar-button:hover {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--glyph-hover);
+  color: var(--color-text-primary);
+}
+
+.cm-format-toolbar-button:active {
+  background: var(--glyph-press);
 }
 
 .cm-format-toolbar-button[data-action="bold"] { font-weight: 700; }
@@ -248,12 +287,12 @@
   z-index: 1000;
   min-width: 170px;
   padding: 4px;
-  background: var(--color-surface);
+  background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .cm-editor-menu-item {
@@ -270,8 +309,11 @@
 }
 
 .cm-editor-menu-item:hover:not(:disabled) {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--glyph-hover);
+}
+
+.cm-editor-menu-item:active:not(:disabled) {
+  background: var(--glyph-press);
 }
 
 .cm-editor-menu-item:disabled {
@@ -302,7 +344,7 @@
   padding-block: 6px;
   /* Room on the end for the absolutely positioned close button. */
   padding-inline: 8px 32px;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   /* The editor theme sets a monospace face on `&`; the panel is chrome. */
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
 }
@@ -323,7 +365,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius-sm);
   padding: 4px 8px;
-  font-size: 13px;
+  font-size: var(--glyph-text-base);
   font-family: inherit;
   color: var(--color-text-primary);
   width: 200px;
@@ -342,7 +384,7 @@
   /* The base theme sets `pre`, which lets a translated multi-word label
      overflow the panel instead of wrapping with it. */
   white-space: normal;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-secondary);
   cursor: pointer;
 }
@@ -354,13 +396,13 @@
   border-radius: var(--glyph-radius-sm);
   padding: 4px 10px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--glyph-text-sm);
   color: var(--color-text-primary);
   cursor: pointer;
 }
 
 .cm-panel.cm-search button:not([name="close"]):hover {
-  background: var(--color-surface-tertiary);
+  background: var(--glyph-hover);
 }
 
 .cm-panel.cm-search [name="close"] {
@@ -370,7 +412,7 @@
   inset-inline-end: 6px;
   top: 6px;
   padding: 0 4px;
-  font-size: 16px;
+  font-size: var(--glyph-text-md);
   line-height: 1;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -386,7 +428,7 @@
 }
 
 .cm-editor .cm-searchMatch.cm-searchMatch-selected {
-  background: var(--color-accent);
-  color: #ffffff;
+  background: var(--glyph-accent-fill);
+  color: var(--glyph-on-accent);
 }
 

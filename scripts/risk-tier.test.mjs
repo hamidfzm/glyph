@@ -240,7 +240,8 @@ describe("risk tier", () => {
     expect(minters).toEqual(expect.arrayContaining(["grant_workspace", "seed_from_settings_json", "allow_asset_dir"]));
     const mints = new RegExp(`\\b(${minters.join("|")})\\(|asset_protocol_scope\\(\\)`);
     const shipped = (file) => shippedRust(read(file));
-    const minting = execFileSync("git", ["grep", "-lE", mints.source, "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
+    // git grep has no \b on macOS; the filter below applies it.
+    const minting = execFileSync("git", ["grep", "-lE", mints.source.replace("\\b", ""), "--", "src-tauri/src"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter((file) => file && !/(^|\/)(tests|test_support)\.rs$/.test(file))
       .filter((file) => mints.test(shipped(file)));
@@ -369,7 +370,7 @@ describe("risk tier", () => {
     expect(tierOf(".claude/rules/frontend.md")).toBe(1);
     expect(tierOf(".claude/rules/security.md")).toBe(1);
     expect(tierOf("src/lib/export/pdf.ts")).toBe(2);
-    expect(tierOf("src/lib/canvas/exportDoc.ts")).toBe(2);
+    expect(tierOf("src/lib/export/viewExport.ts")).toBe(2);
   });
 
   it("reads a rename as a deletion and an addition, and a deleted test as T1, in a real repository", () => {
@@ -488,10 +489,12 @@ describe("risk tier", () => {
         .filter((line) => line.startsWith(`- ${label}:`))
         .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map(([, token]) => token))
         .filter((token) => /\.(rs|tsx?|mjs|json|toml|swift|entitlements)$|\/$/.test(token));
-    const missing = (token) => !/^(src|src-tauri)\//.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token)));
+    const missing = (token, roots = /^(src|src-tauri)\//) =>
+      !roots.test(token) || (!token.includes("*") && !existsSync(path.join(ROOT, token)));
     // The script skips a glob owner, and a wrapped Owners line hides the rest of its owners (review of #1130).
     expect(files("Owners").filter((token) => token.includes("*") || missing(token))).toEqual([]);
-    expect(files("Evidence").filter(missing)).toEqual([]);
+    // A cited test may also be one of the repo-wide checks in scripts/, which citedTests reads.
+    expect(files("Evidence").filter((token) => missing(token, /^(src|src-tauri|scripts)\//))).toEqual([]);
     const wrapped = lines.filter((line, at) => line.startsWith("- Owners:") && !lines[at + 1]?.startsWith("- Evidence:"));
     expect(wrapped).toEqual([]);
   });

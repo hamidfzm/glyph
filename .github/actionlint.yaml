@@ -1,0 +1,7 @@
+# GitHub-hosted runner labels newer than the pinned actionlint knows. The
+# release smoke test installs from the PPA on Ubuntu 26.04. Drop an entry
+# once actionlint lists it.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm

@@ -101,7 +101,7 @@ describe("reading face", () => {
   });
 
   it("leads every reading stack with the Arabic face", () => {
-    // Trailing it does nothing: Calibri and the Noto/Apple text faces carry
+    // Trailing it does nothing: the Noto and Apple text faces carry
     // their own cramped Arabic, so they would claim Persian first.
     for (const platform of platforms) {
       const decl = blockAfter(`[data-platform="${platform}"]`);

@@ -33,24 +33,32 @@ sizes are recorded in the CI step summary for parse-cost context). Each budget
 is the measured size plus roughly 10% headroom, so dependency bumps pass while
 a feature accidentally landing in the wrong chunk does not.
 
+`startup` is kept tighter, since every launch pays for it: raise it by 5,000 bytes at a time, to the first step that fits.
+
 ## What keeps startup small
 
 The startup chunk is the markdown viewer shell: React, the remark/rehype
 pipeline, the Tauri API glue, i18n, and the app shell components. Everything
 optional loads on first use:
 
-- Editor (CodeMirror), notebook, canvas, and the settings modals are `lazy()`
-  components (`lazyEditor`, `lazyNotebook`, `lazyCanvas`, `lazySettings`,
+- Editor (CodeMirror) and the settings modals are `lazy()`
+  components (`lazyEditor`, `lazySettings`,
   `lazyWorkspaceSettings`). The vim and VS Code keymaps load on top of the
   editor only when selected (`src/lib/editorKeymap.ts`), as the budgeted
   `vimKeymap-*` and `vscodeKeymap-*` chunks: a static import that pulls one
   back into the editor removes its chunk and fails the check.
-- The graph view is the graph core plugin's own chunk
-  (`src/plugins/core/graph/`), fetched when the plugin loads.
+- The prompt that lists the links a rename or move changes (`lazyRelinkConfirm`)
+  loads the first time it is shown. The unsaved-changes prompt stays in the startup
+  chunk: a window that closes must not wait for code to ask.
+- The graph view, the notebook viewer and the canvas board are their core
+  plugins' own chunks (`src/plugins/core/graph/`, `src/plugins/core/notebook/`,
+  `src/plugins/core/canvas/`), fetched when the plugin loads.
 - The AI chat panel (`lazyAIChatPanel`) loads on first open, and the AI
   providers, the assistant's tool loop and the code that runs its tool calls
   load on the first question (`useAIChat`). The plugin marketplace rides in the settings chunk as its
   Plugins tab.
+- The workspace search (`lazyWorkspaceSearch`) and the in-app menu of Windows and Linux (`lazyAppMenu`, with the menu's definition) load on first open. The English settings text loads right after the first screen (`src/main.tsx`); the editor and Settings wait for it.
+- The image, diagram and table viewer (`lazyLightbox`) loads on first open, and the export toasts (`lazyExportToasts`) on the first export.
 - Syntax highlighting and the gemoji table load when a document first needs
   them (`lazyHighlight`, `lazyGemoji`), and so does KaTeX, through the math
   core plugin's lazy rehype contribution (`src/plugins/core/math/`).
@@ -80,11 +88,13 @@ explain why in the PR description.
 
 ## D2 delivery decision
 
-`@terrastruct/d2` ships as a single 8 MB browser file with the WASM compiler
-inlined as base64 (gzip ~5.9 MB); as of the latest upstream release (0.1.33)
-there is no split `.wasm` asset or slimmer browser build. Repackaging the WASM
-ourselves would mean patching upstream's blob-worker bootstrap, which is
-CSP-sensitive (see the WebKit smoke suite) and would break on every upgrade.
+`@d2lang/d2` (0.5.0) ships as a single 6.5 MB browser file with the WASM
+compiler inlined (gzip ~4.9 MB). It also exports its worker script as
+`./worker` and takes a `workerURL` option, but the WASM stays inlined in the
+main file and is handed to the worker on start, so hosting the worker
+ourselves would not shrink the chunk. Repackaging the WASM ourselves would
+mean patching upstream's blob-worker bootstrap, which is CSP-sensitive (see the
+WebKit smoke suite) and would break on every upgrade.
 
 Accepted tradeoff: the chunk stays lazy behind `d2Render.ts` in the D2 core
 plugin, so it is parsed only on the first D2 diagram render (never while the
@@ -96,7 +106,7 @@ artifact; the budget pins today's size so an upstream regression is visible.
 
 1. Build and measure: `pnpm build && pnpm size:check`.
 2. If a group legitimately grew (new feature, dependency bump), set its budget
-   to the new measured size plus ~10% and note the reason in the PR.
+   to the new measured size plus ~10% (`startup`: the next step) and note the reason in the PR.
 3. If a budgeted chunk disappeared or was renamed, update its `prefix`; the
    check fails loudly on prefixes that match nothing, so stale entries cannot
    linger.

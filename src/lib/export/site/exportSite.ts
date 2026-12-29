@@ -225,6 +225,8 @@ export async function exportSite({
         ...rehypePlugins,
         [rehypeSiteUrls, { filePath: file, pageRel, root, pages, assets }],
       ],
+    }).catch((err) => {
+      throw new Error(`${file}: ${errorMessage(err)}`, { cause: err });
     });
     const body = await inlineStaticRenders(rendered);
     await writePage(

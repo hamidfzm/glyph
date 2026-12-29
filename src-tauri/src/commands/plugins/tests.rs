@@ -4,6 +4,7 @@
 
 use super::test_support::*;
 use super::*;
+use crate::vault::test_support::unique_tmp;
 use std::fs;
 use std::path::Path;
 
@@ -28,7 +29,7 @@ fn install_plugin_command_installs_via_mock_app() {
     use tauri::Manager;
     let app = mock_app();
     app.manage(crate::grants::GrantRegistry::default());
-    let src = temp_root("cmd_install_src");
+    let src = unique_tmp("cmd_install_src");
     write_plugin(
         &src,
         "com.x.cmdinstalled",
@@ -182,7 +183,7 @@ fn inspect_plugin_command_peeks_without_consuming_the_pick() {
     use tauri::Manager;
     let app = mock_app();
     app.manage(crate::grants::GrantRegistry::default());
-    let src = temp_root("cmd_inspect_src");
+    let src = unique_tmp("cmd_inspect_src");
     write_plugin(&src, "com.x.inspected", "export default { activate(){} };");
 
     app.state::<crate::grants::GrantRegistry>()

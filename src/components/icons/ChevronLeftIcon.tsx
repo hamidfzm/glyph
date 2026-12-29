@@ -1,20 +1,16 @@
-// Left-pointing chevron, mirror of ChevronRightIcon. Used for lightbox
-// "previous image" navigation.
-export function ChevronLeftIcon({ className = "" }: { className?: string }) {
+import { IconBase } from "./IconBase";
+
+export function ChevronLeftIcon({
+  className,
+  mirrored = true,
+}: {
+  className?: string;
+  /** False where the arrow names a key, not a direction of reading. */
+  mirrored?: boolean;
+}) {
   return (
-    <svg
-      className={`inline-block ${className}`}
-      width="10"
-      height="10"
-      viewBox="0 0 10 10"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M6.5 2.5L3.5 5l3 2.5" />
-    </svg>
+    <IconBase className={className} size={12} mirrored={mirrored}>
+      <path d="M14.5 6l-6 6 6 6" />
+    </IconBase>
   );
 }

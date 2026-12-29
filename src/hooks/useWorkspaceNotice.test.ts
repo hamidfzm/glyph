@@ -42,6 +42,29 @@ describe("useWorkspaceNotice", () => {
     expect(result.current.notice).toBeNull();
   });
 
+  it("a passing notice covers a persistent one and gives it back", () => {
+    const { result } = renderHook(() => useWorkspaceNotice());
+    act(() => result.current.show({ key: "notice.saveFailed" }, { persistent: true }));
+    act(() => result.current.show({ key: "error.couldntOpenFile" }));
+    expect(result.current.notice).toEqual({ key: "error.couldntOpenFile" });
+    act(() => vi.advanceTimersByTime(6000));
+    expect(result.current.notice).toEqual({ key: "notice.saveFailed" });
+
+    act(() => result.current.show({ key: "error.couldntOpenFile" }));
+    act(() => result.current.dismiss());
+    expect(result.current.notice).toEqual({ key: "notice.saveFailed" });
+    act(() => result.current.dismiss());
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("a persistent notice shows at once over a passing one", () => {
+    const { result } = renderHook(() => useWorkspaceNotice());
+    act(() => result.current.show({ key: "error.couldntOpenFile" }));
+    act(() => result.current.show({ key: "notice.saveFailed" }, { persistent: true }));
+    act(() => vi.advanceTimersByTime(60000));
+    expect(result.current.notice).toEqual({ key: "notice.saveFailed" });
+  });
+
   it("a new show replaces the message and resets the timer", () => {
     const { result } = renderHook(() => useWorkspaceNotice());
     act(() => result.current.show({ key: "error.couldntOpen" }));

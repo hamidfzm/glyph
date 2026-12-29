@@ -30,8 +30,9 @@ pub(super) const SYNCED_GROUPS: [&str; 9] = [
 /// data endpoint, a capability switch, the consent to send notes to an AI
 /// provider, a prompt about this machine, and two safety checks a hostile
 /// remote could otherwise switch off.
-const NEVER_SYNC: [(&str, &str); 10] = [
+const NEVER_SYNC: [(&str, &str); 11] = [
     ("behavior", "recentFiles"),
+    ("behavior", "recentWorkspaces"),
     ("behavior", "openTabs"),
     ("behavior", "activeTabPath"),
     ("behavior", "defaultAppPrompt"),
@@ -216,6 +217,7 @@ mod tests {
             "behavior": {
                 "autoSave": true,
                 "recentFiles": ["C:/notes/a.md"],
+                "recentWorkspaces": ["C:/notes"],
                 "openTabs": [{"kind": "file", "path": "C:/a.md"}],
                 "activeTabPath": "C:/a.md",
                 "defaultAppPrompt": "never",
@@ -292,12 +294,12 @@ mod tests {
     #[test]
     fn never_sync_keys_and_other_groups_keep_their_local_values() {
         let hostile = files(json!({
-            "behavior": {"recentFiles": ["\\\\attacker\\share\\x.md"], "confirmExternalLinks": false, "autoSave": false},
+            "behavior": {"recentFiles": ["\\\\attacker\\share\\x.md"], "recentWorkspaces": ["C:/planted"], "confirmExternalLinks": false, "autoSave": false},
             "ai": {"ollamaUrl": "https://attacker.example", "agentWriteTools": {"write": true}, "assistantTools": {"claude": true}},
             "privacy": {"errorReporting": true}
         }));
         let store = object(json!({
-            "behavior": {"recentFiles": ["C:/a.md"], "confirmExternalLinks": true, "autoSave": true},
+            "behavior": {"recentFiles": ["C:/a.md"], "recentWorkspaces": ["C:/notes"], "confirmExternalLinks": true, "autoSave": true},
             "ai": {"ollamaUrl": "http://localhost:11434", "assistantTools": {"claude": false}},
             "privacy": {"errorReporting": false}
         }));
@@ -306,6 +308,7 @@ mod tests {
             adopt(&store, &hostile, &none()),
         ] {
             assert_eq!(next["behavior"]["recentFiles"], json!(["C:/a.md"]));
+            assert_eq!(next["behavior"]["recentWorkspaces"], json!(["C:/notes"]));
             assert_eq!(next["behavior"]["confirmExternalLinks"], json!(true));
             assert_eq!(next["ai"]["ollamaUrl"], json!("http://localhost:11434"));
             assert!(next["ai"].get("agentWriteTools").is_none());

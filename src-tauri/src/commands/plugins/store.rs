@@ -257,10 +257,11 @@ pub(crate) fn uninstall_from(root: &Path, id: &str) -> Result<(), String> {
 mod tests {
     use super::super::test_support::*;
     use super::*;
+    use crate::vault::test_support::unique_tmp;
 
     #[test]
     fn read_plugin_dir_round_trips() {
-        let root = temp_root("read");
+        let root = unique_tmp("read");
         let dir = root.join("com.x.demo");
         write_plugin(&dir, "com.x.demo", "export default {};");
 
@@ -274,7 +275,7 @@ mod tests {
 
     #[test]
     fn inspect_dir_reads_metadata_only() {
-        let root = temp_root("inspect");
+        let root = unique_tmp("inspect");
         let dir = root.join("com.x.demo");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
@@ -294,7 +295,7 @@ mod tests {
 
     #[test]
     fn read_plugin_dir_errors_when_entry_is_missing() {
-        let root = temp_root("noentry");
+        let root = unique_tmp("noentry");
         let dir = root.join("com.x.demo");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
@@ -309,7 +310,7 @@ mod tests {
 
     #[test]
     fn scan_skips_broken_plugins_and_sorts_by_id() {
-        let root = temp_root("scan");
+        let root = unique_tmp("scan");
         write_plugin(&root.join("b-plugin"), "b.plugin", "export default {};");
         write_plugin(&root.join("a-plugin"), "a.plugin", "export default {};");
         fs::create_dir_all(root.join("broken")).unwrap(); // no manifest
@@ -330,8 +331,8 @@ mod tests {
 
     #[test]
     fn install_copies_manifest_and_entry_into_root() {
-        let root = temp_root("install_root");
-        let src = temp_root("install_src");
+        let root = unique_tmp("install_root");
+        let src = unique_tmp("install_src");
         write_plugin(&src, "com.x.installed", "export default { activate(){} };");
         fs::write(src.join("notes.txt"), "not copied").unwrap();
 
@@ -348,8 +349,8 @@ mod tests {
 
     #[test]
     fn install_rejects_a_folder_without_manifest() {
-        let root = temp_root("install_bad_root");
-        let src = temp_root("install_bad_src");
+        let root = unique_tmp("install_bad_root");
+        let src = unique_tmp("install_bad_src");
         assert!(install_into(&root, &src).is_err());
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&src);
@@ -357,8 +358,8 @@ mod tests {
 
     #[test]
     fn install_errors_when_the_entry_file_is_missing() {
-        let root = temp_root("install_noentry_root");
-        let src = temp_root("install_noentry_src");
+        let root = unique_tmp("install_noentry_root");
+        let src = unique_tmp("install_noentry_src");
         // Manifest is valid but main.js was never written.
         fs::write(
             src.join("manifest.json"),
@@ -373,8 +374,8 @@ mod tests {
 
     #[test]
     fn installs_record_their_source_after_the_plugins_files() {
-        let root = temp_root("marker_root");
-        let src = temp_root("marker_src");
+        let root = unique_tmp("marker_root");
+        let src = unique_tmp("marker_src");
         write_plugin(&src, "com.x.local", "export default {};");
         install_into(&root, &src).unwrap();
         let local = read_install_marker(&root.join("com.x.local")).unwrap();
@@ -400,7 +401,7 @@ mod tests {
 
     #[test]
     fn a_missing_or_unreadable_marker_reads_as_none() {
-        let root = temp_root("marker_none");
+        let root = unique_tmp("marker_none");
         let dir = root.join("com.x.old");
         write_plugin(&dir, "com.x.old", "export default {};");
         assert_eq!(read_install_marker(&dir), None);
@@ -411,7 +412,7 @@ mod tests {
 
     #[test]
     fn install_package_rejects_an_oversized_file_before_writing_anything() {
-        let root = temp_root("pkg_cap_file");
+        let root = unique_tmp("pkg_cap_file");
         // Deflated zeros compress to almost nothing, but entry.size() reports the
         // real uncompressed size, which is what the cap checks.
         let big = vec![0u8; (MAX_FILE_BYTES + 1) as usize];
@@ -435,7 +436,7 @@ mod tests {
 
     #[test]
     fn install_package_rejects_when_the_total_exceeds_the_cap() {
-        let root = temp_root("pkg_cap_total");
+        let root = unique_tmp("pkg_cap_total");
         let manifest = r#"{"id":"com.x.pkg","name":"Pkg","version":"1.0.0","apiVersion":"0.16.0","files":["main.js","a.bin","b.bin"]}"#;
         // Each file sits exactly at the per-file cap, so only the running total trips.
         let at_cap = vec![0u8; MAX_FILE_BYTES as usize];
@@ -457,7 +458,7 @@ mod tests {
 
     #[test]
     fn install_package_reports_a_file_colliding_with_an_asset_directory() {
-        let root = temp_root("pkg_dir_collision");
+        let root = unique_tmp("pkg_dir_collision");
         // A file already sits where the package's assets/ directory must go.
         fs::create_dir_all(root.join("com.x.pkg")).unwrap();
         fs::write(root.join("com.x.pkg").join("assets"), "in the way").unwrap();
@@ -474,7 +475,7 @@ mod tests {
 
     #[test]
     fn install_package_reports_an_unwritable_declared_file() {
-        let root = temp_root("pkg_write_collision");
+        let root = unique_tmp("pkg_write_collision");
         // A directory sits exactly where the entry file must be written.
         fs::create_dir_all(root.join("com.x.pkg").join("main.js")).unwrap();
         let bytes = zip_of(&[
@@ -492,7 +493,7 @@ mod tests {
     /// unpack past the cap into memory: the read stops at the declared size.
     #[test]
     fn install_package_stops_reading_an_entry_at_the_size_its_header_declares() {
-        let root = temp_root("pkg_header_lies");
+        let root = unique_tmp("pkg_header_lies");
         let payload = vec![b'a'; 4096];
         let mut bytes = zip_with(
             zip::CompressionMethod::Deflated,
@@ -544,7 +545,7 @@ mod tests {
 
     #[test]
     fn install_package_copies_only_declared_files() {
-        let root = temp_root("pkg");
+        let root = unique_tmp("pkg");
         let bytes = zip_of(&[
             ("manifest.json", PACKAGED_MANIFEST.as_bytes()),
             ("main.js", b"export default { activate(){} };"),
@@ -567,7 +568,7 @@ mod tests {
 
     #[test]
     fn install_package_fails_when_a_declared_file_is_missing() {
-        let root = temp_root("pkg_missing");
+        let root = unique_tmp("pkg_missing");
         let bytes = zip_of(&[
             ("manifest.json", PACKAGED_MANIFEST.as_bytes()),
             ("main.js", b"export default {};"),
@@ -580,7 +581,7 @@ mod tests {
 
     #[test]
     fn install_package_rejects_a_zip_without_manifest_and_garbage_bytes() {
-        let root = temp_root("pkg_bad");
+        let root = unique_tmp("pkg_bad");
         let no_manifest = zip_of(&[("main.js", b"x" as &[u8])]);
         assert!(install_package(&root, &no_manifest).is_err());
         assert!(install_package(&root, b"not a zip").is_err());
@@ -589,7 +590,7 @@ mod tests {
 
     #[test]
     fn read_asset_serves_only_declared_files() {
-        let root = temp_root("asset");
+        let root = unique_tmp("asset");
         let bytes = zip_of(&[
             ("manifest.json", PACKAGED_MANIFEST.as_bytes()),
             ("main.js", b"export default {};"),
@@ -617,7 +618,7 @@ mod tests {
 
     #[test]
     fn uninstall_removes_the_plugin_folder() {
-        let root = temp_root("uninstall");
+        let root = unique_tmp("uninstall");
         write_plugin(&root.join("com.x.gone"), "com.x.gone", "export default {};");
         assert!(root.join("com.x.gone").is_dir());
 
@@ -631,15 +632,15 @@ mod tests {
 
     #[test]
     fn uninstall_rejects_an_unsafe_id() {
-        let root = temp_root("uninstall_bad");
+        let root = unique_tmp("uninstall_bad");
         assert!(uninstall_from(&root, "../escape").is_err());
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn install_and_uninstall_refuse_a_core_plugin_id() {
-        let root = temp_root("core_id");
-        let src = temp_root("core_id_src");
+        let root = unique_tmp("core_id");
+        let src = unique_tmp("core_id_src");
         write_plugin(&src, "glyph.core.d2", "export default {}");
 
         let err = install_into(&root, &src).unwrap_err();

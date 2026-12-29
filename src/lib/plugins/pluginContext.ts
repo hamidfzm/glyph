@@ -5,10 +5,14 @@ import { PLUGIN_API_VERSION } from "./apiVersion";
 import { onPluginAppStateChange, pluginAppState } from "./appState";
 import { createAssetsApi } from "./assetsApi";
 import { colorSchemeEntry } from "./colorSchemes";
+import { checkedContextMenu, showContextMenu } from "./contextMenus";
 import { contributionKey } from "./contributionKey";
 import type { Disposer, DisposerBag } from "./disposer";
+import { documentImageUrl } from "./documentImages";
+import { registerDocumentView } from "./documentViews";
 import { registerFileType } from "./fileTypes";
 import type { PluginSettingsBackend } from "./host";
+import { mountMarkdown } from "./markdownMounts";
 import { createNavigationApi } from "./navigationApi";
 import { showOverlay } from "./overlays";
 import type { Registry } from "./registry";
@@ -218,6 +222,17 @@ export function buildPluginContext({
         bag.add(close);
         return close;
       },
+      showContextMenu(menu) {
+        const checked = checkedContextMenu(menu);
+        // As for an overlay: the user closes it as often as the disposer does.
+        const close = () => {
+          removeMenu();
+          bag.delete(close);
+        };
+        const removeMenu = showContextMenu({ ...checked, close });
+        bag.add(close);
+        return close;
+      },
     },
     markdown: {
       registerRemarkPlugin: tracked(remarkPlugins.register, bag),
@@ -232,9 +247,22 @@ export function buildPluginContext({
           disposeStatic();
         };
       },
+      mount: (el, markdown, options) =>
+        tracked(
+          mountMarkdown,
+          bag,
+        )({
+          el,
+          markdown,
+          filePath: options?.filePath,
+          onTaskToggle: options?.onTaskToggle,
+        }),
     },
     documents: {
       registerFileType: tracked(registerFileType, bag),
+      registerDocumentView(view) {
+        return tracked(registerDocumentView, bag)({ ...view, pluginId: plugin.id });
+      },
       getActive() {
         const active = pluginAppState().activeDocument;
         if (!active) return null;
@@ -251,7 +279,8 @@ export function buildPluginContext({
         (listener) => onPluginAppStateChange("activeDocument", listener),
         bag,
       ),
-      getRenderedHtml: prepareRenderedHtml,
+      getRenderedHtml: () => prepareRenderedHtml({ inPage: true }),
+      imageUrl: (path, documentPath) => documentImageUrl(path, documentPath, getWorkspaceRoot()),
     },
     workspace: { ...workspace, onChange: tracked(workspace.onChange, bag) },
     vault: { ...vault, onChange: tracked(vault.onChange, bag) },

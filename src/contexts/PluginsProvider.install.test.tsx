@@ -15,6 +15,7 @@ import {
   resetPluginsMocks,
 } from "@/test/pluginsHarness";
 
+vi.mock("@/lib/plugins/sandbox/frame", () => import("@/test/sandboxFrameUnavailable"));
 vi.mock("@/lib/pickers", () => ({
   pickPluginDir: vi.fn(),
 }));
@@ -205,8 +206,8 @@ describe("PluginsProvider installing", () => {
       set: vi.fn((_key: string, _value: unknown) => Promise.resolve()),
     };
     vi.mocked(getStore).mockResolvedValue(store as never);
-    // Sandboxed, and jsdom has no Worker, so the load fails once the plugin is
-    // on disk: it stays installed, and so does the consent it was given.
+    // Sandboxed, and the sandbox frame is unavailable here, so the load fails
+    // once the plugin is on disk: it stays installed, and so does the consent it was given.
     vi.mocked(invoke).mockImplementation((cmd) => {
       if (cmd === "list_plugins") return Promise.resolve([]);
       if (cmd === "inspect_plugin") return Promise.resolve(inspection({ sandbox: true }));

@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { registerFileType } from "@/lib/plugins/fileTypes";
 import type { DirEntry } from "@/lib/tabs";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { sampleEntries } from "@/test/fixtures/fileTree";
 import { renderFileTree } from "@/test/renderFileTree";
 
@@ -94,26 +95,32 @@ describe("FileTree creating and inline rename", () => {
     }
   });
 
-  it("creates a canvas via the context menu, inline-renames, and opens it", async () => {
+  it("creates a document of a plugin's type via the context menu, inline-renames, and opens it", async () => {
+    onTestFinished(registerBoardView());
     const created: DirEntry = {
       name: "Untitled.canvas",
       path: "/root/Untitled.canvas",
       isDirectory: false,
       modified: 0,
     };
-    const onCreateCanvas = vi.fn(async () => "/root/Untitled.canvas");
+    const onCreateFromView = vi.fn(async () => "/root/Untitled.canvas");
     const onRename = vi.fn(async () => "/root/Board.canvas");
     const onOpenFile = vi.fn();
     renderFileTree({
       nodes: new Map([["/root", [...sampleEntries, created]]]),
-      onCreateCanvas,
+      onCreateFromView,
       onRename,
       onOpenFile,
     });
 
     fireEvent.contextMenu(screen.getByText("post.md"));
-    fireEvent.click(screen.getByText("New Canvas"));
-    await waitFor(() => expect(onCreateCanvas).toHaveBeenCalledWith("/root"));
+    fireEvent.click(screen.getByText("New Board"));
+    await waitFor(() =>
+      expect(onCreateFromView).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "board" }),
+        "/root",
+      ),
+    );
 
     const input = await screen.findByRole("textbox");
     expect(input).toHaveValue("Untitled");
@@ -121,7 +128,7 @@ describe("FileTree creating and inline rename", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() =>
-      expect(onRename).toHaveBeenCalledWith("/root/Untitled.canvas", "Board", []),
+      expect(onRename).toHaveBeenCalledWith("/root/Untitled.canvas", "Board", ["canvas"]),
     );
     await waitFor(() => expect(onOpenFile).toHaveBeenCalledWith("/root/Board.canvas"));
   });

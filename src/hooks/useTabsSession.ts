@@ -32,7 +32,7 @@ interface UseTabsSessionParams {
   activeTab: Tab | null;
   workspace: Workspace | null;
   workspaceRef: RefObject<Workspace | null>;
-  openFile: (path: string) => Promise<unknown>;
+  openFile: (path: string, options?: { implicit?: boolean }) => Promise<unknown>;
   openFolder: (root?: string, options?: OpenFolderOptions) => Promise<void>;
   activateTabByPath: (path: string) => Promise<void>;
   /** Opens what reached this window before it could listen, and reports
@@ -173,13 +173,13 @@ export function useTabsSession({
             if (adopted && folderEntry && isPathInside(persisted.path, folderEntry.path)) {
               continue;
             }
-            await openFile(persisted.path);
+            await openFile(persisted.path, { implicit: true });
           }
           if (options.activeTabPath) {
             await activateTabByPath(options.activeTabPath);
           }
         } else if (options.reopenLastFile && options.recentFiles[0]) {
-          await openFile(options.recentFiles[0]);
+          await openFile(options.recentFiles[0], { implicit: true });
         }
       } catch {
         // ignore

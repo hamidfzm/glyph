@@ -3,19 +3,25 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten."
+    "fallback": "Etwas ist schiefgelaufen. Versuche, die Datei erneut zu öffnen oder Glyph neu zu starten.",
+    "content": "Glyph konnte diesen Inhalt nicht anzeigen."
   },
   "emptyState": {
     "openHeading": "Markdown-Datei öffnen",
-    "openHint": "Datei hierher ziehen, das Menü verwenden oder <kbd>{{shortcut}}</kbd> drücken",
+    "openHint": "Öffne eine Markdown-Datei, um mit dem Lesen zu beginnen, oder ziehe eine hierher.",
     "folderHeading": "Keine Datei in diesem Ordner geöffnet",
     "folderHint": "Wähle eine Datei in der Seitenleiste, um mit dem Lesen zu beginnen.",
     "newNote": "Neue Notiz",
-    "newCanvas": "Neues Canvas",
     "openFile": "Datei öffnen",
     "newDocument": "Neues Dokument",
     "openFolder": "Ordner öffnen",
-    "newWorkspace": "Neuer Arbeitsbereich"
+    "newWorkspace": "Neuer Arbeitsbereich",
+    "start": "Start",
+    "recentFiles": "Zuletzt geöffnete Dateien",
+    "recentWorkspaces": "Zuletzt geöffnete Arbeitsbereiche"
+  },
+  "focusMode": {
+    "leave": "Fokusmodus verlassen"
   },
   "statusBar": {
     "words_one": "{{formatted}} Wort",
@@ -34,7 +40,10 @@
     "collapseAll": "Alle einklappen",
     "expandAll": "Alle ausklappen",
     "closeWorkspace": "Arbeitsbereich schließen",
+    "switchWorkspace": "Arbeitsbereich wechseln",
     "outline": "Gliederung",
+    "files": "Dateien",
+    "findFile": "Datei suchen",
     "resize": "Größe der Seitenleiste ändern",
     "resizeBlock": "Größe ändern: {{name}}",
     "clearFilter": "Filter aufheben",
@@ -43,12 +52,14 @@
   "tabBar": {
     "untitled": "Unbenannt",
     "closeTab": "{{label}} schließen",
+    "tabActions": "Aktionen für {{label}}",
     "viewMode": "Ansichtsmodus",
     "view": "Ansicht",
     "editMode": "Bearbeitungsmodus",
     "edit": "Bearbeiten",
     "splitMode": "Geteilter Modus",
     "split": "Geteilt",
+    "modes": "Dokumentmodus",
     "aiChat": "KI-Chat",
     "commandPalette": "Befehlspalette",
     "contextMenu": {
@@ -78,16 +89,14 @@
     "close": "Suche schließen"
   },
   "workspaceSearch": {
-    "title": "Im Arbeitsbereich suchen",
+    "title": "Suche",
     "placeholder": "Alle Notizen durchsuchen...",
     "queryLabel": "Suchbegriff für den Arbeitsbereich",
     "prompt": "Tippen, um alle Notizen in diesem Arbeitsbereich zu durchsuchen.",
     "searching": "Wird gesucht...",
     "noResults": "Keine Treffer",
-    "noWorkspace": "Öffne einen Ordner, um in Notizen zu suchen.",
     "invalidPattern": "Dieser reguläre Ausdruck ist ungültig.",
     "failed": "Suche fehlgeschlagen.",
-    "locateFailed": "Datei geöffnet, aber der Treffer konnte nicht angezeigt werden.",
     "truncated": "Es werden nur die ersten Treffer angezeigt. Grenze die Suche ein, um den Rest zu sehen.",
     "oversized_one": "{{count}} Datei war zu groß für die Suche.",
     "oversized_other": "{{count}} Dateien waren zu groß für die Suche.",
@@ -140,7 +149,6 @@
     "open": "Öffnen",
     "openInNewWindow": "In neuem Fenster öffnen",
     "newNote": "Neue Notiz",
-    "newCanvas": "Neues Canvas",
     "newFolder": "Neuer Ordner",
     "rename": "Umbenennen",
     "duplicate": "Kopie erstellen",
@@ -149,25 +157,6 @@
     "copyAbsolutePath": "Absoluten Pfad kopieren",
     "reveal": "Im Datei-Explorer anzeigen",
     "delete": "Löschen"
-  },
-  "canvasMenu": {
-    "newCard": "Neue Karte",
-    "newGroup": "Neue Gruppe",
-    "newLink": "Neuer Link",
-    "editText": "Text bearbeiten",
-    "editGroupLabel": "Beschriftung bearbeiten",
-    "editUrl": "URL bearbeiten",
-    "editEdgeLabel": "Beschriftung bearbeiten",
-    "deleteConnection": "Verbindung löschen",
-    "clearColor": "Farbe entfernen",
-    "color": "Farbe",
-    "delete": "Löschen",
-    "colorRed": "Rot",
-    "colorOrange": "Orange",
-    "colorYellow": "Gelb",
-    "colorGreen": "Grün",
-    "colorCyan": "Cyan",
-    "colorPurple": "Violett"
   },
   "link": {
     "confirmMessage": "Diesen Link im Browser öffnen?\n\n{{url}}",
@@ -205,49 +194,13 @@
     "date": "Datum",
     "tags": "Tags"
   },
-  "notebook": {
-    "errorTitle": "Dieses Notebook konnte nicht gerendert werden",
-    "empty": "Dieses Notebook hat keine Zellen.",
-    "sourceBanner": "Schreibgeschützte Quellansicht. Notebooks können in Glyph nicht bearbeitet werden.",
-    "unsupportedInteractive": "Interaktive Ausgabe ({{type}}) wird noch nicht unterstützt",
-    "unsupported": "Nicht unterstützte Ausgabe"
-  },
-  "canvasToolbar": {
-    "addCard": "Karte hinzufügen",
-    "addCardLabel": "+ Karte",
-    "addGroup": "Gruppe hinzufügen",
-    "addGroupLabel": "+ Gruppe",
-    "addLink": "Link hinzufügen",
-    "addLinkLabel": "+ Link",
-    "zoomOut": "Verkleinern",
-    "zoomIn": "Vergrößern",
-    "fit": "An Inhalt anpassen",
-    "fitLabel": "Anpassen"
-  },
-  "canvasSelection": {
-    "toolbar": "Auswahl",
-    "clearColor": "Farbe entfernen",
-    "colorLabel": "Farbe {{color}}",
-    "customColor": "Benutzerdefinierte Farbe",
-    "delete": "Löschen",
-    "deleteCount": "Löschen ({{count}})"
-  },
-  "canvasEdge": {
-    "labelPlaceholder": "Beschriftung",
-    "labelAria": "Kantenbeschriftung"
-  },
-  "canvasNode": {
-    "groupPlaceholder": "Gruppenname",
-    "linkPlaceholder": "https://example.com",
-    "textPlaceholder": "Markdown eingeben…"
-  },
-  "canvasViewer": {
-    "error": "Dieses Canvas konnte nicht geöffnet werden."
+  "sourceView": {
+    "banner": "Schreibgeschützte Quellansicht. Diese Datei kann in Glyph nicht bearbeitet werden.",
+    "paneLabel": "Quelltext (schreibgeschützt)"
   },
   "fileDialog": {
     "documents": "Dokumente",
     "markdown": "Markdown",
-    "notebook": "Jupyter Notebook",
     "d2": "D2-Diagramm",
     "newWorkspace": "Unbenannter Arbeitsbereich"
   },
@@ -297,6 +250,7 @@
     "failed": "Beim Erstellen der Vorschau ist ein Fehler aufgetreten. Öffne die Datei in Glyph, um sie zu lesen.",
     "dropHint": "Zieh eine Markdown-Datei an eine beliebige Stelle dieser Seite oder öffne eine von deinem Computer. Sie bleibt in deinem Browser und wird nie hochgeladen.",
     "copyLink": "Link kopieren",
+    "darkTheme": "Dunkles Design",
     "linkCopied": "Link kopiert",
     "copyFailed": "Link konnte nicht kopiert werden",
     "linkTooLong": "Dieses Dokument ist zu groß, um es als Link zu teilen",
@@ -304,5 +258,12 @@
     "imagesNeedFolder": "Wähle den Ordner dieses Dokuments, um seine Bilder anzuzeigen.",
     "noFolderImages": "Keines der Bilder dieses Dokuments liegt in diesem Ordner. Wähle den Ordner, in dem das Dokument liegt.",
     "invalidLink": "Dieser Link enthält kein Dokument, das Glyph öffnen kann. Eventuell wurde er beim Teilen gekürzt."
+  },
+  "titleBar": {
+    "menu": "Glyph-Menü",
+    "minimize": "Minimieren",
+    "maximize": "Maximieren",
+    "restore": "Wiederherstellen",
+    "close": "Schließen"
   }
 }

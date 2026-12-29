@@ -1,0 +1,59 @@
+{
+  "title": "画布",
+  "newCanvas": "新建画布",
+  "canvasMenu": {
+    "newCard": "新建卡片",
+    "newGroup": "新建分组",
+    "newLink": "新建链接",
+    "editText": "编辑文本",
+    "editGroupLabel": "编辑标签",
+    "editUrl": "编辑 URL",
+    "editEdgeLabel": "编辑标签",
+    "deleteConnection": "删除连接",
+    "clearColor": "清除颜色",
+    "color": "颜色",
+    "delete": "删除",
+    "colorRed": "红色",
+    "colorOrange": "橙色",
+    "colorYellow": "黄色",
+    "colorGreen": "绿色",
+    "colorCyan": "青色",
+    "colorPurple": "紫色"
+  },
+  "canvasToolbar": {
+    "addCard": "添加卡片",
+    "addCardLabel": "+ 卡片",
+    "addGroup": "添加分组",
+    "addGroupLabel": "+ 分组",
+    "addLink": "添加链接",
+    "addLinkLabel": "+ 链接",
+    "zoomOut": "缩小",
+    "zoomIn": "放大",
+    "fit": "适应内容",
+    "fitLabel": "适应"
+  },
+  "canvasSelection": {
+    "toolbar": "选择",
+    "clearColor": "清除颜色",
+    "colorLabel": "颜色 {{color}}",
+    "customColor": "自定义颜色",
+    "delete": "删除",
+    "deleteCount": "删除 ({{count}})"
+  },
+  "canvasEdge": {
+    "labelPlaceholder": "标签",
+    "labelAria": "连线标签"
+  },
+  "canvasNode": {
+    "groupPlaceholder": "分组名称",
+    "linkPlaceholder": "https://example.com",
+    "textPlaceholder": "输入 markdown…"
+  },
+  "canvasViewer": {
+    "error": "无法打开此画布。"
+  },
+  "canvasLostText": {
+    "message": "你正在输入的文字未能保存：",
+    "dismiss": "关闭"
+  }
+}

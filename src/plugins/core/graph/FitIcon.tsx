@@ -6,15 +6,15 @@ export function FitIcon({ className }: { className: string }) {
       className={`inline-block ${className}`}
       width="16"
       height="16"
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4" />
+      <path d="M9 4H4v5M20 9V4h-5M15 20h5v-5M4 15v5h5" />
     </svg>
   );
 }

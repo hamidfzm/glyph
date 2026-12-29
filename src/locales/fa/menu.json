@@ -30,6 +30,7 @@
   "commandPalette": "پالت فرمان…",
   "toggleFilesSidebar": "نمایش/پنهان‌کردن نوار فایل‌ها",
   "toggleOutlineSidebar": "نمایش/پنهان‌کردن نوار رئوس مطالب",
+  "toggleFocusMode": "حالت تمرکز",
   "zoomIn": "بزرگ‌نمایی",
   "zoomOut": "کوچک‌نمایی",
   "actualSize": "اندازه واقعی",
@@ -41,5 +42,11 @@
   "aiReadAloud": "خواندن با صدای بلند",
   "documentation": "مستندات",
   "releaseNotes": "یادداشت‌های انتشار",
-  "reportIssue": "گزارش اشکال"
+  "reportIssue": "گزارش اشکال",
+  "cut": "برش",
+  "copy": "کپی",
+  "paste": "چسباندن",
+  "selectAll": "انتخاب همه",
+  "about": "درباره Glyph",
+  "aboutText": "Glyph {{version}}\nیک نمایشگر مدرن و چندسکویی مارک‌داون\n\nhttps://github.com/hamidfzm/glyph"
 }

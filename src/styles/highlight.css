@@ -1,25 +1,40 @@
-/* Syntax highlight theme — light */
+/* The default code theme. It draws on its own dark block in both app themes,
+   so every color here is chosen against --glyph-code-bg, not the page. */
+:root {
+  --glyph-code-bg: #171c2c;
+  --glyph-code-fg: #edf1ff;
+  /* The language name and the copy button. */
+  --glyph-code-muted: #a6b3d0;
+  --glyph-code-ok: #70dcce;
+}
+
+.dark {
+  --glyph-code-bg: #101219;
+}
+
 .hljs {
-  color: var(--color-text-primary);
+  color: var(--glyph-code-fg);
 }
 
 .hljs-comment,
 .hljs-quote {
-  color: var(--color-text-tertiary);
+  color: #8b97b5;
   font-style: italic;
 }
 
 .hljs-keyword,
 .hljs-selector-tag,
-.hljs-addition {
-  color: #ad3da4;
+.hljs-type,
+.hljs-built_in,
+.hljs-builtin-name {
+  color: #c69aff;
 }
 
 .hljs-string,
 .hljs-attribute,
 .hljs-meta .hljs-string,
 .hljs-regexp {
-  color: #d12f1b;
+  color: #f5b97f;
 }
 
 .hljs-number,
@@ -27,81 +42,30 @@
 .hljs-variable,
 .hljs-template-variable,
 .hljs-tag .hljs-attr {
-  color: #272ad8;
+  color: #8fb8ff;
 }
 
 .hljs-title,
 .hljs-section,
 .hljs-selector-id {
-  color: #0b4f79;
-  font-weight: 600;
-}
-
-.hljs-type,
-.hljs-built_in,
-.hljs-builtin-name {
-  color: #3900a0;
+  color: #70dcce;
 }
 
 .hljs-symbol,
 .hljs-bullet,
 .hljs-link {
-  color: #1c00cf;
+  color: #8fd6ff;
 }
 
 .hljs-deletion {
-  color: #c41a16;
-  background: rgba(255, 0, 0, 0.05);
+  color: #ff9c9c;
+  background: rgba(255, 90, 90, 0.14);
 }
 
 .hljs-addition {
-  color: #007400;
-  background: rgba(0, 128, 0, 0.05);
+  color: #8fe0a0;
+  background: rgba(80, 200, 120, 0.14);
 }
 
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
-
-/* Dark mode overrides */
-.dark .hljs-keyword,
-.dark .hljs-selector-tag {
-  color: #ff7ab2;
-}
-
-.dark .hljs-string,
-.dark .hljs-attribute,
-.dark .hljs-meta .hljs-string,
-.dark .hljs-regexp {
-  color: #ff8170;
-}
-
-.dark .hljs-number,
-.dark .hljs-literal,
-.dark .hljs-variable,
-.dark .hljs-template-variable,
-.dark .hljs-tag .hljs-attr {
-  color: #d9c97c;
-}
-
-.dark .hljs-title,
-.dark .hljs-section,
-.dark .hljs-selector-id {
-  color: #6bdfff;
-}
-
-.dark .hljs-type,
-.dark .hljs-built_in,
-.dark .hljs-builtin-name {
-  color: #b281eb;
-}
-
-.dark .hljs-comment,
-.dark .hljs-quote {
-  color: #7f8c98;
-}
-
-.dark .hljs-symbol,
-.dark .hljs-bullet,
-.dark .hljs-link {
-  color: #acf2e4;
-}

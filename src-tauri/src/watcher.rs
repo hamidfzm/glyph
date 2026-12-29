@@ -273,8 +273,9 @@ pub fn unwatch_directory<R: Runtime>(path: String, app: AppHandle<R>) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vault::test_support::unique_tmp;
     use notify::event::{AccessKind, CreateKind, DataChange, MetadataKind, RemoveKind, RenameMode};
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant};
     use tauri::test::{mock_app, MockRuntime};
     use tauri::{App, Listener};
 
@@ -313,21 +314,6 @@ mod tests {
             .lock()
             .unwrap()
             .contains_key(path)
-    }
-
-    /// Create a unique temp directory for a test, returning its path.
-    fn unique_tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "glyph_watcher_test_{}_{}_{}",
-            name,
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     /// Subscribe to `event` on the app handle, returning the payloads it

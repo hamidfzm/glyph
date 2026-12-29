@@ -2,7 +2,7 @@ import type { HostMessage, WorkerMessage } from "@/lib/plugins/sandbox/protocol"
 import type { WorkerLike } from "@/lib/plugins/sandbox/sandbox";
 
 /**
- * In-memory stand-in for the sandbox worker (jsdom has no Worker). Tests read
+ * In-memory stand-in for the sandbox worker (jsdom runs no frame). Tests read
  * what the host posted from `posted` and drive the bridge with `emit`.
  */
 export class FakeWorker implements WorkerLike {

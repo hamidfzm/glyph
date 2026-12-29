@@ -10,6 +10,7 @@ import {
   makeInvoker,
   renamesTo,
   resetTabsMocks,
+  trashed,
   vaultSnapshot,
   watchDirectoryCalls,
 } from "@/test/tabsHarness";
@@ -258,7 +259,7 @@ describe("useTabs workspace teardown races", () => {
       duplicate_path: async () => "/p/ws/copy.md",
       move_path: renamesTo("/p/ws/dest/a.md"),
       create_note: async () => "/p/ws/sub/Untitled.md",
-      delete_path: async () => undefined,
+      delete_path: trashed,
     };
     vi.mocked(invoke).mockImplementation(makeInvoker(overrides) as typeof invoke);
     return { release: (entries: unknown[] = []) => release?.(entries) };

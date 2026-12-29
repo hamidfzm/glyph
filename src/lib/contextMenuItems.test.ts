@@ -6,6 +6,7 @@ import { CANVAS_CARDS_HTML } from "@/test/fixtures/canvasCards";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import {
   buildContextMenuItems,
+  type ContextMenuActionItem,
   type ContextMenuItem,
   copySelection,
   searchGoogle,
@@ -18,6 +19,11 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn().mockResolvedValue
 const t = i18n.getFixedT("en", "common");
 // Only Select All reads the click target; any element serves the other items.
 const target = document.body;
+
+function actionsIn(item: ContextMenuItem | undefined): ContextMenuActionItem[] {
+  if (item?.kind !== "submenu") throw new Error("not a submenu");
+  return item.items as ContextMenuActionItem[];
+}
 
 function actionLabels(items: ContextMenuItem[]): string[] {
   return items.flatMap((item) => (item.kind === "action" ? [item.label] : []));
@@ -112,7 +118,7 @@ describe("buildContextMenuItems", () => {
       target,
     );
     const submenu = items.find((i) => i.kind === "submenu");
-    expect(submenu?.kind === "submenu" && submenu.items.map((s) => s.label)).toEqual([
+    expect(actionsIn(submenu).map((s) => s.label)).toEqual([
       "Summarize Document",
       "Explain Document",
       "Translate Document",
@@ -120,7 +126,7 @@ describe("buildContextMenuItems", () => {
     ]);
     // The document itself travels in the chat's system prompt, so no
     // selection text is passed for whole-document actions.
-    if (submenu?.kind === "submenu") submenu.items[0].onSelect();
+    actionsIn(submenu)[0].onSelect();
     expect(aiAction).toHaveBeenCalledWith("summarize", undefined);
   });
 
@@ -133,8 +139,8 @@ describe("buildContextMenuItems", () => {
       target,
     );
     const submenu = items.find((i) => i.kind === "submenu");
-    expect(submenu?.kind === "submenu" && submenu.items[0].label).toBe("Summarize Selection");
-    if (submenu?.kind === "submenu") submenu.items[0].onSelect();
+    expect(actionsIn(submenu)[0].label).toBe("Summarize Selection");
+    actionsIn(submenu)[0].onSelect();
     expect(aiAction).toHaveBeenCalledWith("summarize", "picked");
   });
 
@@ -235,7 +241,7 @@ describe("selectAllContent", () => {
     document.body.innerHTML = AI_REPLY_HTML;
     const notebook = mountDocumentBody(
       '<div class="markdown-body"><p>cell one</p></div><div class="markdown-body"><p>cell two</p></div>',
-      "notebook-body",
+      "glyph-document-view",
     );
 
     selectAllContent(notebook.querySelector("div:last-child p") as Element);

@@ -34,10 +34,10 @@ describe("documentBody", () => {
     expect(documentBody()).toBe(body);
   });
 
-  it("returns the notebook body, not the first cell inside it", () => {
+  it("returns a plugin view's body, not the first markdown inside it", () => {
     const body = mountDocumentBody(
       '<div class="nb-cell nb-cell-markdown markdown-body"><p>Cell</p></div>',
-      "notebook-body",
+      "glyph-document-view",
     );
     expect(documentBody()).toBe(body);
   });
@@ -46,7 +46,7 @@ describe("documentBody", () => {
     document.body.innerHTML = `
       <div data-scroll-container=""><div class="markdown-body"><p>Source</p></div></div>
       <div class="split-view-preview">
-        <div data-scroll-container=""><div class="notebook-body"><p>Preview</p></div></div>
+        <div data-scroll-container=""><div class="glyph-document-view"><p>Preview</p></div></div>
       </div>`;
     expect(documentBody()?.textContent).toBe("Preview");
   });

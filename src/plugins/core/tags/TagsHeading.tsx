@@ -22,7 +22,7 @@ export function TagsHeading({ store, sortLabel }: TagsHeadingProps) {
         <button
           type="button"
           onClick={store.toggleSort}
-          className={`tags-sort pressable ms-auto p-0.5 rounded-[var(--glyph-radius-sm)] hover:bg-[var(--color-surface-tertiary)] transition-colors ${tone}`}
+          className={`tags-sort pressable ms-auto p-0.5 rounded-[var(--glyph-radius-sm)] hover:bg-[var(--glyph-hover)] transition-colors ${tone}`}
           title={sortLabel}
           aria-label={sortLabel}
           aria-pressed={sortedByCount}

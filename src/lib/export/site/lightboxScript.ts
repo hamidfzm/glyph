@@ -32,7 +32,7 @@ export function lightboxLabels(t: TFunction): LightboxLabels {
   };
 }
 
-// Toolbar and nav glyphs, copied from the app's lightbox icon components.
+// Toolbar and nav glyphs. The site carries its own, apart from the app's icon components.
 const ICON = {
   close:
     '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
