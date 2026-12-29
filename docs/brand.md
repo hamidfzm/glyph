@@ -64,7 +64,7 @@ Two export targets cannot carry the reading face: PDF (pdfmake ships Roboto only
 
 ### Interface sizes
 
-The interface uses five sizes, set in `src/styles/tokens.css`: 11.5, 12, 13, 14 and 20px. The corner tokens in `src/styles/platform.css` are 6, 8 and 12px; some surfaces set their own, such as 7px on tabs and sidebar rows, 10px on menus and toasts, and 14px on dialogs and the palette. The document's own sizes are relative to the reader's font size and are not part of this scale.
+The interface uses five sizes, set in `src/styles/tokens.css`: 11.5, 12, 13, 14 and 20px. The corner tokens in `src/styles/platform.css` are 6, 8 and 12px; some surfaces set their own, such as 7px on sidebar rows, 10px on toasts and 14px on dialogs and the palette. The document's own sizes are relative to the reader's font size and are not part of this scale.
 
 ## The mark
 

@@ -57,7 +57,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - Per-workspace, Git-backed Cloud Sync to any remote you control, with an ahead/behind/dirty status line in the sidebar, and a settings repo that carries your settings and plugin list to every machine you use
 
 ### Appearance
-- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (each system's own fonts and window buttons)
+- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (each system's fonts and window button style)
 - Localized, RTL-aware UI; customizable fonts, size, line height, and content width
 
 ### AI (optional)

@@ -197,9 +197,9 @@
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .spellcheck-menu-item {
@@ -216,8 +216,11 @@
 }
 
 .spellcheck-menu-item:hover {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+}
+
+.spellcheck-menu-item:active {
+  background: var(--glyph-press);
 }
 
 .spellcheck-menu-action {
@@ -287,9 +290,9 @@
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .cm-editor-menu-item {
@@ -306,8 +309,11 @@
 }
 
 .cm-editor-menu-item:hover:not(:disabled) {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+}
+
+.cm-editor-menu-item:active:not(:disabled) {
+  background: var(--glyph-press);
 }
 
 .cm-editor-menu-item:disabled {
