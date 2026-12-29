@@ -4,6 +4,8 @@
    theme custom properties so light/dark track the rest of the app. */
 
 .notebook-body {
+  /* Keeps WebKit's selection highlight inside the column, as in markdown.css. */
+  position: relative;
   max-width: 52rem;
   margin: 0 auto;
   padding-bottom: 40vh;
