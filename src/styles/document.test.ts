@@ -28,6 +28,13 @@ const everySheet = readdirSync(path.join(process.cwd(), "src"), {
 const styleHeading = (selector: string) =>
   selector.includes(".markdown-body") && /\bh[1-6]\)?(::?[\w-]+)*$/.test(selector);
 
+describe("selection styles", () => {
+  // WebKit filled selected lines across the whole pane, not just the text column.
+  it.each([".markdown-body", ".notebook-body"])("keeps the highlight inside %s", (column) => {
+    expect(declarationsFor(everySheet, (s) => s === column)).toContain("position: relative");
+  });
+});
+
 describe("editor styles", () => {
   // Faded, the accent fell under 4.5:1 on the page.
   it("shows a link's address in Edit at the accent's full strength", () => {

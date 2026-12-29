@@ -1,4 +1,7 @@
 .markdown-body {
+  /* WebKit paints selected lines out to the nearest positioned box. Without
+     this, that is the full-width scroll pane. */
+  position: relative;
   /* Prose reads in the document's face; chrome stays on --glyph-font. */
   font-family: var(--glyph-reading-font);
   line-height: var(--glyph-line-height, 1.7);
