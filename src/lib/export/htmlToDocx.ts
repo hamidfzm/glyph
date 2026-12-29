@@ -20,8 +20,10 @@ import { quoteChildren } from "./quoteChildren";
 export const OL_REFERENCE = "glyph-ordered";
 const MONOSPACE = "Courier New";
 const INDENT_STEP = 720; // twips (0.5in) per nesting/quote level
-// Quotes nested deeper stop moving in, to leave room for text.
+// Quotes and lists nested deeper stop moving in, to leave room for text.
 const MAX_QUOTE_INDENT = INDENT_STEP * 6;
+const MAX_LIST_INDENT = INDENT_STEP * 10;
+const MAX_LIST_LEVEL = 8; // the last of Word's nine, counted from 0
 const TEXT_WIDTH = 9026; // twips between the margins of docx's default A4 page
 
 type Block = Paragraph | Table;
@@ -143,6 +145,7 @@ function embedBlock(el: Element, ctx: Ctx): Table {
 function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx): Block[] {
   const out: Block[] = [];
   const instance = ordered ? ctx.olInstance++ : 0;
+  const wordLevel = Math.min(level, MAX_LIST_LEVEL);
   for (const li of childElements(listEl, "li")) {
     const nested: Element[] = [];
     const clone = li.cloneNode(true) as Element;
@@ -156,14 +159,17 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     }
     const isChecked = takeTaskBox(clone);
     const indent = {
-      left: ctx.quoteIndent + INDENT_STEP * (level + 1),
+      left: Math.min(ctx.quoteIndent + INDENT_STEP * (level + 1), MAX_LIST_INDENT),
       hanging: INDENT_STEP / 2,
     };
     // A bullet or a number brings this indent itself, but for the quote's part.
     const quoted = ctx.quoteIndent ? indent : undefined;
-    let listProps: IParagraphOptions = { bullet: { level }, indent: quoted };
+    let listProps: IParagraphOptions = { bullet: { level: wordLevel }, indent: quoted };
     if (ordered) {
-      listProps = { numbering: { reference: OL_REFERENCE, level, instance }, indent: quoted };
+      listProps = {
+        numbering: { reference: OL_REFERENCE, level: wordLevel, instance },
+        indent: quoted,
+      };
     }
     // The box takes the bullet's place, at the indent of one.
     else if (isChecked !== null) listProps = { indent };
@@ -207,7 +213,9 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
     ];
   }
   if (tag === "p") {
-    const children = inlineRuns(el);
+    // 15 twips to a pixel.
+    const maxImageWidth = indent && Math.floor((TEXT_WIDTH - ctx.quoteIndent) / 15);
+    const children = inlineRuns(el, { maxImageWidth });
     return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
   }
   if (tag === "ul" || tag === "ol") return listBlocks(el, tag === "ol", 0, ctx);
@@ -227,7 +235,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    const children = ctx.quoteIndent ? quoteChildren(el) : Array.from(el.childNodes);
+    const children = el.closest("blockquote") ? quoteChildren(el) : Array.from(el.childNodes);
     return children.flatMap((c) => blocksForNode(c, ctx));
   }
 

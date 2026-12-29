@@ -109,11 +109,14 @@ describe("a quote in the PDF export", () => {
     expect(stack.map(({ text }) => (text as unknown[]).length)).toEqual([1, 3]);
   });
 
-  it("draws every picture a quote holds as raw HTML", () => {
-    const image = `<img src="${PNG}">`;
+  it("draws a figure's picture, and leaves one inside a line as its description", () => {
+    const image = `<img src="${PNG}" alt="badge">`;
     const figure = `<figure>${image}<figcaption>caption</figcaption></figure>`;
-    const { stack } = pdfQuote(`<blockquote>\n${image}\n${image}\n${figure}</blockquote>`);
-    expect(stack.map((node) => node.image ?? node.text)).toEqual([PNG, PNG, PNG, ["caption"]]);
+    const { stack } = pdfQuote(`<blockquote>${figure}see ${image} here</blockquote>`);
+    expect(stack).toHaveLength(3);
+    expect(stack[0].image).toBe(PNG);
+    expect(stack[1].text).toEqual(["caption"]);
+    expect(stack[2].text).toEqual(["see ", expect.objectContaining({ text: "badge" }), " here"]);
   });
 
   it("writes nothing for an empty quote", () => {
@@ -205,6 +208,41 @@ describe("a quote in the DOCX export", () => {
       await docxBody(nest("<table><tr><td>a</td></tr></table>"))
     ).getElementsByTagName("w:tblW");
     expect(Number(width.getAttribute("w:w"))).toBeGreaterThan(2000);
+  });
+
+  it("fits a wide picture in what the indent leaves of the page", async () => {
+    // The same picture, its header claiming 2000 pixels across.
+    const bytes = atob(PNG.split(",")[1]);
+    const wide = btoa(`${bytes.slice(0, 16)}\x00\x00\x07\xd0${bytes.slice(20)}`);
+    const image = `<p><img src="data:image/png;base64,${wide}"></p>`;
+    const body = await docxBody(
+      `<blockquote>${image}<blockquote>${image}</blockquote></blockquote>`,
+    );
+    for (const paragraph of Array.from(body.getElementsByTagName("w:p"))) {
+      const [extent] = paragraph.getElementsByTagName("wp:extent");
+      // 635 EMU to a twip.
+      const right = Number(leftOf(paragraph)) + Number(extent.getAttribute("cx")) / 635;
+      expect(right).toBeGreaterThan(8900);
+      expect(right).toBeLessThanOrEqual(9026);
+    }
+  });
+
+  it("keeps a line whole in a note embed inside a quote", async () => {
+    const body = await docxBody(
+      '<blockquote><div class="markdown-embed"><div>some <b>bold</b> text</div></div></blockquote>',
+    );
+    const paragraphs = Array.from(body.getElementsByTagName("w:p"), (el) => el.textContent);
+    expect(paragraphs[0]).toBe("some bold text");
+  });
+
+  it("writes a list nested past Word's nine levels, with room for its text", async () => {
+    const list = `${"<ul><li>a".repeat(12)}${"</li></ul>".repeat(12)}`;
+    const deep = `${"<blockquote>".repeat(8)}${list}${"</blockquote>".repeat(8)}`;
+    for (const html of [list, deep]) {
+      const paragraphs = await docxParagraphs(html);
+      expect(paragraphs).toHaveLength(12);
+      for (const [, left] of paragraphs) expect(Number(left)).toBeLessThan(9026 * 0.85);
+    }
   });
 
   it("keeps a line in a quoted wrapper whole, apart from the summary above it", async () => {

@@ -102,7 +102,10 @@ function tableNode(el: Element): Content {
       })),
     );
   });
-  const columns = body[0]?.length ?? 1;
+  // pdfmake throws on a row shorter than the others, as merged cells leave, and on no row.
+  if (body.length === 0) body.push([]);
+  const columns = Math.max(1, ...body.map((row) => row.length));
+  for (const row of body) while (row.length < columns) row.push({ text: "" });
   return {
     table: { headerRows, widths: Array.from({ length: columns }, () => "*"), body },
     layout: "lightHorizontalLines",
@@ -143,7 +146,7 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   if (tag === "blockquote") {
     // Quotes nested deeper than half the page stop moving in, to leave room for text.
     const indent = width > CONTENT_WIDTH / 2 ? QUOTE_INDENT : 0;
-    const stack = quoteChildren(el, "img").flatMap((child) => blocksForNode(child, width - indent));
+    const stack = quoteChildren(el).flatMap((child) => blocksForNode(child, width - indent));
     if (stack.length === 0) return [];
     return [{ stack, italics: true, color: "#555555", margin: [indent, 0, 0, 0] }];
   }
@@ -219,8 +222,7 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
   }
 
   if (CONTAINER_TAGS.has(tag)) {
-    const isQuoted = width < CONTENT_WIDTH;
-    const children = isQuoted ? quoteChildren(el, "img") : Array.from(el.childNodes);
+    const children = el.closest("blockquote") ? quoteChildren(el) : Array.from(el.childNodes);
     return children.flatMap((c) => blocksForNode(c, width));
   }
 
