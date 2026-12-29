@@ -1,7 +1,10 @@
 import {
+  AlignmentType,
   HeadingLevel,
   type IParagraphOptions,
   type ITableOptions,
+  LevelFormat,
+  type NumberingDefinition,
   Paragraph,
   type ParagraphChild,
   Table,
@@ -16,21 +19,21 @@ import { takeTaskBox } from "./checkboxes";
 import { CONTAINER_TAGS } from "./containerTags";
 import { inlineRuns, textRun } from "./docxInline";
 import { listItemParts } from "./listItemParts";
+import { listStart } from "./listStart";
 import { quoteChildren } from "./quoteChildren";
 
-export const OL_REFERENCE = "glyph-ordered";
 const MONOSPACE = "Courier New";
 const INDENT_STEP = 720; // twips (0.5in) per nesting/quote level
 // Quotes and lists nested deeper stop moving in, to leave room for text.
 const MAX_QUOTE_INDENT = INDENT_STEP * 6;
-export const WORD_LIST_LEVELS = 9;
+const WORD_LIST_LEVELS = 9;
 const MAX_LIST_INDENT = INDENT_STEP * 10;
 const TEXT_WIDTH = 9026; // twips between the margins of docx's default A4 page
 
 type Block = Paragraph | Table;
 
 interface Ctx {
-  // Each ordered list gets a fresh numbering instance so it restarts at 1.
+  // Each ordered list gets a fresh numbering instance so it counts from its own start.
   olInstance: number;
   // How far the quotes and list items around a block move it in, in twips.
   indent: number;
@@ -144,9 +147,28 @@ function embedBlock(el: Element, ctx: Ctx): Table {
   });
 }
 
+// Decimal numbering from `start`, indented per nesting level. Bulleted lists
+// use docx's built-in bullets and need no definition.
+function orderedNumbering(start: number): NumberingDefinition {
+  return {
+    reference: `glyph-ordered-${start}`,
+    levels: Array.from({ length: WORD_LIST_LEVELS }, (_, level) => ({
+      level,
+      start,
+      format: LevelFormat.DECIMAL,
+      text: `%${level + 1}.`,
+      alignment: AlignmentType.START,
+      style: {
+        paragraph: { indent: { left: INDENT_STEP * (level + 1), hanging: INDENT_STEP / 2 } },
+      },
+    })),
+  };
+}
+
 function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx): Block[] {
   const out: Block[] = [];
   const instance = ordered ? ctx.olInstance++ : 0;
+  const reference = orderedNumbering(listStart(listEl));
   const wordLevel = Math.min(level, WORD_LIST_LEVELS - 1);
   for (const li of childElements(listEl, "li")) {
     const { line, blocks } = listItemParts(li);
@@ -160,7 +182,7 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
     let listProps: IParagraphOptions = { bullet: { level: wordLevel }, indent: nested };
     if (ordered) {
       listProps = {
-        numbering: { reference: OL_REFERENCE, level: wordLevel, instance },
+        numbering: { reference, level: wordLevel, instance },
         indent: nested,
       };
     }
