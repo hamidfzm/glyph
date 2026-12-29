@@ -94,6 +94,9 @@ function listItems(listEl: Element, width: number): Content[] {
     while (first.stack) [first = {}] = first.stack;
     const isDrawing = "svg" in first || "image" in first || "canvas" in first;
     let text: Content = { text: isDrawing && !line.firstChild ? "\u00a0" : inlinePdf(line) };
+    // The gap that follows any other paragraph; blocks of other kinds stay close to their line.
+    const gap = blocks[0]?.matches("p") ? 8 : 0;
+    if (gap) text = { ...text, margin: [0, 0, 0, gap] };
     // The box stands in the bullet's place, or after the number.
     const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
     if (isChecked !== null) {
@@ -102,7 +105,7 @@ function listItems(listEl: Element, width: number): Content[] {
       const box = { stack: [{ svg: taskBox(isChecked), width: TASK_BOX_WIDTH }], width: 0 };
       text = {
         columns: [box, { ...text, margin: [TASK_BOX_WIDTH, 0, 0, 0] }],
-        margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, 0],
+        margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, gap],
       };
     }
     if (blocks.length === 0) return { ...text, ...marker };

@@ -108,6 +108,13 @@ describe("a list item in the PDF export", () => {
     }
   });
 
+  it("sets an item's paragraphs apart as it does any others", () => {
+    for (const box of ["", '<input type="checkbox"> ']) {
+      const [{ stack }] = pdfItems(`<ul><li><p>${box}a</p><p>b</p><p>c</p></li></ul>`);
+      expect(stack.map((node) => (node.margin as number[])[3])).toEqual([8, 8, 8]);
+    }
+  });
+
   it("keeps text after a sub-list under it", () => {
     for (const html of [loose("<ul><li>sub</li></ul>\n<p>then</p>"), tight("<ul></ul>then")]) {
       const [{ stack }] = pdfItems(html);
