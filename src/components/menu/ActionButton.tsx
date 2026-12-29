@@ -35,7 +35,14 @@ export function ActionButton({
       onClick={item.disabled ? undefined : onSelect}
     >
       {item.icon && <span className="opacity-80">{item.icon}</span>}
-      <span className="truncate">{item.label}</span>
+      <span className="truncate" dir={item.isName ? "auto" : undefined}>
+        {item.label}
+      </span>
+      {item.detail && (
+        <span className={`${ITEM_END_CLASS} max-w-[45%] truncate`}>
+          <bdi>{item.detail}</bdi>
+        </span>
+      )}
       {item.checked && (
         <span className={ITEM_END_CLASS}>
           <CheckIcon />

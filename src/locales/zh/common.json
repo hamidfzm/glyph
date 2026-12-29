@@ -17,7 +17,8 @@
     "openFolder": "打开文件夹",
     "newWorkspace": "新建工作区",
     "start": "开始",
-    "recentFiles": "最近的文件"
+    "recentFiles": "最近的文件",
+    "recentWorkspaces": "最近的工作区"
   },
   "focusMode": {
     "leave": "退出专注模式"
@@ -39,6 +40,7 @@
     "collapseAll": "全部折叠",
     "expandAll": "全部展开",
     "closeWorkspace": "关闭工作区",
+    "switchWorkspace": "切换工作区",
     "outline": "大纲",
     "files": "文件",
     "findFile": "查找文件",

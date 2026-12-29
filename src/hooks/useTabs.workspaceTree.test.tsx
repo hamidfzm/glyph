@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pickFolder, pickNewWorkspace } from "@/lib/pickers";
 import { saveWorkspaceSession } from "@/lib/workspaceSession";
+import { expectConsole } from "@/test/consoleGuard";
 import { defaultOptions, makeInvoker, resetTabsMocks } from "@/test/tabsHarness";
 import { useTabs } from "./useTabs";
 
@@ -48,9 +49,22 @@ describe("useTabs workspace interactions", () => {
     expect(invoke).toHaveBeenCalledWith("request_open", { path: "/p/new-ws" });
   });
 
-  // Rust refuses a request_open for anything the picker did not grant (a
-  // folder removed between the pick and the request); both callers surface it.
+  it("openWorkspace routes a recent folder via the window manager, adopting nothing itself", async () => {
+    const { result } = renderHook(() => useTabs(defaultOptions()));
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+
+    await act(async () => {
+      await result.current.openWorkspace("/p/recent");
+    });
+
+    expect(invoke).toHaveBeenCalledWith("request_open", { path: "/p/recent" });
+    expect(result.current.workspace).toBeNull();
+  });
+
+  // Rust refuses a request_open for a folder it holds no grant for or that is
+  // gone; every caller surfaces it.
   function refuseRequestOpen() {
+    expectConsole(/Failed to open the folder/);
     const routing = makeInvoker() as typeof invoke;
     vi.mocked(invoke).mockImplementation(((cmd: string, args?: unknown) =>
       cmd === "request_open"
@@ -70,9 +84,38 @@ describe("useTabs workspace interactions", () => {
     });
 
     expect(onWorkspaceNotice).toHaveBeenCalledWith({
-      key: "error.couldntOpen",
-      values: { error: "path is outside the allowed workspaces" },
+      key: "error.couldntOpenFile",
+      values: { name: "picked" },
     });
+  });
+
+  it("openWorkspace says when a recent folder is gone, and leaves the list alone", async () => {
+    refuseRequestOpen();
+    const onWorkspaceNotice = vi.fn();
+    const onSettingsChange = vi.fn();
+    const { result } = renderHook(() =>
+      useTabs(
+        defaultOptions({
+          onWorkspaceNotice,
+          onSettingsChange,
+          recentWorkspaces: ["/p/gone", "/p/kept"],
+        }),
+      ),
+    );
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+
+    await act(async () => {
+      await result.current.openWorkspace("/p/gone");
+    });
+
+    expect(onWorkspaceNotice).toHaveBeenCalledWith({
+      key: "error.couldntOpenFile",
+      values: { name: "gone" },
+    });
+    expect(onSettingsChange).not.toHaveBeenCalledWith(
+      "behavior.recentWorkspaces",
+      expect.anything(),
+    );
   });
 
   it("createWorkspace surfaces a refused routing request as a workspace notice", async () => {
@@ -87,8 +130,8 @@ describe("useTabs workspace interactions", () => {
     });
 
     expect(onWorkspaceNotice).toHaveBeenCalledWith({
-      key: "error.couldntOpen",
-      values: { error: "path is outside the allowed workspaces" },
+      key: "error.couldntOpenFile",
+      values: { name: "new-ws" },
     });
   });
 

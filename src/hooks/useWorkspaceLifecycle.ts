@@ -8,7 +8,7 @@ import type { WorkspaceSessionApi } from "@/hooks/useWorkspaceSession";
 import { isCliExportProcess } from "@/lib/cliExport";
 import { documentPath } from "@/lib/documentPath";
 import { isMarkdownFile } from "@/lib/markdownExtensions";
-import { isPathInside } from "@/lib/paths";
+import { isPathInside, lastSegment } from "@/lib/paths";
 import { pickFolder, pickNewWorkspace } from "@/lib/pickers";
 import { type FileTab, removeTabs, type Workspace } from "@/lib/tabs";
 import { getWorkspaceLastFile, resolveWorkspace, type WorkspaceResolution } from "@/lib/workspace";
@@ -35,6 +35,7 @@ interface UseWorkspaceLifecycleOptions {
   openFile: (path: string, options?: OpenFileOptions) => Promise<unknown>;
   forgetScroll: (id: string) => void;
   forgetHistory: (id: string) => void;
+  addToRecentWorkspaces: (root: string) => void;
   onWorkspaceNotice: (notice: WorkspaceNotice, options?: { persistent?: boolean }) => void;
   /** Session capture/restore; a ref because the session hook mounts after this
    *  one (it needs `initializing`, which needs `openFolder`). */
@@ -58,6 +59,7 @@ export function useWorkspaceLifecycle({
   openFile,
   forgetScroll,
   forgetHistory,
+  addToRecentWorkspaces,
   onWorkspaceNotice,
   sessionRef,
 }: UseWorkspaceLifecycleOptions) {
@@ -115,17 +117,29 @@ export function useWorkspaceLifecycle({
     }
   }, [clearIndexes, clearTree, closeWorkspaceTabs, flushForClose, sessionRef, workspaceRef]);
 
-  // Create an empty folder and adopt it as a workspace, routing through the
-  // same window manager as Open Folder.
-  const createWorkspace = useCallback(async () => {
-    const path = await pickNewWorkspace(t("common:fileDialog.newWorkspace"));
-    if (typeof path !== "string") return;
+  // Every folder the user asks for (picked, created, or a recent one) goes
+  // through the window manager. A folder already open elsewhere focuses that
+  // window; an empty current window adopts it (Rust emits `open-folder` back to
+  // us); a different folder in an occupied window opens a new window. This is
+  // what stops a second folder silently replacing the current workspace. Rust
+  // refuses a folder it holds no grant for, or one that is gone.
+  const openWorkspace = useCallback(async (path: string) => {
     try {
       await invoke("request_open", { path });
     } catch (err) {
-      onWorkspaceNoticeRef.current({ key: "error.couldntOpen", values: { error: String(err) } });
+      console.error("Failed to open the folder:", err);
+      onWorkspaceNoticeRef.current({
+        key: "error.couldntOpenFile",
+        values: { name: lastSegment(path) },
+      });
     }
-  }, [t]);
+  }, []);
+
+  // Create an empty folder and adopt it as a workspace.
+  const createWorkspace = useCallback(async () => {
+    const path = await pickNewWorkspace(t("common:fileDialog.newWorkspace"));
+    if (typeof path === "string") await openWorkspace(path);
+  }, [openWorkspace, t]);
 
   // Open a folder as this window's workspace. With an explicit `root` (CLI,
   // session restore, a spawned window's injected open, or an `open-folder`
@@ -136,22 +150,7 @@ export function useWorkspaceLifecycle({
     async (requested?: string, openOptions?: OpenFolderOptions) => {
       if (!requested) {
         const selected = await pickFolder();
-        if (typeof selected !== "string") return;
-        // No explicit root means a user "Open Folder" action: route it through
-        // the window manager. A folder already open elsewhere focuses that
-        // window; an empty current window adopts it (Rust emits `open-folder`
-        // back to us); a different folder in an occupied window opens a new
-        // window. This is what stops a second folder silently replacing the
-        // current workspace. Rust refuses anything the picker did not grant
-        // (a folder removed between the pick and the request).
-        try {
-          await invoke("request_open", { path: selected });
-        } catch (err) {
-          onWorkspaceNoticeRef.current({
-            key: "error.couldntOpen",
-            values: { error: String(err) },
-          });
-        }
+        if (typeof selected === "string") await openWorkspace(selected);
         return;
       }
       const isOpening = (path: string) =>
@@ -241,6 +240,7 @@ export function useWorkspaceLifecycle({
         }
 
         await openTree(root, session?.expanded ?? []);
+        addToRecentWorkspaces(root);
         const files = await scanWorkspace(root, () => workspaceRef.current?.root === root);
         // Another folder was adopted while scanning; its open owns the strip now.
         if (workspaceRef.current?.root !== root) return;
@@ -266,12 +266,14 @@ export function useWorkspaceLifecycle({
       }
     },
     [
+      addToRecentWorkspaces,
       clearIndexes,
       clearTree,
       closeWorkspaceTabs,
       flushForClose,
       openFile,
       openTree,
+      openWorkspace,
       resetStatus,
       scanWorkspace,
       sessionRef,
@@ -279,5 +281,5 @@ export function useWorkspaceLifecycle({
     ],
   );
 
-  return { openFolder, createWorkspace, closeWorkspace };
+  return { openFolder, openWorkspace, createWorkspace, closeWorkspace };
 }

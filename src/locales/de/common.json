@@ -17,7 +17,8 @@
     "openFolder": "Ordner öffnen",
     "newWorkspace": "Neuer Arbeitsbereich",
     "start": "Start",
-    "recentFiles": "Zuletzt geöffnete Dateien"
+    "recentFiles": "Zuletzt geöffnete Dateien",
+    "recentWorkspaces": "Zuletzt geöffnete Arbeitsbereiche"
   },
   "focusMode": {
     "leave": "Fokusmodus verlassen"
@@ -39,6 +40,7 @@
     "collapseAll": "Alle einklappen",
     "expandAll": "Alle ausklappen",
     "closeWorkspace": "Arbeitsbereich schließen",
+    "switchWorkspace": "Arbeitsbereich wechseln",
     "outline": "Gliederung",
     "files": "Dateien",
     "findFile": "Datei suchen",

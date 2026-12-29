@@ -144,6 +144,10 @@
     "recentFiles": {
       "title": "最近文件",
       "clear": "清除最近文件"
+    },
+    "recentWorkspaces": {
+      "title": "最近工作区",
+      "clear": "清除最近工作区"
     }
   },
   "updates": {

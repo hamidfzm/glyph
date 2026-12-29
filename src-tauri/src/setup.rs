@@ -84,11 +84,12 @@ pub fn setup_app(
         // Session restore and the recent-files menu re-open paths from
         // earlier sessions; seed their grants from the persisted settings
         // store.
-        if let Some(raw) = data_dir::read_store(SETTINGS_STORE) {
+        let settings = data_dir::read_store(SETTINGS_STORE);
+        if let Some(raw) = &settings {
             let handle = app.handle();
             let (workspaces, files) = app
                 .state::<grants::GrantRegistry>()
-                .seed_from_settings_json(&raw);
+                .seed_from_settings_json(raw);
             for dir in &workspaces {
                 grants::allow_asset_dir(handle, dir);
             }
@@ -98,8 +99,13 @@ pub fn setup_app(
         }
         let plan = cli::launch_plan(env_args, &cwd);
         // What tells `glyph mcp` the app is open. An export or a serve is not
-        // a window anyone is looking at, so neither takes it.
+        // a window anyone is looking at, so neither takes it, nor lists the
+        // recent workspaces. Those join the asset scope only once opened.
         if matches!(plan, Ok(cli::CliLaunch::Open(_))) {
+            if let Some(raw) = &settings {
+                app.state::<grants::GrantRegistry>()
+                    .seed_recent_workspaces(raw);
+            }
             let lock = data_dir::app_dir().and_then(|dir| data_dir::hold_instance_lock(&dir));
             if let Some(lock) = lock {
                 app.manage(lock);

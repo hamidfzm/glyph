@@ -68,6 +68,12 @@ async function renderLoaded() {
   await waitFor(() => expect(handlers.has(SETTINGS_SYNCED_EVENT)).toBe(true));
 }
 
+/** Past the load and the one read that catches up on the recent lists, so a
+ *  read mocked next is the reload's. */
+async function readsSettled(store: ReturnType<typeof liveStore>) {
+  await waitFor(() => expect(store.get).toHaveBeenCalledTimes(2));
+}
+
 function announceSync() {
   act(() => handlers.get(SETTINGS_SYNCED_EVENT)?.());
 }
@@ -106,6 +112,7 @@ describe("SettingsProvider after a settings sync", () => {
   it("lets the newest reload win when two overlap", async () => {
     const store = liveStore({ appearance: { theme: "light" } });
     await renderLoaded();
+    await readsSettled(store);
     let releaseFirst: (value: unknown) => void = () => {};
     store.get.mockImplementationOnce(
       () =>
@@ -125,9 +132,10 @@ describe("SettingsProvider after a settings sync", () => {
     expectConsole(/Failed to reload synced settings/);
     const store = liveStore({ appearance: { theme: "light" } });
     await renderLoaded();
+    await readsSettled(store);
     store.get.mockRejectedValueOnce(new Error("store closed"));
     announceSync();
-    await waitFor(() => expect(store.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(store.get).toHaveBeenCalledTimes(3));
     expect(screen.getByTestId("theme").textContent).toBe("light");
   });
 

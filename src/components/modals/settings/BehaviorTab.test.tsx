@@ -36,13 +36,17 @@ describe("BehaviorTab", () => {
     expect(updateSettings).toHaveBeenCalledWith("behavior.confirmExternalLinks", false);
   });
 
-  it("lists recent files and clears them", () => {
+  it.each([
+    ["recentFiles", "Clear Recent Files"],
+    ["recentWorkspaces", "Clear Recent Workspaces"],
+  ])("lists %s and clears them, and nothing else", (list, clear) => {
     const { updateSettings } = setup({
       ...DEFAULT_SETTINGS,
-      behavior: { ...DEFAULT_SETTINGS.behavior, recentFiles: ["/p/a.md", "/p/b.md"] },
+      behavior: { ...DEFAULT_SETTINGS.behavior, [list]: ["/p/a", "/p/b"] },
     });
-    expect(screen.getByText("/p/a.md")).toBeInTheDocument();
-    fireEvent.click(screen.getByText(/Clear Recent Files/i));
-    expect(updateSettings).toHaveBeenCalledWith("behavior.recentFiles", []);
+    // Isolated, so a right-to-left name does not reorder the text around it.
+    expect(screen.getByText("/p/a", { selector: "bdi" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: clear }));
+    expect(updateSettings).toHaveBeenCalledExactlyOnceWith(`behavior.${list}`, []);
   });
 });

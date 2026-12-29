@@ -29,13 +29,15 @@ import { EDITOR_MODE, type EditorMode } from "@/lib/settings";
 import { type FileTab, fileTabs, type PersistedTab, removeTabs } from "@/lib/tabs";
 import type { RelinkRequest } from "@/lib/vault";
 
-const MAX_RECENT_FILES = 10;
+// Also the most workspaces the backend grants at launch (`grants.rs`).
+const MAX_RECENT = 10;
 
 interface UseTabsOptions {
   reopenLastFile: boolean;
   openTabs: PersistedTab[] | string[]; // legacy: string[] = file-only persistence
   activeTabPath: string;
   recentFiles: string[];
+  recentWorkspaces: string[];
   autoReload: boolean;
   autoSave: boolean;
   defaultEditorMode: EditorMode;
@@ -149,14 +151,19 @@ export function useTabs(options: UseTabsOptions) {
 
   const { markSelfSave, selfSaveCount } = useSelfSaveTracker();
 
-  const addToRecent = useCallback((path: string) => {
+  const remember = useCallback((list: "recentFiles" | "recentWorkspaces", path: string) => {
     // A headless export must not rewrite the user's recent files with the
     // document it was asked to render.
     if (isCliExportProcess()) return;
-    const current = optionsRef.current.recentFiles ?? [];
-    const updated = [path, ...current.filter((f) => f !== path)].slice(0, MAX_RECENT_FILES);
-    optionsRef.current.onSettingsChange("behavior.recentFiles", updated);
+    const current = optionsRef.current[list] ?? [];
+    const updated = [path, ...current.filter((f) => f !== path)].slice(0, MAX_RECENT);
+    optionsRef.current.onSettingsChange(`behavior.${list}`, updated);
   }, []);
+  const addToRecent = useCallback((path: string) => remember("recentFiles", path), [remember]);
+  const addToRecentWorkspaces = useCallback(
+    (root: string) => remember("recentWorkspaces", root),
+    [remember],
+  );
 
   const getDefaultEditorMode = useCallback(() => optionsRef.current.defaultEditorMode, []);
 
@@ -263,7 +270,7 @@ export function useTabs(options: UseTabsOptions) {
   // restore pair before the session hook (which needs `initializing`) can run.
   const sessionRef = useRef<WorkspaceSessionApi | null>(null);
 
-  const { openFolder, createWorkspace, closeWorkspace } = useWorkspaceLifecycle({
+  const { openFolder, openWorkspace, createWorkspace, closeWorkspace } = useWorkspaceLifecycle({
     setState,
     workspaceRef,
     openTree,
@@ -275,6 +282,7 @@ export function useTabs(options: UseTabsOptions) {
     openFile,
     forgetScroll,
     forgetHistory,
+    addToRecentWorkspaces,
     onWorkspaceNotice: options.onWorkspaceNotice,
     sessionRef,
   });
@@ -458,6 +466,7 @@ export function useTabs(options: UseTabsOptions) {
     openFile,
     newDocument,
     openFolder,
+    openWorkspace,
     createWorkspace,
     openPluginTab,
     closeWorkspace,

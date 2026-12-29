@@ -17,7 +17,8 @@
     "openFolder": "Abrir carpeta",
     "newWorkspace": "Nuevo espacio de trabajo",
     "start": "Empezar",
-    "recentFiles": "Archivos recientes"
+    "recentFiles": "Archivos recientes",
+    "recentWorkspaces": "Espacios de trabajo recientes"
   },
   "focusMode": {
     "leave": "Salir del modo de concentración"
@@ -39,6 +40,7 @@
     "collapseAll": "Contraer todo",
     "expandAll": "Expandir todo",
     "closeWorkspace": "Cerrar espacio de trabajo",
+    "switchWorkspace": "Cambiar de espacio de trabajo",
     "outline": "Esquema",
     "files": "Archivos",
     "findFile": "Buscar un archivo",

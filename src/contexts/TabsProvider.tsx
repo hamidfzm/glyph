@@ -31,6 +31,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     openTabs: settings.behavior.openTabs,
     activeTabPath: settings.behavior.activeTabPath,
     recentFiles: settings.behavior.recentFiles,
+    recentWorkspaces: settings.behavior.recentWorkspaces,
     autoReload: settings.behavior.autoReload,
     autoSave: settings.behavior.autoSave,
     defaultEditorMode: settings.behavior.defaultEditorMode,

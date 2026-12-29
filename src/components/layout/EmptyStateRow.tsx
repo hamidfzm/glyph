@@ -26,7 +26,7 @@ export function EmptyStateRow({ icon, label, detail, title, onClick }: EmptyStat
       </span>
       {detail && (
         <span className="ms-auto ps-2 shrink-0 max-w-[45%] truncate text-[length:var(--glyph-text-sm)] text-[var(--color-text-secondary)]">
-          {detail}
+          <bdi>{detail}</bdi>
         </span>
       )}
     </button>

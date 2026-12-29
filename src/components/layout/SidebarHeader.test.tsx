@@ -3,12 +3,15 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { sidebarLayoutValue } from "@/test/fixtures/sidebarLayout";
+import { TabsWrapper, tabsContextValue } from "@/test/fixtures/tabsContext";
 import { SidebarHeader } from "./SidebarHeader";
 
 function renderHeader() {
   render(
     <SidebarLayoutContext.Provider value={sidebarLayoutValue()}>
-      <SidebarHeader workspaceRoot="/home/me/notes" onOpenPalette={vi.fn()} />
+      <TabsWrapper value={tabsContextValue()}>
+        <SidebarHeader workspaceRoot="/home/me/notes" onOpenPalette={vi.fn()} />
+      </TabsWrapper>
     </SidebarLayoutContext.Provider>,
   );
 }
