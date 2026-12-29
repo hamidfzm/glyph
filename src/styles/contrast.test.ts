@@ -106,7 +106,7 @@ describe.each([
 
   const page = color(tokens, "--color-surface");
   const sidebar = color(tokens, "--color-surface-secondary");
-  // The palette, a modal or a toast.
+  // The palette, a modal, a menu or a toast.
   const dialog = color(tokens, "--glyph-raised");
 
   it.each(TEXT)("%s reads in a dialog", (text) => {
@@ -134,6 +134,14 @@ describe.each([
       expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
     }
   });
+
+  it.each(["--color-text-primary", "--color-text-tertiary", "--color-error"])(
+    "%s reads on a hovered menu row",
+    (text) => {
+      const row = color(tokens, "--glyph-hover", dialog);
+      expect(contrast(color(tokens, text), row)).toBeGreaterThanOrEqual(AA);
+    },
+  );
 
   it.each(["--color-text-primary", "--color-text-secondary"])("%s reads on a banner", (text) => {
     expect(
