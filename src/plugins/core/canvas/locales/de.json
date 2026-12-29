@@ -1,0 +1,59 @@
+{
+  "title": "Canvas",
+  "newCanvas": "Neues Canvas",
+  "canvasMenu": {
+    "newCard": "Neue Karte",
+    "newGroup": "Neue Gruppe",
+    "newLink": "Neuer Link",
+    "editText": "Text bearbeiten",
+    "editGroupLabel": "Beschriftung bearbeiten",
+    "editUrl": "URL bearbeiten",
+    "editEdgeLabel": "Beschriftung bearbeiten",
+    "deleteConnection": "Verbindung löschen",
+    "clearColor": "Farbe entfernen",
+    "color": "Farbe",
+    "delete": "Löschen",
+    "colorRed": "Rot",
+    "colorOrange": "Orange",
+    "colorYellow": "Gelb",
+    "colorGreen": "Grün",
+    "colorCyan": "Cyan",
+    "colorPurple": "Violett"
+  },
+  "canvasToolbar": {
+    "addCard": "Karte hinzufügen",
+    "addCardLabel": "+ Karte",
+    "addGroup": "Gruppe hinzufügen",
+    "addGroupLabel": "+ Gruppe",
+    "addLink": "Link hinzufügen",
+    "addLinkLabel": "+ Link",
+    "zoomOut": "Verkleinern",
+    "zoomIn": "Vergrößern",
+    "fit": "An Inhalt anpassen",
+    "fitLabel": "Anpassen"
+  },
+  "canvasSelection": {
+    "toolbar": "Auswahl",
+    "clearColor": "Farbe entfernen",
+    "colorLabel": "Farbe {{color}}",
+    "customColor": "Benutzerdefinierte Farbe",
+    "delete": "Löschen",
+    "deleteCount": "Löschen ({{count}})"
+  },
+  "canvasEdge": {
+    "labelPlaceholder": "Beschriftung",
+    "labelAria": "Kantenbeschriftung"
+  },
+  "canvasNode": {
+    "groupPlaceholder": "Gruppenname",
+    "linkPlaceholder": "https://example.com",
+    "textPlaceholder": "Markdown eingeben…"
+  },
+  "canvasViewer": {
+    "error": "Dieses Canvas konnte nicht geöffnet werden."
+  },
+  "canvasLostText": {
+    "message": "Der Text, den du gerade eingegeben hast, konnte nicht gespeichert werden:",
+    "dismiss": "Schließen"
+  }
+}

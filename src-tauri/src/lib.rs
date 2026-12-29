@@ -13,18 +13,25 @@ mod image;
 mod launch_args;
 mod markdown;
 mod media_guard;
+mod media_guard_runtime;
 // `glyph mcp`, served before any Tauri builder exists.
 #[cfg(desktop)]
 mod mcp;
-// Menus (tauri::menu), sync (git2), and telemetry (sentry) don't exist on
-// mobile; their `generate_handler!` entries and managed state are gated too.
-#[cfg(desktop)]
+// The native menu, on macOS alone: Windows and Linux open theirs in the page.
+// CI runs the tests on those two, so they compile it as well.
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod menu;
-#[cfg(desktop)]
+#[cfg(any(target_os = "macos", test))]
+mod menu_definition;
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menu_runtime;
 mod navigation;
 mod navigation_runtime;
 mod notebook;
+#[cfg(desktop)]
+mod overlay_fullscreen;
 mod path_spelling;
 mod secrets;
 // The preview server behind `glyph serve`; desktop-only, like the CLI
@@ -32,6 +39,8 @@ mod secrets;
 #[cfg(desktop)]
 mod serve;
 mod setup;
+// Sync (git2) and telemetry (sentry) don't exist on mobile; their
+// `generate_handler!` entries and managed state are gated too.
 mod sync;
 #[cfg(desktop)]
 mod telemetry;
@@ -198,8 +207,9 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
 /// WebKit's GStreamer protocol allowlist. The plugin reads any file an
 /// `asset://` URI names, unchecked by the asset scope, and remote media leads
 /// GStreamer there past the CSP: a QuickTime reference movie redirects to one.
-/// Glyph plays no local media on Linux, so `build_app` puts both back before
-/// the first webview starts (docs/security/threat-model.md).
+/// Glyph plays local media through the media guard's own source instead, which
+/// extends the allowlist itself (see media_guard.rs), so `build_app` puts both
+/// back before the first webview starts (docs/security/threat-model.md).
 #[cfg(target_os = "linux")]
 struct MediaEnv([(&'static str, Option<std::ffi::OsString>); 2]);
 
@@ -322,31 +332,36 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(navigation_runtime::init());
 
-    // Window-state restoration, the native menu bar, sync, and telemetry only
+    // Window-state restoration, sync, and telemetry only
     // exist on desktop (see the Cargo.toml target table).
     #[cfg(desktop)]
     let builder = builder
         .plugin(
-            // Restore size/position/etc, but NOT visibility: the window is
-            // created hidden (see tauri.conf.json) and revealed by the frontend
-            // once it has painted, so the plugin must not re-show it early.
             tauri_plugin_window_state::Builder::new()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
+                .with_state_flags(windows::restored_state())
                 .build(),
         )
-        .on_menu_event(menu::handle_menu_event)
         .manage(sync::SyncState::new())
         .manage(sync::settings_repo::SettingsSyncState::new())
         .manage(telemetry::TelemetryState(Mutex::new(None)));
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_menu_event(menu::handle_menu_event);
+
+    // Elsewhere `watch_export_page` notices this, for an export's window alone.
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        commands::export_runtime::fail_export_without_page(webview);
+        // What Tauri does itself where no hook is set.
+        let _ = webview.reload();
+    });
 
     let builder = manage_state(builder)
         .setup(move |app| setup_app(app, &args))
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::file::read_file,
+            commands::file::read_media_file,
             commands::file::write_file,
             commands::file::write_binary_file,
             commands::file::create_dir_all,
@@ -393,7 +408,7 @@ pub fn run() {
             commands::directory::read_directory,
             commands::directory::list_markdown_files,
             commands::entries::create::create_note,
-            commands::entries::create::create_canvas,
+            commands::entries::create::create_document,
             commands::entries::create::create_folder,
             commands::entries::rename_path::rename_path,
             commands::entries::duplicate_path::duplicate_path,
@@ -423,15 +438,15 @@ pub fn run() {
             watcher::unwatch_file,
             watcher::watch_directory,
             watcher::unwatch_directory,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_menu_state,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::apply_keybindings,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_menu_labels,
             #[cfg(desktop)]
-            menu_runtime::apply::set_overlay_fullscreen,
-            #[cfg(desktop)]
+            overlay_fullscreen::set_overlay_fullscreen,
+            #[cfg(target_os = "macos")]
             menu_runtime::apply::set_plugin_menu_items,
             windows_runtime::take_pending_opens,
             windows_runtime::set_window_workspace,
@@ -525,10 +540,9 @@ pub fn run() {
 
 /// End the process without the teardown `ExitProcess` runs. `process::exit`
 /// still runs the main thread's thread-local destructors on the way out, and
-/// muda's dark menu bar keeps its two GDI brushes in thread-locals whose
-/// destructor calls `DeleteObject` there, which faults: every run that ever
-/// drew the menu bar dark crashed on exit (#1025; muda 0.20.0 here, and its
-/// main branch still has that destructor). `TerminateProcess` skips
+/// the native menu bar Glyph had on Windows crashed in one of them (#1025).
+/// That menu is gone, but a dependency's destructor is still code this process
+/// has no use for at that point. `TerminateProcess` skips
 /// thread-local destructors and DLL detach handlers, and nothing in this
 /// process persists anything from either: by the time `Exit` arrives, plugins
 /// have saved their state and the caller has flushed telemetry.
@@ -963,6 +977,7 @@ mod tests {
             include_str!("../capabilities/default.json"),
             include_str!("../capabilities/desktop.json"),
             include_str!("../capabilities/mobile.json"),
+            include_str!("../capabilities/title-bar.json"),
         ] {
             let conf: serde_json::Value = serde_json::from_str(capability).unwrap();
             let windows: Vec<&str> = conf["windows"]
@@ -1002,8 +1017,9 @@ mod tests {
         }
     }
 
-    // Paste reads and Copy Share Link writes plain text; the threat model's
-    // Clipboard entry accepts those two, and no image or HTML access.
+    // The menus' Paste reads plain text; Copy Share Link and the Edit menu's Copy
+    // and Cut write it. The threat model's Clipboard entry accepts that, and no
+    // image or HTML access.
     #[test]
     fn clipboard_grants_stay_plain_text() {
         let conf: serde_json::Value =
@@ -1174,14 +1190,11 @@ mod tests {
     // Each (directive, source) pair backs a shipped surface: WASM for
     // Mermaid/D2, blob/data scripts for the plugin worker sandbox, remote
     // schemes for document-embedded images/media, https for AI providers and
-    // the marketplace, inline styles for theme injection. Linux replaces
-    // `media-src` without the asset sources, so its remote media is checked too.
+    // the marketplace, inline styles for theme injection.
     #[test]
     fn csp_keeps_every_surface_the_app_depends_on() {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        let linux: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         let sec = &conf["app"]["security"];
         let sources = |csp: &serde_json::Value, key: &str, directive: &str| -> Vec<String> {
             csp[directive]
@@ -1203,6 +1216,8 @@ mod tests {
                 ("img-src", "data:"),
                 ("img-src", "blob:"),
                 ("media-src", "https:"),
+                ("media-src", "http:"),
+                ("media-src", "asset:"),
                 ("connect-src", "'self'"),
                 ("connect-src", "https:"),
                 ("connect-src", "ipc:"),
@@ -1216,11 +1231,6 @@ mod tests {
             }
             assert_eq!(sources(csp, key, "object-src"), ["'none'"], "{key}");
             assert_eq!(sources(csp, key, "frame-src"), ["'none'"], "{key}");
-            let linux_media = sources(&linux["app"]["security"][key], key, "media-src");
-            assert!(
-                linux_media.iter().any(|s| s == "https:"),
-                "{key}: Linux media-src must keep https:"
-            );
         }
         let allow = sec["assetProtocol"]["scope"]["allow"].as_array().unwrap();
         assert!(allow.is_empty(), "asset scope must stay empty at rest");

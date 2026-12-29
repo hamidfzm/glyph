@@ -1,0 +1,59 @@
+{
+  "title": "Canvas",
+  "newCanvas": "New Canvas",
+  "canvasMenu": {
+    "newCard": "New card",
+    "newGroup": "New group",
+    "newLink": "New link",
+    "editText": "Edit text",
+    "editGroupLabel": "Edit label",
+    "editUrl": "Edit URL",
+    "editEdgeLabel": "Edit label",
+    "deleteConnection": "Delete connection",
+    "clearColor": "Clear color",
+    "color": "Color",
+    "delete": "Delete",
+    "colorRed": "Red",
+    "colorOrange": "Orange",
+    "colorYellow": "Yellow",
+    "colorGreen": "Green",
+    "colorCyan": "Cyan",
+    "colorPurple": "Purple"
+  },
+  "canvasToolbar": {
+    "addCard": "Add card",
+    "addCardLabel": "+ Card",
+    "addGroup": "Add group",
+    "addGroupLabel": "+ Group",
+    "addLink": "Add link",
+    "addLinkLabel": "+ Link",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fit": "Fit to content",
+    "fitLabel": "Fit"
+  },
+  "canvasSelection": {
+    "toolbar": "Selection",
+    "clearColor": "Clear color",
+    "colorLabel": "Color {{color}}",
+    "customColor": "Custom color",
+    "delete": "Delete",
+    "deleteCount": "Delete ({{count}})"
+  },
+  "canvasEdge": {
+    "labelPlaceholder": "Label",
+    "labelAria": "Edge label"
+  },
+  "canvasNode": {
+    "groupPlaceholder": "Group name",
+    "linkPlaceholder": "https://example.com",
+    "textPlaceholder": "Type markdown…"
+  },
+  "canvasViewer": {
+    "error": "This canvas couldn't be opened."
+  },
+  "canvasLostText": {
+    "message": "The text you were typing could not be saved:",
+    "dismiss": "Dismiss"
+  }
+}

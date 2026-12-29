@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LightboxItem } from "@/lib/lightbox";
@@ -55,6 +56,47 @@ describe("Lightbox", () => {
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("set_overlay_fullscreen", { enter: true }),
     );
+  });
+
+  it("takes the focus from an editor behind it, and gives it back on close", () => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    field.focus();
+    const { unmount } = render(<Harness />);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    unmount();
+    expect(field).toHaveFocus();
+    field.remove();
+  });
+
+  it("keeps Tab inside, both ways", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Actual size (1)" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close (Esc)" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Actual size (1)" })).toHaveFocus();
+  });
+
+  it("takes the focus back from the app behind it", () => {
+    const root = document.body.appendChild(document.createElement("div"));
+    root.id = "root";
+    const field = root.appendChild(document.createElement("textarea"));
+    render(<Harness />);
+    act(() => field.focus());
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    root.remove();
+  });
+
+  it("leaves the focus with a prompt that opened while it loaded", () => {
+    const prompt = document.body.appendChild(document.createElement("div"));
+    prompt.setAttribute("aria-modal", "true");
+    const save = prompt.appendChild(document.createElement("button"));
+    save.focus();
+    render(<Harness />);
+    expect(save).toHaveFocus();
+    prompt.remove();
   });
 
   it("closes on Escape", () => {

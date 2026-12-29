@@ -25,9 +25,9 @@ export interface ColorSchemeChoice {
 }
 
 // How Files and Outline panels are arranged in folder tabs.
-//   split    — Files on one side, Outline on the other (default).
-//   combined — both stacked vertically in a single panel on the same side.
-//   beside   — two separate panels sitting next to each other on the same side.
+//   split:    Files on one side, Outline on the other.
+//   combined: both stacked vertically in a single panel on the same side (default).
+//   beside:   two separate panels sitting next to each other on the same side.
 // File tabs only show Outline, so this only affects folder tabs.
 export type SidebarLayout = "split" | "combined" | "beside";
 
@@ -120,6 +120,7 @@ export interface BehaviorSettings {
   // uploaded.
   checkForUpdates: boolean;
   recentFiles: string[];
+  recentWorkspaces: string[];
   // Launch restore: the workspace pointer plus loose files outside it. The
   // workspace's own tabs live in its per-workspace session snapshot; legacy
   // entries (inline active file, expanded dirs, workspace files) are still
@@ -271,6 +272,10 @@ export interface CorePluginSettings {
   dictionaryEn: boolean;
   /** The workspace graph, in a tab of its own. */
   graph: boolean;
+  /** Jupyter notebooks: .ipynb files drawn as their cells. */
+  notebook: boolean;
+  /** Canvas boards: .canvas files drawn and edited as cards. */
+  canvas: boolean;
 }
 
 export interface Settings {
@@ -312,7 +317,7 @@ export const DEFAULT_SETTINGS: Settings = {
     outlineSidebarWidth: SIDEBAR_WIDTH_DEFAULT,
     aiPanelWidth: AI_PANEL_WIDTH_DEFAULT,
     blocks: {},
-    sidebarLayout: "beside",
+    sidebarLayout: "combined",
     swapSidebarSides: false,
   },
   behavior: {
@@ -322,6 +327,7 @@ export const DEFAULT_SETTINGS: Settings = {
     confirmExternalLinks: true,
     checkForUpdates: true,
     recentFiles: [],
+    recentWorkspaces: [],
     openTabs: [],
     activeTabPath: "",
     defaultEditorMode: EDITOR_MODE.view,
@@ -380,5 +386,7 @@ export const DEFAULT_SETTINGS: Settings = {
     themePresets: true,
     dictionaryEn: true,
     graph: true,
+    notebook: true,
+    canvas: true,
   },
 };

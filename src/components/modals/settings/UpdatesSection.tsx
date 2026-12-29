@@ -31,6 +31,7 @@ export function UpdatesSection() {
         <Toggle
           checked={behavior.checkForUpdates}
           onChange={(v) => updateSettings("behavior.checkForUpdates", v)}
+          label={t("updates.check.label")}
         />
       </div>
 

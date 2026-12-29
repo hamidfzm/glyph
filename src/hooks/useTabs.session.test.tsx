@@ -468,7 +468,7 @@ describe("useTabs multi-window", () => {
     );
   });
 
-  it("a headless export leaves the saved session and recent files alone", async () => {
+  it("a headless export leaves the saved session and the recent lists alone", async () => {
     // `glyph export notes.md --format pdf` opens the document as a tab, but it
     // is a renderer, not a session: writing it back would replace the tabs the
     // user has open in the interactive window it is racing.
@@ -488,6 +488,7 @@ describe("useTabs multi-window", () => {
     await waitFor(() => expect(result.current.initializing).toBe(false));
     await act(async () => {
       await result.current.openFile("/p/a.md");
+      await result.current.openFolder("/p");
     });
 
     expect(result.current.tabs).toHaveLength(1);
@@ -495,5 +496,6 @@ describe("useTabs multi-window", () => {
     expect(written).not.toContain("behavior.openTabs");
     expect(written).not.toContain("behavior.activeTabPath");
     expect(written).not.toContain("behavior.recentFiles");
+    expect(written).not.toContain("behavior.recentWorkspaces");
   });
 });

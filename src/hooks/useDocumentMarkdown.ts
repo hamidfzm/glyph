@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { fileTypeFor, fileTypes } from "@/lib/plugins/fileTypes";
-import { fenceSource, isFencedDocument } from "@/lib/sourceDocuments";
+import { fileTypes } from "@/lib/plugins/fileTypes";
+import { fenceSource, isFencedDocument, sourceLanguage } from "@/lib/sourceDocuments";
 
 /**
  * The markdown a document renders as. A source document (a `.d2` diagram, a
@@ -12,6 +12,6 @@ export function useDocumentMarkdown(filePath: string | undefined, content: strin
   const registered = useSyncExternalStore(fileTypes.subscribe, fileTypes.list);
   return useMemo(() => {
     if (!filePath || !isFencedDocument(filePath, registered)) return content;
-    return fenceSource(content, fileTypeFor(filePath, registered)?.language ?? "");
+    return fenceSource(content, sourceLanguage(filePath, registered));
   }, [filePath, content, registered]);
 }

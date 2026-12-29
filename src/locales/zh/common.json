@@ -3,19 +3,25 @@
     "name": "Glyph"
   },
   "error": {
-    "fallback": "出现错误。请尝试重新打开文件或重启 Glyph。"
+    "fallback": "出现错误。请尝试重新打开文件或重启 Glyph。",
+    "content": "Glyph 无法显示此内容。"
   },
   "emptyState": {
     "openHeading": "打开 Markdown 文件",
-    "openHint": "将文件拖放到此处、使用菜单，或按 <kbd>{{shortcut}}</kbd>",
+    "openHint": "打开 Markdown 文件开始阅读，或将文件拖放到此处。",
     "folderHeading": "此文件夹中未打开任何文件",
     "folderHint": "从侧边栏选择一个文件开始阅读。",
     "newNote": "新建笔记",
-    "newCanvas": "新建画布",
     "openFile": "打开文件",
     "newDocument": "新建文档",
     "openFolder": "打开文件夹",
-    "newWorkspace": "新建工作区"
+    "newWorkspace": "新建工作区",
+    "start": "开始",
+    "recentFiles": "最近的文件",
+    "recentWorkspaces": "最近的工作区"
+  },
+  "focusMode": {
+    "leave": "退出专注模式"
   },
   "statusBar": {
     "words_one": "{{formatted}} 个词",
@@ -34,7 +40,10 @@
     "collapseAll": "全部折叠",
     "expandAll": "全部展开",
     "closeWorkspace": "关闭工作区",
+    "switchWorkspace": "切换工作区",
     "outline": "大纲",
+    "files": "文件",
+    "findFile": "查找文件",
     "resize": "调整侧边栏大小",
     "resizeBlock": "调整{{name}}大小",
     "clearFilter": "清除筛选",
@@ -43,12 +52,14 @@
   "tabBar": {
     "untitled": "无标题",
     "closeTab": "关闭 {{label}}",
+    "tabActions": "{{label}} 的操作",
     "viewMode": "查看模式",
     "view": "查看",
     "editMode": "编辑模式",
     "edit": "编辑",
     "splitMode": "分屏模式",
     "split": "分屏",
+    "modes": "文档模式",
     "aiChat": "AI 聊天",
     "commandPalette": "命令面板",
     "contextMenu": {
@@ -81,16 +92,14 @@
     "close": "关闭搜索"
   },
   "workspaceSearch": {
-    "title": "在工作区中搜索",
+    "title": "搜索",
     "placeholder": "搜索所有笔记...",
     "queryLabel": "工作区搜索内容",
     "prompt": "输入内容以搜索此工作区中的所有笔记。",
     "searching": "搜索中...",
     "noResults": "没有匹配项",
-    "noWorkspace": "打开文件夹后即可跨笔记搜索。",
     "invalidPattern": "该正则表达式无效。",
     "failed": "搜索失败。",
-    "locateFailed": "已打开文件，但无法滚动到该匹配项。",
     "truncated": "仅显示前若干匹配项。请缩小搜索范围以查看其余结果。",
     "oversized_one": "{{count}} 个文件过大，未能搜索。",
     "oversized_other": "{{count}} 个文件过大，未能搜索。",
@@ -143,7 +152,6 @@
     "open": "打开",
     "openInNewWindow": "在新窗口中打开",
     "newNote": "新建笔记",
-    "newCanvas": "新建画布",
     "newFolder": "新建文件夹",
     "rename": "重命名",
     "duplicate": "创建副本",
@@ -152,25 +160,6 @@
     "copyAbsolutePath": "复制绝对路径",
     "reveal": "在系统资源管理器中显示",
     "delete": "删除"
-  },
-  "canvasMenu": {
-    "newCard": "新建卡片",
-    "newGroup": "新建分组",
-    "newLink": "新建链接",
-    "editText": "编辑文本",
-    "editGroupLabel": "编辑标签",
-    "editUrl": "编辑 URL",
-    "editEdgeLabel": "编辑标签",
-    "deleteConnection": "删除连接",
-    "clearColor": "清除颜色",
-    "color": "颜色",
-    "delete": "删除",
-    "colorRed": "红色",
-    "colorOrange": "橙色",
-    "colorYellow": "黄色",
-    "colorGreen": "绿色",
-    "colorCyan": "青色",
-    "colorPurple": "紫色"
   },
   "link": {
     "confirmMessage": "在浏览器中打开此链接？\n\n{{url}}",
@@ -208,49 +197,13 @@
     "date": "日期",
     "tags": "标签"
   },
-  "notebook": {
-    "errorTitle": "无法渲染此 notebook",
-    "empty": "此 notebook 没有单元格。",
-    "sourceBanner": "只读源码视图，notebook 无法在 Glyph 中编辑。",
-    "unsupportedInteractive": "尚不支持交互式输出 ({{type}})",
-    "unsupported": "不支持的输出"
-  },
-  "canvasToolbar": {
-    "addCard": "添加卡片",
-    "addCardLabel": "+ 卡片",
-    "addGroup": "添加分组",
-    "addGroupLabel": "+ 分组",
-    "addLink": "添加链接",
-    "addLinkLabel": "+ 链接",
-    "zoomOut": "缩小",
-    "zoomIn": "放大",
-    "fit": "适应内容",
-    "fitLabel": "适应"
-  },
-  "canvasSelection": {
-    "toolbar": "选择",
-    "clearColor": "清除颜色",
-    "colorLabel": "颜色 {{color}}",
-    "customColor": "自定义颜色",
-    "delete": "删除",
-    "deleteCount": "删除 ({{count}})"
-  },
-  "canvasEdge": {
-    "labelPlaceholder": "标签",
-    "labelAria": "连线标签"
-  },
-  "canvasNode": {
-    "groupPlaceholder": "分组名称",
-    "linkPlaceholder": "https://example.com",
-    "textPlaceholder": "输入 markdown…"
-  },
-  "canvasViewer": {
-    "error": "无法打开此画布。"
+  "sourceView": {
+    "banner": "只读源码视图，此文件无法在 Glyph 中编辑。",
+    "paneLabel": "源码（只读）"
   },
   "fileDialog": {
     "documents": "文档",
     "markdown": "Markdown",
-    "notebook": "Jupyter Notebook",
     "d2": "D2 图表",
     "newWorkspace": "未命名工作区"
   },
@@ -300,6 +253,7 @@
     "failed": "生成预览时出错。请在 Glyph 中打开此文件阅读。",
     "dropHint": "将 Markdown 文件拖放到此页面任意位置，或从电脑中打开。文件只留在你的浏览器中，绝不会上传。",
     "copyLink": "复制链接",
+    "darkTheme": "深色主题",
     "linkCopied": "链接已复制",
     "copyFailed": "无法复制链接",
     "linkTooLong": "此文档过大，无法以链接形式分享",
@@ -307,5 +261,12 @@
     "imagesNeedFolder": "要显示此文档的图片，请选择它所在的文件夹。",
     "noFolderImages": "该文件夹中没有此文档的图片。请选择此文档所在的文件夹。",
     "invalidLink": "此链接不包含 Glyph 能打开的文档。它可能在分享时被截断了。"
+  },
+  "titleBar": {
+    "menu": "Glyph 菜单",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "close": "关闭"
   }
 }

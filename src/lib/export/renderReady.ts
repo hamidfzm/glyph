@@ -1,6 +1,7 @@
 import { pendingDocumentAssets } from "@/lib/documentAssets";
 import { documentBody } from "@/lib/documentBody";
 import { pendingPluginLoads } from "@/lib/markdown/pluginLoads";
+import { editableViewElement } from "@/lib/plugins/documentViews";
 
 // Diagrams and math render asynchronously after the document mounts (diagram
 // and math plugins, highlighting, and gemoji all load lazily), so an export that
@@ -12,17 +13,17 @@ import { pendingPluginLoads } from "@/lib/markdown/pluginLoads";
 // enough not to pad every export.
 const QUIET_MS = 250;
 
-// The root an export snapshots: the active document, or a canvas board. A
-// board counts because its cards hold their own markdown bodies, so it has the
-// same lazy content to wait on; leaving it out made a board export sit here
-// until the deadline.
-export function exportableRoot(): Element | null {
-  return documentBody() ?? document.querySelector(".glyph-canvas");
+// The root an export snapshots: the active document, or what an editable view
+// drew. That holds markdown bodies of its own, so it has the same lazy content
+// to wait on; leaving it out would make its export sit here until the deadline.
+export function exportableRoot(): HTMLElement | null {
+  return documentBody() ?? editableViewElement();
 }
 
-/** Plugin renders (diagrams, maps) that mark themselves `aria-busy` while pending. */
-function pendingDiagrams(root: ParentNode): number {
-  return root.querySelectorAll('[aria-busy="true"]').length;
+/** Plugin renders (diagrams, maps, document views) that mark themselves `aria-busy` while pending. */
+function hasPendingRender(root: Element): boolean {
+  const busy = '[aria-busy="true"]';
+  return root.matches(busy) || root.querySelector(busy) !== null;
 }
 
 /**
@@ -60,7 +61,7 @@ export function waitForRenderIdle(timeoutMs = 15_000): Promise<{ settled: boolea
         // diagram is between frames; keep waiting for the deadline to decide.
         const isComplete =
           root !== null &&
-          pendingDiagrams(root) === 0 &&
+          !hasPendingRender(root) &&
           pendingPluginLoads() === 0 &&
           pendingDocumentAssets() === 0;
         if (isComplete) finish(true);

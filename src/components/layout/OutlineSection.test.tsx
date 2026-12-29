@@ -18,8 +18,13 @@ describe("OutlineSection", () => {
 
   it("renders one indented button per heading", () => {
     const { getByRole } = render(<OutlineSection entries={entries} activeId="" />);
-    expect(getByRole("button", { name: "Intro" }).style.paddingLeft).toBe("8px");
-    expect(getByRole("button", { name: "Usage" }).style.paddingLeft).toBe("20px");
+    expect(getByRole("button", { name: "Intro" }).style.paddingInlineStart).toBe("8px");
+    expect(getByRole("button", { name: "Usage" }).style.paddingInlineStart).toBe("20px");
+  });
+
+  it("reads a heading in its own direction, so one that is cut loses its end", () => {
+    const { getByText } = render(<OutlineSection entries={entries} activeId="" />);
+    expect(getByText("Intro")).toHaveAttribute("dir", "auto");
   });
 
   it("highlights the active heading", () => {

@@ -401,7 +401,7 @@ Inline SVG can also embed raster or vector icons through `<image>`. A workspace-
 
 Media plays inline through raw HTML. Relative paths resolve against this file's
 folder, the same way images do, and stay inside the opened workspace. On Linux
-only remote media plays: local video and audio files are blocked for security.
+the formats that play are those your GStreamer plugins decode.
 
 <video src="./assets/demo.mp4" poster="./assets/demo-poster.png" width="320"></video>
 
@@ -531,6 +531,8 @@ Glyph opens `.ipynb` files directly — no Jupyter required. Open `Notebook.ipyn
 
 Interactive outputs (Plotly, Vega, Jupyter widgets) aren't rendered yet — they show a short placeholder. Notebooks can't be edited in Glyph, so the mode toggle stays read-only: **view** shows the rendered cells, **edit** shows the raw `.ipynb` JSON as a syntax-highlighted source view, and **split** shows the JSON source and rendered cells side by side.
 
+Notebooks are a core plugin: switch it off under **Settings → Plugins → Core plugins** and `.ipynb` files show their JSON source instead, without loading the notebook viewer.
+
 ---
 
 ## Canvas
@@ -554,7 +556,7 @@ Create a fresh board from the file tree: right-click a folder (or the empty pane
 
 ## AI Assistant
 
-Glyph ships an AI chat that converses about the open document with streaming replies, docked beside the text. Configure a provider in Settings → AI (a local Ollama server needs no API key; Claude and OpenAI take yours), then open the chat with the sparkle button in the tab bar or `Cmd+Shift+A`.
+Glyph ships an AI chat that converses about the open document with streaming replies, docked beside the text. Configure a provider in Settings → AI (a local Ollama server needs no API key; Claude and OpenAI take yours), then open the chat with the sparkle button in the header or `Cmd+Shift+A`.
 
 - **Quick actions** — Summarize / Explain / Translate / Simplify the document from the chips, the AI menu, or the right-click menu (select text first to run them on just the selection).
 - **Locate quotes** — when the assistant quotes the document, click *Show in document* to scroll to and flash the passage.
@@ -576,12 +578,14 @@ Open [AI Playground](AI%20Playground.md) for a guided set of prompts to try agai
 | `Cmd+G` | Workspace graph |
 | `Cmd+P` | Print / Export to PDF |
 | `Cmd+F` | Find in document |
+| `Cmd+Shift+F` | Search in workspace, in the sidebar |
 | `Cmd+=` / `Cmd+-` | Zoom the current tab in / out (or `Cmd`+scroll) |
 | `Cmd+0` | Reset this tab's zoom |
 | `Cmd+Z` / `Cmd+Shift+Z` | Undo / redo task checkbox toggles |
 | `Cmd+Shift+PageUp` / `Cmd+Shift+PageDown` | Move tab left / right |
 | `Cmd+Alt+Left` / `Cmd+Alt+Right` | Go back / forward through visited notes and headings |
 | `Cmd+B` | Toggle sidebar |
+| `Cmd+.` | Focus mode: only the document (`Esc` leaves) |
 | `Cmd+Shift+A` | AI chat |
 | `Cmd+,` | Settings |
 

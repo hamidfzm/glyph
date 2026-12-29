@@ -26,6 +26,10 @@ export function PluginTabView({ tab }: { tab: PluginTab }) {
   if (!view) return null;
   return (
     // Keyed by root so another workspace gets a fresh mount of the view.
-    <PluginMountSlot key={tab.root} contribution={view} className="flex min-w-0 flex-1" />
+    <PluginMountSlot
+      key={tab.root}
+      contribution={view}
+      className="markdown-host flex min-w-0 flex-1"
+    />
   );
 }

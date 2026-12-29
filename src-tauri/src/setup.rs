@@ -12,7 +12,8 @@ use tauri::Manager;
 use tauri_plugin_store::StoreExt;
 
 #[cfg(desktop)]
-use crate::{cli, commands, data_dir, grants, menu, open_launch, windows, windows_runtime};
+use crate::{cli, commands, data_dir, grants, open_launch};
+use crate::{windows, windows_runtime};
 
 /// The renderer-facing stores, by file name under the app data dir.
 pub(crate) const SETTINGS_STORE: &str = "settings.json";
@@ -40,15 +41,8 @@ pub fn setup_app(
 
     // tauri.conf.json's window, which Tauri leaves to this hook
     // (`create: false`) so it gets the media guard like every other window.
-    let main = app
-        .config()
-        .app
-        .windows
-        .first()
-        .cloned()
-        .ok_or("tauri.conf.json declares no window")?;
-    let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?;
-    crate::media_guard::guard(app.handle(), builder).build()?;
+    let window = windows_runtime::window_builder(app.handle(), windows::MAIN_WINDOW)?.build()?;
+    crate::media_guard_runtime::answer(&window)?;
 
     for (file, auto_save) in STORES {
         let mut builder = app.store_builder(file);
@@ -67,18 +61,15 @@ pub fn setup_app(
     // this hook ran may have claimed `main` for its folder.
     #[cfg(desktop)]
     {
-        // Windows uses per-window menus with owner-prefixed item ids
-        // (see build_menu); other platforms share one app menu.
-        #[cfg(windows)]
-        let menu_owner = Some("main");
-        #[cfg(not(windows))]
-        let menu_owner = None;
-        let (menu, menu_refs) = menu::build_menu(app.handle(), menu_owner)?;
-        app.set_menu(menu)?;
-        // Start with everything disabled; the frontend reasserts state
-        // as soon as it mounts and learns about the active tab and settings.
-        let _ = menu::apply_menu_state(&menu_refs, &menu::MenuStateFlags::default());
-        app.manage(menu::MenuRegistry::with_main(menu_refs));
+        #[cfg(target_os = "macos")]
+        {
+            let (menu, refs) = crate::menu::build_menu(app.handle())?;
+            app.set_menu(menu)?;
+            // Start with everything disabled; the frontend reasserts state
+            // as soon as it mounts and learns about the active tab and settings.
+            let _ = crate::menu::apply_menu_state(&refs, &Default::default());
+            app.manage(crate::menu::NativeMenu(std::sync::Mutex::new(refs)));
+        }
 
         // The window from tauri.conf.json, built above; spawned windows are
         // watched where they are built.
@@ -94,11 +85,12 @@ pub fn setup_app(
         // Session restore and the recent-files menu re-open paths from
         // earlier sessions; seed their grants from the persisted settings
         // store.
-        if let Some(raw) = data_dir::read_store(SETTINGS_STORE) {
+        let settings = data_dir::read_store(SETTINGS_STORE);
+        if let Some(raw) = &settings {
             let handle = app.handle();
             let (workspaces, files) = app
                 .state::<grants::GrantRegistry>()
-                .seed_from_settings_json(&raw);
+                .seed_from_settings_json(raw);
             for dir in &workspaces {
                 grants::allow_asset_dir(handle, dir);
             }
@@ -108,8 +100,13 @@ pub fn setup_app(
         }
         let plan = cli::launch_plan(env_args, &cwd);
         // What tells `glyph mcp` the app is open. An export or a serve is not
-        // a window anyone is looking at, so neither takes it.
+        // a window anyone is looking at, so neither takes it, nor lists the
+        // recent workspaces. Those join the asset scope only once opened.
         if matches!(plan, Ok(cli::CliLaunch::Open(_))) {
+            if let Some(raw) = &settings {
+                app.state::<grants::GrantRegistry>()
+                    .seed_recent_workspaces(raw);
+            }
             let lock = data_dir::app_dir().and_then(|dir| data_dir::hold_instance_lock(&dir));
             if let Some(lock) = lock {
                 app.manage(lock);
@@ -126,6 +123,10 @@ pub fn setup_app(
                 format,
                 output,
             }) => {
+                #[cfg(not(target_os = "macos"))]
+                if let Some(main) = app.get_webview_window("main") {
+                    commands::export_runtime::watch_export_page(&main);
+                }
                 // Headless: the window stays hidden and the frontend runs the
                 // export on mount, then exits via `finish_cli_export`. A site
                 // export renders the workspace straight from disk; a document

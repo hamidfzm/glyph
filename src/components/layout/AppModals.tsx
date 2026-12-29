@@ -10,9 +10,16 @@ import { useSpringPresence } from "@/hooks/useSpringPresence";
 export function AppModals({ modals }: { modals: AppModalsState }) {
   const settings = useSpringPresence(modals.settingsOpen);
   const settingsModal = settings.mounted && (
-    <div key="settings" className="contents" data-spring ref={settings.ref}>
+    <div
+      key="settings"
+      className="contents"
+      data-spring
+      ref={settings.ref}
+      // Also set by the spring, but too late for focus when it reopens mid-close.
+      inert={!modals.settingsOpen}
+    >
       <SettingsModal
-        open
+        open={modals.settingsOpen}
         tab={modals.settingsTab}
         onTabChange={modals.setSettingsTab}
         onClose={modals.closeSettings}

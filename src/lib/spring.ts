@@ -12,6 +12,9 @@ export interface SpringConfig {
 /** Default for UI chrome: no overshoot, quick settle. */
 export const SPRING_DEFAULT: SpringConfig = { response: 0.3, dampingRatio: 1 };
 
+/** For what opens over the page: within 1% of its end in 200 ms. */
+export const SPRING_SURFACE: SpringConfig = { response: 0.1, dampingRatio: 1 };
+
 export interface SpringState {
   value: number;
   velocity: number;
@@ -62,6 +65,8 @@ export interface SpringAnimation {
    * velocity for gesture handoff.
    */
   animateTo(target: number, velocity?: number): void;
+  /** Arrive at a target at once, settling there. */
+  snapTo(target: number): void;
   /** Take over the value directly (a drag following the pointer); stops the loop. */
   moveTo(value: number): void;
   value(): number;
@@ -100,22 +105,28 @@ export function createSpringAnimation(options: {
     frame = requestAnimationFrame(tick);
   };
 
+  const snapTo = (next: number) => {
+    stopLoop();
+    target = next;
+    state = { value: next, velocity: 0 };
+    onFrame(next);
+    onSettle?.(next);
+  };
+
   return {
     animateTo(next, velocity) {
-      target = next;
-      if (velocity !== undefined) state = { value: state.value, velocity };
       if (prefersReducedMotion() || typeof requestAnimationFrame === "undefined") {
-        stopLoop();
-        state = { value: next, velocity: 0 };
-        onFrame(next);
-        onSettle?.(next);
+        snapTo(next);
         return;
       }
+      target = next;
+      if (velocity !== undefined) state = { value: state.value, velocity };
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(tick);
       }
     },
+    snapTo,
     moveTo(value) {
       stopLoop();
       state = { value, velocity: 0 };

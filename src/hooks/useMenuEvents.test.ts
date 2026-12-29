@@ -13,8 +13,10 @@ function noopHandlers(overrides: Partial<MenuEventHandlers> = {}): MenuEventHand
     toggleAutoSave: vi.fn(),
     closeTab: vi.fn(),
     closeWorkspace: vi.fn(),
+    closeWindow: vi.fn(),
     toggleFilesSidebar: vi.fn(),
     toggleOutlineSidebar: vi.fn(),
+    toggleFocusMode: vi.fn(),
     resetView: vi.fn(),
     openSettings: vi.fn(),
     managePlugins: vi.fn(),
@@ -63,6 +65,7 @@ describe("useMenuEvents", () => {
         "menu-close-workspace",
         "menu-toggle-files-sidebar",
         "menu-toggle-outline-sidebar",
+        "menu-toggle-focus-mode",
         "menu-reset-view",
         "menu-open-settings",
         "menu-manage-plugins",
@@ -101,6 +104,9 @@ describe("useMenuEvents", () => {
 
     captured["menu-open-file"]?.({ payload: undefined });
     expect(handlers.openFile).toHaveBeenCalled();
+
+    captured["menu-toggle-focus-mode"]?.({ payload: undefined });
+    expect(handlers.toggleFocusMode).toHaveBeenCalled();
 
     captured["menu-ai-action"]?.({ payload: "summarize" });
     expect(handlers.aiAction).toHaveBeenCalledWith("summarize");

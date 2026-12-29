@@ -695,6 +695,7 @@ describe("worker bootstrap", () => {
     "addSettingsPanel",
     "addWorkspaceSettingsPanel",
     "openOverlay",
+    "showContextMenu",
     "registerTabView",
     "openTab",
     "onThemeChange",
@@ -708,6 +709,22 @@ describe("worker bootstrap", () => {
     expect(error.message).toContain("sandboxed plugins");
     expect(error.message).toContain('"sandbox": false');
     expect(error.message).not.toContain("is not a function");
+  });
+
+  it.each([
+    "documents.registerDocumentView({})",
+    'markdown.mount(null, "# Hi")',
+    "markdown.registerRemarkPlugin(() => {})",
+    "markdown.registerRehypePlugin(() => {})",
+    'markdown.registerFencedRenderer("x", {})',
+  ])("refuses ctx.%s by name, since it draws into the page", async (call) => {
+    const w = bootWorker();
+    await w.send(init(`export default { activate(ctx) { ctx.${call}; } }`));
+
+    await vi.waitFor(() => expect(w.typesPosted()).toContain("error"));
+    const error = w.posted.find((m) => m.type === "error") as { message: string };
+    expect(error.message).toContain(`ctx.${call.slice(0, call.indexOf("("))}`);
+    expect(error.message).toContain("needs DOM access");
   });
 
   // App state is not bridged to the worker; an absent method would die as a
@@ -729,6 +746,8 @@ describe("worker bootstrap", () => {
     "vault.status()",
     "vault.onChange(() => {})",
     'navigation.openFile("a.md")',
+    'navigation.openExternal("https://a.test")',
+    'documents.imageUrl("a.png", "a.md")',
   ])("refuses ctx.%s by name", async (call) => {
     const w = bootWorker();
     await w.send(init(`export default { activate(ctx) { ctx.${call}; } }`));

@@ -106,6 +106,15 @@ describe("Lightbox with a table", () => {
     expect(tableZoom()).toBe("1");
   });
 
+  it("takes the caret out of an editor behind it, where WebKit would type", () => {
+    const editor = document.body.appendChild(document.createElement("div"));
+    editor.contentEditable = "true";
+    getSelection()?.setPosition(editor);
+    render(<Lightbox {...defaultProps} />);
+    expect(getSelection()?.rangeCount).toBe(0);
+    editor.remove();
+  });
+
   it("focuses the table's scroll box so the keys scroll it, not the document", () => {
     render(<Lightbox {...defaultProps} />);
     expect(scroller()).toHaveFocus();

@@ -14,6 +14,46 @@ describe("convertHtmlToDocx", () => {
     expect(blocks).toHaveLength(3);
   });
 
+  it("gives each task a checkbox in place of its bullet, and a numbered one beside its number", () => {
+    const [done, open, plain, numbered] = convertHtmlToDocx(
+      '<ul><li><input type="checkbox" checked disabled> done</li>' +
+        '<li><input type="checkbox" disabled> open</li><li>plain</li></ul>' +
+        '<ol><li><input type="checkbox" disabled> first</li></ol>',
+    ).map((block) => JSON.stringify(block));
+    expect(done).toContain("☑ ");
+    expect(open).toContain("☐ ");
+    expect(numbered).toContain("☐ ");
+    expect(plain).not.toMatch(/[☑☐]/);
+    expect([done, open, plain, numbered].map((block) => block.includes("w:numPr"))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(done).toContain('"done"');
+  });
+
+  it("indents a task as its bullet would be", () => {
+    const [block] = convertHtmlToDocx('<ul><li><input type="checkbox"> a</li></ul>');
+    expect(JSON.stringify(block)).toMatch(/"w:left".{0,40}720.*"w:hanging".{0,40}360/);
+  });
+
+  it("starts a loose list's items on their text, a task's right after its box", () => {
+    const blocks = convertHtmlToDocx(
+      '<ul>\n<li>\n<p><input type="checkbox"> task</p>\n</li>\n<li>\n<p>plain</p>\n</li>\n</ul>',
+    );
+    const texts = blocks.map((block) =>
+      Array.from(JSON.stringify(block).matchAll(/"rootKey":"w:t",.*?,"([^"]*)"\]/g), (m) => m[1]),
+    );
+    expect(texts[0].slice(0, 2)).toEqual(["☐ ", "task"]);
+    expect(texts[1][0]).toBe("plain");
+  });
+
+  it("writes a checkbox outside a list as text", () => {
+    const [block] = convertHtmlToDocx('<p>a <input type="checkbox" checked> b</p>');
+    expect(JSON.stringify(block)).toContain('"[x]"');
+  });
+
   it("produces a Table for table markup", () => {
     const blocks = convertHtmlToDocx(
       "<table><thead><tr><th>H</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>",

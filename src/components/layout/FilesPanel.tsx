@@ -1,4 +1,5 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { CollapseAllIcon } from "@/components/icons/CollapseAllIcon";
@@ -11,25 +12,29 @@ import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
 import { useOpenInNewWindow } from "@/hooks/useOpenInNewWindow";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
-import { lastSegment } from "@/lib/paths";
+import type { WorkspaceSearchController } from "@/hooks/useWorkspaceSearch";
+import { findFileRow } from "@/lib/fileRow";
 import { pickMoveDir } from "@/lib/pickers";
 import { revealPath } from "@/lib/revealPath";
 import type { Workspace } from "@/lib/tabs";
 import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilteredFileList } from "./FilteredFileList";
+import { WorkspaceSearch } from "./lazyWorkspaceSearch";
 import { PanelHeader } from "./PanelHeader";
 import { ToolbarButton } from "./ToolbarButton";
-import { WorkspaceIndexWarning } from "./WorkspaceIndexWarning";
+
+/** The slowest double click Windows can be set to. */
+const DOUBLE_CLICK_MS = 900;
 
 interface FilesPanelProps {
   workspace: Workspace;
-  /** Physical side the panel sits on, so the header's collapse chevron points out. */
-  headerSide: "left" | "right";
+  search: WorkspaceSearchController;
 }
 
-/** The Files panel body: workspace toolbar, the tree (or the list a plugin
- *  filters it to), and the resizable blocks plugins place below it. */
-export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
+/** The Files panel body: the tree's toolbar, the tree (or the list a plugin
+ *  filters it to, or the workspace search), and the resizable blocks plugins
+ *  place below it. */
+export function FilesPanel({ workspace, search }: FilesPanelProps) {
   const { t } = useTranslation("common");
   const {
     activeFile,
@@ -37,7 +42,7 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
     openFile,
     closeWorkspace,
     createNote,
-    createCanvas,
+    createFromView,
     createFolder,
     renamePath,
     duplicatePath,
@@ -46,11 +51,37 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
     expandAll,
     deletePath,
   } = useTabsContext();
-  const { compact, closeCompactPanels, toggleFiles } = useSidebarLayoutContext();
+  const { compact, closeCompactPanels } = useSidebarLayoutContext();
   const openInNewWindow = useOpenInNewWindow();
   const fileTreeRef = useRef<FileTreeHandle>(null);
   const filters = useRegistryEntries(usePluginsOptional()?.fileTreeFilters ?? null);
   const filter = filters.at(-1);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const { closePanel: closeSearch } = search;
+
+  // A tag picked while the search is open asks for its own list of files.
+  const filterLabel = filter?.label;
+  const shownFilterRef = useRef(filterLabel);
+  useEffect(() => {
+    if (filterLabel !== undefined && filterLabel !== shownFilterRef.current) closeSearch();
+    shownFilterRef.current = filterLabel;
+  }, [filterLabel, closeSearch]);
+
+  // The tree's own close button comes up right where the search's was.
+  const searchClosedAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const handleCloseWorkspace = () => {
+    if (performance.now() - searchClosedAtRef.current > DOUBLE_CLICK_MS) closeWorkspace();
+  };
+
+  // The focused field goes away with the search, so the focus moves on to the
+  // files: the open one, or the first.
+  const handleCloseSearch = () => {
+    flushSync(closeSearch);
+    searchClosedAtRef.current = performance.now();
+    const panel = panelRef.current;
+    const openRow = findFileRow(panel, activeFile?.path ?? "");
+    (openRow ?? panel?.querySelector<HTMLElement>("[data-tree-path]"))?.focus();
+  };
 
   // On a phone the sidebar is a drawer over the document, so opening a file
   // dismisses it, otherwise the freshly opened doc stays hidden behind it.
@@ -76,83 +107,84 @@ export function FilesPanel({ workspace, headerSide }: FilesPanelProps) {
   );
 
   return (
-    <div className="px-3 pb-3 flex-1 flex flex-col min-h-0">
-      <PanelHeader
-        label={lastSegment(workspace.root)}
-        side={headerSide}
-        onCollapse={toggleFiles}
-        collapseTitle={t("sidebar.hideFiles")}
-        actions={
-          <>
-            {/* Create and expand/collapse act on the tree, which a filter
-                replaces, so they only show alongside it. */}
-            {!filter && (
+    <div ref={panelRef} className="group/panel px-3.5 pb-3 shrink-0 flex flex-col">
+      {search.open ? (
+        <WorkspaceSearch
+          workspaceRoot={workspace.root}
+          search={search}
+          onClose={handleCloseSearch}
+        />
+      ) : (
+        <>
+          <PanelHeader
+            label={t("sidebar.files")}
+            actions={
               <>
-                <ToolbarButton
-                  title={t("sidebar.newNote")}
-                  onClick={() => fileTreeRef.current?.createNote()}
-                >
-                  <NewNoteIcon />
-                </ToolbarButton>
-                <ToolbarButton
-                  title={t("sidebar.newFolder")}
-                  onClick={() => fileTreeRef.current?.createFolder()}
-                >
-                  <NewFolderIcon />
-                </ToolbarButton>
-                {workspace.expanded.size > 0 ? (
-                  <ToolbarButton title={t("sidebar.collapseAll")} onClick={() => collapseAll()}>
-                    <CollapseAllIcon />
-                  </ToolbarButton>
-                ) : (
-                  <ToolbarButton title={t("sidebar.expandAll")} onClick={() => expandAll()}>
-                    <ExpandAllIcon />
-                  </ToolbarButton>
+                {/* Create and expand/collapse act on the tree, which a filter
+                replaces, so they only show alongside it. */}
+                {!filter && (
+                  <>
+                    <ToolbarButton
+                      title={t("sidebar.newNote")}
+                      onClick={() => fileTreeRef.current?.createNote()}
+                    >
+                      <NewNoteIcon />
+                    </ToolbarButton>
+                    <ToolbarButton
+                      title={t("sidebar.newFolder")}
+                      onClick={() => fileTreeRef.current?.createFolder()}
+                    >
+                      <NewFolderIcon />
+                    </ToolbarButton>
+                    {workspace.expanded.size > 0 ? (
+                      <ToolbarButton title={t("sidebar.collapseAll")} onClick={() => collapseAll()}>
+                        <CollapseAllIcon />
+                      </ToolbarButton>
+                    ) : (
+                      <ToolbarButton title={t("sidebar.expandAll")} onClick={() => expandAll()}>
+                        <ExpandAllIcon />
+                      </ToolbarButton>
+                    )}
+                  </>
                 )}
+                <ToolbarButton title={t("sidebar.closeWorkspace")} onClick={handleCloseWorkspace}>
+                  <CloseIcon size={14} />
+                </ToolbarButton>
               </>
-            )}
-            <ToolbarButton title={t("sidebar.closeWorkspace")} onClick={closeWorkspace}>
-              <CloseIcon size={14} />
-            </ToolbarButton>
-          </>
-        }
-      />
-      {/* The tree scrolls inside its own region so a long file list can't spill
-          over the blocks pinned below it (visible when the panel is short, e.g.
-          with devtools open). */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        {filter ? (
-          <FilteredFileList
-            label={filter.label}
-            paths={filter.paths}
-            workspaceRoot={workspace.root}
-            activeFilePath={activeFile?.path}
-            onOpen={handleOpenFile}
-            onClear={filter.onClear}
+            }
           />
-        ) : (
-          <FileTree
-            ref={fileTreeRef}
-            root={workspace.root}
-            nodes={workspace.nodes}
-            expanded={workspace.expanded}
-            activeFilePath={activeFile?.path}
-            onToggle={toggleExpand}
-            onOpenFile={handleOpenFile}
-            onOpenInNewWindow={openInNewWindow}
-            onCreateNote={createNote}
-            onCreateCanvas={createCanvas}
-            onCreateFolder={createFolder}
-            onRename={renamePath}
-            onDuplicate={duplicatePath}
-            onMove={handleMove}
-            onMoveEntry={movePath}
-            onReveal={revealPath}
-            onDelete={deletePath}
-          />
-        )}
-      </div>
-      <WorkspaceIndexWarning />
+          {filter ? (
+            <FilteredFileList
+              label={filter.label}
+              paths={filter.paths}
+              workspaceRoot={workspace.root}
+              activeFilePath={activeFile?.path}
+              onOpen={handleOpenFile}
+              onClear={filter.onClear}
+            />
+          ) : (
+            <FileTree
+              ref={fileTreeRef}
+              root={workspace.root}
+              nodes={workspace.nodes}
+              expanded={workspace.expanded}
+              activeFilePath={activeFile?.path}
+              onToggle={toggleExpand}
+              onOpenFile={handleOpenFile}
+              onOpenInNewWindow={openInNewWindow}
+              onCreateNote={createNote}
+              onCreateFromView={createFromView}
+              onCreateFolder={createFolder}
+              onRename={renamePath}
+              onDuplicate={duplicatePath}
+              onMove={handleMove}
+              onMoveEntry={movePath}
+              onReveal={revealPath}
+              onDelete={deletePath}
+            />
+          )}
+        </>
+      )}
       <PluginFilesBlocks />
     </div>
   );

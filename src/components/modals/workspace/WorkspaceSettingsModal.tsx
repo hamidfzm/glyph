@@ -1,10 +1,12 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { PluginMountSlot } from "@/components/plugins/PluginMountSlot";
 import { usePluginsOptional } from "@/contexts/PluginsContext";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { useRegistryEntries } from "@/hooks/usePluginRegistry";
+import { startedFromKeyboard } from "@/lib/inputModality";
 import { contributionKey } from "@/lib/plugins/contributionKey";
 import { SyncSettingsTab } from "./SyncSettingsTab";
 import { WebsiteSettingsTab } from "./WebsiteSettingsTab";
@@ -35,16 +37,10 @@ export function WorkspaceSettingsModal({
 }: WorkspaceSettingsModalProps) {
   const { t } = useTranslation("workspaceSettings");
   const workspaceRoot = useWorkspaceRoot();
+  const [instant] = useState(startedFromKeyboard);
   const pluginPanels = useRegistryEntries(usePluginsOptional()?.workspaceSettingsPanels ?? null);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  const modalFocus = useModalFocus(open, onClose);
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
@@ -71,11 +67,12 @@ export function WorkspaceSettingsModal({
 
   return (
     <div
+      ref={modalFocus.ref}
+      tabIndex={-1}
       className="settings-overlay"
+      data-instant={instant || undefined}
       onClick={handleBackdropClick}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
+      onKeyDown={modalFocus.onKeyDown}
       role="dialog"
       aria-modal="true"
       aria-label={t("modal.heading")}
@@ -105,7 +102,7 @@ export function WorkspaceSettingsModal({
                   type="button"
                   key={entry.id}
                   className="settings-tab"
-                  data-active={activeTab === entry.id}
+                  aria-current={activeTab === entry.id ? "page" : undefined}
                   onClick={() => onTabChange(entry.id)}
                 >
                   {entry.label}
@@ -113,8 +110,8 @@ export function WorkspaceSettingsModal({
               ))}
             </nav>
 
-            {/* `settings-sync` carries the segmented-control and init-banner
-                styles, which key off it as a direct parent. */}
+            {/* `settings-sync` carries the init banner's style, which keys off it
+                as a direct parent. */}
             <div
               className={`settings-body settings-workspace${activeTab === "sync" ? " settings-sync" : ""}`}
             >

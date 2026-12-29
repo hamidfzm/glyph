@@ -293,3 +293,37 @@ describe("CodeBlockComponent", () => {
     });
   });
 });
+
+describe("CodeBlockComponent language label", () => {
+  it.each([
+    ["language-go", "Go"],
+    ["language-json", "JSON"],
+    ["hljs language-ts", "TypeScript"],
+  ])("names a %s block %s", (className, label) => {
+    const { container } = render(
+      <CodeBlockComponent>
+        <code className={className}>x</code>
+      </CodeBlockComponent>,
+    );
+    expect(container.querySelector(".code-block-wrapper")).toHaveAttribute("data-language", label);
+  });
+
+  it("puts no label on a block with no language", () => {
+    const { container } = render(
+      <CodeBlockComponent>
+        <code>x</code>
+      </CodeBlockComponent>,
+    );
+    expect(container.querySelector(".code-block-wrapper")).not.toHaveAttribute("data-language");
+  });
+
+  // Search, quoting and the exports that walk the document read its text.
+  it("keeps the label out of the block's text", () => {
+    const { container } = render(
+      <CodeBlockComponent>
+        <code className="language-go">x</code>
+      </CodeBlockComponent>,
+    );
+    expect(container.querySelector(".code-block-wrapper")?.textContent).toBe("x");
+  });
+});

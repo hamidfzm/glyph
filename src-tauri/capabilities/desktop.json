@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Desktop-only capabilities for Glyph (plugins that don't exist on mobile)",
+  "description": "Desktop-only capabilities for Glyph (plugins that don't exist on mobile, and dragging the window by the title bar)",
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["main", "w*"],
-  "permissions": ["window-state:default"]
+  "permissions": ["window-state:default", "core:window:allow-start-dragging"]
 }

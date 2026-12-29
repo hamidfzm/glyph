@@ -54,10 +54,10 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - Export a whole workspace as a static website, in-app or headless from the CLI
 
 ### Sync (experimental)
-- Per-workspace, Git-backed Cloud Sync to any remote you control, with a status-bar ahead/behind/dirty pill, and a settings repo that carries your settings and plugin list to every machine you use
+- Per-workspace, Git-backed Cloud Sync to any remote you control, with an ahead/behind/dirty status line in the sidebar, and a settings repo that carries your settings and plugin list to every machine you use
 
 ### Appearance
-- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (macOS vibrancy, Windows Mica)
+- System / Light / Dark themes, Sepia, Solarized, and High contrast presets, and platform-native styling (each system's fonts and window button style)
 - Localized, RTL-aware UI; customizable fonts, size, line height, and content width
 
 ### AI (optional)
@@ -66,7 +66,7 @@ The [`samples/`](samples) directory is a tiny demo workspace. Open it as a folde
 - An MCP server (`glyph mcp`) that gives AI agents Glyph's view of a vault: resolved links, backlinks, tags, headings, the graph, and canvases, with tools that edit notes off until you turn each one on
 
 ### Platform
-- macOS, Windows, and Linux; native menu bar with remappable shortcuts and update notifications
+- macOS, Windows, and Linux; one menu with remappable shortcuts and update notifications
 - iOS and Android (experimental): open and read single files, with a touch layout for phones and tablets; folder workspaces are desktop-only for now
 - [Web viewer](https://glyph-md.github.io/view/) (experimental): read a markdown file in any browser, or share one as a link that carries the whole document; nothing is uploaded
 - Plugins (experimental): extend rendering, palette, status bar, dictionaries, and themes; sandboxed by default with consent-gated permissions and checksum-verified marketplace installs (see the [plugin docs](https://glyph-md.github.io/plugins/))
@@ -234,7 +234,7 @@ Glyph is built around speed, native feel, and offline-first usage. The tables be
 
 | Feature | Glyph | Obsidian | Typora | MarkText | Zettlr | Joplin | VS Code |
 |---|---|---|---|---|---|---|---|
-| Native window styling | ✅ (vibrancy/Mica) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| Native window styling | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
 | Native bundle (non-Electron) | ✅ Tauri (~3 MB core) | ❌ | ✅ Qt | ❌ | ❌ | ❌ | ❌ |
 | macOS / Windows / Linux | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Mobile (iOS / Android) | ⚠️ experimental (viewing) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |

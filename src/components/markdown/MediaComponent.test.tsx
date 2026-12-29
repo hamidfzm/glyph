@@ -1,10 +1,44 @@
 import { render, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // A workspace root turns on the clamp that refuses references escaping it;
 // without one the components run in single-file mode, where a local src
 // arrives once the backend has mirrored its path.
 import { renderInWorkspace } from "@/test/renderInWorkspace";
 import { useAudioComponent, useMediaSourceComponent, useVideoComponent } from "./MediaComponent";
+
+describe("the Linux media key", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is on every URL a player loads a local file from, and not on the poster", () => {
+    vi.stubGlobal("__GLYPH_MEDIA_KEY__", "c0ffee");
+    const { result } = renderHook(() => ({
+      Video: useVideoComponent("/notes/doc.md"),
+      Audio: useAudioComponent("/notes/doc.md"),
+      Source: useMediaSourceComponent("/notes/doc.md"),
+    }));
+    const { Video, Audio, Source } = result.current;
+    const { container } = renderInWorkspace(
+      <>
+        <Video src="clip.mp4" poster="cover.png">
+          <Source src="clip.webm" />
+        </Video>
+        <Audio src="tone.ogg" />
+      </>,
+      "/notes",
+    );
+    const played = Array.from(container.querySelectorAll("video, source, audio"), (el) =>
+      el.getAttribute("src"),
+    );
+    expect(played).toEqual([
+      "asset://localhost//notes/clip.mp4?key=c0ffee",
+      "asset://localhost//notes/clip.webm?key=c0ffee",
+      "asset://localhost//notes/tone.ogg?key=c0ffee",
+    ]);
+    expect(container.querySelector("video")?.getAttribute("poster")).toBe(
+      "asset://localhost//notes/cover.png",
+    );
+  });
+});
 
 describe("useVideoComponent", () => {
   it("resolves a relative src through the asset protocol", async () => {

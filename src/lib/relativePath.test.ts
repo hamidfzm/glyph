@@ -86,6 +86,20 @@ describe("normalizeRelativePath", () => {
     );
   });
 
+  it.each([
+    ["/ws/a\\b/doc.md", "../img/cover.png", "/ws/img/cover.png"],
+    ["/ws/notes/own\\name.md", "./cover.png", "/ws/notes/cover.png"],
+    ["/\\ws/notes/doc.md", "../cover.png", "/\\ws/cover.png"],
+    ["/ws/a\\b/doc.md", "img\\cover.png", "/ws/a\\b/img/cover.png"],
+  ])("reads a backslash in the Unix path %s as part of a name", (doc, target, resolved) => {
+    expect(normalizeRelativePath(doc, target)).toBe(resolved);
+  });
+
+  it("keeps an unsaved document's name as its folder", () => {
+    expect(normalizeRelativePath("Untitled-1", "cover.png")).toBe("Untitled-1/cover.png");
+    expect(normalizeRelativePath("Untitled-1", ".")).toBe("Untitled-1");
+  });
+
   it("clamps excess ../ at the filesystem root rather than throwing", () => {
     // The escape itself is rejected later by isPathInside; here we only assert
     // resolution stays well-formed.
@@ -134,6 +148,11 @@ describe("resolveWorkspacePath", () => {
     expect(resolveWorkspacePath("/ws/notes/doc.md", "../../etc/passwd", "/ws")).toBeNull();
   });
 
+  it("clamps a document whose Unix path holds a backslash", () => {
+    expect(resolveWorkspacePath("/ws/a\\b/doc.md", "../x.png", "/ws")).toBe("/ws/x.png");
+    expect(resolveWorkspacePath("/ws/a\\b/doc.md", "..\\..\\x.png", "/ws")).toBeNull();
+  });
+
   it("does not clamp when no root is given (single-file mode)", () => {
     expect(resolveWorkspacePath("/ws/notes/doc.md", "../../etc/passwd", undefined)).toBe(
       "/etc/passwd",
@@ -168,6 +187,20 @@ describe("isOpenableRelativeHref", () => {
 describe("decodeHref", () => {
   it("undoes percent-encoding", () => {
     expect(decodeHref("my%20pics/a%20b.png")).toBe("my pics/a b.png");
+  });
+
+  it.each([
+    ["50%off%20sale.png", "50%off sale.png"],
+    ["100%ab%20caf%C3%A9.png", "100%ab café.png"],
+    ["%F0%9F%8F%94%20%E0.png", "🏔 %E0.png"],
+    ["%C3%28%20x", "%C3( x"],
+    ["caf%C3%A9%90%20off.png", "café%90 off.png"],
+    ["%E2%82%AC%80%F0%9F%8F%94%BF", "€%80🏔%BF"],
+    ["%C0%AE%C0%AE%2F%20x", "%C0%AE%C0%AE/ x"],
+    ["%ED%A0%80%20x", "%ED%A0%80 x"],
+    ["%2525", "%25"],
+  ])("decodes what it can of %s around a stray percent sign", (href, decoded) => {
+    expect(decodeHref(href)).toBe(decoded);
   });
 
   it.each(["50%-off.md", "%E0", "%"])("passes the malformed %s through verbatim", (href) => {

@@ -9,12 +9,15 @@
   /* Width comes from settings (layout.aiPanelWidth) as an inline style; the
      max is a hard guard matching AI_PANEL_WIDTH_MAX_FRACTION. */
   max-width: 45vw;
-  flex-shrink: 0;
+  /* Beside sidebars too wide for the window it narrows, so that its own Close
+     stays in the window. */
+  flex-shrink: 1;
+  min-width: 0;
   min-height: 0;
   background: var(--color-surface);
   border-inline-start: 1px solid var(--color-border);
-  font-size: var(--glyph-text-base);
-  line-height: 1.5;
+  font-size: var(--glyph-text-md);
+  line-height: 1.65;
   font-family: var(--glyph-font);
 }
 
@@ -25,29 +28,52 @@
 .ai-chat-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
+  gap: 9px;
+  /* The same height as the document's header, so their rules line up. */
+  min-height: 48px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }
 
 .ai-chat-header h3 {
-  font-size: var(--glyph-text-base);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 9px;
+  font-size: var(--glyph-text-md);
   font-weight: 600;
   margin: 0;
 }
 
+/* The document the chat reads. A long name gives way to the title and buttons. */
+.ai-chat-document {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--glyph-text-sm);
+  color: var(--color-text-secondary);
+}
+
+.ai-chat-header h3 svg,
+.ai-msg-author {
+  color: var(--color-accent);
+}
+
 .ai-chat-header-actions {
   display: flex;
+  flex-shrink: 0;
   gap: 4px;
+  margin-inline-start: auto;
 }
 
 .ai-chat-header-btn {
   appearance: none;
   background: none;
   border: none;
-  border-radius: var(--glyph-radius-sm);
-  padding: 4px;
+  border-radius: 7px;
+  padding: 8px;
   color: var(--color-text-secondary);
   cursor: pointer;
   display: flex;
@@ -63,7 +89,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
+  padding: 24px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -79,12 +105,13 @@
 /* Messages */
 .ai-msg-user {
   align-self: flex-end;
-  max-width: 85%;
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
-  border-radius: 12px;
-  border-end-end-radius: 4px;
-  padding: 6px 10px;
+  max-width: 92%;
+  margin-bottom: 13px;
+  background: var(--color-surface-secondary);
+  color: var(--color-text-primary);
+  border-radius: 14px;
+  border-end-end-radius: 3px;
+  padding: 10px 15px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   /* Each line resolves its own direction, so a Persian question in an
@@ -100,10 +127,29 @@
   align-self: stretch;
 }
 
+/* Who is answering, over each reply. */
+.ai-msg-author {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
 .ai-msg-assistant .ai-msg-markdown {
-  font-size: var(--glyph-text-base);
+  font-size: var(--glyph-text-md);
   max-width: 100%;
   padding: 0;
+}
+
+/* A reply is mostly lists, so its items stand apart like its paragraphs. */
+.ai-msg-markdown > :is(ol, ul) > li {
+  margin: 12px 0;
+}
+
+.ai-msg-markdown ol > li::marker {
+  color: var(--color-accent);
+  font-weight: 600;
 }
 
 /* Assistant replies mix languages (e.g. a Persian translation under English
@@ -226,7 +272,7 @@
   gap: 8px;
   margin-top: 2px;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--glyph-fast) ease;
 }
 
 .ai-msg-assistant:hover .ai-msg-actions,
@@ -307,7 +353,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 12px 0;
+  padding: 8px 16px 0;
   flex-shrink: 0;
 }
 
@@ -332,24 +378,49 @@
   cursor: default;
 }
 
-/* Composer */
+/* Composer: one bordered box holding the input, the name of the document the
+   chat reads, and the send button. The box shows the focus, not the input. */
 .ai-composer {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 16px 18px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgba(19, 24, 48, 0.035);
   flex-shrink: 0;
 }
 
-.ai-composer-input {
+.ai-composer:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.ai-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ai-composer-context {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--glyph-text-sm);
+  color: var(--color-text-secondary);
+}
+
+.ai-composer-input {
   resize: none;
-  background: var(--color-surface-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: var(--glyph-text-base);
-  line-height: 1.4;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  min-height: 46px;
+  font-size: var(--glyph-text-md);
+  line-height: 1.65;
   color: var(--color-text-primary);
   font-family: inherit;
   max-height: 120px;
@@ -360,7 +431,6 @@
 
 .ai-composer-input:focus {
   outline: none;
-  border-color: var(--color-accent);
 }
 
 .ai-composer-btn {
@@ -368,9 +438,10 @@
   background: var(--glyph-accent-fill);
   color: var(--glyph-on-accent);
   border: none;
-  border-radius: 50%;
-  width: 28px;
-  height: 28px;
+  border-radius: 7px;
+  width: 33px;
+  height: 33px;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   justify-content: center;

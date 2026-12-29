@@ -93,10 +93,22 @@ webview-supplied path:
   on Windows, a sheet on it on macOS); Linux sets no parent, which its dialog
   backend would ignore. No picker takes a window from the renderer
 - Session restore: at startup the backend reads the persisted settings store
-  itself and grants the previously open tabs and recent files
-- `glyph mcp`'s `--vault` roots, or without them the same settings seed,
-  re-read before each tool call, and, without `--vault`, any folder a tool
-  names that the user then allows in the MCP client (see
+  itself and grants the previously open tabs and recent files, and, when it
+  launches a window rather than an export or `glyph serve`, the folders in the
+  recent workspaces list (`seed_recent_workspaces`). That list is a wider grant
+  than what was open: up to 10 folders the user opened before are readable and
+  writable again from launch, whether or not one is picked, until the user
+  clears the list in Settings and restarts. Only an existing folder is granted,
+  and none joins the asset scope until it is opened. On Windows a folder
+  spelled as a network or device path is refused before it is looked up; one on
+  a mapped drive, or behind a local link to a share, is granted, as an open tab
+  there is (see "Network paths" below). Opening one goes through
+  `request_open` like any picked folder; one deleted or on a drive attached
+  after launch is refused, and the window says so
+- `glyph mcp`'s `--vault` roots, or without them the same settings seed (the
+  open tabs and recent files, never the recent workspaces, which the user has
+  not opened to a client), re-read before each tool call, and, without
+  `--vault`, any folder a tool names that the user then allows in the MCP client (see
   [MCP server](#mcp-server-glyph-mcp))
 
 A launch can name several paths (a file manager expands `%F` to every selected
@@ -141,7 +153,7 @@ it. Tauri's scope matches escaped paths only, so the extension rule cannot be
 a scope pattern; media the lists do not name still loads inside a workspace,
 but not beside a loose file.
 The registry itself gains nothing: `read_file` and every other gated command
-keep the exact-path rule for the file's neighbours. The folder is recorded
+but `read_media_file` keep the exact-path rule for the file's neighbours. The folder is recorded
 where the grant is minted, so the command checks a rule rather than minting
 one. On the rendering side, `..` in a reference stops at the drive, verbatim
 prefix, or UNC share, so a document cannot turn a relative path into a
@@ -173,13 +185,14 @@ looked up (see "Network paths" below).
 | `vault_snapshot`, `vault_refresh`, `vault_backlinks`, `vault_resolve`, `vault_query`, `vault_paths_with_tag` | granted workspace, not merely readable: the index is per workspace, and a readable check would also accept every directory inside one, letting a caller cache an index per subdirectory. The second path argument is answered from the index in memory, never read from disk, so an ungranted one returns nothing rather than content |
 | `vault_forget` | none, because nothing is looked up: the path is compared with the roots the store holds, as their indexes were built with them. It hands nothing back and only drops an index the process already built, so the worst a renderer can do with it is make the next snapshot rebuild from disk. A closing window releases its index the same way, from the paths it reported, and a workspace whose folder is gone is still forgotten |
 | `write_file`, `write_binary_file`, `create_dir_all` | writable. No grant covers a write into a `.git` directory: git reads its hooks and the `origin` URL from there, so a write into it is code the user's next commit runs, or a remote the sync token would be sent to. The name is judged without regard to case, as git finds the directory on a volume that ignores case, and without the dots and spaces it ends in, as Win32 opens it. An exact-file grant is held to it as well as a recursive one: `open_in_new_window` mints one for any file a workspace grant reads, and the settings seed mints one for every `recentFiles` and `openTabs` entry, both of which a renderer can name |
+| `read_media_file` | an existing image, audio, or video file, judged after symlinks resolve, that is readable or that `allow_document_asset` would pass, and what is read is the resolved path. It hands an export the bytes of a local file on macOS and Linux, where the page may show one but not fetch it (see [Content Security Policy](#content-security-policy)). The size is judged from the metadata before any of it is read: 64 MiB for an image, and for a player's file the room left in the EPUB. The caller names that room, so it spares the renderer's memory rather than holding a compromised one back |
 | `copy_file` | source readable and destination writable |
 | `prune_export_dir` | the output directory must be writable, and each entry read back from its manifest must be plain path segments, none of them `.git` in any case, whose parent still canonicalizes inside that directory (so a hand-edited manifest cannot delete outside the export, and cannot delete the repository files of an export folder that is a checkout of the site). A `written` list naming `.git` fails the command before anything is removed or recorded: nothing below `.git` is ever written, so the claim is not the export's, and the manifest never carries it. The manifest is neither read nor replaced when it, or the `.glyph` folder holding it, is a link: the output directory is checked, but a link below it leads anywhere. A manifest that cannot be read or parsed is left as it is and nothing is pruned. A new one is written to a staging file of its own beside it, opened only if nothing holds that name, and moved over the old one in one step. The list of files the export failed to replace, like the list of files it wrote, can only spare a manifest entry, never name something else to remove. An entry that differs from a listed name only in case, Unicode normalization form or separators is opened beside that name to see whether the two are one file (the volume decides, not the fold); both paths are confined as above, and nothing but that yes or no comes of it. The reason handed back names the first entry that could not be removed, quoted and escaped, because that name comes from the manifest and ends up in the app's notice and on stderr |
 | `pick_export_dir` | `root` must be a granted workspace, checked before the dialog opens. It only decides whether the folder the user then picks is refused for resolving inside that workspace; the grant is for the picked folder alone, so naming another root gains a renderer nothing it could not already write |
 | `pick_save_document`, `pick_move_dir` | `default_dir`, the folder the dialog opens in, must be a granted workspace when one is given, checked before the dialog opens. A native dialog resolves that folder as it opens, before the user chooses anything, and on Windows resolving a network path connects to the host it names. A folder that passes is handed on as the renderer spelled it rather than canonicalized, since the dialog cannot open a `\\?\UNC\` path. `pick_save_document`, a new document's Save As, grants the file the user picks as Open File grants one (exact read, write and watch, and the media in its folder as assets), though it may not exist yet; a folder, a link to nothing, or a name inside a `.git` directory is refused. The grant is minted when the user picks, not when the document is written, so a file picked to be replaced stays readable even if the save then fails or the tab was closed while the dialog was open. `pick_move_dir` mints none |
 | `pick_save` | no starting folder: an export's dialog opens wherever the platform opens it. The grant it mints is for the file the user picks, to write only |
 | `watch_file`, `watch_directory` | readable (unwatch stays open; it only drops a watcher). A directory watch does not follow symbolic links, so a link to `/` or to the home folder inside a workspace puts no watch on the tree behind it; followed, it would take one watch per directory there and exhaust the user's quota. The `glyph serve` watch keeps the same rule |
-| `create_note`, `create_canvas`, `create_folder` | `root` must be a granted workspace and the target directory canonicalizes inside it; a network or device path is refused before that lookup. The entry takes the first default name nothing holds, and a link holds its name even when its target is missing, so creating never writes through one |
+| `create_note`, `create_document`, `create_folder` | `root` must be a granted workspace and the target directory canonicalizes inside it; a network or device path is refused before that lookup. The entry takes the first default name nothing holds, and a link holds its name even when its target is missing, so creating never writes through one. `create_document` takes its extension and its first text from the plugin view that offers the file, and refuses an extension that is not plain lowercase letters and digits |
 | `rename_path`, `duplicate_path`, `move_path`, `delete_path` | `root` must be a granted workspace and the entry itself canonicalizes strictly inside it (a network or device path is refused before that lookup, for a move's destination too; a trailing `..`, the root itself, or a symlink resolving outside is refused; `duplicate_path` refuses a folder containing a symlink rather than copying its target). `delete_path` takes those checks before it asks the system Trash to take the entry, and erases it only when the renderer passes `permanent`, a power the renderer already had when delete always erased; where the Trash refuses, nothing changes and the answer says so. `rename_path` and `move_path` also rewrite links in the workspace's own indexed notes and canvases, each write passing `ensure_writable`; a link or canvas card target that resolves outside the workspace is never rewritten or probed on disk, a file changed since the plan read it is left as it is, and `dryRun` reads without writing. Planning also reads the files the entry brings into the index, under the walk's own gates: it follows no link, and reads no file the index would not read where it lands. `move_path` respells its destination under the workspace root with links and `..` resolved, and refuses it unless that spelling still leads to the folder that was checked. The name a copy, a rename, or a move lands on is picked the way a new entry's is, so it is never one a link holds. Neither the entry nor its destination may sit inside the workspace's `.git` directory, and the name a rename lands on may not be `.git` itself, in any case: a folder built with ordinary writes and renamed `.git` would make its `hooks` git's own, and a file so named is a gitfile that sends git to whatever directory it names (a note keeps its extension, so `.git.md` is what it lands on). `relink::plan` refuses both ends of a move that name `.git` as well, so no caller of `relocate` lands there. `rename_path` also takes the window's plugin file type extensions, judged after the grant and before the entry is looked up, and refused unless each is lowercase ASCII letters and digits. A typed name ending in one splits there like a document's, so a note renamed `drawing.excalidraw` lands on that name. The list widens nothing: the entry stays in its folder under the checks above, and every name it can land on is one `write_file` could already write there |
 | `request_open` | folders only; the path must already be a granted workspace root |
 | `open_in_new_window` | readable |
@@ -216,6 +229,8 @@ open workspace (`![](../../private/diagram.png)`), are left in the page as
 written, so the reference is broken in the export rather than a file
 published by it, and nothing is copied for them.
 
+Nor does any export say where the exporter's files are. The page names a local file by its absolute path, in an asset protocol URL (an image, a poster, a player) or in an attribute the app reads back (a wikilink, an embed, a media file). A document or canvas export packs the images it can read, then `dropLocalPaths` (`src/lib/export/localAssets.ts`) removes every such URL and attribute that is left (an image nothing could read leaves its file name, as a player does), and the site exporter's `rehypeSiteUrls` removes the attributes from its pages.
+
 This is a rule about documents, not about the renderer. A compromised
 renderer already reads every granted file through `read_file`, so `copy_file`
 keeps checking its source as readable and its destination as writable and
@@ -243,7 +258,11 @@ feature:
   (`ollama_open` in [Gated commands](#gated-commands)). A streamed reply is
   read no further than 16 MiB, a line no further than 1 MiB, and an error
   body no further than 64 KiB, so a host the user named cannot grow the
-  renderer without end.
+  renderer without end. It lists no asset source: on macOS and Linux, where
+  asset URLs are `asset:` ones, the page shows a local file without being able
+  to fetch it, and an export asks `read_media_file` for the bytes. On Windows
+  and Android those URLs are `http:` ones, which it does cover.
+  `scripts/tauri-config.test.mjs` fails if one is added.
 - `script-src data: blob: 'wasm-unsafe-eval'` is required by the Mermaid and
   D2 WASM renderers, and by app-context plugins that import their bundles
   from blob URLs and compile WebAssembly in the page (the Hunspell
@@ -260,8 +279,8 @@ feature:
 - `style-src 'unsafe-inline'` is required by markdown theming and syntax
   highlighting (`dangerousDisableAssetCspModification` keeps Tauri from
   rewriting it).
-- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above;
-  `media-src` on Linux does not, see the next item),
+- `img-src`/`media-src` allow `asset:` (scoped by the runtime grants above, on
+  Linux through the media guard for audio and video, see the next items),
   `data:`/`blob:` for exports and diagram rendering, and `https:`/`http:`
   because documents legitimately embed remote images and media; a remote fetch
   exposes the viewer's IP to the embedded host, same as any markdown viewer.
@@ -279,32 +298,10 @@ feature:
   does, and sanitizes the label HTML inside like any other. It drops `name` as well, since a named
   image or form in a label would become a property of the page's `document`. Of what D2's pass
   sanitized, only the diagram's SVG is put in the page.
-- On Linux, Tauri ships a GStreamer plugin that plays `asset://` audio and
-  video by reading the file itself: the asset scope never sees the request,
-  so any `asset://` URI that reaches GStreamer reads a file the user can
-  read, and its load or error shows whether a path exists. The plugin ships
-  in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from
-  the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages,
-  which take only the media guard from the .deb's `usr/lib`, as
-  `scripts/media-guard.test.mjs` checks). The CSP does not cover every
-  way there: remote media that `media-src` allows can name one, as a
-  QuickTime reference movie's redirect does, and so do HLS and DASH
-  playlists once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or
-  `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set. So `build_app`, the one place
-  the app is built, undoes the two environment changes Tauri's build makes
-  for the plugin (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`)
-  before the first webview starts, and no web process loads it;
-  `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs`
-  fails if either survives `build_app`. A dev build run by the CLI keeps the
-  plugin on the `GST_PLUGIN_PATH` the CLI sets, and an AppImage that bundled
-  GStreamer would carry it on its own plugin path, which
-  `scripts/tauri-config.test.mjs` keeps from shipping.
-  `tauri.linux.conf.json` also leaves the asset sources out of `media-src`,
-  so local audio and video do not play on Linux, as before Tauri 2.13.
-  `scripts/tauri-config.test.mjs` fails if they come back, or if the Linux
-  policy drifts from the shared one in any other directive. A desktop dev
-  build sends that policy too (below) but keeps the plugin, so there only the media guard (next item), which claims `asset` as well once the plugin is loaded, keeps a remote file's redirect off it.
-- The same redirects reach every other local source GStreamer has. `media-src` judges only the first URL of a video or audio element, and GStreamer, which plays media in the web process, follows a remote file's own redirects without asking WebKit (a QuickTime reference movie, a segment of an HLS playlist), so a remote file could point it at `file://` and a canvas could read the frames. Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit extension found through `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`, `data`, `appsrc`) at a rank above every plugin's, and refuses to start: a redirect to `file://`, `fd://`, a camera or any other local source plays nothing. A Linux build cannot compile without it. A package that leaves it out runs unguarded, with only a line on standard error at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check and the built-app smoke test (every web process maps the guard) keep from happening. An app whose files are removed while it runs, as a Homebrew upgrade removes the old version's, opens its next windows unguarded too, with the same line, until it restarts. The guard covers the sources GStreamer looks up by URI. From GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`, `mssdemux2`) open a `file://` URI themselves, and what keeps them out is WebKit, which never lets them be picked; look at the guard again if WebKit starts to use them.
+- On Linux, WebKit hands `asset://` audio and video to GStreamer, which plays media in the web process, and never to Tauri's asset protocol handler, where the asset scope is checked. The media guard (`src-tauri/linux/media-guard.c`, a WebKit extension in every web process, more in the next item) has the only source there for it, and that source opens nothing: it sends the URI to the app process over WebKit's message channel, and `open_media` in `src-tauri/src/media_guard.rs`, called by `src-tauri/src/media_guard_runtime.rs`, answers with the open file, or with nothing. The app resolves the path's links first and opens the file only when the asset scope allows where they lead, asks the scope again about the path the open file really has, so a link swapped in between gains nothing, and takes regular files alone. The page may read what plays, as it may read an image: the scope is read access.
+- A remote file can name an `asset://` URI as well: a QuickTime reference movie's redirect reaches GStreamer without WebKit or the CSP seeing it. So the app also wants the media key, 128 random bits made at each launch, which it puts in each window's own page (not in a frame, so a sandboxed plugin never has it) and which `mediaSrc` in `src/components/markdown/resolveAssetRef.ts` adds to the URL of a document's local media, never to a remote one. A redirect cannot know the key, so it opens no local file, inside the scope or out. The key is no credential: it opens nothing the page could not already read, it is worth something only in a message from one of the app's own web processes, and it dies with the app. The app's answer never repeats it, neither does the source's error, and no export writes it: a document's packages the file or names it (`packageExportMedia`), and a canvas's drops a local player's URL (`dropLocalPaths`).
+- Tauri ships a GStreamer plugin of its own for `asset://`, in the .deb and .rpm, and so in the AUR, Snap and Docker builds made from the .deb (not the AppImage, nor the PPA, Flatpak and Homebrew packages, which take only the media guard from the .deb's `usr/lib`, as `scripts/media-guard.test.mjs` checks). It reads the file itself, past the scope, so any `asset://` URI that reached it would read a file the user can read. `build_app`, the one place the app is built, undoes the two environment changes Tauri's build makes for it (`GST_PLUGIN_PATH` and `WEBKIT_GST_ALLOWED_URI_PROTOCOLS`) before the first webview starts, so no web process loads it; `web_processes_inherit_no_tauri_media_plugin` in `src-tauri/src/lib.rs` fails if either survives `build_app`. The guard adds `asset` to that allowlist itself, inside the web process, so one that runs without the guard plays no local media at all. A dev build run by the CLI keeps the plugin on the `GST_PLUGIN_PATH` the CLI sets, and there the guard's source outranks it. An AppImage that bundled GStreamer would carry it on its own plugin path, which `scripts/tauri-config.test.mjs` keeps from shipping.
+- The same redirects reach every other local source GStreamer has. `media-src` judges only the first URL of a video or audio element, and GStreamer follows a remote file's own redirects without asking WebKit (a QuickTime reference movie, and a segment of an HLS or DASH playlist once `WEBKIT_GST_ENABLE_HLS_SUPPORT` or `WEBKIT_GST_ENABLE_DASH_SUPPORT` is set), so a remote file could point it at `file://` and a canvas could read the frames. Every window loads the media guard (`src-tauri/linux/media-guard.c`, a WebKit extension found through `src-tauri/src/media_guard.rs`), which claims every scheme a GStreamer source handles except those WebKit hands GStreamer itself (`http`, `https`, `blob`, `data`, `appsrc`) and `asset`, which its own source above answers, at a rank above every plugin's, and refuses to start: a redirect to `file://`, `fd://`, a camera or any other local source plays nothing. A Linux build cannot compile without it. A package that leaves it out runs unguarded, with only a line on standard error at launch, which `scripts/media-guard.test.mjs`, the CI build's bundle check and the built-app smoke test (every web process maps the guard) keep from happening. An app whose files are removed while it runs, as a Homebrew upgrade removes the old version's, opens its next windows unguarded too, with the same line, until it restarts. The guard covers the sources GStreamer looks up by URI. From GStreamer 1.26 the newer adaptive demuxers (`hlsdemux2`, `dashdemux2`, `mssdemux2`) open a `file://` URI themselves, and what keeps them out is WebKit, which never lets them be picked; look at the guard again if WebKit starts to use them.
 - The maps core plugin loads OpenStreetMap tiles under the same `https:`
   image allowance, only once the user turns the basemap on (off by default,
   and only a stored `true` counts as on). A tile request names the area a
@@ -503,9 +500,12 @@ control is the page's own:
   in small chunks that stop once the document passes 2 MiB, so a short link
   cannot expand into gigabytes.
 - **Isolation.** The browser's sandbox is the process boundary. The page
-  stores nothing (no cookies, storage or service worker), and the document
-  area is `contain: layout paint`, so document CSS cannot draw over the
-  viewer's own controls.
+  keeps nothing of a document (no cookies, session storage or service
+  worker). Its one stored value is the reader's light or dark choice, written
+  to local storage as a fixed word when they press the switch and removed
+  when they switch back to the system's theme; any other value read back is
+  ignored. The document area is `contain: layout paint`,
+  so document CSS cannot draw over the viewer's own controls.
 
 ## Plugin permissions
 
@@ -520,20 +520,23 @@ marketplace hosts alone, so the renderer never names a URL. The Ollama
 requests are app commands too (`ollama_open`), which take the user's server
 but fix the method, path and headers.
 
-- **Clipboard.** `clipboard-manager:allow-read-text`, for the editor's
-  context-menu Paste (`src/lib/editorContextMenu.ts`): `execCommand("paste")`
+- **Clipboard.** `clipboard-manager:allow-read-text`, for Paste in the editor's
+  context menu (`src/lib/editorContextMenu.ts`) and in the in-app Edit menu
+  (`src/lib/editCommands.ts`): `execCommand("paste")`
   is blocked in the webview, and WebKit gates `navigator.clipboard.readText()`
-  behind a second native confirmation, so the item reads the native clipboard
+  behind a second native confirmation, so the items read the native clipboard
   through the plugin. The command takes no argument and no path, but nothing
-  ties it to the menu item: a compromised renderer can read whatever the user
+  ties it to those items: a compromised renderer can read whatever the user
   last copied, at any time, a password manager's entry included. Accepted,
   since paste has to read the clipboard and this is the only read that works
   without the extra prompt.
   `clipboard-manager:allow-write-text` backs Copy Share Link
-  (`src/hooks/useShareLink.ts`): it runs from a native menu item, a click that
+  (`src/hooks/useShareLink.ts`): it runs from a native menu item on macOS, a click that
   carries no user activation, and WebKit refuses
-  `navigator.clipboard.writeText()` without one. Every other copy still uses
-  the browser clipboard API. Nothing ties the write to the command either, so
+  `navigator.clipboard.writeText()` without one. It also backs Copy and Cut of
+  the editor's text from the in-app Edit menu (`src/lib/editCommands.ts`), which
+  WebKitGTK refuses to do itself while nothing is selected. Every other copy
+  still goes through the browser. Nothing ties the write to the command either, so
   a compromised renderer can replace what the user copied, say an address
   they are about to paste. Accepted: such a renderer already reads the
   clipboard through the grant above, and WebView2 lets page script write it
@@ -581,9 +584,24 @@ but fix the method, path and headers.
   `settings.json`, `plugins.json`, and `workspace-sessions.json` in
   `setup.rs`; the renderer attaches with `getStore` and holds the per-key
   commands only.
-- **Desktop.** `capabilities/desktop.json` holds `window-state:default` alone.
-  There is no CLI plugin: nothing in the renderer needs the launch arguments,
-  so there is no command that returns them.
+- **Desktop.** `capabilities/desktop.json` holds `window-state:default` and the
+  title bar's drag permission below. There is no CLI plugin: nothing in the
+  renderer needs the launch arguments, so there is no command that returns
+  them.
+- **Title bar.** Glyph draws its own title bar on the desktop, so
+  `capabilities/desktop.json` holds `core:window:allow-start-dragging` (Tauri's
+  drag regions). On Windows and Linux it draws the window's buttons too, and
+  `capabilities/title-bar.json` (`platforms: [windows, linux]`) holds
+  `core:window:allow-minimize` and `core:window:allow-toggle-maximize`
+  (`src/lib/windowCommands.ts`); macOS draws its own. None takes a path or
+  returns anything. A compromised renderer can move, minimize or maximize a
+  Glyph window, and already could close one. Accepted. A document cannot cover
+  the buttons: paint containment keeps a fixed position it sets on itself inside
+  whatever shows it, which is the document's scroller, a link's preview, the
+  sidebar, a plugin's tab and its editable document view
+  (`src/styles/title-bar.css`), and a link's preview
+  opens below the title bar. A plugin's overlay covers the whole window by
+  design.
 
 ## Git repositories in a workspace
 
@@ -650,9 +668,9 @@ whoever can write to that remote can write what this machine imports. The
 backend decides both what leaves the machine and what lands, from one list in
 `src-tauri/src/sync/settings_repo/settings.rs`.
 
-- **What never syncs.** Recent files, open tabs and the active tab (absolute
-  paths the backend turns into file grants at launch), `ai.apiKeys`,
-  `ai.ollamaUrl` (where prompts go), `ai.agentWriteTools` (the MCP write
+- **What never syncs.** Recent files, recent workspaces, open tabs and the
+  active tab (absolute paths the backend turns into file grants at launch),
+  `ai.apiKeys`, `ai.ollamaUrl` (where prompts go), `ai.agentWriteTools` (the MCP write
   switch), `ai.assistantTools` (whether the assistant may send notes to a
   provider), the default-app prompt, the external-link confirmation, update
   checks, and the whole `privacy` group are left out of every export and
@@ -955,8 +973,9 @@ exist on desktop only, like `glyph mcp`.
 - **Persisted-session grant staging.** The settings store (`settings.json`)
   is renderer-writable, and the backend seeds grants from it at the next
   launch, so a compromised renderer can stage grants for paths it names
-  there. This matches the trust the file already carries (it decides what
-  reopens on launch); it is accepted so session restore keeps working, and it
+  there: files and folders under `openTabs`, files under `recentFiles`, and up
+  to 10 folders under `recentWorkspaces`. This matches the trust the file
+  already carries (it decides what reopens on launch); it is accepted so session restore keeps working, and it
   only matters after the renderer is already compromised.
 - **Media beside a loose file.** A compromised renderer can load, and so
   read, every image, audio, and video file under the folder of any loose file
@@ -992,13 +1011,19 @@ exist on desktop only, like `glyph mcp`.
   page. The viewer holds no secret and no session, so such a script reaches
   only the document in the tab and, once the reader picks a folder for its
   images, every file in that folder: the browser hands the page all of them,
-  though the viewer itself opens only the images the document names. A
-  subdomain of its own, once the org has a custom domain, separates it.
+  though the viewer itself opens only the images the document names. Local
+  storage belongs to the origin too, so any page there can read the reader's
+  stored light or dark choice, which tells it the reader used the viewer's
+  switch, or set it, which changes the theme the viewer opens in and nothing
+  else. A subdomain of its own, once the org has a custom domain, separates
+  it.
 - **The web viewer can be framed.** A meta CSP cannot set `frame-ancestors`,
   and GitHub Pages sets no headers, so another site can embed the viewer. Its
-  actions are Copy link, which copies what the viewer already shows, and
-  Show Images, whose picked files stay in the viewer's own origin where
-  the framing site cannot read them.
+  actions are Copy link, which copies what the viewer already shows, Show
+  Images, whose picked files stay in the viewer's own origin where the
+  framing site cannot read them, and the theme switch, which changes how the
+  viewer looks and, where the browser does not partition a frame's storage,
+  the theme it opens in later.
 - **A shared document can look official.** It renders on a Glyph URL with the
   styles it brings (`style` is allowed, see `style-src` below), so a link can
   dress up as a Glyph page and point readers at another download. The
@@ -1081,15 +1106,21 @@ exist on desktop only, like `glyph mcp`.
   `workspace_set_plugin_settings`, in the table above), and each holds its
   boundary itself: the first never replaces a file and refuses hidden paths
   such as `.git/hooks`, the second writes one size-capped block keyed by the
-  plugin's id. Sandboxed plugins get none of it, nor tab views (a plugin
-  drawing a whole tab). An icon a plugin of either kind gives its command, or
-  a full-trust one its tab view, is drawn through a CSS mask: it loads as an
-  image, so it runs no script, fetches nothing, and is never parsed into the
-  page. Core plugins (the compiled-in
+  plugin's id. Sandboxed plugins get none of it, nor tab or document views (a
+  plugin drawing a whole tab or a whole document), nor `ctx.markdown.mount`,
+  which hands its text to the app's own sanitized Markdown renderer. An icon a
+  plugin of either kind gives its command, or a full-trust one its tab view, is
+  drawn through a CSS mask: it loads as an image, so it runs no script, fetches
+  nothing, and is never parsed into the page. A document view's icon is drawn
+  the same way. A full-trust plugin can also open a web link, only through the
+  external-link prompt above and only for the opener's schemes; show the app's
+  own context menu, whose labels render as text; and ask for the URL of an
+  image a document names, which stays inside the workspace like a Markdown
+  image's, or for a loose document is checked by the backend. Core plugins (the compiled-in
   `CORE_PLUGINS` list: D2, Mermaid, math, maps, tags, backlinks, daily notes, theme
-  presets, the English dictionary, and graph today) are app code shipped in
-  the signed binary: they load with full trust and no consent prompt, take the
-  permissions they need (`workspace:read` for tags, backlinks, and graph, and
+  presets, the English dictionary, graph, Jupyter notebooks, and canvas today) are app
+  code shipped in the signed binary: they load with full trust and no consent prompt, take the
+  permissions they need (`workspace:read` for tags, backlinks, graph, and canvas, and
   `workspace:write` as well for daily notes) from that same list rather than
   from disk, and only their on/off
   state lives in `settings.json`. The picked color scheme (theme presets

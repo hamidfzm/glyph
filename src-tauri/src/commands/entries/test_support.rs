@@ -25,9 +25,15 @@ pub(super) fn create_note(dir: String, root: String) -> Result<String, String> {
     super::create::create_note(dir, root, app.state::<GrantRegistry>())
 }
 
-pub(super) fn create_canvas(dir: String, root: String) -> Result<String, String> {
+pub(super) fn create_document(dir: String, root: String) -> Result<String, String> {
     let app = app_with_root(&root);
-    super::create::create_canvas(dir, root, app.state::<GrantRegistry>())
+    super::create::create_document(
+        dir,
+        root,
+        "canvas".to_string(),
+        "{}".to_string(),
+        app.state::<GrantRegistry>(),
+    )
 }
 
 pub(super) fn create_folder(dir: String, root: String) -> Result<String, String> {

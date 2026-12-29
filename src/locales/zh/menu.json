@@ -30,6 +30,7 @@
   "commandPalette": "命令面板…",
   "toggleFilesSidebar": "切换文件侧边栏",
   "toggleOutlineSidebar": "切换大纲侧边栏",
+  "toggleFocusMode": "专注模式",
   "zoomIn": "放大",
   "zoomOut": "缩小",
   "actualSize": "实际大小",
@@ -41,5 +42,11 @@
   "aiReadAloud": "朗读",
   "documentation": "文档",
   "releaseNotes": "发行说明",
-  "reportIssue": "报告问题"
+  "reportIssue": "报告问题",
+  "cut": "剪切",
+  "copy": "复制",
+  "paste": "粘贴",
+  "selectAll": "全选",
+  "about": "关于 Glyph",
+  "aboutText": "Glyph {{version}}\n现代的跨平台 Markdown 查看器\n\nhttps://github.com/hamidfzm/glyph"
 }

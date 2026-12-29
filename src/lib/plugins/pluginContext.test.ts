@@ -1,9 +1,13 @@
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SNAPSHOT } from "@/lib/vault";
 import { installed } from "@/test/fixtures/pluginHost";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { notifyPluginThemeChange, type PluginAppState, setPluginAppState } from "./appState";
+import { contextMenus } from "./contextMenus";
 import { DisposerBag } from "./disposer";
+import { documentViews } from "./documentViews";
+import { markdownMounts } from "./markdownMounts";
 import { setPluginFileOpener } from "./navigationApi";
 import { overlays } from "./overlays";
 import { buildPluginContext, type ContextRegistries } from "./pluginContext";
@@ -456,12 +460,143 @@ describe("buildPluginContext overlays", () => {
   });
 });
 
+describe("buildPluginContext context menus", () => {
+  const item = { kind: "action" as const, label: "Cut", onSelect: () => {} };
+  const menu = { x: 1, y: 2, items: [item, { kind: "separator" as const }] };
+
+  afterEach(() => {
+    for (const open of contextMenus.list()) open.close();
+  });
+
+  it("opens one menu at a time and leaves the bag once closed", () => {
+    const bag = new DisposerBag();
+    const ctx = context(bag);
+    ctx.ui.showContextMenu(menu);
+    const close = ctx.ui.showContextMenu({ ...menu, x: 9 });
+    expect(contextMenus.list().map(({ x }) => x)).toEqual([9]);
+    expect(bag.size).toBe(1);
+
+    close();
+    close();
+    expect(contextMenus.list()).toEqual([]);
+    expect(bag.size).toBe(0);
+  });
+
+  it("closes when the plugin unloads", () => {
+    const bag = new DisposerBag();
+    context(bag).ui.showContextMenu(menu);
+    bag.dispose();
+    expect(contextMenus.list()).toEqual([]);
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["no point", { items: [item] }],
+    ["no items", { x: 1, y: 2 }],
+    ["an unknown kind of item", { ...menu, items: [{ kind: "toggle", label: "x" }] }],
+    ["an action without a handler", { ...menu, items: [{ kind: "action", label: "x" }] }],
+    ["an action whose label is no text", { ...menu, items: [{ ...item, label: {} }] }],
+    ["a submenu without items", { ...menu, items: [{ kind: "submenu", label: "x" }] }],
+    [
+      "a submenu in a submenu",
+      { ...menu, items: [{ kind: "submenu", label: "x", items: [{ kind: "submenu" }] }] },
+    ],
+  ])("refuses a menu with %s", (_, bad) => {
+    const ctx = context(new DisposerBag());
+    expect(() => ctx.ui.showContextMenu(bad as never)).toThrow(/a menu needs/);
+    expect(contextMenus.list()).toEqual([]);
+  });
+
+  it("draws nothing of an item but what the API documents", () => {
+    const extra = { ...item, danger: true, shortcut: 5, icon: {}, checked: {} };
+    const submenu = { kind: "submenu" as const, label: "Color", items: [extra], icon: {} };
+    context(new DisposerBag()).ui.showContextMenu({ ...menu, items: [extra, submenu] });
+    const action = { ...item, danger: true };
+    expect(contextMenus.list()[0].items).toEqual([
+      action,
+      { kind: "submenu", label: "Color", items: [action] },
+    ]);
+  });
+
+  it("takes a submenu of actions", () => {
+    const submenu = { kind: "submenu" as const, label: "Color", items: [item] };
+    context(new DisposerBag()).ui.showContextMenu({ ...menu, items: [submenu] });
+    expect(contextMenus.list()[0].items).toEqual([submenu]);
+  });
+});
+
 describe("buildPluginContext documents", () => {
+  it("finds an image inside the open workspace only", async () => {
+    const { documents } = context(new DisposerBag());
+    expect(await documents.imageUrl("a.png", "/ws/b.canvas")).toContain("a.png");
+    expect(await documents.imageUrl("../a.png", "/ws/b.canvas")).toBeNull();
+  });
+
   it("serves the viewer's rendered document", async () => {
     mountDocumentBody("<p>Hi</p>");
     const html = await context(new DisposerBag()).documents.getRenderedHtml();
     document.body.innerHTML = "";
 
     expect(html).toBe("<p>Hi</p>");
+  });
+
+  it("keeps the local URL of an image it could not inline, which still shows in the app", async () => {
+    const image = '<img src="asset://localhost/%2Fws%2Fpic.png" alt="pic">';
+    mountDocumentBody(image);
+    vi.mocked(invoke).mockRejectedValueOnce("Failed to read file");
+
+    const html = await context(new DisposerBag()).documents.getRenderedHtml();
+    document.body.innerHTML = "";
+
+    expect(html).toBe(image);
+  });
+});
+
+describe("buildPluginContext document views and markdown mounts", () => {
+  const view = {
+    id: "cells",
+    extensions: ["cells"],
+    language: "json",
+    title: () => "Cells",
+    mount: vi.fn(),
+  };
+
+  it("stamps a document view with its plugin and takes it away on unload", () => {
+    const bag = new DisposerBag();
+    context(bag).documents.registerDocumentView(view);
+    expect(documentViews.list()).toEqual([{ ...view, pluginId: "com.x.demo" }]);
+    bag.dispose();
+    expect(documentViews.list()).toEqual([]);
+  });
+
+  it("cannot pose as another plugin's document view", () => {
+    const bag = new DisposerBag();
+    const posing = { ...view, pluginId: "glyph.core.notebook" };
+    context(bag).documents.registerDocumentView(posing);
+    expect(documentViews.list()[0].pluginId).toBe("com.x.demo");
+    bag.dispose();
+  });
+
+  it("mounts markdown until it is disposed or the plugin unloads", () => {
+    const bag = new DisposerBag();
+    const ctx = context(bag);
+    const dispose = ctx.markdown.mount(document.createElement("div"), "one");
+    ctx.markdown.mount(document.createElement("div"), "two", { filePath: "/p/a.md" });
+
+    dispose();
+    expect(markdownMounts.list()).toMatchObject([{ markdown: "two", filePath: "/p/a.md" }]);
+    expect(bag.size).toBe(1);
+    bag.dispose();
+    expect(markdownMounts.list()).toEqual([]);
+  });
+
+  it("keeps nothing a plugin registers or mounts after it unloaded", () => {
+    const bag = new DisposerBag();
+    const ctx = context(bag);
+    bag.dispose();
+    ctx.documents.registerDocumentView(view);
+    ctx.markdown.mount(document.createElement("div"), "late");
+    expect(documentViews.list()).toEqual([]);
+    expect(markdownMounts.list()).toEqual([]);
   });
 });

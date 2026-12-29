@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeOverlays, overlays, showOverlay } from "@/lib/plugins/overlays";
@@ -185,6 +186,43 @@ describe("PluginOverlay", () => {
     act(() => close());
     await waitFor(() => expect(button).toHaveFocus());
     button.remove();
+  });
+
+  it("keeps Tab inside, both ways", async () => {
+    const user = userEvent.setup();
+    const root = document.body.appendChild(document.createElement("div"));
+    root.id = "root";
+    root.append(document.createElement("button"));
+    render(<PluginOverlay />, { container: root.appendChild(document.createElement("div")) });
+    open({
+      mount: (el) => {
+        el.append(document.createElement("input"));
+      },
+    });
+    const field = await screen.findByRole("textbox");
+    await user.tab({ shift: true });
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await user.tab();
+    expect(field).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close (Esc)" })).toHaveFocus();
+    // Past the last control comes <body>, where nothing types.
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    root.remove();
+  });
+
+  it("leaves Tab to a plugin that listens for it on the window", async () => {
+    const user = userEvent.setup();
+    const handleTab = (e: KeyboardEvent) => e.preventDefault();
+    window.addEventListener("keydown", handleTab);
+    render(<PluginOverlay />);
+    open();
+    const dialog = await screen.findByRole("dialog");
+    await user.tab({ shift: true });
+    expect(dialog).toHaveFocus();
+    window.removeEventListener("keydown", handleTab);
   });
 
   it("leaves focus where the plugin put it, and still restores the opener", async () => {

@@ -2,12 +2,15 @@ import { type UIEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { DeleteIcon } from "@/components/icons/DeleteIcon";
+import { SparkleIcon } from "@/components/icons/SparkleIcon";
 import { ResizeHandle } from "@/components/layout/ResizeHandle";
+import { useActiveFilePath } from "@/contexts/TabsContext";
 import { usePanelResize } from "@/hooks/usePanelResize";
 import { useSettings } from "@/hooks/useSettings";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import type { AIAction } from "@/lib/aiPrompts";
 import { isRtl } from "@/lib/locales";
+import { displayName } from "@/lib/paths";
 import {
   AI_PANEL_WIDTH_DEFAULT,
   AI_PANEL_WIDTH_MAX_FRACTION,
@@ -65,6 +68,8 @@ export function AIChatPanel({
     onCommit: (width) => updateSettings("layout.aiPanelWidth", width),
     onReset: () => updateSettings("layout.aiPanelWidth", AI_PANEL_WIDTH_DEFAULT),
   });
+  const activeFilePath = useActiveFilePath();
+  const documentName = activeFilePath ? displayName(activeFilePath) : undefined;
   const bodyRef = useRef<HTMLDivElement>(null);
   // Follow the stream only while the user is at the bottom; scrolling up to
   // re-read pauses the auto-scroll until they return.
@@ -98,7 +103,15 @@ export function AIChatPanel({
         {...handleProps}
       />
       <div className="ai-chat-header">
-        <h3>{t("title")}</h3>
+        <h3>
+          <SparkleIcon />
+          {t("title")}
+        </h3>
+        {documentName && (
+          <bdi className="ai-chat-document" title={documentName}>
+            {documentName}
+          </bdi>
+        )}
         <div className="ai-chat-header-actions">
           {turns.length > 0 && (
             <button
@@ -106,7 +119,7 @@ export function AIChatPanel({
               className="ai-chat-header-btn"
               onClick={onClear}
               aria-label={t("clear")}
-              title={t("clear")}
+              data-tip={t("clear")}
             >
               <DeleteIcon />
             </button>
@@ -116,7 +129,8 @@ export function AIChatPanel({
             className="ai-chat-header-btn"
             onClick={onClose}
             aria-label={t("close")}
-            title={t("close")}
+            data-tip={t("close")}
+            data-tip-command="ai-chat"
           >
             <CloseIcon />
           </button>
@@ -150,6 +164,7 @@ export function AIChatPanel({
         streaming={streaming}
         disabled={!configured}
         placeholder={hasDocument ? t("placeholder") : t("placeholderNoDoc")}
+        contextName={documentName}
         onSend={onSend}
         onStop={onStop}
       />

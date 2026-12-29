@@ -2,13 +2,15 @@ import { useEffect, useRef } from "react";
 import type { Platform } from "@/hooks/usePlatform";
 import { useSettings } from "@/hooks/useSettings";
 import { matchesAccelerator } from "@/lib/accelerator";
+import { isAppCovered } from "@/lib/appCover";
 import { resolveBindings } from "@/lib/keybindings";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
 
 // Document-level keydown dispatcher for in-app commands (`nativeMenu: false` in
 // BINDABLE_COMMANDS): `handlers` maps a command id to its action, and each key
 // resolves through the user's bindings (Settings → Hotkeys). Runs regardless of
-// focus; callers that must defer to the editor add their own guard.
+// focus, but not behind a dialog; callers that must defer to the editor add their
+// own guard.
 export function useBoundShortcuts(platform: Platform, handlers: Record<string, () => void>) {
   const { settings } = useSettings();
   const overrides = settings.keybindings.overrides;
@@ -28,7 +30,7 @@ export function useBoundShortcuts(platform: Platform, handlers: Record<string, (
       for (const [id, accelerator] of bindings) {
         if (!matchesAccelerator(event, accelerator, platform)) continue;
         event.preventDefault();
-        handlersRef.current[id]();
+        if (!isAppCovered()) handlersRef.current[id]();
         return;
       }
     };

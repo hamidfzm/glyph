@@ -45,8 +45,6 @@ describe("fileTypes", () => {
     ["a non-array extensions field", { extensions: "puml", language: "plantuml" }],
     ["an extension with a path in it", { extensions: ["a/b"], language: "plantuml" }],
     ["a markdown extension", { extensions: ["md"], language: "plantuml" }],
-    ["a canvas extension", { extensions: ["Canvas"], language: "plantuml" }],
-    ["a notebook extension", { extensions: ["ipynb"], language: "plantuml" }],
     ["an image extension", { extensions: ["png"], language: "plantuml" }],
   ])("refuses %s", (_, contribution) => {
     expect(() =>
@@ -55,10 +53,13 @@ describe("fileTypes", () => {
     expect(fileTypes.list()).toHaveLength(0);
   });
 
-  it("lets a plugin claim .d2, which the app only associates", () => {
-    register(["d2"], "d2");
-    expect(fileTypeFor("a.d2")?.language).toBe("d2");
-  });
+  it.each(["d2", "ipynb", "canvas"])(
+    "lets a plugin claim .%s, which the app leaves to one",
+    (ext) => {
+      register([ext], "x");
+      expect(fileTypeFor(`a.${ext}`)?.language).toBe("x");
+    },
+  );
 
   it("forgets a file type once its disposer runs", () => {
     register(["puml"], "plantuml");

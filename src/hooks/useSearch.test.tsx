@@ -119,6 +119,15 @@ describe("useSearch", () => {
     expect(result.current.currentMatch).toBe(0);
   });
 
+  it("skips the message shown where content failed to render", () => {
+    const { result } = setup('<p>a word</p><p data-render-error="">not a word</p>');
+    act(() => result.current.setQuery("word"));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(result.current.matchCount).toBe(1);
+  });
+
   it("highlights matches and reports the count after the debounce", () => {
     const { ref, result } = setup("<p>hello world hello again</p>");
     act(() => {
@@ -369,6 +378,21 @@ describe("useSearch", () => {
 
     act(() => {
       result.current.setQuery("clip");
+    });
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(result.current.matchCount).toBe(1);
+  });
+
+  it("does not count a callout's type name, which is clipped from sight", () => {
+    const { result } = setup(
+      '<div class="markdown-alert"><p class="markdown-alert-title">NOTE</p><p>Take note.</p></div>',
+    );
+
+    act(() => {
+      result.current.setQuery("note");
     });
     act(() => {
       vi.advanceTimersByTime(150);

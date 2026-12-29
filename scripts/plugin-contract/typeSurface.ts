@@ -54,6 +54,15 @@ export const sidebarPanelContribution: Equal<
 > = true;
 export const tabViewContribution: Equal<Host.TabViewContribution, Template.TabViewContribution> =
   true;
+export const viewedDocument: Equal<Host.ViewedDocument, Template.ViewedDocument> = true;
+export const documentViewContribution: Equal<
+  Host.DocumentViewContribution,
+  Template.DocumentViewContribution
+> = true;
+export const markdownMount: Equal<HostCtx["markdown"]["mount"], TemplateCtx["markdown"]["mount"]> =
+  true;
+export const markdownMountOptions: Equal<Host.MarkdownMountOptions, Template.MarkdownMountOptions> =
+  true;
 export const fileTreeFilter: Equal<Host.FileTreeFilter, Template.FileTreeFilter> = true;
 export const workspaceSettingsPanelContribution: Equal<
   Host.WorkspaceSettingsPanelContribution,

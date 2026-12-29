@@ -42,6 +42,51 @@ describe("useTabs opening folders", () => {
     expect(result.current.tabs).toHaveLength(2);
   });
 
+  it("puts an opened folder first in the recent workspaces, once, and drops the oldest", async () => {
+    const onSettingsChange = vi.fn();
+    const older = Array.from({ length: 9 }, (_, n) => `/p/${n}`);
+    const { result } = renderHook(() =>
+      useTabs(
+        defaultOptions({
+          onSettingsChange,
+          recentWorkspaces: [older[0], "/p/ws", ...older.slice(1)],
+        }),
+      ),
+    );
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+
+    const recorded = () =>
+      onSettingsChange.mock.calls.filter(([key]) => key === "behavior.recentWorkspaces");
+    await act(async () => {
+      await result.current.openFolder("/p/ws");
+    });
+    expect(recorded()).toEqual([["behavior.recentWorkspaces", ["/p/ws", ...older]]]);
+
+    await act(async () => {
+      await result.current.openFolder("/p/new");
+    });
+    expect(recorded()[1][1]).toHaveLength(10);
+    expect(recorded()[1][1][0]).toBe("/p/new");
+  });
+
+  it("records no folder that is refused", async () => {
+    vi.mocked(invoke).mockImplementation(
+      makeInvoker({
+        workspace_resolve: () => Promise.reject("gone"),
+      }) as typeof invoke,
+    );
+    const onSettingsChange = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onSettingsChange })));
+    await waitFor(() => expect(result.current.initializing).toBe(false));
+    await act(async () => {
+      await result.current.openFolder("/p/gone");
+    });
+    expect(onSettingsChange).not.toHaveBeenCalledWith(
+      "behavior.recentWorkspaces",
+      expect.anything(),
+    );
+  });
+
   it("openFileDialog offers plugin file types in the all-documents filter", async () => {
     vi.mocked(pickFiles).mockResolvedValue(null);
     const dispose = registerFileType({ extensions: ["puml", "d2"], language: "plantuml" });

@@ -1,0 +1,7 @@
+{
+  "title": "Jupyter Notebook",
+  "errorTitle": "无法渲染此 notebook",
+  "empty": "此 notebook 没有单元格。",
+  "unsupportedInteractive": "尚不支持交互式输出 ({{type}})",
+  "unsupported": "不支持的输出"
+}

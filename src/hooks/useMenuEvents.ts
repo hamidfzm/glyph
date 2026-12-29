@@ -10,8 +10,10 @@ export interface MenuEventHandlers {
   toggleAutoSave: () => void;
   closeTab: () => void;
   closeWorkspace: () => void;
+  closeWindow: () => void;
   toggleFilesSidebar: () => void;
   toggleOutlineSidebar: () => void;
+  toggleFocusMode: () => void;
   resetView: () => void;
   openSettings: () => void;
   managePlugins: () => void;
@@ -29,7 +31,7 @@ export interface MenuEventHandlers {
   zoomIn: () => void;
   zoomOut: () => void;
   zoomReset: () => void;
-  aiAction: (action: string) => void;
+  aiAction: (action: string, selection?: string) => void;
   aiChat: () => void;
   readAloud: () => void;
   documentation: () => void;
@@ -50,8 +52,10 @@ export function menuEventActions(handlers: MenuEventHandlers): Record<string, ()
     "menu-toggle-auto-save": handlers.toggleAutoSave,
     "menu-close-tab": handlers.closeTab,
     "menu-close-workspace": handlers.closeWorkspace,
+    "menu-close-window": handlers.closeWindow,
     "menu-toggle-files-sidebar": handlers.toggleFilesSidebar,
     "menu-toggle-outline-sidebar": handlers.toggleOutlineSidebar,
+    "menu-toggle-focus-mode": handlers.toggleFocusMode,
     "menu-reset-view": handlers.resetView,
     "menu-open-settings": handlers.openSettings,
     "menu-manage-plugins": handlers.managePlugins,

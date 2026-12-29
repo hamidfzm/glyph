@@ -21,6 +21,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.autoReload}
             onChange={(v) => updateSettings("behavior.autoReload", v)}
+            label={t("behavior.autoReload.label")}
           />
         </div>
 
@@ -32,6 +33,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.autoSave}
             onChange={(v) => updateSettings("behavior.autoSave", v)}
+            label={t("behavior.autoSave.label")}
           />
         </div>
 
@@ -43,6 +45,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.reopenLastFile}
             onChange={(v) => updateSettings("behavior.reopenLastFile", v)}
+            label={t("behavior.reopenLastFile.label")}
           />
         </div>
 
@@ -56,6 +59,7 @@ export function BehaviorTab() {
           <Toggle
             checked={behavior.confirmExternalLinks}
             onChange={(v) => updateSettings("behavior.confirmExternalLinks", v)}
+            label={t("behavior.confirmExternalLinks.label")}
           />
         </div>
       </div>
@@ -64,30 +68,26 @@ export function BehaviorTab() {
 
       <UpdatesSection />
 
-      {behavior.recentFiles.length > 0 && (
-        <div className="settings-section">
-          <div className="settings-section-title">{t("behavior.recentFiles.title")}</div>
-          {behavior.recentFiles.map((file) => (
-            <div
-              key={file}
-              style={{
-                fontSize: "var(--glyph-text-sm)",
-                color: "var(--color-text-secondary)",
-                padding: "3px 0",
-              }}
-            >
-              {file}
+      {(["recentWorkspaces", "recentFiles"] as const).map(
+        (list) =>
+          behavior[list].length > 0 && (
+            <div key={list} className="settings-section">
+              <div className="settings-section-title">{t(`behavior.${list}.title`)}</div>
+              {behavior[list].map((path) => (
+                <div key={path} className="settings-path">
+                  <bdi>{path}</bdi>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="settings-reset-btn"
+                style={{ marginTop: 8 }}
+                onClick={() => updateSettings(`behavior.${list}`, [])}
+              >
+                {t(`behavior.${list}.clear`)}
+              </button>
             </div>
-          ))}
-          <button
-            type="button"
-            className="settings-reset-btn"
-            style={{ marginTop: 8 }}
-            onClick={() => updateSettings("behavior.recentFiles", [])}
-          >
-            {t("behavior.recentFiles.clear")}
-          </button>
-        </div>
+          ),
       )}
     </>
   );

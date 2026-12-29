@@ -58,9 +58,9 @@ describe("SyncStatusIndicator", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("shows 'Sync off' for an unconfigured workspace", () => {
+  it("shows 'Local workspace' for an unconfigured workspace", () => {
     renderIndicator({ workspacePath: "/w", config: null, status: null });
-    expect(screen.getByText("Sync off")).toHaveAttribute("data-tone", "off");
+    expect(screen.getByText("Local workspace")).toHaveAttribute("data-tone", "off");
   });
 
   it("shows 'Sync configured' when config is loaded but no status fetched yet", () => {
@@ -89,8 +89,8 @@ function status(overrides: Partial<StatusReport> = {}): StatusReport {
 }
 
 describe("summarise", () => {
-  it("returns 'Sync off' for an unconfigured workspace", () => {
-    expect(summarise(null, null, t)).toEqual({ label: "Sync off", tone: "off" });
+  it("returns 'Local workspace' for an unconfigured workspace", () => {
+    expect(summarise(null, null, t)).toEqual({ label: "Local workspace", tone: "off" });
   });
 
   it("returns 'Sync configured' when status hasn't been fetched yet", () => {

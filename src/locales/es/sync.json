@@ -51,7 +51,7 @@
     "lastRunConflicts": ", {{count}} conflicto(s) requieren atención"
   },
   "indicator": {
-    "off": "Sincronización desactivada",
+    "off": "Espacio de trabajo local",
     "configured": "Sincronización configurada",
     "conflicts": "Conflictos ({{count}})",
     "changes": "Sincronización +{{ahead}}/-{{behind}}",

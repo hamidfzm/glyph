@@ -1,6 +1,8 @@
 {
   "error": {
-    "couldntOpen": "Couldn't open this folder: {{error}}"
+    "couldntOpen": "Couldn't open this folder: {{error}}",
+    "couldntOpenFile": "Couldn't open \"{{name}}\". It may have been moved or deleted, or Glyph may not be able to read it.",
+    "couldntShowMatch": "Opened the file, but couldn't scroll to that match."
   },
   "notice": {
     "nestedWorkspace": "This folder sits inside another Glyph workspace (\"{{path}}\"). Nested workspaces aren't supported.",

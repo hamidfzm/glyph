@@ -6,6 +6,7 @@ import type { PrintSettings } from "@/lib/settings";
 import { expectConsole } from "@/test/consoleGuard";
 import { deferred } from "@/test/deferred";
 import { useWithExportNotice } from "@/test/exportNoticeHarness";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { useExport } from "./useExport";
 import type { TocEntry } from "./useTableOfContents";
@@ -42,7 +43,13 @@ function renderExport(filePath = "/docs/note.md") {
 
 const DISK_FULL = { kind: "failed", reason: "disk full" };
 
+// Something to write, so an export of the open board would not be empty.
+const drawn = () => document.createElement("p");
+const EXPORTS = { page: drawn, board: () => ({ width: 1, height: 1, boxes: [], edges: "<svg/>" }) };
+let removeBoard: () => void;
+
 beforeEach(() => {
+  removeBoard = registerBoardView({ exports: EXPORTS });
   vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
   vi.mocked(pickSave).mockReset().mockResolvedValue("/out.html");
   mountDocumentBody("<h1>Intro</h1>");
@@ -50,7 +57,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = "";
+  removeBoard();
 });
 
 describe("useExport notice", () => {
@@ -65,6 +74,54 @@ describe("useExport notice", () => {
       reason: "Failed to write file: Access is denied. (os error 5)",
     });
   });
+
+  it.each([
+    [
+      "a card",
+      '<div data-editable-view=""><div><p data-render-error="">Not shown.</p></div></div>',
+    ],
+    [
+      "the whole pane",
+      '<div data-scroll-container=""><div class="markdown-body"><p data-render-error="">Not shown.</p></div></div>',
+    ],
+  ])("refuses to export a board when %s failed to render, and says so", async (_what, html) => {
+    document.body.innerHTML = html;
+    const { result } = renderExport("/docs/plan.canvas");
+    await act(async () => {
+      await result.current.exportPdf();
+    });
+    expect(result.current.notice).toEqual({ kind: "failed", reason: "Not shown." });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["html", "exportHtml"],
+    ["pdf", "exportPdf"],
+    ["epub", "exportEpub"],
+    ["docx", "exportDocx"],
+  ] as const)(
+    "writes nothing and reports nothing when a board closes while its %s export waits",
+    async (format, run) => {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div data-editable-view=""><div><p>Card</p></div></div>';
+      const { result } = renderExport("/docs/plan.canvas");
+      let pending!: Promise<void>;
+      await act(async () => {
+        pending = result.current[run]();
+        await vi.waitFor(() => expect(pickSave).toHaveBeenCalled());
+      });
+      expect(result.current.exporting).toBe(format);
+
+      document.body.innerHTML = "";
+      await act(async () => {
+        await vi.runAllTimersAsync();
+        await pending;
+      });
+      expect(result.current.exporting).toBeNull();
+      expect(result.current.notice).toBeNull();
+      expect(invoke).not.toHaveBeenCalled();
+    },
+  );
 
   it("reports a save dialog that could not open instead of failing silently", async () => {
     vi.mocked(pickSave).mockRejectedValue("dialog unavailable");

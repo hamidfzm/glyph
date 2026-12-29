@@ -1,5 +1,6 @@
 import type { Store } from "@tauri-apps/plugin-store";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useRecentListsReload } from "@/hooks/useRecentListsReload";
 import { useSettingsSyncedReload } from "@/hooks/useSettingsSyncedReload";
 import { KEYED_PROVIDERS, setAiKey } from "@/lib/aiKeys";
 import { applyCSSVariables, applyTheme } from "@/lib/applySettingsToDom";
@@ -169,6 +170,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [writePending]);
 
   useSettingsSyncedReload({ loaded, storeRef, changedPathsRef, setSettings });
+  useRecentListsReload({ loaded, storeRef, changedPathsRef, setSettings });
 
   // Persist any update still inside the debounce window; called before the
   // window is allowed to close so a just-changed setting is not lost.
@@ -216,6 +218,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     // Reset means every key, including ones this window never touched, so the
     // write skips the merge and replaces the stored blob outright.
     replaceAllRef.current = true;
+    // Keeps another window's write from putting the lists back before this one lands.
+    changedPathsRef.current.add("behavior.recentFiles");
+    changedPathsRef.current.add("behavior.recentWorkspaces");
     setSettings(DEFAULT_SETTINGS);
     applyTheme(DEFAULT_SETTINGS.appearance.theme);
     applyCSSVariables(DEFAULT_SETTINGS);

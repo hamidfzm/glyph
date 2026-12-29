@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsContext } from "@/contexts/SettingsContext";
+import { TabsContext } from "@/contexts/TabsContext";
 import type { ChatTurn } from "@/lib/ai/chatTurn";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { tabsContextValue } from "@/test/fixtures/tabsContext";
 import { AIChatPanel } from "./AIChatPanel";
 
 const noop = () => {};
@@ -240,5 +242,47 @@ describe("AIChatPanel", () => {
     render(<AIChatPanel {...defaultProps} turns={conversation} onReadAloud={onReadAloud} />);
     fireEvent.click(screen.getByRole("button", { name: "Read Aloud" }));
     expect(onReadAloud).toHaveBeenCalledWith("# Summary\n\nDone.");
+  });
+});
+
+describe("AIChatPanel document name", () => {
+  const activeFile = {
+    path: "/ws/Projects/Sync engine.md",
+    content: "# Sync engine",
+    scrollTop: 0,
+    mode: "view" as const,
+    editContent: null,
+    dirty: false,
+    virtual: false,
+    revision: 0,
+  };
+  const renderPanel = (file: typeof activeFile | null, hasDocument = true) =>
+    render(
+      <TabsContext.Provider value={tabsContextValue({ activeFile: file })}>
+        <AIChatPanel {...defaultProps} hasDocument={hasDocument} />
+      </TabsContext.Provider>,
+    );
+
+  const names = (container: HTMLElement) =>
+    [".ai-chat-header .ai-chat-document", ".ai-composer-context"].map(
+      (place) => container.querySelector(place)?.textContent,
+    );
+
+  it("names the document the chat reads in the header and the composer", () => {
+    const { container } = renderPanel(activeFile);
+    expect(names(container)).toEqual(["Sync engine.md", "Sync engine.md"]);
+    // Beside the title, not part of it.
+    expect(screen.getByRole("heading", { name: "AI Chat" })).toBeInTheDocument();
+  });
+
+  // Its path still goes to the model as context, so it is still named.
+  it("names an open document that is empty", () => {
+    const { container } = renderPanel({ ...activeFile, content: "" }, false);
+    expect(names(container)).toEqual(["Sync engine.md", "Sync engine.md"]);
+  });
+
+  it("names none when the active tab is not a file", () => {
+    const { container } = renderPanel(null, false);
+    expect(names(container)).toEqual([undefined, undefined]);
   });
 });

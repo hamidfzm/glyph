@@ -227,6 +227,7 @@ function buildContext(init) {
       addSettingsPanel: sandboxUnavailable("ui.addSettingsPanel"),
       addWorkspaceSettingsPanel: sandboxUnavailable("ui.addWorkspaceSettingsPanel"),
       openOverlay: sandboxUnavailable("ui.openOverlay"),
+      showContextMenu: sandboxUnavailable("ui.showContextMenu"),
       // No element involved, but it drives the app's own Files panel.
       filterFileTree: sandboxUnavailable("ui.filterFileTree", APP_CONTEXT_ONLY),
       registerTabView: sandboxUnavailable("ui.registerTabView"),
@@ -265,6 +266,7 @@ function buildContext(init) {
         });
         return () => {};
       },
+      registerDocumentView: sandboxUnavailable("documents.registerDocumentView"),
       getActive: sandboxUnavailable("documents.getActive", APP_CONTEXT_ONLY),
       onActiveChange: sandboxUnavailable("documents.onActiveChange", APP_CONTEXT_ONLY),
       // Document content reaches a sandboxed plugin only through an export
@@ -273,6 +275,13 @@ function buildContext(init) {
         "documents.getRenderedHtml",
         "it reads the open document without the user running an export",
       ),
+      imageUrl: sandboxUnavailable("documents.imageUrl", APP_CONTEXT_ONLY),
+    },
+    markdown: {
+      registerRemarkPlugin: sandboxUnavailable("markdown.registerRemarkPlugin"),
+      registerRehypePlugin: sandboxUnavailable("markdown.registerRehypePlugin"),
+      registerFencedRenderer: sandboxUnavailable("markdown.registerFencedRenderer"),
+      mount: sandboxUnavailable("markdown.mount"),
     },
     workspace: {
       readFile(path) {
@@ -297,6 +306,7 @@ function buildContext(init) {
     },
     navigation: {
       openFile: sandboxUnavailable("navigation.openFile", APP_CONTEXT_ONLY),
+      openExternal: sandboxUnavailable("navigation.openExternal", APP_CONTEXT_ONLY),
     },
     assets: {
       async readBinary(path) {

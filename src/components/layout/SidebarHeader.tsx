@@ -1,0 +1,33 @@
+import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
+import { usePlatform } from "@/hooks/usePlatform";
+import { isMobile } from "@/lib/platform";
+import { SidebarBrand } from "./SidebarBrand";
+import { SidebarSearch } from "./SidebarSearch";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+
+interface SidebarHeaderProps {
+  workspaceRoot: string;
+  onOpenPalette: () => void;
+}
+
+/** The part of the files sidebar that stays put while the rest scrolls: the
+ *  brand row on a phone, which has no title bar, the workspace's name and the
+ *  search field. */
+export function SidebarHeader({ workspaceRoot, onOpenPalette }: SidebarHeaderProps) {
+  const { compact, closeCompactPanels } = useSidebarLayoutContext();
+
+  // On a phone the sidebar is a drawer over the document, and what the
+  // palette opens would land behind it.
+  const handleOpenSearch = () => {
+    if (compact) closeCompactPanels();
+    onOpenPalette();
+  };
+
+  return (
+    <div className="shrink-0 px-3.5">
+      {isMobile(usePlatform()) && <SidebarBrand />}
+      <WorkspaceSwitcher workspaceRoot={workspaceRoot} />
+      <SidebarSearch onOpen={handleOpenSearch} />
+    </div>
+  );
+}

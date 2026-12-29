@@ -30,6 +30,15 @@ describe("decodeDataUri", () => {
     expect(out).toMatchObject({ type: "gif", width: 3, height: 5 });
   });
 
+  it("takes the type from the bytes, not from the label of a misnamed file", () => {
+    const gif = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 3, 0, 5, 0];
+    expect(decodeDataUri(dataUri("image/png", gif))?.type).toBe("gif");
+    expect(decodeDataUri(dataUri("image/webp", gif))?.type).toBe("gif");
+    // "RIFF....WEBP", which read as a bitmap would be 117 million pixels wide.
+    const webp = [0x52, 0x49, 0x46, 0x46, 9, 9, 9, 9, 0x57, 0x45, 0x42, 0x50, ...Array(16).fill(7)];
+    expect(decodeDataUri(dataUri("image/bmp", webp))).toBeNull();
+  });
+
   it("returns null for unsupported mime types", () => {
     expect(decodeDataUri("data:image/svg+xml;base64,AAAA")).toBeNull();
   });
@@ -43,7 +52,7 @@ describe("decodeDataUri", () => {
   });
 
   it("reads BMP dimensions from the fixed header offsets", () => {
-    const bytes = new Array(26).fill(0);
+    const bytes = [0x42, 0x4d, ...new Array(24).fill(0)];
     bytes[18] = 4; // width (little-endian int32 at offset 18)
     bytes[22] = 3; // height (little-endian int32 at offset 22)
     const out = decodeDataUri(dataUri("image/bmp", bytes));

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findTabView, openPluginTabView, setPluginTabOpener, tabViewTitle } from "./tabViews";
+import { findTabView, openPluginTabView, setPluginTabOpener } from "./tabViews";
 import type { TabViewEntry } from "./types";
 
 function tabView(overrides: Partial<TabViewEntry> = {}): TabViewEntry {
@@ -45,33 +45,5 @@ describe("findTabView", () => {
     const old = tabView();
     const fresh = tabView();
     expect(findTabView([old, fresh], "notes/board")).toBe(fresh);
-  });
-});
-
-describe("tabViewTitle", () => {
-  it("reads the view's title each time", () => {
-    let name = "Board";
-    const view = tabView({ title: () => name });
-    expect(tabViewTitle(view)).toBe("Board");
-    name = "Tablero";
-    expect(tabViewTitle(view)).toBe("Tablero");
-  });
-
-  it("falls back to the view id and reports it when the title throws", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const view = tabView({
-      title: () => {
-        throw new Error("no strings yet");
-      },
-    });
-    expect(tabViewTitle(view)).toBe("board");
-    expect(error).toHaveBeenCalledWith(
-      "Plugin tab view notes/board threw in title():",
-      expect.any(Error),
-    );
-  });
-
-  it("shows a title that is not a string as text", () => {
-    expect(tabViewTitle(tabView({ title: () => 7 as unknown as string }))).toBe("7");
   });
 });

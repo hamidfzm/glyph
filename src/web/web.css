@@ -22,6 +22,11 @@ body > header > button {
   white-space: nowrap;
 }
 
+/* The theme switch: marked while the page is dark. */
+body > header > button[aria-pressed="true"] {
+  color: var(--color-accent);
+}
+
 /* Drops to its own row on a narrow screen rather than squeezing the buttons. */
 body > header > [role="status"] {
   flex: 1 1 10rem;

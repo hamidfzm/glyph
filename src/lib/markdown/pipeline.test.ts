@@ -1,6 +1,7 @@
+import rehypeStringify from "rehype-stringify";
 import { describe, expect, it, vi } from "vitest";
 import type { MarkdownPlugin } from "@/lib/plugins/types";
-import { buildRehypePlugins, buildRemarkPlugins } from "./pipeline";
+import { buildProcessor, buildRehypePlugins, buildRemarkPlugins } from "./pipeline";
 import { rehypeSourceLines } from "./rehypeSourceLines";
 
 // Plugin entries are functions or [plugin, options] tuples; compare by reference.
@@ -46,14 +47,14 @@ describe("buildRemarkPlugins", () => {
     expect(noWikilinks.some((p) => Array.isArray(p))).toBe(false);
   });
 
-  it("disabling every feature leaves only frontmatter plus extras", () => {
+  it("disabling every feature leaves only the nesting limit and frontmatter plus extras", () => {
     const extra = vi.fn();
     const plugins = buildRemarkPlugins({
       features: { gfm: false, alerts: false, emoji: false, wikilinks: false },
       extra: [extra],
     });
-    expect(plugins.length).toBe(2); // frontmatter + the extra
-    expect(ref(plugins[1])).toBe(extra);
+    expect(plugins.length).toBe(3); // nesting limit + frontmatter + the extra
+    expect(ref(plugins[2])).toBe(extra);
   });
 
   it("treats omitted feature keys as enabled", () => {
@@ -66,7 +67,7 @@ describe("buildRemarkPlugins", () => {
 describe("buildRehypePlugins", () => {
   it("omits highlight when not provided", () => {
     const plugins = buildRehypePlugins({});
-    expect(plugins.length).toBe(3); // raw, sanitize, slug
+    expect(plugins.length).toBe(4); // raw, sanitize, layout limit, slug
   });
 
   it("appends highlight, then plugin extras in order", () => {
@@ -94,5 +95,31 @@ describe("buildRehypePlugins", () => {
     const plugins = buildRehypePlugins({ sourceLines: true });
     const sanitizeAt = plugins.findIndex((p) => Array.isArray(p));
     expect(plugins.map(ref).indexOf(rehypeSourceLines)).toBeGreaterThan(sanitizeAt);
+  });
+});
+
+describe("buildProcessor", () => {
+  const render = (markdown: string) =>
+    String(
+      buildProcessor(buildRemarkPlugins({}), buildRehypePlugins({}))
+        .use(rehypeStringify)
+        .processSync(markdown),
+    );
+
+  // Only an HTML <template> has a content fragment. Reading one off a <template>
+  // inside SVG or MathML threw, and the error took down the whole window.
+  it.each([
+    ["<svg><template>", "<p><svg></svg></p>"],
+    ["<math><template>x", "<p>x</p>"],
+  ])("renders a document holding %s", (html, rendered) => {
+    expect(render(`# Title\n\n${html}`)).toBe(`<h1 id="title">Title</h1>\n${rendered}`);
+  });
+
+  it.each(["svg", "math"])("sanitizes what a <template> inside <%s> holds", (root) => {
+    const html = render(
+      `<${root}><template><a href="javascript:alert(1)" onclick="alert(1)">kept</a><script>alert(1)</script></template></${root}>`,
+    );
+    expect(html).toContain("kept");
+    expect(html).not.toMatch(/script|onclick|template/);
   });
 });

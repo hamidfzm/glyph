@@ -8,7 +8,7 @@ import { ErrorReportingBanner } from "./ErrorReportingBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { WorkspaceNoticeBanner } from "./WorkspaceNoticeBanner";
 
-/** The stack of one-line notices above the tab bar: available update, the
+/** The stack of one-line notices under the header: available update, the
  *  first-run default-app and error-reporting nudges, and workspace notices. */
 export function AppBanners() {
   const { settings, loaded } = useSettings();

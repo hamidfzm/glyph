@@ -22,8 +22,11 @@ function rulesOf(css: string): Rule[] {
 /** Surfaces that hold focus without being a control, or show it as a text caret in a framed box. */
 const NOT_A_CONTROL = [
   ".prompt-overlay",
+  ".lightbox-overlay",
   ".glyph-canvas-node-editor",
   ".glyph-canvas-edge-label-editor",
+  // Its box draws the ring: see the composer case below.
+  ".ai-composer-input",
 ];
 
 const withoutFocus = (selector: string) => selector.replace(/:focus(-visible)?/g, "");
@@ -42,6 +45,20 @@ describe("keyboard focus", () => {
       rule.selectors[0].startsWith(":where(:focus-visible"),
     );
     expect(ring?.body).toContain("outline: 2px solid var(--color-accent)");
+  });
+
+  it("draws none around the window for the viewer, which only holds the focus", () => {
+    const css = readFileSync(path.join(DIR, "lightbox.css"), "utf-8");
+    const overlay = rulesOf(css).find((rule) => rule.selectors.includes(".lightbox-overlay"));
+    expect(overlay?.body).toContain("outline: none");
+  });
+
+  // The input sits in a box with the send button, and the box shows the focus.
+  it("rings the chat composer's box while the input inside it has focus", () => {
+    const box = rulesOf(readFileSync(path.join(DIR, "ai-chat.css"), "utf-8")).find((rule) =>
+      rule.selectors.includes(".ai-composer:focus-within"),
+    );
+    expect(box?.body).toMatch(/outline: \d/);
   });
 
   it.each(files)("%s never removes the ring without drawing something in its place", (file) => {

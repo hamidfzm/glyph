@@ -25,6 +25,9 @@ const RECORD_VALUES: Record<string, Check> = {
   "ai.assistantTools": (value) => value === null || typeof value === "boolean",
 };
 
+/** Lists of paths, whose empty default cannot give their items' type. */
+const PATH_LISTS = new Set(["behavior.recentFiles", "behavior.recentWorkspaces"]);
+
 /** `stored` with every value whose type differs from its default left out,
  *  so the default applies there instead. */
 export function conformToDefaults(stored: Record<string, unknown>): Record<string, unknown> {
@@ -63,6 +66,7 @@ function conformValue(value: unknown, fallback: unknown, path: string): unknown 
   }
   if (Array.isArray(fallback)) {
     if (!Array.isArray(value)) return undefined;
+    if (PATH_LISTS.has(path)) return value.filter((item) => typeof item === "string");
     if (fallback.length === 0) return value;
     const itemType = typeof fallback[0];
     return value.filter((item) => typeof item === itemType);

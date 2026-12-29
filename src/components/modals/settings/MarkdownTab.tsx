@@ -26,6 +26,7 @@ export function MarkdownTab() {
           <Toggle
             checked={markdown[feature]}
             onChange={(v) => updateSettings(`markdown.${feature}`, v)}
+            label={t(`markdown.${feature}.label`)}
           />
         </div>
       ))}

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { type ResolvedAssetRef, resolveAssetRef } from "@/components/markdown/resolveAssetRef";
+import {
+  type ResolvedAssetRef,
+  resolveMarkdownAssetRef,
+} from "@/components/markdown/resolveAssetRef";
 import { useWorkspaceRoot } from "@/contexts/TabsContext";
 import { isDocumentAssetMirrored, mirrorDocumentAsset } from "@/lib/documentAssets";
 import { clampRootFor } from "@/lib/relativePath";
@@ -16,7 +19,7 @@ export function useAssetRef(
 ): ResolvedAssetRef {
   const workspaceRoot = useWorkspaceRoot();
   const root = clampRootFor(filePath, workspaceRoot);
-  const resolved = resolveAssetRef(src, filePath, root);
+  const resolved = resolveMarkdownAssetRef(src, filePath, root);
   const loosePath = root ? undefined : resolved.path;
   const pendingPath = loosePath && !isDocumentAssetMirrored(loosePath) ? loosePath : undefined;
   // Keyed by path: an answer for a reference the element has since replaced

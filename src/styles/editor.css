@@ -12,12 +12,29 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-inline-start: auto;
-  padding: 0 4px;
   /* Keep the toggle in the bar even if the tab list grows wide enough to
    * fight for horizontal space (e.g. after a TOC scroll triggers a layout
    * pass that re-measures the flex children). */
   flex-shrink: 0;
+}
+
+/* Read, Edit and Split: one control, set apart from the actions beside it. */
+.mode-switch {
+  display: flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--color-surface-secondary);
+}
+
+.mode-switch button {
+  width: 35px;
+  height: 29px;
+}
+
+.mode-switch .mode-toggle-btn[data-active] {
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.13);
 }
 
 .mode-toggle-btn {
@@ -25,13 +42,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 33px;
+  height: 33px;
   padding: 0;
   border: none;
   background: none;
-  border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-tertiary);
+  border-radius: 7px;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: background 0.1s ease, color 0.1s ease;
 }
@@ -56,12 +73,31 @@
 .cm-heading-2 { font-size: 1.2em; }
 .cm-heading-3 { font-size: 1.1em; }
 
+/* Where the pane leaves room (editorMargin.ts), a heading's # marks hang in
+   the margin, so its text starts on the body's edge, as it does in Read. The
+   box is as wide as the longest mark, "###### ". */
+.cm-hanging-marks .cm-heading-mark {
+  display: inline-block;
+  width: 7ch;
+  margin-inline-start: -7ch;
+  text-align: end;
+  white-space: pre;
+  font: 400 var(--glyph-text-sm) / 1 var(--glyph-code-font, monospace);
+  color: var(--color-text-tertiary);
+}
+
+/* The highlighter's own span may sit inside the mark, at the heading's size. */
+.cm-hanging-marks .cm-heading-mark * {
+  font: inherit;
+  color: inherit;
+}
+
 .cm-strong { font-weight: 700; color: var(--color-text-primary); }
 .cm-emphasis { font-style: italic; }
 .cm-strikethrough { text-decoration: line-through; color: var(--color-text-tertiary); }
 
 .cm-link { color: var(--color-accent); text-decoration: underline; }
-.cm-url { color: var(--color-accent); opacity: 0.7; }
+.cm-url { color: var(--color-accent); }
 
 .cm-code {
   color: var(--color-text-secondary);
@@ -161,9 +197,9 @@
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .spellcheck-menu-item {
@@ -180,8 +216,11 @@
 }
 
 .spellcheck-menu-item:hover {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+}
+
+.spellcheck-menu-item:active {
+  background: var(--glyph-press);
 }
 
 .spellcheck-menu-action {
@@ -205,8 +244,8 @@
   position: absolute;
   z-index: 20;
   display: flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 1px;
+  padding: 4px;
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
@@ -214,22 +253,27 @@
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
 }
 
-
 .cm-format-toolbar-button {
-  min-width: 28px;
-  padding: 3px 6px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
   border: none;
   background: none;
   border-radius: var(--glyph-radius-sm);
-  color: var(--color-text-primary);
+  color: var(--color-text-secondary);
   font-size: var(--glyph-text-base);
-  line-height: 1.2;
+  line-height: 1;
   cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
 }
 
 .cm-format-toolbar-button:hover {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+  color: var(--color-text-primary);
+}
+
+.cm-format-toolbar-button:active {
+  background: var(--glyph-press);
 }
 
 .cm-format-toolbar-button[data-action="bold"] { font-weight: 700; }
@@ -246,9 +290,9 @@
   background: var(--glyph-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--glyph-radius);
-  box-shadow: var(--glyph-shadow);
+  box-shadow: var(--glyph-shadow-pop);
   font-family: var(--glyph-font, system-ui, -apple-system, sans-serif);
-  font-size: 0.875em;
+  font-size: var(--glyph-text-base);
 }
 
 .cm-editor-menu-item {
@@ -265,8 +309,11 @@
 }
 
 .cm-editor-menu-item:hover:not(:disabled) {
-  background: var(--glyph-accent-fill);
-  color: var(--glyph-on-accent);
+  background: var(--glyph-hover);
+}
+
+.cm-editor-menu-item:active:not(:disabled) {
+  background: var(--glyph-press);
 }
 
 .cm-editor-menu-item:disabled {

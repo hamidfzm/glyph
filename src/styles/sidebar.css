@@ -1,0 +1,8 @@
+/* The mark before each outline row. It is decoration, so it carries empty
+   alternative text where the engine supports that form. */
+.outline-item::before {
+  content: "#";
+  content: "#" / "";
+  margin-inline-end: 8px;
+  opacity: 0.6;
+}

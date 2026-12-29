@@ -60,45 +60,37 @@ export function HotkeyRow({
       <div>
         <span className="settings-label">{command.label}</span>
         {isConflict && (
-          <div className="settings-description" style={{ color: "#e5484d" }}>
+          <div className="settings-description" data-tone="error">
             {t("hotkeys.conflict")}
           </div>
         )}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <button
-          type="button"
-          onClick={() => setRecording((r) => !r)}
-          aria-label={
-            recording
-              ? t("hotkeys.aria.recording", { command: command.label })
-              : t("hotkeys.aria.change", { command: command.label })
-          }
-          style={{
-            minWidth: 96,
-            padding: "4px 10px",
-            borderRadius: "var(--glyph-radius-sm)",
-            border: `1px solid ${isConflict ? "var(--color-error)" : "var(--color-border)"}`,
-            background: recording ? "var(--glyph-accent-fill)" : "var(--color-surface-secondary)",
-            color: recording ? "var(--glyph-on-accent)" : "var(--color-text-primary)",
-            fontFamily: "var(--glyph-code-font, ui-monospace, monospace)",
-            fontSize: "var(--glyph-text-sm)",
-          }}
-        >
-          {recording ? t("hotkeys.recording") : formatAccelerator(accelerator, platform)}
-        </button>
+      <div className="settings-hotkey">
         {isOverridden && (
           <button
             type="button"
             onClick={onReset}
             title={t("hotkeys.resetTitle")}
             aria-label={t("hotkeys.aria.reset", { command: command.label })}
-            className="settings-description"
-            style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}
+            className="settings-link"
           >
             {t("hotkeys.reset")}
           </button>
         )}
+        <button
+          type="button"
+          className="settings-keycap"
+          data-recording={recording || undefined}
+          data-conflict={isConflict || undefined}
+          onClick={() => setRecording((r) => !r)}
+          aria-label={
+            recording
+              ? t("hotkeys.aria.recording", { command: command.label })
+              : t("hotkeys.aria.change", { command: command.label })
+          }
+        >
+          {recording ? t("hotkeys.recording") : formatAccelerator(accelerator, platform)}
+        </button>
       </div>
     </div>
   );

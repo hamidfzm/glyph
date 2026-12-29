@@ -1,6 +1,6 @@
 [package]
 name = "glyph"
-version = "0.29.0"
+version = "0.30.0"
 description = "A cross-platform markdown viewer"
 authors = ["hamidfzm"]
 edition = "2021"
@@ -90,10 +90,16 @@ tauri-plugin-single-instance = "2"
 # group in .github/dependabot.yml).
 [target."cfg(target_os = \"linux\")".dependencies]
 gtk = "0.19"
+# The channel the media guard asks the app for a file on (src/media_guard_runtime.rs).
+# Already in the tree through Tauri, and moves with it as `gtk` above does.
+webkit2gtk = { version = "3", features = ["v2_28"] }
 
+[target."cfg(target_os = \"windows\")".dependencies]
+# How `watch_export_page` notices that an export's page process ended. Already in
+# the tree through Tauri, at the version Tauri builds against. Move it with Tauri.
+webview2-com = "0.39"
 # `TerminateProcess` for the GUI exit path (see `exit_without_teardown` in
 # src/lib.rs). Already in the tree at this version with this feature enabled.
-[target."cfg(target_os = \"windows\")".dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Threading"] }
 # Where the installer ran from, which tells winget and Chocolatey installs
 # apart (commands/updates/channel.rs). Already in the tree through reqwest.

@@ -3,6 +3,8 @@
 // share. Block-level conversion lives in htmlToPdf.ts.
 
 import type { Content } from "pdfmake/interfaces";
+import { isExternalLinkUrl } from "@/lib/externalLink";
+import { checkboxText } from "./checkboxes";
 
 /** The light-theme accent as a literal: pdfmake cannot read CSS custom
  *  properties, and pages always export on white even in dark mode. */
@@ -62,6 +64,11 @@ export function inlinePdf(node: Node, style: InlineStyle = {}): Content[] {
       out.push("\n");
       continue;
     }
+    const checkbox = checkboxText(el);
+    if (checkbox !== null) {
+      out.push(checkbox);
+      continue;
+    }
     if (tag === "img") {
       const alt = el.getAttribute("alt");
       if (alt) out.push({ text: alt, italics: true });
@@ -73,7 +80,7 @@ export function inlinePdf(node: Node, style: InlineStyle = {}): Content[] {
       // link most reliably on a single text leaf, so use the anchor's label
       // (its child icon SVG contributes no text). In-page/relative links just
       // render as their inline content.
-      if (/^https?:/i.test(href)) {
+      if (isExternalLinkUrl(href)) {
         // textContent is never null for an element; fall back to the URL when
         // the link has no visible label.
         const label = el.textContent!.trim() || href;

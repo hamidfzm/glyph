@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Segmented } from "@/components/modals/settings/Segmented";
 import type { ConflictPolicy } from "@/lib/sync";
 import type { FormState } from "@/lib/syncSettingsForm";
 import { SyncTokenField } from "./SyncTokenField";
@@ -87,20 +88,15 @@ export function SyncConfigForm({
       {isWorkspace && (
         <fieldset className="settings-field">
           <legend className="settings-field-label">{t("conflictPolicy.legend")}</legend>
-          <div className="settings-segmented">
-            {CONFLICT_POLICIES.map((p) => (
-              <button
-                type="button"
-                key={p.id}
-                className="settings-segmented-option"
-                data-active={form.conflictPolicy === p.id}
-                onClick={() => onChange("conflictPolicy", p.id)}
-                title={t(p.descKey)}
-              >
-                {t(p.labelKey)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            value={form.conflictPolicy}
+            options={CONFLICT_POLICIES.map((policy) => ({
+              value: policy.id,
+              label: t(policy.labelKey),
+              title: t(policy.descKey),
+            }))}
+            onChange={(policy) => onChange("conflictPolicy", policy)}
+          />
         </fieldset>
       )}
 

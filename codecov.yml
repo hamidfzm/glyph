@@ -56,11 +56,17 @@ ignore:
   - "src-tauri/src/main.rs"
   # Tauri-runtime menu wiring (build_menu, apply_menu_state, handle_menu_event):
   # every line drives the native menu manager and can't be exercised from
-  # MockRuntime. The testable halves live in menu.rs with direct tests.
+  # MockRuntime on Linux, where coverage runs. The testable halves live in
+  # menu.rs and menu_definition.rs with direct tests.
   - "src-tauri/src/menu_runtime/**"
+  # set_overlay_fullscreen asks a real window and its monitor for their size
+  # until the window manager is done resizing, which a mock window never does.
+  - "src-tauri/src/overlay_fullscreen.rs"
   # finish_cli_export terminates the process via std::process::exit, which a
-  # unit test cannot survive. The testable halves (CLI export state and the
-  # stdout/stderr routing) live in commands/export.rs with direct tests.
+  # unit test cannot survive, and watch_export_page hooks a real webview, which
+  # scripts/check-export-page-death.mjs covers in CI. The testable halves (CLI
+  # export state and the stdout/stderr routing) live in commands/export.rs with
+  # direct tests.
   - "src-tauri/src/commands/export_runtime.rs"
   # Multi-window runtime wiring (focus/spawn/emit_to real windows + the
   # set_window_workspace / request_open command shims): every line drives the
@@ -72,6 +78,11 @@ ignore:
   # never navigates. The decision (is_app_url) lives in navigation.rs with
   # direct tests.
   - "src-tauri/src/navigation_runtime.rs"
+  # media_guard_runtime.rs answers the Linux media guard's messages from a real
+  # WebKit web context, which MockRuntime never creates. What it answers
+  # (open_media, the key) lives in media_guard.rs with direct tests, and the
+  # built-app smoke test (src/test/app/smoke.spec.ts) plays a file through it.
+  - "src-tauri/src/media_guard_runtime.rs"
   # Native pick dialogs (commands/pick.rs): every command drives a live OS
   # file dialog via tauri-plugin-dialog's blocking API, which cannot be
   # exercised from MockRuntime past a check that runs before it. The grant

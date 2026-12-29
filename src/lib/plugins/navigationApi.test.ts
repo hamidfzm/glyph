@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createNavigationApi, setPluginFileOpener } from "./navigationApi";
+import { createNavigationApi, setPluginFileOpener, setPluginLinkOpener } from "./navigationApi";
 
 const open = vi.fn();
 
@@ -67,4 +67,26 @@ describe("createNavigationApi", () => {
     setPluginFileOpener(null);
     expect(() => createNavigationApi(() => "/ws").openFile("/ws/a.md")).not.toThrow();
   });
+});
+
+describe("openExternal", () => {
+  const openLink = vi.fn();
+  beforeEach(() => {
+    openLink.mockReset();
+    setPluginLinkOpener(openLink);
+  });
+
+  it("hands the app a link it opens outside, with no workspace open", () => {
+    createNavigationApi(() => null).openExternal("https://a.test");
+    expect(openLink).toHaveBeenCalledExactlyOnceWith("https://a.test");
+  });
+
+  it.each(["javascript:alert(1)", "file:///etc/passwd", "notes.md", undefined])(
+    "refuses %s",
+    (url) => {
+      const api = createNavigationApi(() => "/ws");
+      expect(() => api.openExternal(url as string)).toThrow(/not a link/);
+      expect(openLink).not.toHaveBeenCalled();
+    },
+  );
 });

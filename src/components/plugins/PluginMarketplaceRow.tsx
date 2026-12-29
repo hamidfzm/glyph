@@ -25,13 +25,13 @@ export function PluginMarketplaceRow({
     <div className={rowClass}>
       <button
         type="button"
-        className="flex-1 min-w-0 text-left cursor-pointer bg-transparent border-0 p-0"
+        className="flex-1 min-w-0 text-start cursor-pointer bg-transparent border-0 p-0"
         onClick={() => onSelect(entry)}
       >
         <div className="text-sm text-[var(--color-text-primary)]">
           {entry.name} <span className="text-[var(--color-text-secondary)]">v{entry.version}</span>
           {entry.official && (
-            <span className="ml-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
+            <span className="ms-2 px-1.5 py-0.5 text-[length:var(--glyph-text-xs)] uppercase rounded bg-[var(--color-surface-secondary)] text-[var(--color-text-secondary)]">
               {t("officialBadge")}
             </span>
           )}

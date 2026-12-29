@@ -72,11 +72,11 @@
     BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --glyph-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   --glyph-sidebar-filter: blur(20px) saturate(180%);
-  --glyph-sidebar-bg: rgba(244, 245, 247, 0.8);
+  --glyph-sidebar-bg: rgba(246, 247, 250, 0.8);
 }
 
 .dark[data-platform="macos"] {
-  --glyph-sidebar-bg: rgba(20, 21, 24, 0.8);
+  --glyph-sidebar-bg: rgba(19, 21, 28, 0.8);
 }
 
 [data-platform="windows"] {
@@ -111,6 +111,20 @@
   font-size: 0.9375rem;
 }
 
+/* The sidebar and the chat panel run to the bottom edge, so they clear the
+   home indicator too, with the same floor as the status bar below. */
+.sidebar-panel,
+.ai-chat-panel {
+  padding-bottom: var(--glyph-safe-bottom);
+}
+
+[data-platform="android"] .sidebar-panel,
+[data-platform="ios"] .sidebar-panel,
+[data-platform="android"] .ai-chat-panel,
+[data-platform="ios"] .ai-chat-panel {
+  padding-bottom: max(var(--glyph-safe-bottom), 0.75rem);
+}
+
 /* Bottom status bar clears the home indicator / gesture bar. env() reports 0
    for the gesture area on Android, so a floor keeps the text off the pill. */
 .status-bar {
@@ -123,14 +137,7 @@
   padding-bottom: max(var(--glyph-safe-bottom), 0.75rem);
 }
 
-/* The mobile picker path is an opaque content:// URI; drop it so the word
-   count / reading time fit the narrow bar. */
-[data-platform="android"] .status-bar-path,
-[data-platform="ios"] .status-bar-path {
-  display: none;
-}
-
-/* On mobile the outline drawer is opened from the tab-bar button, so hide the
+/* On mobile the outline drawer is opened from the header's button, so hide the
    thin desktop edge strip (a poor touch target). */
 [data-platform="android"] [data-sidebar-edge],
 [data-platform="ios"] [data-sidebar-edge] {

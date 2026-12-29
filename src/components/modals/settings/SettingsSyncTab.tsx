@@ -25,7 +25,7 @@ export function SettingsSyncTab() {
   const phase = sync.config?.phase;
 
   return (
-    // `settings-sync` carries the sync forms' field, segmented-control and
+    // `settings-sync` carries the sync forms' field and
     // action styles, shared with the workspace Sync tab.
     <div className="settings-sync">
       <p className="settings-section-description">{t("settingsRepo.description")}</p>

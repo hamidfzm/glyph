@@ -26,11 +26,15 @@ export default defineConfig(async ({ mode }) => ({
     // The dev server sends the Tauri config's devCsp with its pages: a desktop dev
     // window loads them from here, past the Tauri protocol that would attach it.
     devCsp(path.resolve(__dirname, "src-tauri")),
+    // Bundle analysis, on in CI only. A dry run uploads nothing: the plugin writes the stats it would send to
+    // dist/<bundle name>-esm-stats.json, and a CI job that builds nothing uploads them, so no package loaded
+    // here ever sees the Codecov token. That one CI build's app carries the file too; a release sets no flag.
     codecovVitePlugin({
-      enableBundleAnalysis: Boolean(process.env.CODECOV_TOKEN),
+      enableBundleAnalysis: Boolean(process.env.CODECOV_BUNDLE_STATS),
+      dryRun: true,
       bundleName: `${pkg.name}-frontend`,
-      uploadToken: process.env.CODECOV_TOKEN,
-      gitService: "github",
+      // A dry run sends none, though the plugin's log says otherwise.
+      telemetry: false,
     }),
     // Uploads source maps to Sentry so production stack traces are readable.
     // Only active when SENTRY_AUTH_TOKEN is present; maps are deleted from the

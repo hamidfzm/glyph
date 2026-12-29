@@ -13,7 +13,7 @@ export function CopyUpdateCommandButton({ command, className }: CopyUpdateComman
   const { copied, copy } = useCopyText(command);
 
   return (
-    <button type="button" className={className} onClick={copy} title={command}>
+    <button type="button" className={className} onClick={copy} data-tip={command}>
       {copied ? t("copyButton.copied") : t("updateBanner.copyCommand")}
     </button>
   );
