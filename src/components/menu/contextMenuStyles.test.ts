@@ -18,3 +18,7 @@ it.each([
   expect(surface).toContain("var(--glyph-shadow-pop)");
   expect(surface).toContain("var(--glyph-text-base)");
 });
+
+it("shows a destructive row in the error color, whose contrast contrast.test.ts checks", () => {
+  expect(styles.DANGER_CLASS).toBe("text-[var(--color-error)]");
+});
