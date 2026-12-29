@@ -14,13 +14,14 @@ export function syncCheckboxes(live: Element, copy: Element): void {
   });
 }
 
-/** A checkbox as text, for a format with no widget and no glyph for one, or
- *  null when the element is not a checkbox. */
+/** The state of a checkbox as text, for a format with no widget and no glyph for one. */
+const mark = (box: Element) => (box.hasAttribute("checked") ? "[x]" : "[ ]");
+
+/** That text, or null when the element is not a checkbox. */
 export function checkboxText(el: Element): string | null {
-  if (!el.matches(CHECKBOX)) return null;
-  return el.hasAttribute("checked") ? "[x]" : "[ ]";
+  return el.matches(CHECKBOX) ? mark(el) : null;
 }
 
 export function markCheckboxes(root: Element): void {
-  for (const box of root.querySelectorAll(CHECKBOX)) box.replaceWith(checkboxText(box) ?? "");
+  for (const box of root.querySelectorAll(CHECKBOX)) box.replaceWith(mark(box));
 }
