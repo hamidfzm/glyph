@@ -7,6 +7,7 @@ import { useCanSplit } from "@/hooks/useMediaQuery";
 import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
+import { isAppCovered } from "@/lib/appCover";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
 import { blurEditableView, documentViewFor } from "@/lib/plugins/documentViews";
 import { EDITOR_MODE, effectiveEditorMode, nextEditorMode } from "@/lib/settings";
@@ -54,7 +55,8 @@ export function useMenuHandlers({
   const autoSave = settings.behavior.autoSave;
 
   const closeActiveTab = useCallback(() => {
-    if (activeTabId) closeTab(activeTabId);
+    // On macOS the native menu runs this whatever covers the document.
+    if (activeTabId && !isAppCovered()) closeTab(activeTabId);
   }, [activeTabId, closeTab]);
 
   // Narrow (phone) viewports drop split from the cycle, so the toggle goes
@@ -120,7 +122,8 @@ export function useMenuHandlers({
       managePlugins: modals.openPlugins,
       find: onFind,
       searchWorkspace: () => {
-        if (hasWorkspace) focusMode.leave();
+        // A dialog refuses the search, which then has nothing to show.
+        if (hasWorkspace && !isAppCovered()) focusMode.leave();
         onSearchWorkspace();
       },
       toggleEdit: handleToggleEdit,

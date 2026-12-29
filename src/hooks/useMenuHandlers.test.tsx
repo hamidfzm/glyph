@@ -11,6 +11,7 @@ import type { FocusMode } from "@/hooks/useFocusMode";
 import { useMenuHandlers } from "@/hooks/useMenuHandlers";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
+import { coverApp } from "@/lib/appCover";
 import { registerDocumentView } from "@/lib/plugins/documentViews";
 import { DEFAULT_SETTINGS, EDITOR_MODE } from "@/lib/settings";
 import { makeWorkspace } from "@/test/fixtures/sidebar";
@@ -242,6 +243,14 @@ describe("useMenuHandlers", () => {
     expect(modals.openWorkspaceSettings).toHaveBeenCalled();
   });
 
+  it("keeps the document behind a dialog open for the native menu's Close Tab", () => {
+    const { handlers, value } = renderHandlers({ activeTabId: "tab-1" });
+    const uncover = coverApp("above");
+    handlers.closeTab();
+    uncover();
+    expect(value.closeTab).not.toHaveBeenCalled();
+  });
+
   it("opens a folder with no argument, so the window manager routes the choice", () => {
     const { handlers, value } = renderHandlers();
     handlers.openFolder();
@@ -298,6 +307,15 @@ describe("useMenuHandlers", () => {
     expect(onSearchWorkspace).toHaveBeenCalledOnce();
     expect(sidebar.resetLayout).toHaveBeenCalledOnce();
     expect(controllers.aiController.runAction).toHaveBeenCalledWith("explain", "the selected text");
+  });
+
+  it("stays in focus mode for a search that a dialog refuses", () => {
+    const focusMode = { active: true, toggle: vi.fn(), leave: vi.fn() };
+    const { handlers } = renderHandlers({ workspace: makeWorkspace() }, undefined, focusMode);
+    const uncover = coverApp("above");
+    handlers.searchWorkspace();
+    uncover();
+    expect(focusMode.leave).not.toHaveBeenCalled();
   });
 
   it("stays in focus mode for a files command with no folder open", () => {

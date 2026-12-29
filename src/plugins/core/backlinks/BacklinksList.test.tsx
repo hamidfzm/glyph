@@ -44,14 +44,14 @@ describe("BacklinksList", () => {
   it("shows one row per backlink, its path relative to the workspace root", () => {
     render(<BacklinksList {...defaultProps} />);
     expect(screen.getAllByRole("button")).toHaveLength(2);
-    expect(screen.getByText("Index.md")).toBeInTheDocument();
+    expect(screen.getByText("Index.md")).toHaveAttribute("dir", "auto");
     expect(screen.getByText("Notes/Travel.md")).toBeInTheDocument();
     expect(screen.queryByText("No backlinks")).toBeNull();
   });
 
   it("renders snippets for each entry", () => {
     render(<BacklinksList {...defaultProps} />);
-    expect(screen.getByText("see [[Cooking]]")).toBeInTheDocument();
+    expect(screen.getByText("see [[Cooking]]")).toHaveAttribute("dir", "auto");
     expect(screen.getByText("ref to [[Cooking]] here")).toBeInTheDocument();
   });
 

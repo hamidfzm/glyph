@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { CloseIcon } from "@/components/icons/CloseIcon";
+import { useFocusInside } from "@/hooks/useFocusInside";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { useWindowFullscreen } from "@/hooks/useWindowFullscreen";
 import { coverApp } from "@/lib/appCover";
@@ -23,6 +24,7 @@ export function PluginOverlayLayer({ overlay }: { overlay: OpenOverlay }) {
   // slot): keys leave the editor underneath, the plugin may then focus its
   // own content, and focus returns where it was on close.
   useHeldFocus(true, () => ref.current);
+  useFocusInside(ref);
   useLayoutEffect(() => coverApp("above"), []);
 
   return createPortal(

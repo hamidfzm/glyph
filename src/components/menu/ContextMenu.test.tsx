@@ -272,6 +272,16 @@ describe("ContextMenu", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("runs nothing for the Enter still held that opened the submenu", () => {
+    render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    const row = screen.getByRole("menuitem", { name: "Open…" });
+    expect(row).toHaveFocus();
+    // False when a listener cancels the key, and with it the click.
+    expect(fireEvent.keyDown(row, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(row, { key: "Enter" })).toBe(true);
+  });
+
   it("keeps a submenu open when its row is clicked again", () => {
     render(<ContextMenu menu={menu([fileMenu()])} onClose={vi.fn()} />);
     const row = screen.getByRole("menuitem", { name: "File" });

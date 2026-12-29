@@ -1,25 +1,26 @@
 /* Focus mode: only the document is left on screen. The chrome is hidden rather
    than unmounted, so a sidebar, a chat draft and a dismissed notice are as they
    were on the way out. A warning stays: a save that failed has to be seen.
-   Important, as an open chat panel and others set their own display later. */
-[data-focus-mode] .app-banner:not([data-warning]),
-[data-focus-mode] .sidebar-panel,
-[data-focus-mode] .sidebar-drawer-backdrop,
-[data-focus-mode] [data-sidebar-edge],
-[data-focus-mode] .tab-bar-container,
-[data-focus-mode] .status-bar,
-[data-focus-mode] .ai-chat-panel {
+   Important, as an open chat panel and others set their own display later. Not
+   inside the document, whose own HTML can use the same names. */
+[data-focus-mode] .app-banner:not([data-warning]):not([data-document-pane] *),
+[data-focus-mode] .sidebar-panel:not([data-document-pane] *),
+[data-focus-mode] .sidebar-drawer-backdrop:not([data-document-pane] *),
+[data-focus-mode] [data-sidebar-edge]:not([data-document-pane] *),
+[data-focus-mode] .tab-bar-container:not([data-document-pane] *),
+[data-focus-mode] .status-bar:not([data-document-pane] *),
+[data-focus-mode] .ai-chat-panel:not([data-document-pane] *) {
   display: none !important;
 }
 
 /* The title bar stays as a plain strip: it moves the window and holds its
-   buttons. What else is in it keeps its place unseen, as the app menu opens under
-   its button for Alt and F10 too. */
-[data-focus-mode] .window-bar {
+   buttons, and the window's edge where one is drawn. What else is in it keeps
+   its place unseen, as the app menu opens under its button for Alt and F10 too. */
+[data-focus-mode] > .window-bar {
   background: var(--color-surface);
 }
 
-[data-focus-mode] .window-bar > :not(.window-controls) {
+[data-focus-mode] > .window-bar > :not(.window-controls, .glyph-window-edge) {
   visibility: hidden;
 }
 

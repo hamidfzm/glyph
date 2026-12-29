@@ -47,7 +47,9 @@ export function UnsavedChangesModal({ files, onChoose }: UnsavedChangesModalProp
     >
       <ul>
         {files.map((path) => (
-          <li key={path}>{basename(path)}</li>
+          <li key={path}>
+            <bdi>{basename(path)}</bdi>
+          </li>
         ))}
       </ul>
     </PromptModal>

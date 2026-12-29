@@ -249,7 +249,7 @@ export function AppShell() {
               onOpenPalette={palette.openPalette}
             />
             <AppBanners />
-            <div className="relative flex flex-1 min-h-0">
+            <div data-document-pane className="relative flex flex-1 min-h-0">
               {focusMode.active && <LeaveFocusButton onLeave={focusMode.leave} />}
               {showContent ? (
                 <DocumentPane searchOpen={searchOpen} onSearchClose={closeSearch} />

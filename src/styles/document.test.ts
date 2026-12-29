@@ -40,19 +40,24 @@ describe("editor styles", () => {
 describe("focus mode styles", () => {
   // An open chat panel's own display once outranked this and stayed on screen.
   it("hides the chrome over any display its own styles set", () => {
-    const hidden = declarationsFor(
-      read("styles/focus-mode.css"),
-      (s) => s === "[data-focus-mode] .ai-chat-panel",
+    const hidden = declarationsFor(read("styles/focus-mode.css"), (s) =>
+      s.startsWith("[data-focus-mode] .ai-chat-panel"),
     );
     expect(hidden).toContain("display: none !important");
   });
 
+  // A document's own HTML can use the same class names.
+  it("hides nothing inside the document", () => {
+    const [selectors] = read("styles/focus-mode.css").split("{");
+    for (const selector of selectors.split(",")) {
+      expect(selector).toContain(":not([data-document-pane] *)");
+    }
+  });
+
   it("leaves the title bar its window buttons, and hides the rest in its place", () => {
-    const bar = declarationsFor(
-      read("styles/focus-mode.css"),
-      (s) => s === "[data-focus-mode] .window-bar > :not(.window-controls)",
+    expect(read("styles/focus-mode.css")).toMatch(
+      /\.window-bar > :not\(\.window-controls, \.glyph-window-edge\) \{\s*visibility: hidden/,
     );
-    expect(bar).toContain("visibility: hidden");
   });
 });
 

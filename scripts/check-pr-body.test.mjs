@@ -606,7 +606,8 @@ describe("PR description proof check, run as a command", () => {
     const failing = run(SCRIPT, "## Summary\n\nNo verification.\n");
     expect(failing.status).toBe(1);
     expect(failing.stderr).toContain("Declare the tier");
-  });
+    // Each run reads git for every uncommitted file, which is slow while a large merge is being committed.
+  }, 30_000);
 
   // Run with --preserve-symlinks-main, the module keeps the link's path (review of #1132).
   it.skipIf(process.platform === "win32")("checks the description when Node keeps a symlink's path", () => {

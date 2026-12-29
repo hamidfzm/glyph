@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isAppCovered } from "@/lib/appCover";
 import { KEYBOARD_EVENT } from "@/lib/keyboard";
 import { hasOpenDialog } from "@/lib/openModal";
 
@@ -17,7 +18,10 @@ export interface FocusMode {
 export function useFocusMode(hasDocument: boolean): FocusMode {
   const [on, setOn] = useState(false);
   const active = on && hasDocument;
-  const toggle = useCallback(() => setOn(!active && hasDocument), [active, hasDocument]);
+  const toggle = useCallback(() => {
+    // A dialog would hide the change until it closed.
+    if (!isAppCovered()) setOn(!active && hasDocument);
+  }, [active, hasDocument]);
   const leave = useCallback(() => setOn(false), []);
 
   // Or the next document to open would open in focus mode.

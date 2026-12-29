@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { UnsavedChangesModal } from "@/components/modals/UnsavedChangesModal";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
+import { coverApp } from "@/lib/appCover";
 import type { MenuFlags } from "@/lib/appMenu";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { MenuEventHandlers } from "./useMenuEvents";
@@ -178,6 +179,18 @@ describe("useMenuShortcuts", () => {
     expect(press("KeyC", "c")).toBe(true);
     expect(press("KeyZ", "z")).toBe(true);
     expect(press("KeyZ", "Z", true)).toBe(true);
+  });
+
+  it("runs nothing behind the image viewer, such as closing the document", () => {
+    const { handlers } = setup();
+    const uncover = coverApp("above");
+    const event = dispatch({ code: "KeyW", key: "w", ctrlKey: true });
+    // The window is not behind anything.
+    dispatch({ code: "KeyW", key: "W", ctrlKey: true, shiftKey: true });
+    uncover();
+    expect(handlers.closeTab).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.closeWindow).toHaveBeenCalledOnce();
   });
 
   it("runs the command a user put on a key over the one it is the default of", () => {

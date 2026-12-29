@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { coverApp } from "@/lib/appCover";
 import { useFocusMode } from "./useFocusMode";
 
 function renderActive() {
@@ -18,6 +19,16 @@ describe("useFocusMode", () => {
     const { result } = renderActive();
     act(() => result.current.toggle());
     expect(result.current.active).toBe(false);
+  });
+
+  it("ignores its command under a dialog, but ends for one that shows a panel", () => {
+    const { result } = renderActive();
+    const uncover = coverApp("above");
+    act(() => result.current.toggle());
+    expect(result.current.active).toBe(true);
+    act(() => result.current.leave());
+    expect(result.current.active).toBe(false);
+    uncover();
   });
 
   it("does not start without a document", () => {

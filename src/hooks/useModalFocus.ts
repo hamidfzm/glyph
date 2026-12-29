@@ -1,9 +1,8 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useLayoutEffect, useRef } from "react";
 import { useHeldFocus } from "@/hooks/useHeldFocus";
 import { coverApp, isSettingsCovered } from "@/lib/appCover";
+import { keepTabInside } from "@/lib/keepTabInside";
 import { moveFocus } from "@/lib/takeFocus";
-
-const CONTROLS = "a[href], button, input, select, textarea, summary, iframe, [tabindex]";
 
 /** Where focus starts: the open section's button, or the dialog when it has no sections. */
 function firstFocus(dialog: HTMLElement): HTMLElement {
@@ -82,16 +81,7 @@ export function useModalFocus(open: boolean, onClose: () => void) {
     // The app's shortcuts listen on the document; undo there edits the file.
     e.stopPropagation();
     if (e.key === "Escape") onClose();
-    if (e.key !== "Tab" || e.defaultPrevented) return;
-    const dialog = e.currentTarget;
-    const stops = Array.from(dialog.querySelectorAll<HTMLElement>(CONTROLS)).filter(
-      (el) => el.tabIndex >= 0 && !el.matches(":disabled"),
-    );
-    const active = document.activeElement;
-    const leaves = e.shiftKey ? active === stops[0] || active === dialog : active === stops.at(-1);
-    if (!leaves) return;
-    e.preventDefault();
-    stops.at(e.shiftKey ? -1 : 0)?.focus();
+    keepTabInside(e);
   };
 
   return { ref, onKeyDown };
