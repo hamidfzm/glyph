@@ -227,6 +227,7 @@ function buildContext(init) {
       addSettingsPanel: sandboxUnavailable("ui.addSettingsPanel"),
       addWorkspaceSettingsPanel: sandboxUnavailable("ui.addWorkspaceSettingsPanel"),
       openOverlay: sandboxUnavailable("ui.openOverlay"),
+      showContextMenu: sandboxUnavailable("ui.showContextMenu"),
       // No element involved, but it drives the app's own Files panel.
       filterFileTree: sandboxUnavailable("ui.filterFileTree", APP_CONTEXT_ONLY),
       registerTabView: sandboxUnavailable("ui.registerTabView"),
@@ -274,6 +275,7 @@ function buildContext(init) {
         "documents.getRenderedHtml",
         "it reads the open document without the user running an export",
       ),
+      imageUrl: sandboxUnavailable("documents.imageUrl", APP_CONTEXT_ONLY),
     },
     markdown: {
       registerRemarkPlugin: sandboxUnavailable("markdown.registerRemarkPlugin"),
@@ -304,6 +306,7 @@ function buildContext(init) {
     },
     navigation: {
       openFile: sandboxUnavailable("navigation.openFile", APP_CONTEXT_ONLY),
+      openExternal: sandboxUnavailable("navigation.openExternal", APP_CONTEXT_ONLY),
     },
     assets: {
       async readBinary(path) {

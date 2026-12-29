@@ -9,6 +9,7 @@ import { useRegistryEntries } from "@/hooks/usePluginRegistry";
 import { useTabDragReorder } from "@/hooks/useTabDragReorder";
 import { isRtl } from "@/lib/locales";
 import { isLooseFilePath } from "@/lib/looseFile";
+import { blurEditableView } from "@/lib/plugins/documentViews";
 import { findTabView } from "@/lib/plugins/tabViews";
 import { activeFileOf, tabLabel, tabPathOf } from "@/lib/tabs";
 
@@ -57,8 +58,12 @@ export function TabStrip({ onContextMenu }: TabStripProps) {
             data-tauri-drag-region="false"
             {...handlersFor(tab.id, index, label)}
             // Chromium scrolls by the pointer after a middle press, with no click.
+            // Prevented, the press leaves the focus alone, and WebKitGTK pastes
+            // the selection into a focused field on release.
             onMouseDown={(e) => {
-              if (e.button === 1) e.preventDefault();
+              if (e.button !== 1) return;
+              e.preventDefault();
+              blurEditableView();
             }}
             onAuxClick={(e) => {
               if (e.button === 1) {

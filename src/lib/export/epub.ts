@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import type { TocEntry } from "@/hooks/useTableOfContents";
-import { DOCUMENT_VIEW_CLASS } from "@/lib/documentBody";
+import { DOCUMENT_VIEW_CLASS, type ExportBodyClass } from "@/lib/documentBody";
 import { escapeXml } from "./escape";
 import type { PackagedMedia } from "./mediaAssets";
 
@@ -19,7 +19,7 @@ export interface EpubInput {
   css: string;
   entries: TocEntry[];
   metadata: EpubMetadata;
-  bodyClass?: "markdown-body" | typeof DOCUMENT_VIEW_CLASS;
+  bodyClass?: ExportBodyClass;
   // Media files the chapter references by their in-container href.
   media?: PackagedMedia[];
 }

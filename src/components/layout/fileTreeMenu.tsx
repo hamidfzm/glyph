@@ -4,16 +4,17 @@ import { DuplicateIcon } from "@/components/icons/DuplicateIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
 import { LinkIcon } from "@/components/icons/LinkIcon";
 import { MoveIcon } from "@/components/icons/MoveIcon";
-import { NewCanvasIcon } from "@/components/icons/NewCanvasIcon";
 import { NewFolderIcon } from "@/components/icons/NewFolderIcon";
 import { NewNoteIcon } from "@/components/icons/NewNoteIcon";
 import { NewWindowIcon } from "@/components/icons/NewWindowIcon";
 import { PencilIcon } from "@/components/icons/PencilIcon";
 import { RevealIcon } from "@/components/icons/RevealIcon";
 import type { ContextMenuModel } from "@/components/menu/ContextMenu";
+import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { type ContextMenuItem, joinGroups } from "@/lib/contextMenuItems";
 import type { ContextMenuPoint } from "@/lib/contextMenuPoint";
 import { isMobilePlatform } from "@/lib/platform";
+import { type CreatableView, newDocumentTitle } from "@/lib/plugins/documentViews";
 import type { EntryEditKind } from "./FileTreeEntry";
 
 export interface FileTreeMenuTarget extends ContextMenuPoint {
@@ -29,6 +30,7 @@ interface FileTreeMenuActions {
   onOpenFile: (path: string) => void;
   onOpenInNewWindow: (path: string) => void;
   onCreate: (kind: EntryEditKind, dir: string) => void;
+  onCreateFromView: (view: CreatableView, dir: string) => void;
   onStartRename: (path: string, isDir: boolean) => void;
   onDuplicate: (path: string) => void;
   onMove: (path: string) => void;
@@ -42,6 +44,7 @@ interface FileTreeMenuActions {
 export function buildFileTreeMenu(
   target: FileTreeMenuTarget,
   actions: FileTreeMenuActions,
+  views: readonly CreatableView[],
   t: TFunction<"common">,
 ): ContextMenuModel {
   const { dir, filePath, entryPath, entryIsDir, ...placement } = target;
@@ -75,12 +78,12 @@ export function buildFileTreeMenu(
       icon: <NewNoteIcon />,
       onSelect: () => actions.onCreate("note", dir),
     },
-    {
-      kind: "action",
-      label: t("fileTree.newCanvas"),
-      icon: <NewCanvasIcon />,
-      onSelect: () => actions.onCreate("canvas", dir),
-    },
+    ...views.map((view) => ({
+      kind: "action" as const,
+      label: newDocumentTitle(view),
+      icon: view.create.icon && <PluginIcon svg={view.create.icon} />,
+      onSelect: () => actions.onCreateFromView(view, dir),
+    })),
     {
       kind: "action",
       label: t("fileTree.newFolder"),

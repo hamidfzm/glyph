@@ -1,10 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { expectConsole } from "@/test/consoleGuard";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { displayContentFor, tocContentFor } from "./displayContent";
-
-const board = JSON.stringify({
-  nodes: [{ id: "a", type: "text", x: 0, y: 0, width: 10, height: 10, text: "# Card heading" }],
-  edges: [],
-});
 
 describe("displayContentFor", () => {
   it("passes markdown through unchanged", () => {
@@ -24,12 +21,31 @@ describe("displayContentFor", () => {
     expect(displayContentFor("/d/arch.d2", "# a comment\na -> b")).toBeNull();
   });
 
-  it("projects a canvas board's prose", () => {
-    expect(displayContentFor("/b/board.canvas", board)).toBe("# Card heading");
+  it("suppresses a canvas while no plugin draws it", () => {
+    expect(displayContentFor("/b/board.canvas", "{}")).toBeNull();
   });
 
-  it("yields null for a canvas with no content yet", () => {
+  it("yields what a plugin's view reads in its document", () => {
+    const toText = vi.fn((text: string) => (text === "{}" ? null : text.toUpperCase()));
+    onTestFinished(registerBoardView({ toText }));
+    expect(displayContentFor("/b/board.canvas", "card")).toBe("CARD");
+    expect(displayContentFor("/b/board.canvas", "{}")).toBeNull();
+    toText.mockClear();
     expect(displayContentFor("/b/board.canvas", null)).toBeNull();
+    expect(toText).not.toHaveBeenCalled();
+  });
+
+  it("yields nothing for a view that reads no text, or throws", () => {
+    const remove = registerBoardView({ toText: undefined });
+    expect(displayContentFor("/b/board.canvas", "card")).toBeNull();
+    remove();
+
+    expectConsole(/demo\/board threw in toText\(\)/);
+    const toText = () => {
+      throw new Error("no text");
+    };
+    onTestFinished(registerBoardView({ toText }));
+    expect(displayContentFor("/b/board.canvas", "card")).toBeNull();
   });
 });
 
@@ -38,7 +54,8 @@ describe("tocContentFor", () => {
     expect(tocContentFor("/notes/a.md", "# Hi")).toBe("# Hi");
   });
 
-  it("keeps the outline empty for a canvas despite projected headings", () => {
+  it("keeps the outline empty for a plugin's view despite projected headings", () => {
+    onTestFinished(registerBoardView());
     expect(tocContentFor("/b/board.canvas", "# Card heading")).toBeNull();
   });
 

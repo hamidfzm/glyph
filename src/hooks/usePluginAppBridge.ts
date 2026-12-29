@@ -1,16 +1,17 @@
 import { useEffect } from "react";
 import { useSidebarLayoutContext } from "@/contexts/SidebarLayoutContext";
 import { useTabsContext } from "@/contexts/TabsContext";
+import { useOpenExternalLink } from "@/hooks/useOpenExternalLink";
 import { locateLineInDocument, locateWhenRendered } from "@/lib/documentHighlight";
 import { setPluginAppState } from "@/lib/plugins/appState";
-import { setPluginFileOpener } from "@/lib/plugins/navigationApi";
+import { setPluginFileOpener, setPluginLinkOpener } from "@/lib/plugins/navigationApi";
 import { setPluginTabOpener } from "@/lib/plugins/tabViews";
 import { liveContentOf } from "@/lib/tabs";
 
 /**
  * Mirror what plugins may read of the app (workspace root, active document,
  * workspace index) into the plugin layer, and let `ctx.navigation` open files
- * and `ctx.ui.openTab` open tabs.
+ * and links and `ctx.ui.openTab` open tabs.
  * Needed because PluginsProvider mounts above TabsProvider and cannot read the
  * tabs context itself.
  */
@@ -51,6 +52,12 @@ export function usePluginAppBridge(): void {
       setPluginFileOpener(null);
     };
   }, [openFile, compact, closeCompactPanels]);
+
+  const openExternalLink = useOpenExternalLink();
+  useEffect(() => {
+    setPluginLinkOpener((url) => void openExternalLink(url));
+    return () => setPluginLinkOpener(null);
+  }, [openExternalLink]);
 
   useEffect(() => {
     setPluginTabOpener((view) => openPluginTab(view));

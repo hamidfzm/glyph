@@ -74,6 +74,13 @@ export const CORE_PLUGINS: readonly CorePlugin[] = [
     settingsKey: "notebook",
     load: () => import("@/plugins/core/notebook/notebookPlugin"),
   },
+  {
+    id: "glyph.core.canvas",
+    settingsKey: "canvas",
+    // For the workspace root alone: a card opens files inside it.
+    permissions: ["workspace:read"],
+    load: () => import("@/plugins/core/canvas/canvasPlugin"),
+  },
 ];
 
 /** The host entry for a core plugin: bundled, so there is no folder or source text. */

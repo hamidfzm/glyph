@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildCanvasBoardHtml, buildCanvasDocumentHtml } from "@/lib/canvas/exportDoc";
-import { buildCanvasBoardModel } from "@/lib/canvas/exportModel";
+import type { DocumentViewExports } from "@/lib/plugins/types";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { embedImage } from "./localAssets";
 import { prepareContent } from "./prepareContent";
+import { buildViewBoard, buildViewPage } from "./viewExport";
 
 const HOME = "/home/someone/vault";
 
@@ -26,11 +26,33 @@ function page(asset: string): string {
   );
 }
 
-function mountCard(html: string): void {
-  const world = document.createElement("div");
-  world.className = "glyph-canvas-world";
-  world.innerHTML = `<div class="glyph-canvas-node"><div class="glyph-canvas-node-text">${html}</div></div>`;
-  document.body.append(world);
+// A plugin's view that exports just what it drew.
+const viewExports: DocumentViewExports = {
+  page: ({ copy }) => copy,
+  board: ({ copy }) => ({
+    width: 200,
+    height: 100,
+    edges: "",
+    boxes: [
+      {
+        kind: "card",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 100,
+        borderColor: "#000",
+        background: "#fff",
+        content: copy,
+      },
+    ],
+  }),
+};
+
+function drawnView(html: string): HTMLElement {
+  const live = document.createElement("div");
+  live.innerHTML = html;
+  document.body.append(live);
+  return live;
 }
 
 const EXPORTS: [string, (html: string) => Promise<string | null | undefined>][] = [
@@ -55,26 +77,11 @@ const EXPORTS: [string, (html: string) => Promise<string | null | undefined>][] 
       return (await prepareContent({ entries: [], includeToc: false, pdf: true }))?.html;
     },
   ],
+  ["a plugin view's page", async (html) => buildViewPage(viewExports, drawnView(html), "html")],
   [
-    "a canvas board",
-    async (html) => {
-      mountCard(html);
-      return buildCanvasBoardHtml();
-    },
-  ],
-  [
-    "a canvas document",
-    async (html) => {
-      mountCard(html);
-      return buildCanvasDocumentHtml();
-    },
-  ],
-  [
-    "a canvas PDF",
-    async (html) => {
-      mountCard(html);
-      return (await buildCanvasBoardModel())?.cards[0].html;
-    },
+    "a plugin view's PDF",
+    async (html) =>
+      (await buildViewBoard(viewExports, drawnView(html)))?.boxes[0].content?.innerHTML,
   ],
 ];
 

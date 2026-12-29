@@ -11,6 +11,9 @@ const EMPTY: ViewedDocument = {
   path: "/p/a.ipynb",
   getText: () => '{"nbformat": 4, "nbformat_minor": 5, "cells": []}',
   onChange: () => () => {},
+  getMode: () => "view",
+  onModeChange: () => () => {},
+  commit: () => false,
 };
 
 function activate() {

@@ -89,13 +89,13 @@ describe("waitForRenderIdle", () => {
     await expect(waitForRenderIdle(300)).resolves.toEqual({ settled: false });
   });
 
-  // A board is an exportable root in its own right; treating only the document
-  // bodies as one made every canvas export wait out the deadline.
-  it("settles on a canvas board", async () => {
-    const board = document.createElement("div");
-    board.className = "glyph-canvas";
-    board.innerHTML = '<div class="markdown-body"><p>card</p></div>';
-    document.body.appendChild(board);
+  it.each([
+    ["the element it was given", '<div aria-busy="true"></div>'],
+    ["an element inside it", '<div><div aria-busy="true"></div></div>'],
+  ])("waits on a plugin's editable view that marks %s busy", async (_what, html) => {
+    document.body.innerHTML = `<div data-editable-view="">${html}</div>`;
+    await expect(waitForRenderIdle(300)).resolves.toEqual({ settled: false });
+    document.querySelector("[aria-busy]")?.setAttribute("aria-busy", "false");
     await expect(waitForRenderIdle(2000)).resolves.toEqual({ settled: true });
   });
 

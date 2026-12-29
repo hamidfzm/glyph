@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { DirEntry } from "@/lib/tabs";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { sampleEntries } from "@/test/fixtures/fileTree";
 import { renderFileTree } from "@/test/renderFileTree";
 
@@ -28,15 +29,17 @@ describe("FileTree rendering", () => {
     expect(screen.queryByText("subdir")).toBeNull();
   });
 
-  it("renders the canvas icon for .canvas entries and the text icon for notes", () => {
+  it("draws a plugin view's icon on its files and the text icon on notes", () => {
+    onTestFinished(registerBoardView());
     const entries: DirEntry[] = [
       { name: "board.canvas", path: "/root/board.canvas", isDirectory: false, modified: 0 },
       { name: "note.md", path: "/root/note.md", isDirectory: false, modified: 0 },
     ];
     renderFileTree({ nodes: new Map([["/root", entries]]) });
-    // The canvas glyph is built from <rect> cards; the document icon is not.
-    expect(screen.getByTitle("/root/board.canvas").querySelector("svg rect")).toBeTruthy();
-    expect(screen.getByTitle("/root/note.md").querySelector("svg rect")).toBeNull();
+    expect(
+      screen.getByTitle("/root/board.canvas").querySelector("[data-plugin-icon]"),
+    ).toBeTruthy();
+    expect(screen.getByTitle("/root/note.md").querySelector("[data-plugin-icon]")).toBeNull();
   });
 
   it("renders the image icon for image and svg entries", () => {
@@ -65,7 +68,8 @@ describe("FileTree rendering", () => {
     expect(row.querySelector("svg circle")).toBeTruthy();
   });
 
-  it("highlights the active canvas entry", () => {
+  it("highlights the active entry of a plugin's type", () => {
+    onTestFinished(registerBoardView());
     const entries: DirEntry[] = [
       { name: "board.canvas", path: "/root/board.canvas", isDirectory: false, modified: 0 },
     ];
@@ -75,7 +79,7 @@ describe("FileTree rendering", () => {
     });
     const row = screen.getByTitle("/root/board.canvas");
     expect(row.className).toContain("bg-[var(--glyph-accent-soft)]");
-    expect(row.querySelector("svg rect")).toBeTruthy();
+    expect(row.querySelector("[data-plugin-icon]")).toBeTruthy();
   });
 
   // The leading side, so nesting also shows where the tree is laid out right to left.

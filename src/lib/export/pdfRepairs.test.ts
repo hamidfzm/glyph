@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CanvasBoardModel } from "@/lib/canvas/exportModel";
-import { buildCanvasPdf } from "./canvasPdf";
+import type { ExportedBoard } from "@/lib/plugins/types";
+import { buildBoardPdf } from "./boardPdf";
 import { buildPdf } from "./pdf";
 import { buildWithRepairs } from "./pdfRepairs";
 import { rasterizeSvgsInHtml } from "./rasterize";
@@ -38,18 +38,20 @@ describe("a PDF holding an image the engine refuses", () => {
       "an icon that is an SVG",
       '<svg width="9" height="9"><image width="9" height="9" href="data:image/svg+xml,%3Csvg/%3E"></image></svg>',
     ],
-  ])("is still built from a canvas with %s on a card", async (_kind, html) => {
+  ])("is still built from a board with %s on a card", async (_kind, html) => {
     const card = { kind: "card", x: 0, y: 0, width: 200, height: 100 } as const;
-    const model: CanvasBoardModel = {
+    const content = document.createElement("div");
+    content.innerHTML = html;
+    const board: ExportedBoard = {
       width: 200,
       height: 100,
-      cards: [
-        { ...card, borderColor: "#000", background: "#fff", html },
-        { ...card, borderColor: "#000", background: "#fff", fileName: "plan.md" },
+      boxes: [
+        { ...card, borderColor: "#000", background: "#fff", content },
+        { ...card, borderColor: "#000", background: "#fff" },
       ],
-      edgesSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"></svg>',
+      edges: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"></svg>',
     };
-    expect(isPdf(await buildCanvasPdf(model, { title: "Board" }))).toBe(true);
+    expect(isPdf(await buildBoardPdf(board, { title: "Board" }))).toBe(true);
   });
 });
 

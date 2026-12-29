@@ -6,6 +6,7 @@ import type { PrintSettings } from "@/lib/settings";
 import { expectConsole } from "@/test/consoleGuard";
 import { deferred } from "@/test/deferred";
 import { useWithExportNotice } from "@/test/exportNoticeHarness";
+import { registerBoardView } from "@/test/fixtures/boardView";
 import { mountDocumentBody } from "@/test/mountDocumentBody";
 import { useExport } from "./useExport";
 import type { TocEntry } from "./useTableOfContents";
@@ -42,7 +43,13 @@ function renderExport(filePath = "/docs/note.md") {
 
 const DISK_FULL = { kind: "failed", reason: "disk full" };
 
+// Something to write, so an export of the open board would not be empty.
+const drawn = () => document.createElement("p");
+const EXPORTS = { page: drawn, board: () => ({ width: 1, height: 1, boxes: [], edges: "<svg/>" }) };
+let removeBoard: () => void;
+
 beforeEach(() => {
+  removeBoard = registerBoardView({ exports: EXPORTS });
   vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
   vi.mocked(pickSave).mockReset().mockResolvedValue("/out.html");
   mountDocumentBody("<h1>Intro</h1>");
@@ -52,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = "";
+  removeBoard();
 });
 
 describe("useExport notice", () => {
@@ -68,7 +76,10 @@ describe("useExport notice", () => {
   });
 
   it.each([
-    ["a card", '<div class="glyph-canvas"><p data-render-error="">Not shown.</p></div>'],
+    [
+      "a card",
+      '<div data-editable-view=""><div><p data-render-error="">Not shown.</p></div></div>',
+    ],
     [
       "the whole pane",
       '<div data-scroll-container=""><div class="markdown-body"><p data-render-error="">Not shown.</p></div></div>',
@@ -92,9 +103,7 @@ describe("useExport notice", () => {
     "writes nothing and reports nothing when a board closes while its %s export waits",
     async (format, run) => {
       vi.useFakeTimers();
-      // A card to write, so an export of the open board would not be empty.
-      document.body.innerHTML =
-        '<div class="glyph-canvas"><div class="glyph-canvas-world"><div class="glyph-canvas-node"><div class="glyph-canvas-node-text"><p>Card</p></div></div></div></div>';
+      document.body.innerHTML = '<div data-editable-view=""><div><p>Card</p></div></div>';
       const { result } = renderExport("/docs/plan.canvas");
       let pending!: Promise<void>;
       await act(async () => {

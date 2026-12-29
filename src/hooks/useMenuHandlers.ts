@@ -8,7 +8,8 @@ import type { MenuEventHandlers } from "@/hooks/useMenuEvents";
 import { useSettings } from "@/hooks/useSettings";
 import type { ShellControllers } from "@/hooks/useShellControllers";
 import { openDocumentation, openReleaseNotes, openReportIssue } from "@/lib/helpLinks";
-import { nextEditorMode } from "@/lib/settings";
+import { blurEditableView, documentViewFor } from "@/lib/plugins/documentViews";
+import { EDITOR_MODE, effectiveEditorMode, nextEditorMode } from "@/lib/settings";
 import { closeWindow } from "@/lib/windowCommands";
 
 interface UseMenuHandlersOptions {
@@ -61,13 +62,24 @@ export function useMenuHandlers({
   const canSplit = useCanSplit();
   const handleToggleEdit = useCallback(() => {
     if (!activeTabId) return;
-    // nextEditorMode treats an undefined mode as view, so no fallback branch
-    // is needed at the call site.
-    setTabMode(activeTabId, nextEditorMode(activeFile?.mode, canSplit));
-  }, [activeTabId, activeFile?.mode, setTabMode, canSplit]);
+    blurEditableView();
+    // A plugin's editable view draws split as edit, so split is no stop for it.
+    const leavesOwnEditor =
+      activeFile?.mode !== undefined &&
+      effectiveEditorMode(activeFile.mode, canSplit) !== EDITOR_MODE.view &&
+      documentViewFor(activeFile.path)?.editable;
+    setTabMode(
+      activeTabId,
+      leavesOwnEditor ? EDITOR_MODE.view : nextEditorMode(activeFile?.mode, canSplit),
+    );
+  }, [activeTabId, activeFile?.mode, activeFile?.path, setTabMode, canSplit]);
 
   const handleSave = useCallback(() => {
-    if (activeTabId) saveDocument(activeTabId);
+    if (!activeTabId) return;
+    const field = blurEditableView();
+    saveDocument(activeTabId);
+    // Saving mid-sentence must not end the typing.
+    field?.focus();
   }, [activeTabId, saveDocument]);
 
   const handleToggleAutoSave = useCallback(() => {

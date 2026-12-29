@@ -86,6 +86,10 @@
     "notebook": {
       "name": "Jupyter notebook",
       "description": "以单元格形式打开 .ipynb 文件，包括代码、输出、数学公式和图片。关闭后，notebook 以 JSON 源码打开。"
+    },
+    "canvas": {
+      "name": "画布",
+      "description": "以卡片画布形式打开 .canvas 文件，并可新建画布。关闭后，画布以 JSON 源码打开。"
     }
   }
 }

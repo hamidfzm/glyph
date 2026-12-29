@@ -259,6 +259,22 @@ describe("pointer drag reordering", () => {
     expect(setActiveTab).toHaveBeenCalledWith("tab-0");
   });
 
+  // The press keeps the focus where it is, and on Linux the release pastes the
+  // selected text into whatever field has it.
+  it("ends the typing in a plugin's editable view on a middle press", () => {
+    renderTabBar();
+    const view = document.createElement("div");
+    view.setAttribute("data-editable-view", "");
+    const field = view.appendChild(document.createElement("input"));
+    document.body.append(view);
+    field.focus();
+    fireEvent.mouseDown(tabEl("file1.md"), { button: 0 });
+    expect(field).toHaveFocus();
+    fireEvent.mouseDown(tabEl("file1.md"), { button: 1 });
+    expect(field).not.toHaveFocus();
+    view.remove();
+  });
+
   it("leaves middle-click presses to the aux-click close instead of the drag", () => {
     const closeTab = vi.fn();
     const moveTab = vi.fn();
