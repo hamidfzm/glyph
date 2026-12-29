@@ -1,6 +1,7 @@
 import {
   HeadingLevel,
   type IParagraphOptions,
+  type ITableOptions,
   Paragraph,
   type ParagraphChild,
   Table,
@@ -10,18 +11,25 @@ import {
   WidthType,
 } from "docx";
 import { isRtlText } from "@/lib/textDirection";
+import { cellAlignment } from "./cellAlignment";
 import { takeTaskBox } from "./checkboxes";
 import { inlineRuns, textRun } from "./docxInline";
+import { quoteChildren } from "./quoteChildren";
 
 export const OL_REFERENCE = "glyph-ordered";
 const MONOSPACE = "Courier New";
 const INDENT_STEP = 720; // twips (0.5in) per nesting/quote level
+// Quotes nested deeper stop moving in, to leave room for text.
+const MAX_QUOTE_INDENT = INDENT_STEP * 6;
+const TEXT_WIDTH = 9026; // twips between the margins of docx's default A4 page
 
 type Block = Paragraph | Table;
 
 interface Ctx {
   // Each ordered list gets a fresh numbering instance so it restarts at 1.
   olInstance: number;
+  // How far the quotes around a block move it in, in twips.
+  quoteIndent: number;
 }
 
 const HEADING_BY_TAG: Record<string, IParagraphOptions["heading"]> = {
@@ -58,7 +66,28 @@ function isRtl(el: Element): true | undefined {
   return isRtlText(el.textContent) || undefined;
 }
 
-function codeBlock(el: Element): Paragraph {
+function indentOf(ctx: Ctx): IParagraphOptions["indent"] {
+  return ctx.quoteIndent ? { left: ctx.quoteIndent } : undefined;
+}
+
+// A table's percentage is of the whole text width, whatever its indent.
+function tableBox(ctx: Ctx): Pick<ITableOptions, "width" | "indent"> {
+  const size = Math.floor(100 * (1 - ctx.quoteIndent / TEXT_WIDTH));
+  return {
+    width: { size, type: WidthType.PERCENTAGE },
+    indent: ctx.quoteIndent ? { size: ctx.quoteIndent, type: WidthType.DXA } : undefined,
+  };
+}
+
+function blocksAt(quoteIndent: number, nodes: Node[], ctx: Ctx): Block[] {
+  const outer = ctx.quoteIndent;
+  ctx.quoteIndent = quoteIndent;
+  const blocks = nodes.flatMap((node) => blocksForNode(node, ctx));
+  ctx.quoteIndent = outer;
+  return blocks;
+}
+
+function codeBlock(el: Element, ctx: Ctx): Paragraph {
   // textContent is never null for an element; the assertion avoids a dead branch.
   const lines = el.textContent!.replace(/\n$/, "").split("\n");
   const children: ParagraphChild[] = [];
@@ -66,23 +95,15 @@ function codeBlock(el: Element): Paragraph {
     if (i > 0) children.push(new TextRun({ break: 1 }));
     children.push(new TextRun({ text: line, font: MONOSPACE }));
   });
-  return new Paragraph({ children, shading: { fill: "F2F2F2" } });
+  return new Paragraph({ children, indent: indentOf(ctx), shading: { fill: "F2F2F2" } });
 }
 
-function quoteBlocks(el: Element): Block[] {
-  const paras = childElements(el, "p");
-  const sources = paras.length > 0 ? paras : [el];
-  return sources.map(
-    (p) =>
-      new Paragraph({
-        indent: { left: INDENT_STEP },
-        bidirectional: isRtl(p),
-        children: inlineRuns(p),
-      }),
-  );
+function quoteBlocks(el: Element, ctx: Ctx): Block[] {
+  const indent = Math.min(ctx.quoteIndent + INDENT_STEP, MAX_QUOTE_INDENT);
+  return blocksAt(indent, quoteChildren(el), ctx);
 }
 
-function tableBlock(el: Element): Table {
+function tableBlock(el: Element, ctx: Ctx): Table {
   const rows: TableRow[] = [];
   for (const tr of Array.from(el.querySelectorAll("tr"))) {
     const cells = Array.from(tr.children).filter((c) => /^(td|th)$/i.test(c.tagName));
@@ -94,6 +115,7 @@ function tableBlock(el: Element): Table {
           return new TableCell({
             children: [
               new Paragraph({
+                alignment: cellAlignment(cell),
                 bidirectional: isRtl(cell),
                 children: inlineRuns(cell, { bold: header }),
               }),
@@ -103,16 +125,17 @@ function tableBlock(el: Element): Table {
       }),
     );
   }
-  return new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } });
+  return new Table({ rows, ...tableBox(ctx) });
 }
 
 // A note embed (`![[note]]`) is a bordered block on screen; render it as a
 // single-cell table so the embedded content stays boxed rather than flattening
 // into the surrounding document.
 function embedBlock(el: Element, ctx: Ctx): Table {
-  const inner = Array.from(el.childNodes).flatMap((c) => blocksForNode(c, ctx));
+  // The table is what a quote moves in, not what the table holds.
+  const inner = blocksAt(0, Array.from(el.childNodes), ctx);
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    ...tableBox(ctx),
     rows: [
       new TableRow({
         children: [new TableCell({ children: inner.length ? inner : [new Paragraph({})] })],
@@ -136,12 +159,18 @@ function listBlocks(listEl: Element, ordered: boolean, level: number, ctx: Ctx):
       if (t === "ul" || t === "ol") nested.push(sub);
     }
     const isChecked = takeTaskBox(clone);
-    let listProps: IParagraphOptions = { bullet: { level } };
-    if (ordered) listProps = { numbering: { reference: OL_REFERENCE, level, instance } };
-    // The box takes the bullet's place, at the indent of one.
-    else if (isChecked !== null) {
-      listProps = { indent: { left: INDENT_STEP * (level + 1), hanging: INDENT_STEP / 2 } };
+    const indent = {
+      left: ctx.quoteIndent + INDENT_STEP * (level + 1),
+      hanging: INDENT_STEP / 2,
+    };
+    // A bullet or a number brings this indent itself, but for the quote's part.
+    const quoted = ctx.quoteIndent ? indent : undefined;
+    let listProps: IParagraphOptions = { bullet: { level }, indent: quoted };
+    if (ordered) {
+      listProps = { numbering: { reference: OL_REFERENCE, level, instance }, indent: quoted };
     }
+    // The box takes the bullet's place, at the indent of one.
+    else if (isChecked !== null) listProps = { indent };
     const children = inlineRuns(clone);
     // Characters, not docx's CheckBox: only Word shows the symbol that writes.
     if (isChecked !== null) children.unshift(new TextRun(isChecked ? "☑ " : "☐ "));
@@ -159,6 +188,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
     return text
       ? [
           new Paragraph({
+            indent: indentOf(ctx),
             bidirectional: isRtlText(text) || undefined,
             children: [new TextRun(text)],
           }),
@@ -168,11 +198,13 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   if (node.nodeType !== 1) return [];
   const el = node as Element;
   const tag = el.tagName.toLowerCase();
+  const indent = indentOf(ctx);
 
   if (HEADING_BY_TAG[tag]) {
     return [
       new Paragraph({
         heading: HEADING_BY_TAG[tag],
+        indent,
         bidirectional: isRtl(el),
         children: inlineRuns(el),
       }),
@@ -180,13 +212,13 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   }
   if (tag === "p") {
     const children = inlineRuns(el);
-    return children.length ? [new Paragraph({ bidirectional: isRtl(el), children })] : [];
+    return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
   }
   if (tag === "ul" || tag === "ol") return listBlocks(el, tag === "ol", 0, ctx);
-  if (tag === "blockquote") return quoteBlocks(el);
-  if (tag === "pre") return [codeBlock(el)];
-  if (tag === "hr") return [new Paragraph({ thematicBreak: true })];
-  if (tag === "table") return [tableBlock(el)];
+  if (tag === "blockquote") return quoteBlocks(el, ctx);
+  if (tag === "pre") return [codeBlock(el, ctx)];
+  if (tag === "hr") return [new Paragraph({ indent, thematicBreak: true })];
+  if (tag === "table") return [tableBlock(el, ctx)];
   if (tag === "svg") return [];
   if (tag === "div" && el.classList.contains("markdown-embed")) return [embedBlock(el, ctx)];
 
@@ -195,7 +227,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
   const mathSource = el.getAttribute("data-math-source");
   if (mathSource !== null) {
     const tex = mathSource.trim();
-    return tex ? [new Paragraph({ children: [textRun(tex, { code: true })] })] : [];
+    return tex ? [new Paragraph({ indent, children: [textRun(tex, { code: true })] })] : [];
   }
 
   if (CONTAINER_TAGS.has(tag)) {
@@ -204,7 +236,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
 
   // Unknown element: render its inline content as a paragraph.
   const children = inlineRuns(el);
-  return children.length ? [new Paragraph({ bidirectional: isRtl(el), children })] : [];
+  return children.length ? [new Paragraph({ indent, bidirectional: isRtl(el), children })] : [];
 }
 
 /**
@@ -214,7 +246,7 @@ function blocksForNode(node: Node, ctx: Ctx): Block[] {
  */
 export function convertHtmlToDocx(bodyHtml: string): Block[] {
   const doc = new DOMParser().parseFromString(bodyHtml, "text/html");
-  const ctx: Ctx = { olInstance: 1 };
+  const ctx: Ctx = { olInstance: 1, quoteIndent: 0 };
   const out = Array.from(doc.body.childNodes).flatMap((node) => blocksForNode(node, ctx));
   return out.length ? out : [new Paragraph({})];
 }
