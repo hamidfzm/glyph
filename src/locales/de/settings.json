@@ -76,6 +76,13 @@
       "wide": "Breit",
       "full": "Maximal"
     },
+    "imageSize": {
+      "label": "Bildgröße",
+      "fit": "Volle Breite",
+      "large": "Groß",
+      "medium": "Mittel",
+      "small": "Klein"
+    },
     "code": {
       "title": "Code"
     },
