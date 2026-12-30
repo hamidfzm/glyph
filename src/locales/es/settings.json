@@ -76,6 +76,13 @@
       "wide": "Ancho",
       "full": "Completo"
     },
+    "imageSize": {
+      "label": "Tamaño de imagen",
+      "fit": "Ajustar al ancho",
+      "large": "Grande",
+      "medium": "Medio",
+      "small": "Pequeño"
+    },
     "code": {
       "title": "Código"
     },

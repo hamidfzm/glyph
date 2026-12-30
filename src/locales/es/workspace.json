@@ -2,6 +2,7 @@
   "error": {
     "couldntOpen": "No se pudo abrir esta carpeta: {{error}}",
     "couldntOpenFile": "No se pudo abrir \"{{name}}\". Puede que se haya movido o eliminado, o que Glyph no pueda leerlo.",
+    "couldntDelete": "No se pudo eliminar \"{{name}}\". Puede que enlace fuera de este espacio de trabajo, o que Glyph no pueda eliminarlo.",
     "couldntShowMatch": "Se abrió el archivo, pero no se pudo desplazar hasta esa coincidencia."
   },
   "notice": {

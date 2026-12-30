@@ -11,10 +11,10 @@ interface WorkspaceNoticeBannerProps {
 /**
  * Bar shown for a workspace notice (see #262): a refusal (the folder overlaps an
  * open workspace, or sits inside another workspace's `.glyph/`), a failure (a
- * document that would not open or save) or a warning (the folder opened despite
- * sitting inside a parent git repo). The close button always hides it. Refusals
- * also auto-dismiss, while warnings stay up until dismissed (see
- * `useWorkspaceNotice`).
+ * document that would not open or save, an entry that would not delete) or a
+ * warning (the folder opened despite sitting inside a parent git repo). The close
+ * button always hides it. Refusals also auto-dismiss, while warnings stay up until
+ * dismissed (see `useWorkspaceNotice`).
  */
 export function WorkspaceNoticeBanner({ notice, onDismiss }: WorkspaceNoticeBannerProps) {
   // The notice text lives in the `workspace` namespace; the dismiss label in
