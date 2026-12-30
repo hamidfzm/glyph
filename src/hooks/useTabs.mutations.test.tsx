@@ -69,7 +69,8 @@ describe("useTabs renaming, moving and deleting", () => {
         read_directory: async () => [],
       }) as typeof invoke,
     );
-    const { result } = renderHook(() => useTabs(defaultOptions()));
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
     await openWorkspace(result);
 
     let ok: boolean | undefined;
@@ -82,11 +83,13 @@ describe("useTabs renaming, moving and deleting", () => {
       path: "/p/ws/note.md",
       root: "/p/ws",
     });
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
   });
 
   it("deletePath does nothing when the confirmation is declined", async () => {
     vi.mocked(ask).mockResolvedValue(false);
-    const { result } = renderHook(() => useTabs(defaultOptions()));
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
     await openWorkspace(result);
 
     let ok: boolean | undefined;
@@ -96,6 +99,7 @@ describe("useTabs renaming, moving and deleting", () => {
 
     expect(ok).toBe(false);
     expect(invoke).not.toHaveBeenCalledWith("delete_path", expect.anything());
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
   });
 
   it("deletePath words the confirmation for the Trash, or the Recycle Bin on Windows", async () => {
@@ -134,12 +138,14 @@ describe("useTabs renaming, moving and deleting", () => {
       vi.mocked(invoke).mockImplementation(
         makeInvoker({ delete_path: refusing, read_directory: async () => [] }) as typeof invoke,
       );
-      const { result } = renderHook(() => useTabs(defaultOptions()));
+      const onWorkspaceNotice = vi.fn();
+      const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
       await openWorkspace(result);
       let ok: boolean | undefined;
       await act(async () => {
         ok = await result.current.deletePath("/p/ws/note.md");
       });
+      expect(onWorkspaceNotice).not.toHaveBeenCalled();
       return ok;
     }
 
