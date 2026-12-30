@@ -115,7 +115,7 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@codecov/vite-plugin": "^2.0.1",
     "@playwright/test": "^1.66.1",
     "@sentry/vite-plugin": "^5.4.1",
@@ -139,7 +139,7 @@
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "tailwindcss": "^4",
     "typescript": "^5.7",
     "vite": "^7",
