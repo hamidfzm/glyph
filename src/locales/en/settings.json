@@ -76,6 +76,13 @@
       "wide": "Wide",
       "full": "Full"
     },
+    "imageSize": {
+      "label": "Image Size",
+      "fit": "Fit Width",
+      "large": "Large",
+      "medium": "Medium",
+      "small": "Small"
+    },
     "code": {
       "title": "Code"
     },

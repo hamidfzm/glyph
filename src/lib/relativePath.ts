@@ -73,15 +73,23 @@ export function clampRootFor(
   return root;
 }
 
+// One percent-encoded character: its first byte says how many follow.
+const UTF8_CHARACTER =
+  /%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}/gi;
+
 // Undo micromark's percent-encoding on a link destination (a file path or a
-// heading id). A malformed sequence (`#%E0`) passes through verbatim instead of
-// throwing: a link is document content, never a reason to crash.
+// heading id), one UTF-8 character at a time. A malformed sequence (`#%E0`, the
+// `%of` in `50%off%20sale.png`) passes through verbatim instead of throwing, and
+// costs the rest of the name nothing: a link is document content, never a reason
+// to crash.
 export function decodeHref(href: string): string {
-  try {
-    return decodeURIComponent(href);
-  } catch {
-    return href;
-  }
+  return href.replace(UTF8_CHARACTER, (char) => {
+    try {
+      return decodeURIComponent(char);
+    } catch {
+      return char;
+    }
+  });
 }
 
 // Whether an `href` is a relative local path (and therefore a candidate for

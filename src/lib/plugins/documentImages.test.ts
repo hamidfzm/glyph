@@ -29,6 +29,11 @@ describe("documentImageUrl", () => {
     expect(granted()).toEqual([]);
   });
 
+  it("takes the path as a file name, not a percent-encoded URL", async () => {
+    const url = await documentImageUrl("my%20pic.png", "/ws/b.canvas", "/ws");
+    expect(url).toBe("asset:///ws/my%20pic.png");
+  });
+
   it("has the backend allow an image beside a loose document first", async () => {
     let allow = () => {};
     vi.mocked(invoke).mockReturnValue(new Promise<void>((resolve) => (allow = resolve)));

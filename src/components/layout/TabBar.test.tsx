@@ -254,29 +254,56 @@ describe("TabBar", () => {
     expect(closeTab).not.toHaveBeenCalled();
   });
 
-  it("marks file tabs outside the workspace as loose", () => {
-    const inside = makeFileTab(0); // /path/to/file0.md
-    const base = makeFileTab(1);
-    const outside: FileTab = { ...base, file: { ...base.file, path: "/elsewhere/loose.md" } };
-    renderTabBar({
-      tabs: [inside, outside],
-      activeTabId: "tab-0",
+  const at = (path: string): FileTab => {
+    const tab = makeFileTab(0);
+    return { ...tab, file: { ...tab.file, path } };
+  };
+
+  it.each([
+    ["marks the folder of a file from outside the workspace", "/elsewhere/loose.md", "elsewhere/"],
+    ["marks nothing on a file at the workspace root", "/path/to/file0.md", ""],
+    ["marks nothing on an unsaved document", "Untitled", ""],
+  ])("%s in the header", (_case, path, folder) => {
+    const tab = at(path);
+    const { container } = renderTabBar({
+      tabs: [tab],
+      activeTabId: tab.id,
       workspace: { root: "/path/to", expanded: new Set(), nodes: new Map() },
     });
-    const insideEl = screen.getByRole("button", { name: "file0.md" }).closest(".tab-item");
-    const outsideEl = screen.getByRole("button", { name: "loose.md" }).closest(".tab-item");
-    expect(insideEl?.hasAttribute("data-loose")).toBe(false);
-    expect(outsideEl?.getAttribute("data-loose")).toBe("true");
+    const breadcrumb = container.querySelector(".tab-breadcrumb");
+    expect(breadcrumb).toHaveTextContent(`${folder}${path.split("/").pop()}`, {
+      normalizeWhitespace: true,
+    });
+    expect(breadcrumb?.querySelectorAll("svg")).toHaveLength(folder ? 1 : 0);
   });
 
-  it("does not mark file tabs as loose when no workspace is open", () => {
-    renderTabBar({ tabs: makeTabs(2), activeTabId: "tab-0", workspace: null });
-    expect(
-      screen
-        .getByRole("button", { name: "file0.md" })
-        .closest(".tab-item")
-        ?.hasAttribute("data-loose"),
-    ).toBe(false);
+  it("marks no file as outside when no workspace is open", () => {
+    const { container } = renderTabBar({
+      tabs: [at("/elsewhere/loose.md")],
+      activeTabId: "tab-0",
+      workspace: null,
+    });
+    expect(container.querySelector(".tab-breadcrumb")?.textContent).toBe("loose.md");
+  });
+
+  it("draws the kind of each file on its tab", () => {
+    renderTabBar({
+      tabs: [at("/path/to/note.md"), { ...at("/path/to/photo.png"), id: "tab-1" }],
+      activeTabId: "tab-0",
+    });
+    const icon = (name: string) => screen.getByRole("button", { name }).querySelector("svg");
+    expect(icon("note.md")).toBeInTheDocument();
+    expect(icon("photo.png")?.innerHTML).not.toBe(icon("note.md")?.innerHTML);
+  });
+
+  it("keeps the unsaved dot in the close button's place, so the name stays put", () => {
+    const tab = makeFileTab(0);
+    renderTabBar({
+      tabs: [{ ...tab, file: { ...tab.file, dirty: true } }, SIBLING],
+      activeTabId: SIBLING.id,
+    });
+    const close = screen.getByRole("button", { name: "Close file0.md" });
+    expect(close.querySelector(".tab-dirty-dot")).toBeInTheDocument();
   });
 
   it("shows a dirty dot for tabs with unsaved edits", () => {
@@ -545,16 +572,6 @@ describe("TabBar with one document open", () => {
     expect(crumb?.querySelector(".tab-breadcrumb-folder")?.textContent).toBe("to");
     expect(crumb?.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
     expect(crumb).toHaveAttribute("title", "/path/to/file0.md");
-  });
-
-  it("names only the file when it lies outside the workspace", () => {
-    const { container } = renderTabBar({
-      tabs: makeTabs(1),
-      activeTabId: "tab-0",
-      workspace: { ...workspace, root: "/elsewhere" },
-    });
-    expect(container.querySelector(".tab-breadcrumb-folder")).toBeNull();
-    expect(container.querySelector(".tab-breadcrumb-name")?.textContent).toBe("file0.md");
   });
 
   it("closes the document on a middle-click of its name, and on no other button", () => {

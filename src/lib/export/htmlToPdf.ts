@@ -10,6 +10,7 @@ import { takeTaskBox } from "./checkboxes";
 import { CONTAINER_TAGS } from "./containerTags";
 import { decodeDataUri } from "./imageSize";
 import { listItemParts } from "./listItemParts";
+import { listStart } from "./listStart";
 import { codeRuns, cssColorToHex, inlinePdf, LINK_COLOR } from "./pdfInline";
 import { quoteChildren } from "./quoteChildren";
 import { BODY_FONT_SIZE, CONTENT_HEIGHT, CONTENT_WIDTH, svgNode } from "./svgPdfNode";
@@ -47,6 +48,14 @@ function imageBlock(el: Element, maxWidth: number): Content[] {
   return alt ? [{ text: alt, italics: true, margin: [0, 0, 0, 8] }] : [];
 }
 
+/** The image a paragraph holds and nothing else, the common `![](src)` case. */
+function soleImage(el: Element): Element | null {
+  const [child] = el.children;
+  // textContent is never null for an element.
+  const isAlone = el.children.length === 1 && !el.textContent!.trim();
+  return isAlone && child.matches("img") ? child : null;
+}
+
 // A line of body text tall, so a page break never parts a box from its text.
 const TASK_BOX_WIDTH = 13;
 const taskBox = (isChecked: boolean) =>
@@ -58,31 +67,26 @@ const taskBox = (isChecked: boolean) =>
   "</svg>";
 
 // What pdfmake moves a list's items in by: its widest marker, at least "9. ", in ems of Roboto.
-function markerWidth(items: Element[], isBulleted: boolean): number {
-  const digits = isBulleted ? 1 : String(items.length).length;
+function markerWidth(lastNumber: number): number {
+  const digits = String(lastNumber).length;
   return BODY_FONT_SIZE * (0.52 + 0.562 * digits);
 }
 
 function listItems(listEl: Element, width: number): Content[] {
   const isBulleted = listEl.matches("ul");
   const listed = Array.from(listEl.children).filter((child) => child.matches("li"));
-  const itemWidth = Math.max(1, width - markerWidth(listed, isBulleted));
+  const lastNumber = isBulleted ? 1 : listStart(listEl) + listed.length - 1;
+  const itemWidth = Math.max(1, width - markerWidth(lastNumber));
   return listed.map((li) => {
     const { line, blocks } = listItemParts(li);
     const isChecked = takeTaskBox(line);
-    let text: Content = { text: inlinePdf(line) };
-    // The box stands in the bullet's place, or after the number.
-    const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
-    if (isChecked !== null) {
-      // The text clears the box by a margin, not a column: pdfmake sets a
-      // number back by the margins of its item's first line alone.
-      const box = { stack: [{ svg: taskBox(isChecked), width: TASK_BOX_WIDTH }], width: 0 };
-      text = {
-        columns: [box, { ...text, margin: [TASK_BOX_WIDTH, 0, 0, 0] }],
-        margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, 0],
-      };
+    // A picture that starts the item goes under its line, which can only describe one.
+    const [start] = quoteChildren(line);
+    const image = start && soleImage(start);
+    if (image && imageNode(image, itemWidth)) {
+      blocks.unshift(image);
+      line.replaceChildren();
     }
-    if (blocks.length === 0) return { ...text, ...marker };
     const isOutline = blocks.every((block) => block.matches("ul, ol"));
     const below = isOutline
       ? blocks.map((sublist) => listNode(sublist, itemWidth))
@@ -91,13 +95,30 @@ function listItems(listEl: Element, width: number): Content[] {
     let [first = {}] = below as { stack?: object[] }[];
     while (first.stack) [first = {}] = first.stack;
     const isDrawing = "svg" in first || "image" in first || "canvas" in first;
-    if (isDrawing && isChecked === null && !line.firstChild) text = { text: "\u00a0" };
+    const inline = inlinePdf(line);
+    let text: Content = { text: isDrawing && inline.length === 0 ? "\u00a0" : inline };
+    // The gap that follows any other paragraph; blocks of other kinds stay close to their line.
+    const gap = blocks[0]?.matches("p") ? 8 : 0;
+    if (gap) text = { ...text, margin: [0, 0, 0, gap] };
+    // The box stands in the bullet's place, or after the number.
+    const marker = isBulleted && isChecked !== null ? { listType: "none" } : {};
+    if (isChecked !== null) {
+      // The text clears the box by a margin, not a column: pdfmake sets a
+      // number back by the margins of its item's first line alone.
+      const box = { stack: [{ svg: taskBox(isChecked), width: TASK_BOX_WIDTH }], width: 0 };
+      text = {
+        columns: [box, { ...text, margin: [TASK_BOX_WIDTH, 0, 0, 0] }],
+        margin: [isBulleted ? -TASK_BOX_WIDTH : 0, 0, 0, gap],
+      };
+    }
+    if (blocks.length === 0) return { ...text, ...marker };
     return { stack: [text, ...below], ...marker };
   });
 }
 
 function listNode(el: Element, width: number): ContentOrderedList | ContentUnorderedList {
-  return el.matches("ol") ? { ol: listItems(el, width) } : { ul: listItems(el, width) };
+  const items = listItems(el, width);
+  return el.matches("ol") ? { ol: items, start: listStart(el) } : { ul: items };
 }
 
 function tableNode(el: Element): Content {
@@ -144,15 +165,10 @@ function blocksForNode(node: Node, width = CONTENT_WIDTH): Content[] {
     ];
   }
   if (tag === "p") {
-    // A paragraph whose sole content is an image (the common `![](src)` case)
-    // becomes a block image. Mixed text+image paragraphs fall through to the
-    // inline path, where the image degrades to its alt text.
-    const onlyImg =
-      el.children.length === 1 &&
-      el.children[0].tagName.toLowerCase() === "img" &&
-      // textContent is never null for an element.
-      !el.textContent!.trim();
-    if (onlyImg) return imageBlock(el.children[0], width);
+    // Mixed text+image paragraphs fall through to the inline path, where the
+    // image degrades to its alt text.
+    const image = soleImage(el);
+    if (image) return imageBlock(image, width);
     const text = inlinePdf(el);
     return text.length ? [{ text, margin: [0, 0, 0, 8] }] : [];
   }

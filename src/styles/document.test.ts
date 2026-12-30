@@ -97,6 +97,17 @@ describe("title bar styles", () => {
     expect(plus).toContain("margin-inline-end: 48px");
   });
 
+  it("keeps a tab's width and its icon's gap the same in every engine and direction", () => {
+    const css = read("styles/tabs.css");
+    // Chromium leaves a flex-basis out of the tab's width, so tabs would move.
+    const room = declarationsFor(css, (s) => s === ".tab-activate::after");
+    expect(room).toContain("width: 19px");
+    // The name's own direction would put a gap of its own on the far side.
+    expect(declarationsFor(css, (s) => s.endsWith(".tab-label"))).not.toContain("margin");
+    const icon = declarationsFor(css, (s) => s === ".tab-activate > :not(.tab-label)");
+    expect(icon).toContain("margin-inline-end");
+  });
+
   // Without a workspace the menu's button is the last one there, and stays put.
   it("pushes no button but the sidebar's to the sidebar's edge", () => {
     const pushed = declarationsFor(
