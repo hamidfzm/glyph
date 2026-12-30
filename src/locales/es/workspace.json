@@ -3,6 +3,10 @@
     "couldntOpen": "No se pudo abrir esta carpeta: {{error}}",
     "couldntOpenFile": "No se pudo abrir \"{{name}}\". Puede que se haya movido o eliminado, o que Glyph no pueda leerlo.",
     "couldntDelete": "No se pudo eliminar \"{{name}}\". Puede que enlace fuera de este espacio de trabajo, o que Glyph no pueda eliminarlo.",
+    "couldntCreate": "No se pudo crear un elemento nuevo en \"{{name}}\". Puede que la carpeta enlace fuera de este espacio de trabajo, o que Glyph no pueda escribir en ella.",
+    "couldntDuplicate": "No se pudo hacer una copia de \"{{name}}\". Puede que enlace fuera de este espacio de trabajo, o que Glyph no pueda copiarlo.",
+    "couldntRename": "No se pudo renombrar \"{{name}}\". Puede que enlace fuera de este espacio de trabajo, o que Glyph no pueda darle ese nombre.",
+    "couldntMove": "No se pudo mover \"{{name}}\". Puede que enlace fuera de este espacio de trabajo, o que Glyph no pueda moverlo a esa carpeta.",
     "couldntShowMatch": "Se abrió el archivo, pero no se pudo desplazar hasta esa coincidencia."
   },
   "notice": {

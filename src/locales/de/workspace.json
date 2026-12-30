@@ -3,6 +3,10 @@
     "couldntOpen": "Dieser Ordner konnte nicht geöffnet werden: {{error}}",
     "couldntOpenFile": "\"{{name}}\" konnte nicht geöffnet werden. Vielleicht wurde der Eintrag verschoben oder gelöscht, oder Glyph kann ihn nicht lesen.",
     "couldntDelete": "\"{{name}}\" konnte nicht gelöscht werden. Vielleicht verweist der Eintrag auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann ihn nicht entfernen.",
+    "couldntCreate": "In \"{{name}}\" konnte nichts Neues erstellt werden. Vielleicht verweist der Ordner auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann nicht in ihn schreiben.",
+    "couldntDuplicate": "Von \"{{name}}\" konnte keine Kopie erstellt werden. Vielleicht verweist der Eintrag auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann ihn nicht kopieren.",
+    "couldntRename": "\"{{name}}\" konnte nicht umbenannt werden. Vielleicht verweist der Eintrag auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann ihm diesen Namen nicht geben.",
+    "couldntMove": "\"{{name}}\" konnte nicht verschoben werden. Vielleicht verweist der Eintrag auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann ihn nicht in diesen Ordner verschieben.",
     "couldntShowMatch": "Datei geöffnet, aber der Treffer konnte nicht angezeigt werden."
   },
   "notice": {

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { type RefObject, useCallback } from "react";
 import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import type { EnqueueRelocation } from "@/hooks/useWriteQueue";
-import { basename, relativeToRoot } from "@/lib/paths";
+import { basename, lastSegment, relativeToRoot } from "@/lib/paths";
 import { type FileTab, fileTabs, type TabsState, type Workspace } from "@/lib/tabs";
 import { unlistedStranded } from "@/lib/unlistedStranded";
 import type { Relink, RelinkedFile, RelinkRequest } from "@/lib/vault";
@@ -20,6 +20,11 @@ interface UseRelocationOptions {
   confirmRelink: (request: RelinkRequest) => Promise<boolean>;
   onWorkspaceNotice: (notice: WorkspaceNotice, options?: { persistent?: boolean }) => void;
 }
+
+const FAILED_KEYS = {
+  rename_path: "error.couldntRename",
+  move_path: "error.couldntMove",
+} as const;
 
 interface Relocated {
   done: Relink;
@@ -75,19 +80,25 @@ export function useRelocation({
       from: string,
       follow: (done: Relink) => Promise<void>,
     ) => {
-      const preview = await invoke<Relink>(command, { ...args, root, dryRun: true });
+      // Only the command's own failure means nothing moved; a later step can fail after it did.
+      const run = (dryRun: boolean) =>
+        invoke<Relink>(command, { ...args, root, dryRun }).catch((err) => {
+          onWorkspaceNotice({ key: FAILED_KEYS[command], values: { name: lastSegment(from) } });
+          throw err;
+        });
+      const preview = await run(true);
       if (!(await confirm(preview, root))) return null;
       return enqueueRelocation(from, async () => {
         if (workspaceRef.current?.root !== root) return null;
         const revisions = new Map(
           fileTabs(stateRef.current).map((tab) => [tab.id, tab.file.revision] as const),
         );
-        const done = await invoke<Relink>(command, { ...args, root, dryRun: false });
+        const done = await run(false);
         await follow(done);
         return { done, revisions, unlisted: unlistedStranded(preview, done, from) };
       });
     },
-    [confirm, enqueueRelocation, stateRef, workspaceRef],
+    [confirm, enqueueRelocation, onWorkspaceNotice, stateRef, workspaceRef],
   );
 
   const settle = useCallback(
