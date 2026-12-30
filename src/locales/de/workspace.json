@@ -2,6 +2,7 @@
   "error": {
     "couldntOpen": "Dieser Ordner konnte nicht geöffnet werden: {{error}}",
     "couldntOpenFile": "\"{{name}}\" konnte nicht geöffnet werden. Vielleicht wurde der Eintrag verschoben oder gelöscht, oder Glyph kann ihn nicht lesen.",
+    "couldntDelete": "\"{{name}}\" konnte nicht gelöscht werden. Vielleicht verweist der Eintrag auf ein Ziel außerhalb dieses Arbeitsbereichs, oder Glyph kann ihn nicht entfernen.",
     "couldntShowMatch": "Datei geöffnet, aber der Treffer konnte nicht angezeigt werden."
   },
   "notice": {
