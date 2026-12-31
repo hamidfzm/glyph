@@ -13,7 +13,7 @@ import { WorkspaceNoticeBanner } from "./WorkspaceNoticeBanner";
 export function AppBanners() {
   const { settings, loaded } = useSettings();
   const { workspaceNotice, dismissWorkspaceNotice } = useTabsContext();
-  // Once-per-session check for a newer GitHub release; the banner shows only
+  // Once-per-session check of the install channel; the banner shows only
   // when the user has the feature on and an update is actually available.
   const updateCheck = useUpdateCheck(settings.behavior.checkForUpdates, loaded);
   // First-run nudge to make Glyph the default Markdown app.

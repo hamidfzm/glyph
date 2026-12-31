@@ -14,6 +14,7 @@ pub mod search;
 pub mod secrets;
 #[cfg(desktop)]
 pub mod serve;
+pub mod updates;
 pub(crate) mod walk;
 
 pub use export::CliExport;

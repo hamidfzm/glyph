@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon } from "@/components/icons/CheckIcon";
 import { LinkIcon } from "@/components/icons/LinkIcon";
+import { useCopyText } from "@/hooks/useCopyText";
 
 /**
  * Hover-revealed button next to a heading that copies the heading's in-document
@@ -11,34 +11,13 @@ import { LinkIcon } from "@/components/icons/LinkIcon";
  */
 export function HeadingAnchor({ id }: { id: string }) {
   const { t } = useTranslation("common");
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const handleCopy = useCallback(() => {
-    navigator.clipboard
-      .writeText(`#${id}`)
-      .then(() => {
-        setCopied(true);
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => {
-        // Clipboard can reject when permission is denied; leave the button in
-        // its idle state rather than surfacing an error for a copy affordance.
-      });
-  }, [id]);
+  const { copied, copy } = useCopyText(`#${id}`);
 
   return (
     <button
       type="button"
       className={`heading-anchor${copied ? " copied" : ""}`}
-      onClick={handleCopy}
+      onClick={copy}
       aria-label={copied ? t("copyButton.copied") : t("headingAnchor.label")}
     >
       {copied ? <CheckIcon /> : <LinkIcon />}
