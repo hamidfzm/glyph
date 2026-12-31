@@ -64,10 +64,11 @@ export function useWorkspaceEntries({
         return newPath;
       } catch (err) {
         console.error("Failed to create an entry:", err);
+        onWorkspaceNotice({ key: "error.couldntCreate", values: { name: lastSegment(dir) } });
         return null;
       }
     },
-    [loadDirectory, setWorkspace, workspaceRef],
+    [loadDirectory, onWorkspaceNotice, setWorkspace, workspaceRef],
   );
 
   // Show a finished rename: refresh the parent listing and re-point open tabs.
@@ -104,10 +105,11 @@ export function useWorkspaceEntries({
         return newPath;
       } catch (err) {
         console.error("Failed to duplicate:", err);
+        onWorkspaceNotice({ key: "error.couldntDuplicate", values: { name: lastSegment(path) } });
         return null;
       }
     },
-    [loadDirectory, setWorkspace, workspaceRef],
+    [loadDirectory, onWorkspaceNotice, setWorkspace, workspaceRef],
   );
 
   // Show a finished move into `toDir`: refresh both listings, prune cached child

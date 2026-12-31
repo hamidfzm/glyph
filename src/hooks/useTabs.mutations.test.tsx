@@ -2,11 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TabsContext, type TabsContextValue } from "@/contexts/TabsContext";
 import { isPathInside, movedPath } from "@/lib/paths";
 import { EDITOR_MODE } from "@/lib/settings";
 import { expectConsole } from "@/test/consoleGuard";
 import { deferred } from "@/test/deferred";
+import { boardView } from "@/test/fixtures/boardView";
 import { renderTabStrip } from "@/test/renderTabStrip";
 import {
   applied,
@@ -26,6 +29,7 @@ import {
   vaultSnapshot,
   writesOf,
 } from "@/test/tabsHarness";
+import { useCreateWikilinkNote } from "./useCreateWikilinkNote";
 import { useTabs } from "./useTabs";
 
 vi.mock("@/lib/pickers", () => ({
@@ -598,18 +602,211 @@ describe("useTabs renaming, moving and deleting", () => {
   });
 });
 
+describe("useTabs telling the user a file action failed", () => {
+  const refuse: Invoker = async () => {
+    throw "Refusing to write outside the workspace";
+  };
+
+  async function openWith(overrides: Partial<Record<string, Invoker>>) {
+    vi.mocked(invoke).mockImplementation(makeInvoker(overrides) as typeof invoke);
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
+    await openWorkspace(result);
+    return { result, onWorkspaceNotice };
+  }
+
+  it.each<[string, string, (tabs: TabsHook["current"]) => Promise<string | null>, object]>([
+    [
+      "a note",
+      "create_note",
+      (tabs) => tabs.createNote("/p/ws/sub"),
+      { key: "error.couldntCreate", values: { name: "sub" } },
+    ],
+    [
+      "a folder at the root",
+      "create_folder",
+      (tabs) => tabs.createFolder("/p/ws"),
+      { key: "error.couldntCreate", values: { name: "ws" } },
+    ],
+    [
+      "a plugin's document",
+      "create_document",
+      (tabs) => tabs.createFromView(boardView(), "/p/ws/sub"),
+      { key: "error.couldntCreate", values: { name: "sub" } },
+    ],
+    [
+      "a duplicate",
+      "duplicate_path",
+      (tabs) => tabs.duplicatePath("/p/ws/link.md"),
+      { key: "error.couldntDuplicate", values: { name: "link.md" } },
+    ],
+    [
+      "a rename",
+      "rename_path",
+      (tabs) => tabs.renamePath("/p/ws/link.md", "trip"),
+      { key: "error.couldntRename", values: { name: "link.md" } },
+    ],
+    [
+      "a move",
+      "move_path",
+      (tabs) => tabs.movePath("/p/ws/link.md", "/p/ws/dest"),
+      { key: "error.couldntMove", values: { name: "link.md" } },
+    ],
+  ])("says so once when the backend refuses %s", async (_case, command, run, notice) => {
+    expectConsole(/Failed to (create an entry|duplicate|rename|move)/);
+    const { result, onWorkspaceNotice } = await openWith({ [command]: refuse });
+
+    let path: string | null = "unset";
+    await act(async () => {
+      path = await run(result.current);
+    });
+
+    expect(path).toBeNull();
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith(notice);
+  });
+
+  it("says so once when a confirmed rename or move then fails", async () => {
+    expectConsole(/Failed to rename/, /Failed to move/);
+    const failing: Invoker = async (_cmd, args) => {
+      if (args?.dryRun)
+        return relinked("/p/ws/x.md", { files: [{ path: "/p/ws/i.md", links: 1 }] });
+      throw "Failed to move: Permission denied";
+    };
+    const { result, onWorkspaceNotice } = await openWith({
+      rename_path: failing,
+      move_path: failing,
+    });
+
+    await act(async () => {
+      await result.current.renamePath("/p/ws/a.md", "x");
+      await result.current.movePath("/p/ws/b.md", "/p/ws/dest");
+    });
+
+    expect(onWorkspaceNotice.mock.calls).toEqual([
+      [{ key: "error.couldntRename", values: { name: "a.md" } }],
+      [{ key: "error.couldntMove", values: { name: "b.md" } }],
+    ]);
+  });
+
+  it("shows nothing when they work", async () => {
+    const { result, onWorkspaceNotice } = await openWith({
+      create_note: async () => "/p/ws/Untitled.md",
+      duplicate_path: async () => "/p/ws/a copy.md",
+      rename_path: renamesTo("/p/ws/b.md"),
+      move_path: renamesTo("/p/ws/dest/b.md"),
+    });
+
+    await act(async () => {
+      await result.current.createNote("/p/ws");
+      await result.current.duplicatePath("/p/ws/a.md");
+      await result.current.renamePath("/p/ws/a.md", "b");
+      await result.current.movePath("/p/ws/b.md", "/p/ws/dest");
+    });
+
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+  });
+
+  it("does not call a finished create or duplicate failed when its folder cannot be listed", async () => {
+    expectConsole(/Failed to read directory/);
+    const { result, onWorkspaceNotice } = await openWith({
+      create_note: async () => "/p/ws/sub/Untitled.md",
+      duplicate_path: async () => "/p/ws/sub/a copy.md",
+      read_directory: async (_cmd, args) => {
+        if (args?.path === "/p/ws/sub") throw "Permission denied";
+        return [];
+      },
+    });
+
+    const paths: (string | null)[] = [];
+    await act(async () => {
+      paths.push(await result.current.createNote("/p/ws/sub"));
+      paths.push(await result.current.duplicatePath("/p/ws/sub/a.md"));
+    });
+
+    expect(paths).toEqual(["/p/ws/sub/Untitled.md", "/p/ws/sub/a copy.md"]);
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+  });
+
+  it("does not call a finished rename or move failed when a later step breaks", async () => {
+    expectConsole(/Failed to rename/, /Failed to move/);
+    // A report without its file list breaks the step after the entry has moved.
+    const halfReported: Invoker = async (_cmd, args) =>
+      args?.dryRun ? relinked("/p/ws/b.md") : { newPath: "/p/ws/b.md", stranded: [], failed: null };
+    const { result, onWorkspaceNotice } = await openWith({
+      rename_path: halfReported,
+      move_path: halfReported,
+    });
+
+    await act(async () => {
+      await result.current.renamePath("/p/ws/a.md", "b");
+      await result.current.movePath("/p/ws/a.md", "/p/ws/dest");
+    });
+
+    expect(applied("rename_path")).toBe(true);
+    expect(applied("move_path")).toBe(true);
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
+  });
+
+  describe("creating the note a broken wikilink names", () => {
+    async function createMissing(overrides: Partial<Record<string, Invoker>>) {
+      const { result, onWorkspaceNotice } = await openWith(overrides);
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <TabsContext.Provider value={result.current as unknown as TabsContextValue}>
+          {children}
+        </TabsContext.Provider>
+      );
+      const { result: create } = renderHook(() => useCreateWikilinkNote(), { wrapper });
+      await act(async () => {
+        await create.current?.("Missing");
+      });
+      return { result, onWorkspaceNotice };
+    }
+
+    it("shows one message, and tries no rename, when the create fails", async () => {
+      expectConsole(/Failed to create an entry/);
+      const { onWorkspaceNotice } = await createMissing({
+        create_note: refuse,
+        rename_path: refuse,
+      });
+
+      expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+        key: "error.couldntCreate",
+        values: { name: "ws" },
+      });
+      expect(invoke).not.toHaveBeenCalledWith("rename_path", expect.anything());
+    });
+
+    it("shows one message, and opens the untitled note, when only the rename fails", async () => {
+      expectConsole(/Failed to rename/);
+      const { result, onWorkspaceNotice } = await createMissing({
+        create_note: async () => "/p/ws/Untitled.md",
+        rename_path: refuse,
+      });
+
+      expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+        key: "error.couldntRename",
+        values: { name: "Untitled.md" },
+      });
+      expect(fileOf(result).path).toBe("/p/ws/Untitled.md");
+    });
+  });
+});
+
 describe("useTabs link rewriting on rename and move", () => {
   const index = [{ path: "/p/ws/index.md", links: 2 }];
 
   it("asks before a rewrite and changes nothing when the user backs out", async () => {
     const confirmRelink = vi.fn(async () => false);
+    const onWorkspaceNotice = vi.fn();
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
         rename_path: async () => relinked("/p/ws/trip.md", { files: index }),
         move_path: async () => relinked("/p/ws/dest/travel.md", { files: index }),
       }) as typeof invoke,
     );
-    const { result } = renderHook(() => useTabs(defaultOptions({ confirmRelink })));
+    const { result } = renderHook(() =>
+      useTabs(defaultOptions({ confirmRelink, onWorkspaceNotice })),
+    );
     await openWorkspace(result);
 
     let renamed: string | null = "unset";
@@ -628,6 +825,7 @@ describe("useTabs link rewriting on rename and move", () => {
     });
     expect(applied("rename_path")).toBe(false);
     expect(applied("move_path")).toBe(false);
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
   });
 
   it.each<[string, (tabs: TabsHook["current"]) => Promise<string | null>, string, object]>([
@@ -789,12 +987,15 @@ describe("useTabs link rewriting on rename and move", () => {
       await switchWorkspace();
       return true;
     });
+    const onWorkspaceNotice = vi.fn();
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
         rename_path: async () => relinked("/p/ws/trip.md", { files: index }),
       }) as typeof invoke,
     );
-    const { result } = renderHook(() => useTabs(defaultOptions({ confirmRelink })));
+    const { result } = renderHook(() =>
+      useTabs(defaultOptions({ confirmRelink, onWorkspaceNotice })),
+    );
     await openWorkspace(result);
     switchWorkspace = () => result.current.openFolder("/p/other");
 
@@ -805,6 +1006,7 @@ describe("useTabs link rewriting on rename and move", () => {
 
     expect(renamed).toBeNull();
     expect(applied("rename_path")).toBe(false);
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
     expect(result.current.workspace?.root).toBe("/p/other");
   });
 
@@ -983,6 +1185,7 @@ describe("useTabs link rewriting on rename and move", () => {
 
   it("does not rename when an affected tab cannot be saved", async () => {
     expectConsole(/Auto-save failed/);
+    const onWorkspaceNotice = vi.fn();
     vi.mocked(invoke).mockImplementation(
       makeInvoker({
         write_file: async () => {
@@ -991,7 +1194,7 @@ describe("useTabs link rewriting on rename and move", () => {
         rename_path: async () => relinked("/p/ws/trip.md", { files: index }),
       }) as typeof invoke,
     );
-    const { result } = renderHook(() => useTabs(defaultOptions()));
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
     await openWorkspace(result);
     await openDirty(result, "/p/ws/index.md", "typed");
 
@@ -1002,6 +1205,10 @@ describe("useTabs link rewriting on rename and move", () => {
 
     expect(renamed).toBeNull();
     expect(applied("rename_path")).toBe(false);
+    expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith(
+      { key: "notice.saveFailed", values: { name: "index.md" } },
+      { persistent: true },
+    );
     expect(fileOf(result).dirty).toBe(true);
   });
 
