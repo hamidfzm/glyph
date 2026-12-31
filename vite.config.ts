@@ -47,7 +47,11 @@ export default defineConfig(async ({ mode }) => ({
             authToken: sentryAuthToken,
             telemetry: false,
             release: { name: sentryRelease },
-            sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+            sourcemaps: {
+              // The default globs absolute paths, whose Windows backslashes glob 15 reads as escapes, matching nothing.
+              assets: ["./dist/**/*.js"],
+              filesToDeleteAfterUpload: ["./dist/**/*.map"],
+            },
           }),
         ]
       : []),
