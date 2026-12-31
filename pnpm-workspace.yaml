@@ -3,9 +3,9 @@ minimumReleaseAge: 10080
 # lockfile resolve (Dependabot, pnpm add) fails until the release matures.
 minimumReleaseAgeExclude:
   - "@isaacs/nonrecursive-glob-match@1.1.13"
+  - glob@15.0.14
   - happy-dom@21.0.4
-  - minimatch@11.0.25
-  - path-scurry@3.0.0
+  - minimatch@11.0.26
 # Advisories with no patched release, reached only through dev tooling.
 auditConfig:
   ignoreGhsas:
