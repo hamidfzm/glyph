@@ -4,7 +4,7 @@ use tauri::webview::InvokeRequest;
 use tauri::{Manager, WebviewWindowBuilder};
 
 use super::super::plugins::test_support::{ok, LocalServer};
-use super::channel::{Channel, ALL};
+use super::channel::ALL;
 use super::*;
 
 // A test build is a direct download on every machine, so that is the channel
@@ -53,8 +53,12 @@ fn the_command_answers_with_the_channel_and_its_newest_version() {
 #[test]
 fn the_app_asks_each_channels_own_service() {
     let addresses = ChannelAddresses::default();
-    // The PPA has an address only on a machine that names its Ubuntu series.
-    for &channel in ALL.iter().filter(|&&channel| channel != Channel::Ppa) {
-        assert_eq!((addresses.0)(channel), version::address(channel, ""));
+    // On a machine that names no Ubuntu series, the PPA's is the same error.
+    let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    for &channel in ALL {
+        assert_eq!(
+            (addresses.0)(channel),
+            version::address(channel, &os_release)
+        );
     }
 }

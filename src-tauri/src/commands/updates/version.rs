@@ -267,19 +267,23 @@ mod tests {
     #[test]
     fn every_channel_is_read_over_https_from_its_own_service() {
         for &channel in super::super::channel::ALL {
+            let service = match channel {
+                Channel::HomebrewCask | Channel::HomebrewFormula => {
+                    "https://raw.githubusercontent.com/glyph-md/homebrew-tap/"
+                }
+                Channel::Scoop => "https://raw.githubusercontent.com/glyph-md/scoop-bucket/",
+                Channel::Winget => "https://api.github.com/repos/microsoft/winget-pkgs/",
+                Channel::Chocolatey => "https://community.chocolatey.org/",
+                Channel::Snap => "https://api.snapcraft.io/",
+                Channel::Aur => "https://aur.archlinux.org/",
+                Channel::Ppa => "https://api.launchpad.net/1.0/~hamidfzm/",
+                Channel::Apt => "https://glyph-md.github.io/apt-repo/",
+                Channel::Dnf => "https://glyph-md.github.io/rpm-repo/",
+                Channel::Direct => "https://api.github.com/repos/hamidfzm/glyph/releases/latest",
+            };
             let url = source_url(channel);
-            let host = url
-                .strip_prefix("https://")
-                .and_then(|rest| rest.split('/').next());
-            assert!(
-                host.is_some_and(|host| !host.is_empty()),
-                "{channel:?}: {url}"
-            );
+            assert!(url.starts_with(service), "{channel:?}: {url}");
         }
-        let url = |channel| source_url(channel);
-        assert!(url(Channel::Chocolatey).starts_with("https://community.chocolatey.org/"));
-        assert!(url(Channel::Snap).starts_with("https://api.snapcraft.io/"));
-        assert!(url(Channel::Direct).ends_with("/hamidfzm/glyph/releases/latest"));
     }
 
     #[tokio::test]
