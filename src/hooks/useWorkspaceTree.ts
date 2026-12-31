@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorkspaceEntries } from "@/hooks/useWorkspaceEntries";
+import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import { isPathInside } from "@/lib/paths";
 import { fileTypes, readWithSettledFileTypes, registeredExtensions } from "@/lib/plugins/fileTypes";
 import type { DirEntry, Workspace } from "@/lib/tabs";
@@ -11,6 +12,7 @@ const EXPAND_ALL_MAX_DIRS = 5000;
 interface UseWorkspaceTreeOptions {
   /** Re-point open tabs (and their watchers) after a rename or move. */
   repointOpenFiles: (oldPath: string, newPath: string) => void;
+  onWorkspaceNotice: (notice: WorkspaceNotice) => void;
 }
 
 /** One listing, with the plugin file types registered now. */
@@ -28,7 +30,7 @@ async function readDirectory(path: string): Promise<DirEntry[]> {
  * expanded set. Entry mutations come from `useWorkspaceEntries`; the tab strip
  * lives in `useTabStrip`.
  */
-export function useWorkspaceTree({ repointOpenFiles }: UseWorkspaceTreeOptions) {
+export function useWorkspaceTree({ repointOpenFiles, onWorkspaceNotice }: UseWorkspaceTreeOptions) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const workspaceRef = useRef(workspace);
   workspaceRef.current = workspace;
@@ -182,6 +184,7 @@ export function useWorkspaceTree({ repointOpenFiles }: UseWorkspaceTreeOptions) 
     setWorkspace,
     loadDirectory,
     repointOpenFiles,
+    onWorkspaceNotice,
   });
 
   return {

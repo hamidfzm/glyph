@@ -39,7 +39,7 @@ const DESKTOP_ENTRY: &str = concat!(env!("GLYPH_PRODUCT_NAME"), ".desktop");
 const FLATPAK_ID: &str = env!("GLYPH_IDENTIFIER");
 
 /// `name:` in `snap/snapcraft.yaml`.
-const SNAP_NAME: &str = "glyph";
+pub(super) const SNAP_NAME: &str = "glyph";
 
 #[derive(Debug, PartialEq)]
 enum LinuxPlan {

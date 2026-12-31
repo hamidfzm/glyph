@@ -1,9 +1,13 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Trans, useTranslation } from "react-i18next";
 import { DownloadIcon } from "@/components/icons/DownloadIcon";
-import { BANNER_PRIMARY_BUTTON_CLASS } from "@/components/layout/bannerStyles";
+import {
+  BANNER_PRIMARY_BUTTON_CLASS,
+  BANNER_TEXT_BUTTON_CLASS,
+} from "@/components/layout/bannerStyles";
 import type { AvailableUpdate } from "@/lib/updateCheck";
 import { Banner } from "./Banner";
+import { CopyUpdateCommandButton } from "./CopyUpdateCommandButton";
 
 interface UpdateBannerProps {
   update: AvailableUpdate | null;
@@ -11,13 +15,15 @@ interface UpdateBannerProps {
 }
 
 /**
- * Shown when a newer release is available. "Download" opens the release page in
- * the browser (the app is distributed through package managers, so we never
- * self-update); the close button hides it for the session.
+ * Shown when the channel Glyph was installed from has a newer version. Glyph
+ * never updates itself: a package manager's copy gets the command to run and
+ * that manager's page, a downloaded one gets the release page. The close button
+ * hides it for the session.
  */
 export function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
   const { t } = useTranslation("common");
   if (!update) return null;
+  const { url, manager } = update.channel;
 
   return (
     <Banner
@@ -25,19 +31,27 @@ export function UpdateBanner({ update, onDismiss }: UpdateBannerProps) {
       dismissLabel={t("updateBanner.dismiss")}
       onDismiss={onDismiss}
       actions={
-        <button
-          type="button"
-          className={BANNER_PRIMARY_BUTTON_CLASS}
-          onClick={() => void openUrl(update.url)}
-        >
-          {t("updateBanner.download")}
-        </button>
+        <>
+          {manager && (
+            <CopyUpdateCommandButton
+              command={manager.command}
+              className={BANNER_PRIMARY_BUTTON_CLASS}
+            />
+          )}
+          <button
+            type="button"
+            className={manager ? BANNER_TEXT_BUTTON_CLASS : BANNER_PRIMARY_BUTTON_CLASS}
+            onClick={() => void openUrl(url)}
+          >
+            {manager ? t("updateBanner.openPackagePage") : t("updateBanner.download")}
+          </button>
+        </>
       }
     >
       <Trans
-        i18nKey="updateBanner.available"
+        i18nKey={manager ? "updateBanner.availableFrom" : "updateBanner.available"}
         ns="common"
-        values={{ version: update.latestVersion }}
+        values={{ version: update.latestVersion, channel: manager?.name }}
         components={{ strong: <span className="font-semibold" /> }}
       />{" "}
       <span className="text-[var(--color-text-secondary)]">

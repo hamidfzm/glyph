@@ -70,7 +70,9 @@ function registerExcalidraw() {
 }
 
 function mountTree(): Tree {
-  return renderHook(() => useWorkspaceTree({ repointOpenFiles: vi.fn() })).result;
+  return renderHook(() =>
+    useWorkspaceTree({ repointOpenFiles: vi.fn(), onWorkspaceNotice: vi.fn() }),
+  ).result;
 }
 
 async function openTree(expanded: string[] = []) {

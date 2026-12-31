@@ -60,8 +60,14 @@ const IDLE_EXPORTERS: ExportHandlers = {
 
 preloadCorePlugins("graph");
 
-/** The menu listeners rebind to the newest handlers in an effect, a moment after the screen updates. */
-const settleListeners = () => act(async () => {});
+/** The menu listeners rebind to the newest handlers in an effect, a moment after the screen updates.
+ *  The installed plugins are listed once the core ones have loaded, the launch's last update. */
+const settleListeners = async () => {
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("list_plugins"), {
+    timeout: CHUNK_LOAD_TIMEOUT_MS,
+  });
+  await act(async () => {});
+};
 
 interface MenuListeners {
   [event: string]: ((event: { payload: unknown }) => void) | undefined;
