@@ -1,5 +1,6 @@
 //! The newest version a channel can install, read from the channel itself.
 
+use std::env::consts::ARCH;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -11,12 +12,13 @@ use crate::http::fetch_capped;
 /// The largest reply, winget's folder listing, is about a kilobyte a version.
 const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
 
-pub(super) async fn newest_on(channel: Channel) -> Result<String, String> {
+/// Where `channel` publishes its newest version for this machine.
+pub(super) fn address_here(channel: Channel) -> Result<String, String> {
     let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-    newest_at(channel, &address(channel, &os_release)?).await
+    address(channel, &os_release)
 }
 
-fn address(channel: Channel, os_release: &str) -> Result<String, String> {
+pub(super) fn address(channel: Channel, os_release: &str) -> Result<String, String> {
     match channel {
         Channel::Ppa => ppa_url(os_release),
         _ => Ok(source_url(channel)),
@@ -24,7 +26,7 @@ fn address(channel: Channel, os_release: &str) -> Result<String, String> {
 }
 
 fn source_url(channel: Channel) -> String {
-    let arch = debian_arch();
+    let arch = debian_arch(ARCH);
     match channel {
         Channel::HomebrewCask => {
             "https://raw.githubusercontent.com/glyph-md/homebrew-tap/main/Casks/glyph.rb".into()
@@ -69,19 +71,19 @@ fn ppa_url(os_release: &str) -> Result<String, String> {
     Ok(format!(
         "{}&distro_arch_series=https://api.launchpad.net/1.0/ubuntu/{series}/{}",
         source_url(Channel::Ppa),
-        debian_arch()
+        debian_arch(ARCH)
     ))
 }
 
-fn debian_arch() -> &'static str {
-    match std::env::consts::ARCH {
+fn debian_arch(arch: &str) -> &str {
+    match arch {
         "x86_64" => "amd64",
         "aarch64" => "arm64",
         other => other,
     }
 }
 
-async fn newest_at(channel: Channel, url: &str) -> Result<String, String> {
+pub(super) async fn newest_at(channel: Channel, url: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         // GitHub refuses a request that names no agent.
         .user_agent("glyph")
@@ -154,7 +156,7 @@ fn versions_in_json(channel: Channel, json: &Value) -> Vec<String> {
             let releases = json["channel-map"].as_array().into_iter().flatten();
             let installable = releases.filter(|release| {
                 release["channel"]["name"] == "stable"
-                    && release["channel"]["architecture"] == debian_arch()
+                    && release["channel"]["architecture"] == debian_arch(ARCH)
             });
             each(&installable.cloned().collect(), "version")
         }
@@ -178,7 +180,7 @@ mod tests {
     /// Each channel's reply, cut down to the parts around the version.
     #[test]
     fn reads_the_newest_version_from_each_channels_reply() {
-        let arch = debian_arch();
+        let arch = debian_arch(ARCH);
         let snap = format!(
             r#"{{"channel-map":[
                 {{"channel":{{"architecture":"{arch}","name":"edge"}},"version":"0.31.0"}},
@@ -338,14 +340,21 @@ mod tests {
 
     #[test]
     fn asks_for_this_machines_series_and_architecture() {
-        let arch = if cfg!(target_arch = "x86_64") {
-            "amd64"
-        } else {
-            "arm64"
-        };
+        let arch = debian_arch(ARCH);
         let url = |channel| address(channel, "VERSION_CODENAME=noble\n").unwrap();
         assert!(url(Channel::Ppa).ends_with(&format!("/ubuntu/noble/{arch}")));
         assert!(url(Channel::Apt).ends_with(&format!("/binary-{arch}/Packages")));
+    }
+
+    #[test]
+    fn names_an_architecture_the_way_debian_does() {
+        for (rust, debian) in [
+            ("x86_64", "amd64"),
+            ("aarch64", "arm64"),
+            ("riscv64", "riscv64"),
+        ] {
+            assert_eq!(debian_arch(rust), debian);
+        }
     }
 
     #[test]
@@ -359,18 +368,5 @@ mod tests {
         };
         assert_eq!(series(Channel::Snap).unwrap(), "16");
         assert_eq!(series(Channel::Direct), None);
-    }
-
-    /// Run by hand against the live services:
-    /// `cargo test --lib every_channel_answers -- --ignored --nocapture`
-    #[tokio::test]
-    #[ignore = "needs the network"]
-    async fn every_channel_answers() {
-        for &channel in super::super::channel::ALL {
-            let url = address(channel, "VERSION_CODENAME=noble\n").unwrap();
-            let version = newest_at(channel, &url).await;
-            println!("{channel:?}: {version:?}");
-            assert!(version.is_ok(), "{channel:?}: {version:?}");
-        }
     }
 }

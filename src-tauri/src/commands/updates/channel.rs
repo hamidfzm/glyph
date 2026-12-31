@@ -35,14 +35,15 @@ channels! {
 }
 
 pub(super) fn detect() -> Channel {
-    let Ok(exe) = std::env::current_exe() else {
-        return Channel::Direct;
-    };
-    match std::env::consts::OS {
-        "windows" => on_windows(&exe, install_source(&exe).as_deref()),
-        "macos" => on_macos(&exe, &["/opt/homebrew", "/usr/local"].map(Path::new)),
+    std::env::current_exe().map_or(Channel::Direct, |exe| detect_on(std::env::consts::OS, &exe))
+}
+
+fn detect_on(os: &str, exe: &Path) -> Channel {
+    match os {
+        "windows" => on_windows(exe, install_source(exe).as_deref()),
+        "macos" => on_macos(exe, &["/opt/homebrew", "/usr/local"].map(Path::new)),
         "linux" => on_linux(
-            &exe,
+            exe,
             std::env::var("SNAP_NAME").ok().as_deref(),
             Path::new("/"),
         ),
@@ -279,6 +280,21 @@ mod tests {
     fn a_build_no_package_manager_installed_is_a_direct_download() {
         assert_eq!(install_source(&std::env::current_exe().unwrap()), None);
         assert_eq!(detect(), Channel::Direct);
+    }
+
+    #[test]
+    fn each_system_is_asked_about_its_own_package_managers() {
+        let scoop = Path::new(r"C:\Users\Ana Diaz\scoop\apps\glyph\current\glyph.exe");
+        let formula = Path::new("/home/linuxbrew/.linuxbrew/Cellar/glyph/0.29.0/bin/glyph");
+        for (os, exe, expected) in [
+            ("windows", scoop, Channel::Scoop),
+            ("linux", formula, Channel::HomebrewFormula),
+            ("macos", formula, Channel::Direct),
+            ("freebsd", scoop, Channel::Direct),
+            ("freebsd", formula, Channel::Direct),
+        ] {
+            assert_eq!(detect_on(os, exe), expected, "{os} {exe:?}");
+        }
     }
 
     #[test]
