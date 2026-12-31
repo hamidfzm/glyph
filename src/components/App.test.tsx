@@ -63,8 +63,8 @@ const IDLE_EXPORTERS: ExportHandlers = {
 preloadCorePlugins(...CORE_PLUGINS.map((core) => core.settingsKey));
 
 /** Wait out the launch. The menu listeners rebind to the newest handlers in an effect, a moment after
- *  the screen updates, and the installed plugins are listed once the core ones have loaded, the last
- *  update. A test that ends on an event must wait first: the event can flush the core plugins' render,
+ *  the screen updates, and the installed plugins are listed once the core ones have loaded, among the
+ *  last updates. A test that ends on an event must wait first: the event can flush the core plugins' render,
  *  and the listing that starts then would update the app outside act() before the test is cleaned up. */
 const settleLaunch = async () => {
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("list_plugins"), {
