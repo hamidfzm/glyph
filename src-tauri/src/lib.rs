@@ -197,6 +197,7 @@ fn manage_state<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         .manage(windows::DragSources::default())
         .manage(grants::GrantRegistry::default())
         .manage(commands::plugins::Marketplace::default())
+        .manage(commands::updates::ChannelAddresses::default())
         .manage(vault::VaultStore::default())
         .manage(commands::default_app::DefaultAppHost(Box::new(
             commands::default_app::ProcessHost,
@@ -956,7 +957,7 @@ mod tests {
     }
 
     #[test]
-    fn the_app_manages_the_host_the_default_app_command_reads() {
+    fn the_app_manages_the_state_its_commands_read() {
         // Without it the command fails on every platform, and no other test
         // builds the state the way `run()` does.
         let app = manage_state(tauri::test::mock_builder())
@@ -964,6 +965,9 @@ mod tests {
             .expect("mock app should build");
         assert!(app
             .try_state::<commands::default_app::DefaultAppHost>()
+            .is_some());
+        assert!(app
+            .try_state::<commands::updates::ChannelAddresses>()
             .is_some());
     }
 

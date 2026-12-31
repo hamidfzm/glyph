@@ -89,6 +89,10 @@ ignore:
   # minting they call into lives in grants.rs, and what follows the website
   # export's dialog in commands/export.rs, both with direct tests.
   - "src-tauri/src/commands/pick.rs"
+  # The update check's live test asks every channel's real service, so it is
+  # ignored in CI and run by hand. The same code runs against a local server in
+  # commands/updates/version.rs and tests.rs.
+  - "src-tauri/src/commands/updates/live.rs"
   # lib.rs hosts the Tauri `run()` entry point; every line in that
   # function calls into a real Builder/runtime, which can't be reached
   # from MockRuntime unit tests. The testable functions (`handle_second_instance`,

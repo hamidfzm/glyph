@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsContext, type SettingsContextValue } from "@/contexts/SettingsContext";
+import { CORE_PLUGINS } from "@/lib/plugins/corePlugins";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { VaultSnapshot } from "@/lib/vault";
 import { CHUNK_LOAD_TIMEOUT_MS } from "@/test/chunkLoadTimeout";
@@ -58,11 +59,14 @@ const IDLE_EXPORTERS: ExportHandlers = {
   exporting: null,
 };
 
-preloadCorePlugins("graph");
+// All of them: settleLaunch waits for the whole set.
+preloadCorePlugins(...CORE_PLUGINS.map((core) => core.settingsKey));
 
-/** The menu listeners rebind to the newest handlers in an effect, a moment after the screen updates.
- *  The installed plugins are listed once the core ones have loaded, the launch's last update. */
-const settleListeners = async () => {
+/** Wait out the launch. The menu listeners rebind to the newest handlers in an effect, a moment after
+ *  the screen updates, and the installed plugins are listed once the core ones have loaded, among the
+ *  last updates. A test that ends on an event must wait first: the event can flush the core plugins' render,
+ *  and the listing that starts then would update the app outside act() before the test is cleaned up. */
+const settleLaunch = async () => {
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("list_plugins"), {
     timeout: CHUNK_LOAD_TIMEOUT_MS,
   });
@@ -183,7 +187,7 @@ describe("App", () => {
   it("shows the notice a failed export raises, until it is dismissed", async () => {
     const { wrapper } = withProviders();
     render(<App />, { wrapper });
-    await waitFor(() => expect(useExport).toHaveBeenCalled());
+    await settleLaunch();
     const { showNotice } = vi.mocked(useExport).mock.lastCall![0];
 
     act(() => showNotice({ kind: "failed", reason: "disk full" }));
@@ -368,7 +372,7 @@ describe("App", () => {
     const { container } = render(<App />, { wrapper });
     const treeRow = () => container.querySelector('[data-tree-path="/workspace/a.md"]');
     await waitFor(() => expect(treeRow()).not.toBeNull());
-    await settleListeners();
+    await settleLaunch();
 
     act(() => listeners["menu-search-workspace"]?.({ payload: undefined }));
     expect(await screen.findByRole("textbox", { name: "Workspace search query" })).toHaveFocus();
@@ -386,7 +390,7 @@ describe("App", () => {
     const { wrapper } = withProviders();
     const { container } = render(<App />, { wrapper });
     await waitFor(() => expect(container.querySelector("[data-tree-path]")).not.toBeNull());
-    await settleListeners();
+    await settleLaunch();
     const openPalette = () =>
       act(() => listeners["menu-open-command-palette"]?.({ payload: undefined }));
     const palette = () => container.querySelector(".command-palette-overlay:not([inert])");
@@ -416,7 +420,7 @@ describe("App", () => {
     expect(shell()).toBeNull();
 
     await waitFor(() => expect(container.querySelector(".tab-breadcrumb")).not.toBeNull());
-    await settleListeners();
+    await settleLaunch();
     act(() => listeners["menu-toggle-focus-mode"]?.({ payload: undefined }));
     expect(shell()).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Leave Focus Mode/ }));
@@ -441,7 +445,8 @@ describe("App", () => {
     render(<App />, { wrapper });
 
     expect(await screen.findByRole("button", { name: "Tags" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Backlinks" })).toBeInTheDocument();
+    // Each block arrives with its own plugin, in either order.
+    expect(await screen.findByRole("button", { name: "Backlinks" })).toBeInTheDocument();
     // The open note's inbound link, once its tab and the index are both up.
     expect(await screen.findByText("see the first note")).toBeInTheDocument();
 
@@ -489,6 +494,7 @@ describe("App", () => {
   /** Open the graph once the first note is up: its header replaces the empty one's action bar. */
   async function openGraph() {
     await waitFor(() => expect(document.querySelector(".tab-breadcrumb")).toBeInTheDocument());
+    await settleLaunch();
     const button = await screen.findByRole("button", { name: "Open Graph" });
     // The graph's first answer lands a few microtasks after its tab mounts.
     await act(async () => button.click());
