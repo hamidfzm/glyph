@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import type { WorkspaceNotice } from "@/hooks/useWorkspaceNotice";
 import { lastSegment, parentDir, pruneInside } from "@/lib/paths";
 import { currentPlatform, trashContext } from "@/lib/platform";
 import { readWithSettledFileTypes } from "@/lib/plugins/fileTypes";
@@ -21,6 +22,7 @@ interface UseWorkspaceEntriesOptions {
   loadDirectory: (path: string) => Promise<DirEntry[]>;
   /** Re-point open tabs (and their watchers) after a rename or move. */
   repointOpenFiles: (oldPath: string, newPath: string) => void;
+  onWorkspaceNotice: (notice: WorkspaceNotice) => void;
 }
 
 /**
@@ -34,6 +36,7 @@ export function useWorkspaceEntries({
   setWorkspace,
   loadDirectory,
   repointOpenFiles,
+  onWorkspaceNotice,
 }: UseWorkspaceEntriesOptions) {
   const { t } = useTranslation("workspace");
 
@@ -153,6 +156,7 @@ export function useWorkspaceEntries({
         }
       } catch (err) {
         console.error("Failed to delete:", err);
+        onWorkspaceNotice({ key: "error.couldntDelete", values: { name } });
         return false;
       }
 
@@ -169,7 +173,7 @@ export function useWorkspaceEntries({
       });
       return true;
     },
-    [loadDirectory, setWorkspace, t, workspaceRef],
+    [loadDirectory, onWorkspaceNotice, setWorkspace, t, workspaceRef],
   );
 
   return { createEntry, refreshAfterRename, duplicatePath, refreshAfterMove, deleteEntry };

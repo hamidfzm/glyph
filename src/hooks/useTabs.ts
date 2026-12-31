@@ -134,7 +134,7 @@ export function useTabs(options: UseTabsOptions) {
     duplicatePath,
     refreshAfterMove,
     deleteEntry,
-  } = useWorkspaceTree({ repointOpenFiles });
+  } = useWorkspaceTree({ repointOpenFiles, onWorkspaceNotice: options.onWorkspaceNotice });
 
   const {
     workspaceFiles,

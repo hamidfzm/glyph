@@ -69,7 +69,8 @@ describe("useTabs renaming, moving and deleting", () => {
         read_directory: async () => [],
       }) as typeof invoke,
     );
-    const { result } = renderHook(() => useTabs(defaultOptions()));
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
     await openWorkspace(result);
 
     let ok: boolean | undefined;
@@ -82,11 +83,13 @@ describe("useTabs renaming, moving and deleting", () => {
       path: "/p/ws/note.md",
       root: "/p/ws",
     });
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
   });
 
   it("deletePath does nothing when the confirmation is declined", async () => {
     vi.mocked(ask).mockResolvedValue(false);
-    const { result } = renderHook(() => useTabs(defaultOptions()));
+    const onWorkspaceNotice = vi.fn();
+    const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
     await openWorkspace(result);
 
     let ok: boolean | undefined;
@@ -96,6 +99,7 @@ describe("useTabs renaming, moving and deleting", () => {
 
     expect(ok).toBe(false);
     expect(invoke).not.toHaveBeenCalledWith("delete_path", expect.anything());
+    expect(onWorkspaceNotice).not.toHaveBeenCalled();
   });
 
   it("deletePath words the confirmation for the Trash, or the Recycle Bin on Windows", async () => {
@@ -134,12 +138,14 @@ describe("useTabs renaming, moving and deleting", () => {
       vi.mocked(invoke).mockImplementation(
         makeInvoker({ delete_path: refusing, read_directory: async () => [] }) as typeof invoke,
       );
-      const { result } = renderHook(() => useTabs(defaultOptions()));
+      const onWorkspaceNotice = vi.fn();
+      const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
       await openWorkspace(result);
       let ok: boolean | undefined;
       await act(async () => {
         ok = await result.current.deletePath("/p/ws/note.md");
       });
+      expect(onWorkspaceNotice).not.toHaveBeenCalled();
       return ok;
     }
 
@@ -167,6 +173,51 @@ describe("useTabs renaming, moving and deleting", () => {
         "delete_path",
         expect.objectContaining({ permanent: true }),
       );
+    });
+  });
+
+  describe("when the delete fails", () => {
+    async function deleteFailing(delete_path: Invoker) {
+      expectConsole(/Failed to delete/);
+      vi.mocked(ask).mockResolvedValue(true);
+      vi.mocked(invoke).mockImplementation(
+        makeInvoker({ delete_path, read_directory: async () => [] }) as typeof invoke,
+      );
+      const onWorkspaceNotice = vi.fn();
+      const { result } = renderHook(() => useTabs(defaultOptions({ onWorkspaceNotice })));
+      await openWorkspace(result);
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await result.current.deletePath("/p/ws/link.md");
+      });
+      return { ok, onWorkspaceNotice };
+    }
+
+    it("tells the user the entry was not deleted", async () => {
+      const { ok, onWorkspaceNotice } = await deleteFailing(async () => {
+        throw "Refusing to write outside the workspace";
+      });
+
+      expect(ok).toBe(false);
+      expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+        key: "error.couldntDelete",
+        values: { name: "link.md" },
+      });
+    });
+
+    it("tells the user when the permanent delete they agreed to fails too", async () => {
+      expectConsole(/Failed to move to the Trash/);
+
+      const { ok, onWorkspaceNotice } = await deleteFailing(async (_cmd, args) => {
+        if (args?.permanent) throw "Failed to delete: Permission denied";
+        return { outcome: "trashRefused", reason: "no Trash on this drive" };
+      });
+
+      expect(ok).toBe(false);
+      expect(onWorkspaceNotice).toHaveBeenCalledExactlyOnceWith({
+        key: "error.couldntDelete",
+        values: { name: "link.md" },
+      });
     });
   });
 
